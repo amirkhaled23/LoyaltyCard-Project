@@ -93,7 +93,6 @@ const copy = {
     sheetIos: "iPhone: tap Share, then “Add to Home Screen”.",
     sheetAndroid: "Android: tap the ⋮ menu, then “Add to Home screen”.",
     footer: "Stamp · Digital loyalty card",
-    directions: "Get directions",
     offline: "You're offline — this is the last saved version of your card",
     redeemed: "Reward redeemed — a new card has started",
     close: "Close",
@@ -121,7 +120,6 @@ const copy = {
     sheetAndroid:
       "أندرويد: دوس على النقط التلاتة، وبعدين «إضافة إلى الشاشة الرئيسية».",
     footer: "ستامب · بطاقة ولاء رقمية",
-    directions: "الاتجاهات",
     offline: "النت واقف — ده آخر شكل محفوظ من كارتك",
     redeemed: "اتسجلت مكافأتك — كارت جديد بدأ",
     close: "إغلاق",
@@ -191,7 +189,6 @@ export function CardView({
   memberCode,
   shopAddress,
   shopHours,
-  directionsUrl,
   walletEnabled,
 }: {
   token: string;
@@ -200,7 +197,6 @@ export function CardView({
   memberCode: string;
   shopAddress: string;
   shopHours: string;
-  directionsUrl: string;
   walletEnabled: boolean;
 }) {
   const { lang, toggleLang } = useLanguage();
@@ -576,7 +572,7 @@ export function CardView({
             )}
           </div>
 
-          {/* Footer: hours, then the shop's location */}
+          {/* Footer */}
           {(shopAddress || shopHours) && (
             <div
               style={{
@@ -586,75 +582,18 @@ export function CardView({
               }}
             >
               {shopAddress && (
-                <div className="flex items-start gap-2">
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke={on}
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    style={{ marginTop: 2, opacity: 0.75, flexShrink: 0 }}
-                    aria-hidden="true"
-                  >
-                    <path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z" />
-                    <circle cx="12" cy="10" r="2.6" />
-                  </svg>
-                  <p style={{ fontSize: 12.5, fontWeight: 400, opacity: 0.8, flex: 1 }}>
-                    {shopAddress}
-                  </p>
-                </div>
+                <p style={{ fontSize: 12, fontWeight: 400, opacity: 0.7 }}>
+                  {shopAddress}
+                </p>
               )}
               {shopHours && (
-                <p
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 400,
-                    opacity: 0.7,
-                    marginTop: shopAddress ? 6 : 0,
-                  }}
-                >
+                <p style={{ fontSize: 12, fontWeight: 400, opacity: 0.7 }}>
                   {shopHours}
                 </p>
               )}
-              {shopAddress && directionsUrl && (
-                <a
-                  href={directionsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-1.5"
-                  style={{
-                    marginTop: 10,
-                    height: 36,
-                    padding: "0 12px",
-                    borderRadius: 12,
-                    border: `1px solid ${hexWithAlpha(on, 0.28)}`,
-                    color: on,
-                    fontSize: 13,
-                    fontWeight: 600,
-                  }}
-                >
-                  {t.directions}
-                  <svg
-                    width="12"
-                    height="12"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M7 17 17 7" />
-                    <path d="M9 7h8v8" />
-                  </svg>
-                </a>
-              )}
             </div>
           )}
+
         </section>
 
         {/* Wallet */}
