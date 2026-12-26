@@ -15,8 +15,24 @@ interface LapsedMember {
 }
 
 interface DailyVisit {
-  label: string;
+  weekday: number;
   count: number;
+}
+
+const AR_WEEKDAYS = [
+  "الأحد",
+  "الاتنين",
+  "الثلاثاء",
+  "الأربعاء",
+  "الخميس",
+  "الجمعة",
+  "السبت",
+];
+const EN_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function weekdayLabel(weekday: number, lang: "ar" | "en"): string {
+  const index = ((weekday % 7) + 7) % 7;
+  return lang === "ar" ? AR_WEEKDAYS[index] : EN_WEEKDAYS[index];
 }
 
 interface DashboardClientProps {
@@ -211,7 +227,7 @@ export function DashboardClient({
             const pct = Math.max(8, Math.round((day.count / maxWeekly) * 100));
             return (
               <div
-                key={day.label}
+                key={`${day.weekday}-${day.count}`}
                 className="flex flex-col items-center justify-end h-full gap-1.5"
               >
                 <span className="text-[11px] font-semibold text-[#57534E] tabular-nums">
@@ -223,7 +239,9 @@ export function DashboardClient({
                     style={{ height: `${pct}%` }}
                   />
                 </div>
-                <span className="text-[11px] text-[#57534E]">{day.label}</span>
+                <span className="text-[11px] text-[#57534E]">
+                  {weekdayLabel(day.weekday, lang)}
+                </span>
               </div>
             );
           })}

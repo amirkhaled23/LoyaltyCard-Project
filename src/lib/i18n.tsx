@@ -18,16 +18,17 @@ interface LanguageContextValue {
 }
 
 const LanguageContext = createContext<LanguageContextValue>({
-  lang: "en",
+  lang: "ar",
   setLang: () => {},
   toggleLang: () => {},
-  isRtl: false,
+  isRtl: true,
 });
 
 const STORAGE_KEY = "stamp_lang";
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Language>("en");
+  // Arabic is the default for everyone who has not explicitly chosen English.
+  const [lang, setLangState] = useState<Language>("ar");
 
   useEffect(() => {
     try {

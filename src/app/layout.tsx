@@ -36,8 +36,8 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="en"
-      dir="ltr"
+      lang="ar"
+      dir="rtl"
       className={`${ibmPlexSansArabic.variable} ${alexandria.variable}`}
     >
       <body className="min-h-dvh bg-[#FBF8F4] text-[#1C1917] font-sans antialiased overflow-x-hidden">

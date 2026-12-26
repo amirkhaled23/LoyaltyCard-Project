@@ -2,8 +2,10 @@ import { redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { createClient } from "@/lib/supabase/server";
 import { getSiteUrl } from "@/lib/env";
+import { buildJoinUrl, assertCleanUrl } from "@/lib/links";
 import { AppSubHeader } from "@/components/AppSubHeader";
 import { PrintButton } from "./PrintButton";
+import { QrActions } from "./QrActions";
 
 export const dynamic = "force-dynamic";
 
@@ -25,11 +27,24 @@ export default async function QrPrintPage() {
 
   if (!shop) redirect("/onboarding");
 
-  const joinUrl = `${getSiteUrl()}/j/${shop.slug}`;
+  // Trim the base URL at the source, then prove the printed link is clean.
+  const joinUrl = buildJoinUrl(getSiteUrl(), shop.slug);
+  assertCleanUrl(joinUrl);
+
   const qrSvg = await QRCode.toString(joinUrl, {
     type: "svg",
     margin: 1,
     width: 227, // ~60mm at 96dpi
+    color: {
+      dark: "#000000",
+      light: "#FFFFFF",
+    },
+  });
+
+  const qrPng = await QRCode.toDataURL(joinUrl, {
+    type: "image/png",
+    margin: 2,
+    width: 1024,
     color: {
       dark: "#000000",
       light: "#FFFFFF",
@@ -75,6 +90,12 @@ export default async function QrPrintPage() {
           {joinUrl}
         </p>
       </section>
+
+      <QrActions
+        joinUrl={joinUrl}
+        pngDataUrl={qrPng}
+        fileName={`stamp-qr-${shop.slug}.png`}
+      />
     </main>
   );
 }

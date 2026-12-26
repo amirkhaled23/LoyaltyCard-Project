@@ -76,8 +76,7 @@ export default async function DashboardPage() {
       const t = new Date(m.last_visit_at);
       return t >= d && t < nextD;
     }).length;
-    const label = d.toLocaleDateString("en-US", { weekday: "short" });
-    return { label, count };
+    return { weekday: d.getDay(), count };
   });
 
   return (

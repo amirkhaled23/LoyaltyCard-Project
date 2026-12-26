@@ -1,11 +1,31 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/server";
-import { isWalletConfigured, getMissingEnvVars } from "@/lib/env";
+import { isWalletConfigured, getMissingEnvVars, getSiteUrl } from "@/lib/env";
 import { SetupScreen } from "@/components/SetupScreen";
 import { getShopSubscription } from "@/lib/billing";
 import { JoinForm } from "./JoinForm";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const base = getSiteUrl();
+
+  // Each shop gets its own manifest and home-screen icon, so adding the card to
+  // the home screen opens that shop's join page, not the owner dashboard.
+  return {
+    title: "خد كارتك — ستامب",
+    manifest: `${base}/j/${slug}/manifest.webmanifest`,
+    icons: {
+      apple: `${base}/api/shop-icon/${slug}/180`,
+    },
+  };
+}
 
 export default async function JoinPage({
   params,

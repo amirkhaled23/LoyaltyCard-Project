@@ -52,6 +52,10 @@ export function CardView({
   const [device, setDevice] = useState<"ios" | "android" | "desktop">("ios");
   const [inAppBrowser, setInAppBrowser] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [walletState, setWalletState] = useState<
+    "idle" | "preparing" | "added" | "failed"
+  >("idle");
+  const [offline, setOffline] = useState(false);
   const prevStampsRef = useRef(initialState.stamps);
 
   useEffect(() => {
@@ -66,6 +70,46 @@ export function CardView({
       setDevice("desktop");
     }
   }, []);
+
+  // Service worker keeps the last known card so it still opens offline.
+  useEffect(() => {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+  }, []);
+
+  useEffect(() => {
+    const sync = () => setOffline(!navigator.onLine);
+    sync();
+    window.addEventListener("online", sync);
+    window.addEventListener("offline", sync);
+    return () => {
+      window.removeEventListener("online", sync);
+      window.removeEventListener("offline", sync);
+    };
+  }, []);
+
+  // Four honest wallet states: not added, preparing, added, failed.
+  useEffect(() => {
+    if (walletStatus === "error") {
+      setWalletState("failed");
+      return;
+    }
+    if (walletStatus === "pending") {
+      setWalletState("preparing");
+      return;
+    }
+    let addedOnThisDevice = false;
+    try {
+      addedOnThisDevice =
+        localStorage.getItem(`stamp_wallet_added_${token}`) === "1";
+    } catch {
+      addedOnThisDevice = false;
+    }
+    setWalletState(
+      addedOnThisDevice && initialState.has_apple_pass ? "added" : "idle"
+    );
+  }, [walletStatus, token, initialState.has_apple_pass]);
 
   useEffect(() => {
     let active = true;
@@ -86,9 +130,11 @@ export function CardView({
           }
           prevStampsRef.current = next.stamps;
           setState(next);
+          setOffline(false);
         }
       } catch {
-        // Ignore transient network errors
+        // Transient network errors: show the offline banner instead of failing.
+        if (active) setOffline(true);
       }
     };
 
@@ -130,8 +176,39 @@ export function CardView({
     year: "numeric",
   }).format(new Date(state.created_at));
 
+  function openWallet() {
+    setWalletState("preparing");
+    try {
+      localStorage.setItem(`stamp_wallet_added_${token}`, "1");
+    } catch {
+      // Storage blocked: the button just stays in its idle state next time.
+    }
+    window.setTimeout(() => {
+      window.location.href = `/api/wallet/${encodeURIComponent(token)}`;
+    }, 250);
+  }
+
+  const walletLabel =
+    device === "android"
+      ? lang === "ar"
+        ? "أضف الكارت لمحفظة Google"
+        : "Add to Google Wallet"
+      : lang === "ar"
+      ? "أضف الكارت لمحفظة Apple"
+      : "Add to Apple Wallet";
+
   return (
     <main className="min-h-dvh flex flex-col items-center justify-center p-5 md:p-8 bg-[#FBF8F4]">
+      {offline && (
+        <div
+          role="status"
+          className="fixed top-0 inset-x-0 z-50 bg-amber-100 text-amber-900 text-[13px] font-semibold text-center px-4 py-2"
+        >
+          {lang === "ar"
+            ? "النت واقف — ده آخر شكل محفوظ من كارتك"
+            : "You are offline — this is the last saved version of your card"}
+        </div>
+      )}
       {banner && (
         <div
           role="status"
@@ -278,22 +355,51 @@ export function CardView({
               </p>
             </div>
           ) : (
-            <a
-              href={`/api/wallet/${encodeURIComponent(token)}`}
-              className="w-full h-[56px] rounded-[16px] bg-[#1C1917] text-white text-[17px] font-semibold flex items-center justify-center gap-2 transition-opacity duration-150 ease-out hover:opacity-95"
-            >
-              {state.has_apple_pass
-                ? lang === "ar"
-                  ? "الكارت في محفظتك"
-                  : "Card in your Wallet"
-                : device === "android"
-                ? lang === "ar"
-                  ? "أضف الكارت لمحفظة Google"
-                  : "Add to Google Wallet"
-                : lang === "ar"
-                ? "أضف الكارت لمحفظة Apple"
-                : "Add to Apple Wallet"}
-            </a>
+            <div className="space-y-2">
+              {walletState === "preparing" ? (
+                <div className="w-full h-[56px] rounded-[16px] bg-[#1C1917]/80 text-white text-[15px] font-semibold flex items-center justify-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin"
+                  />
+                  {lang === "ar" ? "بنجهز الكارت…" : "Preparing your card…"}
+                </div>
+              ) : walletState === "added" ? (
+                <button
+                  type="button"
+                  onClick={() => openWallet()}
+                  className="w-full h-[56px] rounded-[16px] bg-emerald-600 text-white text-[16px] font-semibold flex items-center justify-center gap-2"
+                >
+                  <span aria-hidden="true">✓</span>
+                  {lang === "ar" ? "الكارت في محفظتك" : "Card is in your Wallet"}
+                </button>
+              ) : walletState === "failed" ? null : (
+                <button
+                  type="button"
+                  onClick={() => openWallet()}
+                  className="w-full h-[56px] rounded-[16px] bg-[#1C1917] text-white text-[17px] font-semibold flex items-center justify-center gap-2 transition-opacity duration-150 ease-out hover:opacity-95"
+                >
+                  {walletLabel}
+                </button>
+              )}
+
+              {walletState === "failed" && (
+                <div className="rounded-[16px] bg-red-50 border border-red-200 p-4 space-y-2 text-center">
+                  <p className="text-[14px] font-semibold text-[#C0362C]">
+                    {lang === "ar"
+                      ? "مش قادرين نضيف الكارت للمحفظة دلوقتي."
+                      : "We could not add the card to your Wallet right now."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => openWallet()}
+                    className="h-[42px] px-5 rounded-[12px] bg-[#C0362C] text-white text-[14px] font-semibold"
+                  >
+                    {lang === "ar" ? "جرّب تاني" : "Try again"}
+                  </button>
+                </div>
+              )}
+            </div>
           )}
 
           {walletStatus === "pending" && (
@@ -301,14 +407,6 @@ export function CardView({
               {lang === "ar"
                 ? "بنجهز كارتك، جرّب تاني بعد لحظة"
                 : "Preparing your card, please try again in a moment"}
-            </p>
-          )}
-
-          {walletStatus === "error" && (
-            <p className="text-[14px] text-[#C0362C] font-medium">
-              {lang === "ar"
-                ? "مش قادرين نضيف الكارت دلوقتي، كارتك تحت شغال عادي"
-                : "Could not add to Wallet right now, your web card works fine"}
             </p>
           )}
 

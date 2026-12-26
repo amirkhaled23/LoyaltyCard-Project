@@ -1,4 +1,8 @@
-const CACHE_NAME = "stamp-staff-v2";
+const CACHE_NAME = "stamp-staff-v3";
+const CARD_CACHE = "stamp-cards-v1";
+const KEEP = [CACHE_NAME, CARD_CACHE];
+
+const OFFLINE_HTML = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>من غير نت — ستامب</title></head><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#FBF8F4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Tahoma,Arial,sans-serif;color:#1C1917;text-align:center;padding:24px"><div><p style="font-size:18px;font-weight:700;margin:0 0 8px">النت واقف دلوقتي</p><p style="font-size:14px;color:#57534E;margin:0">افتح الصفحة تاني أول ما النت يرجع، وكارتك هيفتح عادي.</p></div></body></html>`;
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -10,9 +14,7 @@ self.addEventListener("activate", (event) => {
       .keys()
       .then((keys) =>
         Promise.all(
-          keys
-            .filter((k) => k !== CACHE_NAME)
-            .map((k) => caches.delete(k))
+          keys.filter((k) => !KEEP.includes(k)).map((k) => caches.delete(k))
         )
       )
       .then(() => self.clients.claim())
@@ -24,6 +26,36 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Customer card: keep the last known card so it still opens offline.
+  if (url.pathname.startsWith("/c/") || url.pathname.startsWith("/api/card/")) {
+    event.respondWith(
+      fetch(request)
+        .then((res) => {
+          if (res && res.ok) {
+            const clone = res.clone();
+            caches.open(CARD_CACHE).then((cache) => cache.put(request, clone));
+          }
+          return res;
+        })
+        .catch(async () => {
+          const cached = await caches.match(request);
+          if (cached) return cached;
+          if (request.mode === "navigate") {
+            return new Response(OFFLINE_HTML, {
+              status: 200,
+              headers: { "Content-Type": "text/html; charset=utf-8" },
+            });
+          }
+          return new Response("{}", {
+            status: 503,
+            headers: { "Content-Type": "application/json" },
+          });
+        })
+    );
+    return;
+  }
 
   // Network-first with 3s timeout for staff API calls and staff pages
   if (url.pathname.startsWith("/api/staff/") || url.pathname.startsWith("/s/")) {
