@@ -1,4 +1,4 @@
-const CACHE_NAME = "stamp-staff-v3";
+const CACHE_NAME = "stamp-staff-v4";
 const CARD_CACHE = "stamp-cards-v1";
 const KEEP = [CACHE_NAME, CARD_CACHE];
 
@@ -27,6 +27,10 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  // Wallet pass endpoints are never cached and never intercepted: a stale or
+  // cached response there would break the add-to-wallet handoff.
+  if (url.pathname.startsWith("/api/wallet/")) return;
 
   // Customer card: keep the last known card so it still opens offline.
   if (url.pathname.startsWith("/c/") || url.pathname.startsWith("/api/card/")) {

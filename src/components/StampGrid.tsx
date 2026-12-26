@@ -6,15 +6,115 @@ interface StampGridProps {
   brandColor: string;
   size?: "card" | "sheet";
   lightBg?: boolean;
+  /** Text colour sitting on the card surface. Defaults to white. */
+  textOn?: string;
   businessType?: string;
 }
 
-const BUSINESS_ICONS: Record<string, string> = {
-  cafe: "☕",
-  barber: "✂️",
-  restaurant: "🍔",
-  general: "⭐",
-};
+/** 4 columns, 5 at a goal of 10, 6 at 12, 3 at 6 (and 5 for a goal of 5). */
+function columnsFor(target: number): number {
+  if (target === 3) return 3;
+  if (target === 5) return 5;
+  if (target === 6) return 3;
+  if (target === 10) return 5;
+  if (target === 12) return 6;
+  return 4;
+}
+
+export function CupIcon({ size, color }: { size: number; color: string }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M4.5 7.5h10.2v5.9a5.1 5.1 0 0 1-10.2 0V7.5Z"
+        fill={color}
+      />
+      <path
+        d="M14.9 9.2h1.9a2.75 2.75 0 1 1 0 5.5h-1.9"
+        stroke={color}
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+      <path
+        d="M4.4 20.2h11"
+        stroke={color}
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function GiftIcon({
+  size,
+  color,
+  filled,
+}: {
+  size: number;
+  color: string;
+  filled: boolean;
+}) {
+  const stroke = filled ? "none" : color;
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <rect
+        x="3"
+        y="9.4"
+        width="18"
+        height="10.6"
+        rx="1.6"
+        fill={filled ? color : "none"}
+        stroke={stroke}
+        strokeWidth="1.6"
+      />
+      <rect
+        x="2.2"
+        y="5.2"
+        width="19.6"
+        height="4.2"
+        rx="1.4"
+        fill={filled ? color : "none"}
+        stroke={stroke}
+        strokeWidth="1.6"
+      />
+      <path
+        d="M12 9.4v10.6"
+        stroke={filled ? "#FFFFFF" : color}
+        strokeWidth="1.6"
+      />
+      {filled ? (
+        <>
+          <circle cx="9.1" cy="3.5" r="1.7" fill={color} />
+          <circle cx="14.9" cy="3.5" r="1.7" fill={color} />
+        </>
+      ) : (
+        <>
+          <path
+            d="M12 5.2c-.9-1.3-1.9-2-3-2-1 0-1.8.7-1.8 1.6 0 1.2 1.5 1.9 4.8 1.9Z"
+            stroke={color}
+            strokeWidth="1.5"
+          />
+          <path
+            d="M12 5.2c.9-1.3 1.9-2 3-2 1 0 1.8.7 1.8 1.6 0 1.2-1.5 1.9-4.8 1.9Z"
+            stroke={color}
+            strokeWidth="1.5"
+          />
+        </>
+      )}
+    </svg>
+  );
+}
 
 export function StampGrid({
   stamps,
@@ -22,67 +122,62 @@ export function StampGrid({
   brandColor,
   size = "card",
   lightBg = false,
-  businessType,
+  textOn,
 }: StampGridProps) {
-  const circleSize = size === "card" ? "w-[44px] h-[44px]" : "w-[32px] h-[32px]";
-  const iconSize = size === "card" ? 16 : 13;
-  const emptyBorder = lightBg
-    ? "border-[1.5px] border-[#1C1917]/30"
-    : "border-[1.5px] border-white/35";
-  const filledBg = lightBg ? "bg-[#1C1917]" : "bg-white";
-  const glyphColor = lightBg ? "#FFFFFF" : brandColor;
-
-  const colsClass =
-    target <= 6
-      ? "grid-cols-6"
-      : target === 8
-      ? "grid-cols-4"
-      : target <= 10
-      ? "grid-cols-5"
-      : "grid-cols-4";
+  const cell = size === "card" ? 52 : 38;
+  const gap = size === "card" ? 12 : 8;
+  const icon = size === "card" ? 22 : 16;
+  const on = textOn || (lightBg ? "#1C1917" : "#FFFFFF");
+  const cols = columnsFor(target);
+  const ring = lightBg ? hexWithAlpha("#1C1917", 0.3) : hexWithAlpha(on, 0.3);
+  const filledBg = lightBg ? brandColor : "#FFFFFF";
+  const filledIcon = lightBg ? "#FFFFFF" : brandColor;
+  const filled = Math.max(0, Math.min(stamps, target));
 
   return (
     <div
-      className={`grid ${colsClass} gap-3 justify-items-center mx-auto w-fit`}
       role="img"
-      aria-label={`${stamps} من ${target}`}
+      aria-label={`${filled} من ${target}`}
+      className="mx-auto w-full"
+      style={{
+        display: "grid",
+        gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+        columnGap: gap,
+        rowGap: gap,
+        justifyItems: "center",
+      }}
     >
       {Array.from({ length: target }).map((_, i) => {
-        const filled = i < stamps;
+        const isFilled = i < filled;
+        const isReward = i === target - 1;
         return (
           <div
             key={i}
-            className={`${circleSize} rounded-full flex items-center justify-center transition-transform duration-150 ease-out ${
-              filled
-                ? `${filledBg} animate-stamp-pop`
-                : emptyBorder
+            className={`flex items-center justify-center ${
+              isFilled ? "stamp-fill" : ""
             }`}
-            style={
-              filled && !lightBg
-                ? { boxShadow: `0 1px 3px ${hexWithAlpha("#1C1917", 0.14)}` }
-                : undefined
-            }
+            style={{
+              width: "100%",
+              maxWidth: cell,
+              aspectRatio: "1 / 1",
+              borderRadius: 999,
+              background: isFilled ? filledBg : "transparent",
+              border: isFilled ? "1.5px solid transparent" : `1.5px solid ${ring}`,
+            }}
           >
-            {filled && (
-              <svg
-                width={iconSize}
-                height={iconSize}
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M12 3C7.5 3 4.5 6.8 4.5 11.5C4.5 16.5 8 21 12 21C16.5 21 19.5 17.2 19.5 12.5C19.5 7.5 16 3 12 3Z"
-                  fill={glyphColor}
-                />
-                <path
-                  d="M12.5 5.2C11.2 8.2 13.8 11.8 11.5 18.8"
-                  stroke={lightBg ? "#1C1917" : "#FFFFFF"}
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                />
-              </svg>
-            )}
+            {isFilled ? (
+              isReward ? (
+                <GiftIcon size={icon} color={filledIcon} filled />
+              ) : (
+                <CupIcon size={icon} color={filledIcon} />
+              )
+            ) : isReward ? (
+              <GiftIcon
+                size={icon}
+                color={hexWithAlpha(lightBg ? "#1C1917" : on, 0.45)}
+                filled={false}
+              />
+            ) : null}
           </div>
         );
       })}

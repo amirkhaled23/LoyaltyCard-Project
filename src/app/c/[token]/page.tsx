@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { createAdminClient } from "@/lib/supabase/server";
-import { getSiteUrl, getMissingEnvVars } from "@/lib/env";
+import { getSiteUrl, getMissingEnvVars, isWalletConfigured } from "@/lib/env";
 import { SetupScreen } from "@/components/SetupScreen";
 import { CardView } from "./CardView";
 
@@ -16,12 +16,24 @@ export const metadata: Metadata = {
   },
 };
 
+type ShopRow = {
+  address?: string | null;
+  hours?: string | null;
+  location_message?: string | null;
+};
+
+/** Last 8 digits of the phone, grouped 4-4: the code staff can type in. */
+function memberCodeFrom(phone: string | null | undefined): string {
+  const digits = (phone || "").replace(/\D/g, "");
+  if (digits.length < 8) return "";
+  const tail = digits.slice(-8);
+  return `${tail.slice(0, 4)} ${tail.slice(4)}`;
+}
+
 export default async function CardPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ token: string }>;
-  searchParams: Promise<{ wallet?: string }>;
 }) {
   const missing = getMissingEnvVars();
   if (missing.length > 0) {
@@ -29,7 +41,6 @@ export default async function CardPage({
   }
 
   const { token } = await params;
-  const { wallet } = await searchParams;
   const admin = createAdminClient();
   const { data, error } = await admin.rpc("card_state", { p_token: token });
 
@@ -46,14 +57,29 @@ export default async function CardPage({
     reward_target: number;
     reward_label: string;
     created_at: string;
-    has_apple_pass?: boolean;
   };
+
+  // Optional extras for the card footer and the member code. select("*") on the
+  // joined shop means a shop without address/hours columns simply renders less.
+  const { data: extra } = await admin
+    .from("members")
+    .select("phone, shops(*)")
+    .eq("card_token", token)
+    .maybeSingle();
+
+  const extraRow = extra as
+    | { phone?: string | null; shops?: ShopRow | ShopRow[] | null }
+    | null;
+  const shopRow: ShopRow = Array.isArray(extraRow?.shops)
+    ? extraRow?.shops[0] ?? {}
+    : extraRow?.shops ?? {};
 
   const cardUrl = `${getSiteUrl()}/c/${token}`;
   const qrSvg = await QRCode.toString(cardUrl, {
     type: "svg",
-    margin: 1,
-    width: 96,
+    margin: 0,
+    width: 124,
+    errorCorrectionLevel: "M",
     color: {
       dark: "#1C1917",
       light: "#FFFFFF",
@@ -65,7 +91,10 @@ export default async function CardPage({
       token={token}
       initialState={state}
       qrSvg={qrSvg}
-      walletStatus={wallet}
+      memberCode={memberCodeFrom(extraRow?.phone)}
+      shopAddress={(shopRow.address || shopRow.location_message || "").trim()}
+      shopHours={(shopRow.hours || "").trim()}
+      walletEnabled={isWalletConfigured()}
     />
   );
 }

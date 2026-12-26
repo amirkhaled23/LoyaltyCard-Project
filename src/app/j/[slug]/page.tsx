@@ -56,33 +56,40 @@ export default async function JoinPage({
 
   return (
     <main className="min-h-dvh flex items-center justify-center p-5 md:p-8 bg-[#FBF8F4]">
-      <div className="w-full max-w-[400px] bg-white rounded-[22px] p-6 border border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,.06),0_8px_24px_rgba(28,25,23,.06)]">
-        <div className="flex items-center gap-3 mb-5">
+      <div className="w-full max-w-[400px] bg-white rounded-[16px] p-6 border border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,.06),0_8px_24px_rgba(28,25,23,.06)]">
+        <div className="mb-4">
           {shop.logo_url ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={shop.logo_url}
               alt={shop.name}
-              className="w-9 h-9 rounded-full object-cover border border-[#EAE4DC]"
+              className="object-cover border border-[#EAE4DC]"
+              style={{ width: 56, height: 56, borderRadius: 16 }}
             />
           ) : (
             <div
-              className="w-9 h-9 rounded-full flex items-center justify-center text-white font-display font-bold text-[15px]"
-              style={{ backgroundColor: shop.brand_color || "#A8532A" }}
+              className="flex items-center justify-center text-white font-display font-bold"
+              style={{
+                width: 56,
+                height: 56,
+                borderRadius: 16,
+                backgroundColor: shop.brand_color || "#A8532A",
+                fontSize: 24,
+              }}
             >
-              {shop.name.slice(0, 1)}
+              {shop.name.trim().slice(0, 1)}
             </div>
           )}
-          <span className="text-[16px] font-semibold text-[#1C1917]">
-            {shop.name}
-          </span>
         </div>
 
+        <span className="block text-[15px] font-semibold text-[#57534E] mb-1">
+          {shop.name}
+        </span>
         <h1 className="font-display text-[22px] font-semibold text-[#1C1917] mb-1">
           خد كارتك
         </h1>
         <p className="text-[15px] text-[#57534E] mb-6">
-          اكتب اسمك ورقم موبايلك، وهتلاقي كارتك في محفظتك على طول.
+          اكتب اسمك ورقم موبايلك، والكارت هيفتح على طول.
         </p>
 
         {isExpired && (

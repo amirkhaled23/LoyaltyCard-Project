@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import jsQR from "jsqr";
-import { LanguageToggle, useLanguage } from "@/lib/i18n";
 import { StampGrid } from "@/components/StampGrid";
 import {
   addToOutbox,
@@ -12,6 +11,14 @@ import {
   saveMembersCache,
   type CachedMember,
 } from "@/lib/staff-idb";
+
+function displayPhone(m: CachedMember): string {
+  if (!m.phone) return `010* *** ${m.phone_last4}`;
+  if (m.phone.startsWith("20") && m.phone.length === 12) {
+    return `0${m.phone.slice(2)}`;
+  }
+  return m.phone;
+}
 
 interface ShopInfo {
   id: string;
@@ -34,7 +41,6 @@ export function StaffClient({
   const [pinError, setPinError] = useState<string | null>(null);
   const [pinLoading, setPinLoading] = useState(false);
 
-  const { lang } = useLanguage();
   const [online, setOnline] = useState(true);
   const [query, setQuery] = useState("");
   const [members, setMembers] = useState<CachedMember[]>([]);
@@ -43,8 +49,14 @@ export function StaffClient({
   );
   const [selected, setSelected] = useState<CachedMember | null>(null);
   const [busy, setBusy] = useState(false);
-  const [needsConfirm, setNeedsConfirm] = useState(false);
   const [redeemConfirm, setRedeemConfirm] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [stampUndo, setStampUndo] = useState<{
+    memberId: string;
+    memberName: string;
+    key: string;
+    secondsLeft: number;
+  } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [toastTone, setToastTone] = useState<"ok" | "error">("ok");
   const [undoState, setUndoState] = useState<{
@@ -203,6 +215,7 @@ export function StaffClient({
           // Keep cached results
         }
       }
+      if (active) setLoading(false);
     };
 
     void runSearch();
@@ -220,6 +233,21 @@ export function StaffClient({
       tone === "error" ? 4000 : 2000
     );
   }
+
+  // Countdown for the 5-second undo window after a stamp
+  useEffect(() => {
+    if (!stampUndo) return;
+    if (stampUndo.secondsLeft <= 0) {
+      setStampUndo(null);
+      return;
+    }
+    const id = setTimeout(() => {
+      setStampUndo((prev) =>
+        prev ? { ...prev, secondsLeft: prev.secondsLeft - 1 } : prev
+      );
+    }, 1000);
+    return () => clearTimeout(id);
+  }, [stampUndo]);
 
   // Countdown for the 30-second undo window after a redemption
   useEffect(() => {
@@ -279,16 +307,14 @@ export function StaffClient({
     setPin("");
   }
 
-  async function handleStamp(confirm = false) {
+  async function handleStamp() {
     if (!selected || busy) return;
     const target = selected;
     const before = target.stamps;
     const optimistic = before + 1;
     const uuid = crypto.randomUUID();
-    const idempotencyKey = confirm ? `${uuid}:confirm` : uuid;
 
     setBusy(true);
-    setNeedsConfirm(false);
     setRedeemConfirm(false);
     // Optimistic: the list shows the new count straight away.
     setMembers((prev) =>
@@ -309,7 +335,7 @@ export function StaffClient({
         id: uuid,
         memberId: target.id,
         kind: "stamp",
-        idempotencyKey,
+        idempotencyKey: uuid,
         createdAt: Date.now(),
       });
       await refreshOutboxBadges();
@@ -321,12 +347,12 @@ export function StaffClient({
     }
 
     try {
-      const res = await fetch("/api/staff/stamp", {
+      let res = await fetch("/api/staff/stamp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           memberId: target.id,
-          idempotencyKey,
+          idempotencyKey: uuid,
         }),
       });
 
@@ -335,24 +361,41 @@ export function StaffClient({
         return;
       }
 
-      const data = (await res.json()) as {
+      type StampResult = {
         stamps: number;
         reward_target: number;
         needs_confirm: boolean;
       };
+      let data = (await res.json()) as StampResult;
 
+      // A second stamp inside the 60-second guard used to stop the counter and
+      // ask a question. It now goes through straight away and stays undoable
+      // for five seconds, which is faster at a busy counter.
       if (data.needs_confirm) {
-        setMembers((prev) =>
-          prev.map((m) => (m.id === target.id ? { ...m, stamps: before } : m))
-        );
-        setSelected({ ...target, stamps: before });
-        setNeedsConfirm(true);
-        return;
+        res = await fetch("/api/staff/stamp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            memberId: target.id,
+            idempotencyKey: `${uuid}:confirm`,
+          }),
+        });
+        if (!res.ok) {
+          rollback("مقدرناش نسجّل الستامب — جرّب تاني");
+          return;
+        }
+        data = (await res.json()) as StampResult;
       }
 
       setMembers((prev) =>
         prev.map((m) => (m.id === target.id ? { ...m, stamps: data.stamps } : m))
       );
+      setStampUndo({
+        memberId: target.id,
+        memberName: target.name,
+        key: uuid,
+        secondsLeft: 5,
+      });
       showToast(`تم — ${data.stamps} من ${data.reward_target}`);
       searchInputRef.current?.focus();
     } catch {
@@ -361,7 +404,7 @@ export function StaffClient({
         id: uuid,
         memberId: target.id,
         kind: "stamp",
-        idempotencyKey,
+        idempotencyKey: uuid,
         createdAt: Date.now(),
       });
       await refreshOutboxBadges();
@@ -370,6 +413,34 @@ export function StaffClient({
       );
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleStampUndo() {
+    if (!stampUndo) return;
+    const state = stampUndo;
+    setStampUndo(null);
+    try {
+      const res = await fetch("/api/staff/stamp/undo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          memberId: state.memberId,
+          idempotencyKey: state.key,
+        }),
+      });
+      const data = (await res.json()) as { stamps?: number; error?: string };
+      if (!res.ok || typeof data.stamps !== "number") {
+        showToast(data.error || "مقدرناش نرجّع الستامب", "error");
+        return;
+      }
+      const restored = data.stamps;
+      setMembers((prev) =>
+        prev.map((m) => (m.id === state.memberId ? { ...m, stamps: restored } : m))
+      );
+      showToast(`رجّعنا الستامب — ${restored} من ${shop.rewardTarget}`);
+    } catch {
+      showToast("النت فيه مشكلة — جرّب تاني", "error");
     }
   }
 
@@ -681,6 +752,12 @@ export function StaffClient({
     );
   }
 
+  const sortedMembers = [...members].sort((a, b) => {
+    const aReady = a.stamps >= shop.rewardTarget ? 1 : 0;
+    const bReady = b.stamps >= shop.rewardTarget ? 1 : 0;
+    return bReady - aReady;
+  });
+
   return (
     <main className="min-h-dvh bg-[#FBF8F4] pb-24">
       {/* Top bar */}
@@ -690,14 +767,13 @@ export function StaffClient({
             href="/app"
             className="h-9 px-3 inline-flex items-center rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-medium text-[#57534E] hover:text-[#1C1917] transition-colors"
           >
-            {lang === "ar" ? "← لوحة التحكم" : "← Dashboard"}
+            لوحة التحكم
           </a>
           <span className="font-semibold text-[16px] text-[#1C1917]">
             {shop.name}
           </span>
         </div>
         <div className="flex items-center gap-3">
-          <LanguageToggle />
           <span
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold ${
               online
@@ -767,7 +843,19 @@ export function StaffClient({
 
         {/* Results */}
         <div className="bg-white rounded-[20px] border border-[#EAE4DC] divide-y divide-[#EAE4DC] overflow-hidden">
-          {members.length === 0 ? (
+          {loading ? (
+            <div className="p-4 space-y-3.5" aria-busy="true" aria-label="بنجهز الزباين">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="flex items-center justify-between gap-3">
+                  <div className="space-y-2">
+                    <div className="h-3.5 w-28 rounded-full bg-[#EAE4DC] animate-pulse" />
+                    <div className="h-3 w-20 rounded-full bg-[#F1EBE3] animate-pulse" />
+                  </div>
+                  <div className="h-6 w-14 rounded-[12px] bg-[#EAE4DC] animate-pulse" />
+                </div>
+              ))}
+            </div>
+          ) : members.length === 0 ? (
             <div className="p-6 text-center space-y-3">
               <p className="text-[15px] text-[#57534E]">
                 مفيش زبون بالأرقام دي
@@ -781,7 +869,7 @@ export function StaffClient({
               </button>
             </div>
           ) : (
-            members.map((m) => {
+            sortedMembers.map((m) => {
               const ready = m.stamps >= shop.rewardTarget;
               const isQueued = queuedMemberIds.has(m.id);
               return (
@@ -789,7 +877,6 @@ export function StaffClient({
                   key={m.id}
                   type="button"
                   onClick={() => {
-                    setNeedsConfirm(false);
                     setRedeemConfirm(false);
                     setSelected(m);
                   }}
@@ -800,11 +887,7 @@ export function StaffClient({
                       {m.name}
                     </p>
                     <p className="text-[13px] text-[#57534E] tabular-nums" dir="ltr">
-                      {m.phone
-                        ? m.phone.startsWith("20") && m.phone.length === 12
-                          ? `0${m.phone.slice(2)}`
-                          : m.phone
-                        : `010* *** ${m.phone_last4}`}
+                      {displayPhone(m)}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -813,17 +896,13 @@ export function StaffClient({
                         هيتحسب لما النت يرجع
                       </span>
                     )}
-                    <span
-                      dir={lang === "ar" ? "rtl" : "ltr"}
-                      className={`px-3 py-1 rounded-[12px] text-[12px] font-semibold tabular-nums ${
-                        ready
-                          ? "bg-[#B08A3E]/15 text-[#B08A3E]"
-                          : "bg-[#FBF8F4] text-[#1C1917]"
-                      }`}
-                    >
-                      {lang === "ar"
-                        ? `${m.stamps} من ${shop.rewardTarget}`
-                        : `${m.stamps} / ${shop.rewardTarget}`}
+                    {ready && (
+                      <span className="px-2.5 py-1 rounded-full bg-[#B08A3E]/15 text-[#8A6A2A] text-[11px] font-semibold whitespace-nowrap">
+                        مكافأة جاهزة
+                      </span>
+                    )}
+                    <span className="px-3 py-1 rounded-[12px] text-[12px] font-semibold tabular-nums bg-[#FBF8F4] text-[#1C1917]">
+                      {m.stamps} من {shop.rewardTarget}
                     </span>
                   </div>
                 </button>
@@ -840,22 +919,47 @@ export function StaffClient({
           onClick={() => setSelected(null)}
         >
           <div
-            className="w-full max-w-lg bg-white rounded-t-[24px] p-6 pb-8 space-y-5"
+            className="w-full max-w-lg bg-white rounded-t-[24px] p-6 space-y-5"
+            style={{ paddingBottom: "calc(16px + env(safe-area-inset-bottom))" }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="w-10 h-1 rounded-full bg-[#EAE4DC] mx-auto" />
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-[22px] font-semibold text-[#1C1917]">
-                {selected.name}
-              </h2>
-              <span
-                dir={lang === "ar" ? "rtl" : "ltr"}
-                className="text-[15px] font-semibold tabular-nums text-[#57534E]"
-              >
-                {lang === "ar"
-                  ? `${selected.stamps} من ${shop.rewardTarget}`
-                  : `${selected.stamps} / ${shop.rewardTarget}`}
-              </span>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="font-display text-[22px] font-semibold text-[#1C1917]">
+                  {selected.name}
+                </h2>
+                <p className="text-[13px] text-[#57534E] tabular-nums mt-1" dir="ltr">
+                  {displayPhone(selected)}
+                </p>
+                <p className="text-[13px] text-[#57534E] mt-1">
+                  المكافأة: {shop.rewardLabel}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-[15px] font-semibold tabular-nums text-[#57534E]">
+                  {selected.stamps} من {shop.rewardTarget}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelected(null)}
+                  aria-label="إغلاق"
+                  className="w-8 h-8 flex items-center justify-center rounded-full text-[#78716C] hover:bg-[#FBF8F4]"
+                >
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 6l12 12M18 6 6 18" />
+                  </svg>
+                </button>
+              </div>
             </div>
 
             <StampGrid
@@ -866,34 +970,7 @@ export function StaffClient({
               lightBg
             />
 
-            {needsConfirm ? (
-              <div className="space-y-3 pt-2">
-                <p className="text-[16px] font-semibold text-[#1C1917]">
-                  ستامب تاني لنفس الزبون؟
-                </p>
-                <div className="flex gap-3">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handleStamp(true)}
-                    className="flex-1 h-[56px] rounded-[16px] text-white text-[17px] font-semibold"
-                    style={{ backgroundColor: shop.brandColor }}
-                  >
-                    أيوة
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNeedsConfirm(false);
-                      setSelected(null);
-                    }}
-                    className="flex-1 h-[56px] rounded-[16px] border border-[#EAE4DC] text-[17px] font-semibold text-[#1C1917]"
-                  >
-                    لأ
-                  </button>
-                </div>
-              </div>
-            ) : redeemConfirm ? (
+            {redeemConfirm ? (
               <div className="space-y-3 pt-2">
                 <p className="text-[16px] font-semibold text-[#1C1917]">
                   تأكيد صرف المكافأة
@@ -922,27 +999,39 @@ export function StaffClient({
                 </div>
               </div>
             ) : (
-              <div className="space-y-2.5 pt-2">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handleStamp(false)}
-                  className="w-full h-[56px] rounded-[16px] text-white text-[17px] font-semibold disabled:opacity-60"
-                  style={{ backgroundColor: shop.brandColor }}
-                >
-                  + ستامب
-                </button>
-                {selected.stamps >= shop.rewardTarget && (
+              selected.stamps >= shop.rewardTarget ? (
+                <div className="space-y-2.5 pt-2">
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => requestRedeem()}
-                    className="w-full h-[56px] rounded-[16px] border-2 border-[#B08A3E] text-[#B08A3E] text-[17px] font-semibold"
+                    className="w-full h-[56px] rounded-[16px] text-white text-[17px] font-semibold disabled:opacity-60"
+                    style={{ backgroundColor: shop.brandColor }}
                   >
                     استخدم المكافأة
                   </button>
-                )}
-              </div>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleStamp()}
+                    className="w-full h-[56px] rounded-[16px] border border-[#EAE4DC] text-[17px] font-semibold text-[#1C1917] disabled:opacity-60"
+                  >
+                    + ستامب
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-2.5 pt-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleStamp()}
+                    className="w-full h-[56px] rounded-[16px] text-white text-[17px] font-semibold disabled:opacity-60"
+                    style={{ backgroundColor: shop.brandColor }}
+                  >
+                    + ستامب
+                  </button>
+                </div>
+              )
             )}
           </div>
         </div>
@@ -1032,6 +1121,22 @@ export function StaffClient({
           }`}
         >
           {toast}
+        </div>
+      )}
+
+      {/* 5-second undo after a stamp */}
+      {stampUndo && (
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-32px)] max-w-sm bg-white border border-[#EAE4DC] rounded-[16px] px-4 py-3 flex items-center justify-between gap-3 shadow-lg">
+          <span className="text-[13px] text-[#1C1917]">
+            ختم لـ {stampUndo.memberName}
+          </span>
+          <button
+            type="button"
+            onClick={() => void handleStampUndo()}
+            className="h-9 px-3 rounded-[10px] bg-[#1C1917] text-white text-[13px] font-semibold shrink-0"
+          >
+            تراجع ({stampUndo.secondsLeft})
+          </button>
         </div>
       )}
 
