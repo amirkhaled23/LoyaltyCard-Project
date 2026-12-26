@@ -1,0 +1,54 @@
+"use client";
+
+import { CustomerCard, formatMemberSince } from "@/components/CustomerCard";
+import { useLanguage } from "@/lib/i18n";
+
+/**
+ * The owner's live preview. It renders the very same CustomerCard component the
+ * customer sees, so the preview cannot drift from the real card.
+ */
+export function CardPreview({
+  shopName,
+  logoUrl,
+  brandColor,
+  rewardTarget,
+  rewardLabel,
+  stamps = 3,
+}: {
+  shopName: string;
+  logoUrl: string | null;
+  brandColor: string;
+  rewardTarget: number;
+  rewardLabel: string;
+  stamps?: number;
+}) {
+  const { lang } = useLanguage();
+  const name = shopName.trim() || (lang === "ar" ? "محلك" : "Your shop");
+  const target = Math.max(2, Math.min(20, Number(rewardTarget) || 8));
+
+  return (
+    <div className="w-full max-w-[360px] mx-auto">
+      <p className="mb-2 text-center text-[12px] font-semibold text-[#57534E]">
+        {lang === "ar" ? "كارت الزبون" : "Your customer card"}
+      </p>
+      <div className="rounded-[36px] border border-[#EAE4DC] bg-[#F7F3ED] p-3 shadow-[0_8px_24px_rgba(28,25,23,.08)]">
+        <CustomerCard
+          lang={lang}
+          shopName={name}
+          logoUrl={logoUrl || null}
+          brandColor={brandColor}
+          memberName={lang === "ar" ? "عميلة تجربة" : "Sample customer"}
+          memberSince={formatMemberSince(new Date(), lang)}
+          stamps={Math.min(stamps, target)}
+          rewardTarget={target}
+          rewardLabel={rewardLabel.trim() || (lang === "ar" ? "قهوة مجانية" : "Free coffee")}
+        />
+      </div>
+      <p className="mt-2 text-center text-[11px] text-[#57534E]">
+        {lang === "ar"
+          ? "ده نفس الكارت اللي الزبون هيشوفه"
+          : "This is exactly what your customer sees"}
+      </p>
+    </div>
+  );
+}

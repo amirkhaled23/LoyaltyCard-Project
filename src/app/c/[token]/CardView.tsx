@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { brandDeep, hexWithAlpha, textOnBrand } from "@/lib/color";
-import { GiftIcon, StampGrid } from "@/components/StampGrid";
+import { CustomerCard, formatMemberSince } from "@/components/CustomerCard";
 import { useLanguage, type Language } from "@/lib/i18n";
 
 interface CardState {
@@ -16,37 +15,6 @@ interface CardState {
   reward_label: string;
   created_at: string;
 }
-
-const MONTHS: Record<Language, string[]> = {
-  en: [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-  ],
-  ar: [
-    "يناير",
-    "فبراير",
-    "مارس",
-    "أبريل",
-    "مايو",
-    "يونيو",
-    "يوليو",
-    "أغسطس",
-    "سبتمبر",
-    "أكتوبر",
-    "نوفمبر",
-    "ديسمبر",
-  ],
-};
 
 const STAMP_MESSAGES: Record<Language, string[]> = {
   en: [
@@ -315,12 +283,6 @@ export function CardView({
   }, [token]);
 
   const brand = state.brand_color || "#A8532A";
-  const deep = brandDeep(brand);
-  const on = textOnBrand(brand);
-  const remaining = Math.max(0, state.reward_target - state.stamps);
-  const rewardReady = state.stamps >= state.reward_target;
-  const since = new Date(state.created_at);
-  const memberSince = `${MONTHS[lang][since.getMonth()] || ""} ${since.getFullYear()}`;
 
   function openWallet() {
     setWalletBusy(true);
@@ -402,199 +364,23 @@ export function CardView({
       )}
 
       <div className="w-full" style={{ maxWidth: 420 }}>
-        <section
-          style={{
-            background: `linear-gradient(165deg, ${brand} 0%, ${deep} 100%)`,
-            color: on,
-            borderRadius: 28,
-            padding: 20,
-            boxShadow:
-              "0 10px 30px rgba(28,25,23,.16), inset 0 1px 0 rgba(255,255,255,.10)",
-          }}
-        >
-          {/* Header */}
-          <div className="flex items-center gap-2.5" style={{ height: 40 }}>
-            <div
-              className="flex items-center justify-center shrink-0 overflow-hidden"
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 12,
-                background: hexWithAlpha(on, 0.16),
-              }}
-            >
-              {state.logo_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={state.logo_url}
-                  alt={state.shop_name}
-                  className="object-contain"
-                  style={{ width: 24, height: 24 }}
-                />
-              ) : (
-                <span style={{ fontSize: 18, fontWeight: 700, lineHeight: 1 }}>
-                  {state.shop_name.trim().slice(0, 1)}
-                </span>
-              )}
-            </div>
-            <span
-              className="truncate flex-1"
-              style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.2 }}
-            >
-              {state.shop_name}
-            </span>
-            <button
-              type="button"
-              onClick={toggleLang}
-              aria-label={t.switchLabel}
-              className="inline-flex items-center justify-center shrink-0"
-              style={{
-                height: 32,
-                padding: "0 10px",
-                borderRadius: 999,
-                border: `1px solid ${hexWithAlpha(on, 0.28)}`,
-                color: on,
-                background: "transparent",
-                fontSize: 13,
-                fontWeight: 500,
-              }}
-            >
-              {t.switchTo}
-            </button>
-          </div>
-
-          {/* Greeting */}
-          <div style={{ marginTop: 18 }}>
-            <h1
-              className="clamp-2"
-              style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.3 }}
-            >
-              {t.welcome(state.member_name)}
-            </h1>
-            <p style={{ fontSize: 12.5, marginTop: 4, opacity: 0.72 }}>
-              {t.memberSince(memberSince)}
-            </p>
-          </div>
-
-          {/* Stamps */}
-          <div style={{ marginTop: 22 }}>
-            <StampGrid
-              stamps={state.stamps}
-              target={state.reward_target}
-              brandColor={brand}
-              size="card"
-              textOn={on}
-            />
-          </div>
-
-          {/* Progress or reward banner */}
-          {rewardReady ? (
-            <div style={{ marginTop: 20 }}>
-              <div
-                className="w-full flex items-center justify-center gap-2"
-                style={{
-                  height: 48,
-                  borderRadius: 14,
-                  background: "#FFFFFF",
-                  color: brand,
-                  fontSize: 15,
-                  fontWeight: 700,
-                }}
-              >
-                <GiftIcon size={18} color={brand} filled />
-                {t.rewardReady}
-              </div>
-              <p style={{ marginTop: 6, fontSize: 12.5, opacity: 0.75 }}>
-                {t.rewardHint}
-              </p>
-            </div>
-          ) : (
-            <div
-              className="flex items-center justify-between gap-3"
-              style={{ marginTop: 20 }}
-            >
-              <p style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}>
-                {t.remaining(remaining, state.reward_label)}
-              </p>
-              <span
-                dir="ltr"
-                className="tabular-nums shrink-0 inline-flex items-center"
-                style={{
-                  height: 26,
-                  padding: "0 10px",
-                  borderRadius: 999,
-                  background: hexWithAlpha(on, 0.14),
-                  fontSize: 12.5,
-                  fontWeight: 600,
-                }}
-              >
-                {state.stamps} / {state.reward_target}
-              </span>
-            </div>
-          )}
-
-          {/* QR */}
-          <div className="flex flex-col items-center" style={{ marginTop: 22 }}>
-            <p style={{ fontSize: 12.5, fontWeight: 500, opacity: 0.72 }}>
-              {t.showCode}
-            </p>
-            <div
-              className={qrPulse ? "qr-pulse" : undefined}
-              style={{
-                marginTop: 8,
-                width: 148,
-                height: 148,
-                borderRadius: 18,
-                background: "#FFFFFF",
-                padding: 12,
-                boxShadow: "0 4px 14px rgba(28,25,23,.14)",
-              }}
-            >
-              <div
-                className="w-full h-full [&>svg]:w-full [&>svg]:h-full"
-                dangerouslySetInnerHTML={{ __html: qrSvg }}
-              />
-            </div>
-            {memberCode && (
-              <p
-                dir="ltr"
-                className="tabular-nums"
-                style={{
-                  marginTop: 8,
-                  fontSize: 11,
-                  fontWeight: 600,
-                  letterSpacing: "0.08em",
-                  color: "rgba(28,25,23,.55)",
-                }}
-              >
-                {memberCode}
-              </p>
-            )}
-          </div>
-
-          {/* Footer */}
-          {(shopAddress || shopHours) && (
-            <div
-              style={{
-                marginTop: 16,
-                borderTop: `1px solid ${hexWithAlpha(on, 0.14)}`,
-                paddingTop: 12,
-              }}
-            >
-              {shopAddress && (
-                <p style={{ fontSize: 12, fontWeight: 400, opacity: 0.7 }}>
-                  {shopAddress}
-                </p>
-              )}
-              {shopHours && (
-                <p style={{ fontSize: 12, fontWeight: 400, opacity: 0.7 }}>
-                  {shopHours}
-                </p>
-              )}
-            </div>
-          )}
-
-        </section>
+        <CustomerCard
+          lang={lang}
+          shopName={state.shop_name}
+          logoUrl={state.logo_url}
+          brandColor={state.brand_color}
+          memberName={state.member_name}
+          memberSince={formatMemberSince(state.created_at, lang)}
+          stamps={state.stamps}
+          rewardTarget={state.reward_target}
+          rewardLabel={state.reward_label}
+          qrSvg={qrSvg}
+          memberCode={memberCode}
+          shopAddress={shopAddress}
+          shopHours={shopHours}
+          qrPulse={qrPulse}
+          onToggleLang={toggleLang}
+        />
 
         {/* Wallet */}
         {walletEnabled ? (

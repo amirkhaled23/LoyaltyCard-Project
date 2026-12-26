@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LanguageToggle, useLanguage } from "@/lib/i18n";
 import { BrandColorPicker } from "@/components/BrandColorPicker";
+import { CardPreview } from "@/components/CardPreview";
 
 const copy = {
   en: {
@@ -93,10 +94,11 @@ export default function OnboardingPage() {
   }
 
   return (
-    <main className="min-h-dvh flex items-center justify-center p-5 bg-[#FBF8F4]">
+    <main className="min-h-dvh p-5 bg-[#FBF8F4]">
+      <div className="mx-auto w-full max-w-[980px] grid gap-6 lg:grid-cols-[440px_360px] justify-center items-start py-6">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-[440px] bg-white rounded-[22px] p-6 border border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,.06),0_8px_24px_rgba(28,25,23,.06)] space-y-4"
+        className="w-full bg-white rounded-[22px] p-6 border border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,.06),0_8px_24px_rgba(28,25,23,.06)] space-y-4"
       >
         <div className="flex items-center justify-between gap-2">
           <h1 className="font-display text-[22px] font-semibold text-[#1C1917]">
@@ -215,6 +217,17 @@ export default function OnboardingPage() {
           {loading ? t.loading : t.submit}
         </button>
       </form>
+
+      <div className="hidden lg:block lg:sticky lg:top-6">
+        <CardPreview
+          shopName={name}
+          logoUrl={logoUrl || null}
+          brandColor={brandColor}
+          rewardTarget={rewardTarget}
+          rewardLabel={rewardLabel}
+        />
+      </div>
+      </div>
     </main>
   );
 }

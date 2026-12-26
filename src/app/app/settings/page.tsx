@@ -25,7 +25,7 @@ export default async function SettingsPage() {
   if (!shop) redirect("/onboarding");
 
   return (
-    <main className="min-h-dvh bg-[#FBF8F4] px-5 py-6 md:px-8 max-w-lg mx-auto space-y-6">
+    <main className="min-h-dvh bg-[#FBF8F4] px-5 py-6 md:px-8 max-w-3xl mx-auto space-y-6">
       <AppSubHeader titleEn="Settings" titleAr="الإعدادات" />
 
       <SettingsQuickLinks slug={shop.slug} />

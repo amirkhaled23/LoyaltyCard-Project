@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/i18n";
 import { mapAuthError } from "@/lib/auth-errors";
 import { BrandColorPicker } from "@/components/BrandColorPicker";
+import { CardPreview } from "@/components/CardPreview";
 
 interface ShopSettings {
   id: string;
@@ -309,6 +310,7 @@ export function SettingsForm({
 
   return (
     <div className="space-y-6">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
       {/* Shop Details */}
       <form
         onSubmit={handleSaveShop}
@@ -473,6 +475,17 @@ export function SettingsForm({
           {saving ? t.saving : t.saveShop}
         </button>
       </form>
+
+      <div className="hidden lg:block lg:sticky lg:top-6">
+        <CardPreview
+          shopName={name}
+          logoUrl={logoUrl || null}
+          brandColor={brandColor}
+          rewardTarget={rewardTarget}
+          rewardLabel={rewardLabel}
+        />
+      </div>
+      </div>
 
       {/* Owner Account */}
       <section className="bg-white rounded-[22px] p-6 border border-[#EAE4DC] space-y-6">
