@@ -379,6 +379,7 @@ export function CardView({
                   : `باقي ${remaining} أختام على ${state.reward_label}`}
               </p>
               <span
+                dir="ltr"
                 className="tabular-nums shrink-0 inline-flex items-center"
                 style={{
                   height: 26,
@@ -418,6 +419,7 @@ export function CardView({
             </div>
             {memberCode && (
               <p
+                dir="ltr"
                 className="tabular-nums"
                 style={{
                   marginTop: 8,
