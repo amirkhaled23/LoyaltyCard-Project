@@ -164,8 +164,6 @@ export function CustomerCard({
       style={{
         position: "relative",
         background: brand,
-        backgroundImage:
-          "radial-gradient(130% 80% at 50% -20%, rgba(255,255,255,.18), rgba(255,255,255,0) 62%)",
         color: on,
         borderRadius: 26,
         overflow: "hidden",
@@ -303,7 +301,7 @@ export function CustomerCard({
           style={{ gap: 10, marginTop: 2 }}
         >
           <p style={{ fontSize: 13, fontWeight: 500, opacity: 0.8 }}>
-            {rewardReady ? t.rewardHint : t.remainingFor(rewardLabel)}
+            {rewardReady ? rewardLabel : t.remainingFor(rewardLabel)}
           </p>
           {money && (
             <p
