@@ -32,13 +32,13 @@ export const PLANS: PlanSpec[] = [
     priceLabelEn: "0 EGP for 14 days, then 399 EGP / mo",
     featuresAr: [
       "أعضاء غير محدودين خلال التجربة",
-      "كارت Apple Wallet وويب",
+      "كارت ويب دلوقتي — Apple Wallet قريبًا",
       "حساب موظف بـ PIN",
       "ستاند QR للطباعة A5",
     ],
     featuresEn: [
       "Unlimited members during trial",
-      "Apple Wallet & Web card",
+      "Web card now — Apple Wallet coming",
       "Staff PIN access",
       "Printable A5 QR stand",
     ],
