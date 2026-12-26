@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/server";
+import { sanitizeUrl } from "@/lib/links";
 
 const PASSLET_BASE_URL = "https://api.passlet.io";
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -89,7 +90,9 @@ export function passVariables(
   member: PassletMember,
   shop: PassletShop
 ): PassletVariables {
-  const siteUrl = (
+  // The barcode message on the pass is this URL, so it has to be clean: a BOM
+  // or stray whitespace here makes every scanned pass unreadable.
+  const siteUrl = sanitizeUrl(
     process.env.NEXT_PUBLIC_SITE_URL || "https://stamp-eg.vercel.app"
   ).replace(/\/+$/, "");
   const remaining = Math.max(0, shop.reward_target - member.stamps);
