@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/i18n";
 import { mapAuthError } from "@/lib/auth-errors";
+import { BrandColorPicker } from "@/components/BrandColorPicker";
 
 interface ShopSettings {
   id: string;
@@ -344,31 +345,24 @@ export function SettingsForm({
           <p className="mt-1 text-[12px] text-[#57534E]">{t.shopSlugHint}</p>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-[14px] font-medium mb-1">
-              {t.brandColor}
-            </label>
-            <input
-              type="color"
-              value={brandColor}
-              onChange={(e) => setBrandColor(e.target.value)}
-              className="w-full h-[50px] p-1 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4]"
-            />
-          </div>
-          <div>
-            <label className="block text-[14px] font-medium mb-1">
-              {t.rewardTarget}
-            </label>
-            <input
-              type="number"
-              min={2}
-              max={20}
-              value={rewardTarget}
-              onChange={(e) => setRewardTarget(Number(e.target.value))}
-              className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
-            />
-          </div>
+        <BrandColorPicker
+          value={brandColor}
+          onChange={setBrandColor}
+          label={t.brandColor}
+        />
+
+        <div>
+          <label className="block text-[14px] font-medium mb-1">
+            {t.rewardTarget}
+          </label>
+          <input
+            type="number"
+            min={2}
+            max={20}
+            value={rewardTarget}
+            onChange={(e) => setRewardTarget(Number(e.target.value))}
+            className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
+          />
         </div>
 
         <div>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LanguageToggle, useLanguage } from "@/lib/i18n";
+import { BrandColorPicker } from "@/components/BrandColorPicker";
 
 const copy = {
   en: {
@@ -72,13 +73,18 @@ export default function OnboardingPage() {
           staff_pin: staffPin,
         }),
       });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as {
+        error?: string;
+        shop?: { slug?: string };
+      };
       if (!res.ok) {
         setError(data.error || t.errGeneric);
         setLoading(false);
         return;
       }
-      router.push("/app/qr");
+      // Straight to the shop's own join page: the owner sees exactly what a
+      // customer sees, and the link is ready to share.
+      router.push(`/j/${data.shop?.slug || slug}`);
       router.refresh();
     } catch {
       setError(t.errNetwork);
@@ -129,18 +135,13 @@ export default function OnboardingPage() {
           />
         </div>
 
+        <BrandColorPicker
+          value={brandColor}
+          onChange={setBrandColor}
+          label={t.brandColor}
+        />
+
         <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-[14px] font-medium mb-1">
-              {t.brandColor}
-            </label>
-            <input
-              type="color"
-              value={brandColor}
-              onChange={(e) => setBrandColor(e.target.value)}
-              className="w-full h-[52px] p-1 rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4]"
-            />
-          </div>
           <div>
             <label className="block text-[14px] font-medium mb-1">
               {t.rewardTarget}
