@@ -95,8 +95,6 @@ export function passVariables(
   const siteUrl = sanitizeUrl(
     process.env.NEXT_PUBLIC_SITE_URL || "https://stamp-eg.vercel.app"
   ).replace(/\/+$/, "");
-  const remaining = Math.max(0, shop.reward_target - member.stamps);
-
   // The pass carries the shop's own colour and logo; when the shop has no logo
   // we fall back to the per-shop icon the app already generates.
   const brandColor = (shop.brand_color || "#A8532A").trim();
@@ -110,10 +108,9 @@ export function passVariables(
     shopName: String(shop.name),
     memberName: String(member.name),
     stampLine: `${member.stamps} من ${shop.reward_target}`,
-    rewardLine:
-      member.stamps >= shop.reward_target
-        ? "مكافأتك جاهزة"
-        : `باقي ${remaining} على ${shop.reward_label}`,
+    // Under the card's REWARD label this is the reward itself, not the
+    // progress: stampLine already says how many stamps are left.
+    rewardLine: String(shop.reward_label),
     cardUrl: `${siteUrl}/c/${member.card_token}`,
     memberSince: `عضو من ${formatMonthYear(member.created_at)}`,
     brandColor,
