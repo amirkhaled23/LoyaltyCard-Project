@@ -146,6 +146,37 @@ async function passletFetch<T>(
   return (await res.json()) as T;
 }
 
+export function isPassletConfigured(): boolean {
+  return Boolean(process.env.PASSLET_API_TOKEN && process.env.PASSLET_TEMPLATE_ID);
+}
+
+/**
+ * The hosted Apple / Google links for a member's pass, or nulls when there is
+ * no pass yet or Passlet does not answer in time. Never throws: the card must
+ * still render when the wallet API is slow or down.
+ */
+export async function getHostedLinks(
+  passId: string | null,
+  timeoutMs = 2500
+): Promise<{ apple: string | null; google: string | null }> {
+  const empty = { apple: null, google: null };
+  if (!passId || !isPassletConfigured()) return empty;
+  try {
+    const pass = await Promise.race([
+      getPass(passId),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs)),
+    ]);
+    if (!pass || pass.status !== "ISSUED" || !pass.hostedLinks) return empty;
+    return {
+      apple: pass.hostedLinks.apple || null,
+      google: pass.hostedLinks.google || null,
+    };
+  } catch (err) {
+    console.error("[Passlet] hosted links lookup failed:", err);
+    return empty;
+  }
+}
+
 export async function getPass(passId: string): Promise<PassletPass> {
   const { token } = getPassletConfig();
   return passletFetch<PassletPass>(`/v1/passes/${encodeURIComponent(passId)}`, {

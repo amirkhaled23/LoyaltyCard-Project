@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { CustomerCard, formatMemberSince } from "@/components/CustomerCard";
+import { Celebration } from "@/components/Celebration";
 import { useLanguage, type Language } from "@/lib/i18n";
 
 interface CardState {
@@ -31,21 +32,6 @@ const STAMP_MESSAGES: Record<Language, string[]> = {
   ],
 };
 
-const BALLOONS = [
-  { left: 6, size: 16, delay: 0, duration: 1700, color: "#E8B04B" },
-  { left: 16, size: 12, delay: 220, duration: 1500, color: "#D96C6C" },
-  { left: 26, size: 18, delay: 90, duration: 1900, color: "#7BAE7F" },
-  { left: 36, size: 13, delay: 340, duration: 1600, color: "#6C8CD9" },
-  { left: 45, size: 15, delay: 150, duration: 1800, color: "#E8B04B" },
-  { left: 55, size: 12, delay: 400, duration: 1450, color: "#C77DBB" },
-  { left: 64, size: 17, delay: 60, duration: 1850, color: "#D96C6C" },
-  { left: 74, size: 13, delay: 280, duration: 1550, color: "#7BAE7F" },
-  { left: 84, size: 16, delay: 120, duration: 1750, color: "#6C8CD9" },
-  { left: 92, size: 12, delay: 360, duration: 1650, color: "#E8B04B" },
-  { left: 11, size: 14, delay: 480, duration: 1950, color: "#C77DBB" },
-  { left: 69, size: 14, delay: 520, duration: 1500, color: "#D96C6C" },
-];
-
 const copy = {
   en: {
     welcome: (name: string) => `Welcome, ${name}`,
@@ -56,6 +42,7 @@ const copy = {
     rewardHint: "Tell the staff to redeem it",
     showCode: "Show this code to staff",
     walletOff: "Wallet passes aren't live yet — your browser card always works",
+    browserCard: "Your browser card always works, with or without the wallet",
     homeScreen: "Add the card to your home screen",
     sheetTitle: "Add the card to your home screen",
     sheetIos: "iPhone: tap Share, then “Add to Home Screen”.",
@@ -82,6 +69,7 @@ const copy = {
     rewardHint: "قول للموظف يستخدمها",
     showCode: "ورّي الكود للموظف",
     walletOff: "المحفظة لسه مش مفعّلة — كارتك في المتصفح شغال",
+    browserCard: "كارتك في المتصفح شغال دايمًا، بالمحفظة أو من غيرها",
     homeScreen: "أضف الكارت للشاشة الرئيسية",
     sheetTitle: "ضيف الكارت على شاشتك",
     sheetIos: "آيفون: دوس على زرار المشاركة، وبعدين «إضافة إلى الشاشة الرئيسية».",
@@ -157,7 +145,7 @@ export function CardView({
   memberCode,
   shopAddress,
   shopHours,
-  walletEnabled,
+  wallet,
 }: {
   token: string;
   initialState: CardState;
@@ -165,7 +153,7 @@ export function CardView({
   memberCode: string;
   shopAddress: string;
   shopHours: string;
-  walletEnabled: boolean;
+  wallet: { configured: boolean; appleUrl: string | null; googleUrl: string | null };
 }) {
   const { lang, toggleLang } = useLanguage();
   const t = copy[lang];
@@ -179,8 +167,8 @@ export function CardView({
   const [sheetOpen, setSheetOpen] = useState(false);
   const [qrPulse, setQrPulse] = useState(false);
   const [celebrate, setCelebrate] = useState(false);
+  const [flourish, setFlourish] = useState(false);
   const celebrateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [walletBusy, setWalletBusy] = useState(false);
   const prevStamps = useRef(initialState.stamps);
   const failedFetches = useRef(0);
   const loadedOnce = useRef(false);
@@ -192,6 +180,27 @@ export function CardView({
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), ms);
   }
+
+  // Opening a card that is already at goal: one short flourish per session.
+  useEffect(() => {
+    if (initialState.stamps < initialState.reward_target) return;
+    const key = `stamp_ready_seen_${token}`;
+    let seen = false;
+    try {
+      seen = sessionStorage.getItem(key) === "1";
+    } catch {
+      seen = false;
+    }
+    if (seen) return;
+    try {
+      sessionStorage.setItem(key, "1");
+    } catch {
+      // storage blocked: the flourish simply runs once per open
+    }
+    setFlourish(true);
+    const id = setTimeout(() => setFlourish(false), 1700);
+    return () => clearTimeout(id);
+  }, [initialState.stamps, initialState.reward_target, token]);
 
   // The service worker keeps the last known card so it still opens offline.
   useEffect(() => {
@@ -284,23 +293,6 @@ export function CardView({
 
   const brand = state.brand_color || "#A8532A";
 
-  function openWallet() {
-    setWalletBusy(true);
-    window.location.href = `/api/wallet/${encodeURIComponent(token)}`;
-  }
-
-  const disabledStyle = {
-    height: 48,
-    borderRadius: 14,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    fontSize: 14,
-    fontWeight: 600,
-    opacity: 0.45,
-  } as const;
-
   return (
     <main
       className="min-h-dvh flex flex-col items-center"
@@ -328,40 +320,7 @@ export function CardView({
         </div>
       )}
 
-      {celebrate && (
-        <div
-          aria-hidden="true"
-          className="fixed inset-0 z-40 pointer-events-none overflow-hidden"
-        >
-          {BALLOONS.map((b, i) => (
-            <span
-              key={i}
-              style={{
-                position: "absolute",
-                left: `${b.left}%`,
-                top: 0,
-                width: b.size,
-                height: Math.round(b.size * 1.18),
-                background: b.color,
-                borderRadius: "50% 50% 50% 50% / 58% 58% 42% 42%",
-                opacity: 0,
-                animation: `balloon-fall ${b.duration}ms cubic-bezier(.35,.1,.6,1) ${b.delay}ms forwards`,
-              }}
-            >
-              <span
-                style={{
-                  position: "absolute",
-                  left: "50%",
-                  top: "100%",
-                  width: 1,
-                  height: 12,
-                  background: "rgba(28,25,23,.28)",
-                }}
-              />
-            </span>
-          ))}
-        </div>
-      )}
+      <Celebration active={celebrate} />
 
       <div className="w-full" style={{ maxWidth: 420 }}>
         <CustomerCard
@@ -379,27 +338,63 @@ export function CardView({
           shopAddress={shopAddress}
           shopHours={shopHours}
           qrPulse={qrPulse}
+          flourish={flourish}
           onToggleLang={toggleLang}
         />
 
-        {/* Wallet */}
-        {walletEnabled ? (
-          <div className="grid grid-cols-2 gap-2.5" style={{ marginTop: 16 }}>
+        {/* Wallet: active when Passlet gives a hosted link (or can create one) */}
+        <div className="grid grid-cols-2 gap-2.5" style={{ marginTop: 16 }}>
+          {wallet.appleUrl || wallet.configured ? (
+            <a
+              href={wallet.appleUrl || `/api/wallet/${encodeURIComponent(token)}`}
+              target={wallet.appleUrl ? "_blank" : undefined}
+              rel="noopener noreferrer"
+              style={{
+                height: 48,
+                borderRadius: 14,
+                background: "#1C1917",
+                color: "#FFFFFF",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 6,
+                fontSize: 14,
+                fontWeight: 600,
+              }}
+            >
+              <AppleGlyph />
+              Apple Wallet
+            </a>
+          ) : (
             <div
               aria-disabled="true"
               style={{
-                ...disabledStyle,
+                height: 48,
+                borderRadius: 14,
                 background: "#1C1917",
                 color: "#FFFFFF",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 6,
+                fontSize: 14,
+                fontWeight: 600,
+                opacity: 0.45,
               }}
             >
               <AppleGlyph />
               Apple Wallet
             </div>
-            <button
-              type="button"
-              onClick={openWallet}
-              disabled={walletBusy}
+          )}
+
+          {wallet.googleUrl || wallet.configured ? (
+            <a
+              href={
+                wallet.googleUrl ||
+                `/api/wallet/${encodeURIComponent(token)}?platform=google`
+              }
+              target={wallet.googleUrl ? "_blank" : undefined}
+              rel="noopener noreferrer"
               style={{
                 height: 48,
                 borderRadius: 14,
@@ -414,42 +409,32 @@ export function CardView({
                 fontWeight: 600,
               }}
             >
-              {walletBusy ? (
-                <span
-                  aria-hidden="true"
-                  className="w-4 h-4 rounded-full border-2 border-[#1C1917]/20 border-t-[#1C1917] animate-spin"
-                />
-              ) : (
-                <GoogleGlyph />
-              )}
+              <GoogleGlyph />
               Google Wallet
-            </button>
-          </div>
-        ) : (
-          <div
-            className="grid grid-cols-2 gap-2.5"
-            style={{ marginTop: 16 }}
-            aria-disabled="true"
-          >
+            </a>
+          ) : (
             <div
-              style={{ ...disabledStyle, background: "#1C1917", color: "#FFFFFF" }}
-            >
-              <AppleGlyph />
-              Apple Wallet
-            </div>
-            <div
+              aria-disabled="true"
               style={{
-                ...disabledStyle,
+                height: 48,
+                borderRadius: 14,
                 background: "#FFFFFF",
                 border: "1px solid #E7E5E4",
                 color: "#1C1917",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 6,
+                fontSize: 14,
+                fontWeight: 600,
+                opacity: 0.45,
               }}
             >
               <GoogleGlyph />
               Google Wallet
             </div>
-          </div>
-        )}
+          )}
+        </div>
         <p
           style={{
             marginTop: 8,
@@ -459,7 +444,7 @@ export function CardView({
             textAlign: "center",
           }}
         >
-          {t.walletOff}
+          {wallet.configured ? t.browserCard : t.walletOff}
         </p>
 
         {/* Home screen */}

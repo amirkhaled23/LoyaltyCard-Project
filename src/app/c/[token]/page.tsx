@@ -3,7 +3,8 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { createAdminClient } from "@/lib/supabase/server";
-import { getSiteUrl, getMissingEnvVars, isWalletConfigured } from "@/lib/env";
+import { getSiteUrl, getMissingEnvVars } from "@/lib/env";
+import { getHostedLinks, isPassletConfigured } from "@/lib/passlet";
 import { SetupScreen } from "@/components/SetupScreen";
 import { CardView } from "./CardView";
 
@@ -68,18 +69,27 @@ export default async function CardPage({
   // joined shop means a shop without address/hours columns simply renders less.
   const { data: extra } = await admin
     .from("members")
-    .select("phone, shops(*)")
+    .select("phone, passlet_pass_id, shops(*)")
     .eq("card_token", token)
     .maybeSingle();
 
   const extraRow = extra as
-    | { phone?: string | null; shops?: ShopRow | ShopRow[] | null }
+    | {
+        phone?: string | null;
+        passlet_pass_id?: string | null;
+        shops?: ShopRow | ShopRow[] | null;
+      }
     | null;
   const shopRow: ShopRow = Array.isArray(extraRow?.shops)
     ? extraRow?.shops[0] ?? {}
     : extraRow?.shops ?? {};
 
   const shopAddress = (shopRow.address || shopRow.location_message || "").trim();
+
+  // Real wallet links come from the member's Passlet pass. No pass yet is not
+  // "wallet is off": the add buttons still create one through /api/wallet.
+  const passletConfigured = isPassletConfigured();
+  const hosted = await getHostedLinks(extraRow?.passlet_pass_id || null);
 
   const cardUrl = `${getSiteUrl()}/c/${token}`;
   const qrSvg = await QRCode.toString(cardUrl, {
@@ -101,7 +111,11 @@ export default async function CardPage({
       memberCode={memberCodeFrom(extraRow?.phone)}
       shopAddress={shopAddress}
       shopHours={(shopRow.hours || "").trim()}
-      walletEnabled={isWalletConfigured()}
+      wallet={{
+        configured: passletConfigured,
+        appleUrl: hosted.apple,
+        googleUrl: hosted.google,
+      }}
     />
   );
 }

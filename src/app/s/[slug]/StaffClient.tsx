@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import jsQR from "jsqr";
 import { StampGrid } from "@/components/StampGrid";
 import { LanguageToggle, useLanguage, type Language } from "@/lib/i18n";
+import { Celebration } from "@/components/Celebration";
 import {
   addToOutbox,
   getMembersCache,
@@ -69,6 +70,7 @@ const copy: Record<
     undoRedeemFailed: string;
     rewardUndone: (n: number, target: number) => string;
     cameraFailed: string;
+    goalToast: string;
   }
 > = {
   en: {
@@ -118,6 +120,7 @@ const copy: Record<
     undoRedeemFailed: "Couldn't undo the redemption",
     rewardUndone: (n, target) => `Redemption undone — ${n} of ${target}`,
     cameraFailed: "The camera isn't working — type the last 4 digits.",
+    goalToast: "Reward ready — hand it over when they ask",
   },
   ar: {
     dashboard: "لوحة التحكم",
@@ -166,6 +169,7 @@ const copy: Record<
     undoRedeemFailed: "مقدرناش نرجّع المكافأة",
     rewardUndone: (n, target) => `رجّعنا المكافأة — ${n} من ${target}`,
     cameraFailed: "الكاميرا مش شغالة — اكتب آخر ٤ أرقام.",
+    goalToast: "مكافأة جاهزة — سلّمها للزبون",
   },
 };
 
@@ -202,6 +206,7 @@ export function StaffClient({
   const [busy, setBusy] = useState(false);
   const [redeemConfirm, setRedeemConfirm] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [goalBurst, setGoalBurst] = useState(false);
   const [stampUndo, setStampUndo] = useState<{
     memberId: string;
     memberName: string;
@@ -547,7 +552,14 @@ export function StaffClient({
         key: uuid,
         secondsLeft: 5,
       });
-      showToast(t.done(data.stamps, data.reward_target));
+      if (data.stamps >= data.reward_target && before < data.reward_target) {
+        // The real moment: this stamp completed the card.
+        setGoalBurst(true);
+        setTimeout(() => setGoalBurst(false), 2000);
+        showToast(t.goalToast);
+      } else {
+        showToast(t.done(data.stamps, data.reward_target));
+      }
       searchInputRef.current?.focus();
     } catch {
       // Network dropped mid-request: queue it so the stamp is not lost.
@@ -1274,6 +1286,8 @@ export function StaffClient({
           {toast}
         </div>
       )}
+
+      <Celebration active={goalBurst} />
 
       {/* 5-second undo after a stamp */}
       {stampUndo && (

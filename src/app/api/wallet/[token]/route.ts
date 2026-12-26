@@ -60,6 +60,9 @@ export async function GET(
   };
 
   const origin = new URL(request.url).origin;
+  const platform = new URL(request.url).searchParams.get("platform") === "google"
+    ? "google"
+    : "apple";
 
   try {
     let pass = await syncPass(member, shop);
@@ -76,8 +79,10 @@ export async function GET(
       pass = await getPass(pass.id);
     }
 
-    if (pass.status === "ISSUED" && pass.hostedLinks?.apple) {
-      return redirectNoStore(pass.hostedLinks.apple, 307);
+    const hosted =
+      platform === "google" ? pass.hostedLinks?.google : pass.hostedLinks?.apple;
+    if (pass.status === "ISSUED" && hosted) {
+      return redirectNoStore(hosted, 307);
     }
 
     return redirectNoStore(`${origin}/c/${token}?wallet=pending`, 307);

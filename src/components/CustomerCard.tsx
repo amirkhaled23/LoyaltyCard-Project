@@ -83,6 +83,7 @@ export interface CustomerCardProps {
   shopAddress?: string;
   shopHours?: string;
   qrPulse?: boolean;
+  flourish?: boolean;
   onToggleLang?: () => void;
 }
 
@@ -105,6 +106,7 @@ export function CustomerCard({
   shopAddress,
   shopHours,
   qrPulse = false,
+  flourish = false,
   onToggleLang,
 }: CustomerCardProps) {
   const t = copy[lang];
@@ -202,7 +204,9 @@ export function CustomerCard({
       {rewardReady ? (
         <div style={{ marginTop: 20 }}>
           <div
-            className="w-full flex items-center justify-center gap-2"
+            className={`w-full flex items-center justify-center gap-2 ${
+              flourish ? "reward-glow" : ""
+            }`}
             style={{
               height: 48,
               borderRadius: 14,
