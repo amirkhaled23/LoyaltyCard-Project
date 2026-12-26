@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import jsQR from "jsqr";
 import { StampGrid } from "@/components/StampGrid";
+import { LanguageToggle, useLanguage, type Language } from "@/lib/i18n";
 import {
   addToOutbox,
   getMembersCache,
@@ -19,6 +20,154 @@ function displayPhone(m: CachedMember): string {
   }
   return m.phone;
 }
+
+const copy: Record<
+  Language,
+  {
+    dashboard: string;
+    staffPage: string;
+    shopCode: string;
+    signIn: string;
+    loading: string;
+    pinMissingSlug: string;
+    pinRequired: string;
+    pinWrong: string;
+    network: string;
+    online: string;
+    offline: string;
+    offlineNote: string;
+    searchPlaceholder: string;
+    scan: string;
+    preparing: string;
+    empty: string;
+    addCustomer: string;
+    willSync: string;
+    rewardReady: string;
+    of: (n: number, target: number) => string;
+    rewardLine: (label: string) => string;
+    close: string;
+    confirmRedeem: string;
+    confirmBody: (reward: string, name: string) => string;
+    yesRedeem: string;
+    no: string;
+    useReward: string;
+    addStamp: string;
+    photoCard: string;
+    namePlaceholder: string;
+    save: string;
+    stampedFor: (name: string) => string;
+    undoIn: (sec: number) => string;
+    redeemedFor: (name: string) => string;
+    stampSaved: (n: number, target: number) => string;
+    stampFailed: string;
+    done: (n: number, target: number) => string;
+    netDropped: (n: number, target: number) => string;
+    undoStampFailed: string;
+    stampUndone: (n: number, target: number) => string;
+    redeemFailed: string;
+    rewardNotReady: string;
+    undoRedeemFailed: string;
+    rewardUndone: (n: number, target: number) => string;
+    cameraFailed: string;
+  }
+> = {
+  en: {
+    dashboard: "Dashboard",
+    staffPage: "Staff page",
+    shopCode: "Shop code",
+    signIn: "Sign in",
+    loading: "One moment…",
+    pinMissingSlug: "This link has no shop code — open the correct staff link",
+    pinRequired: "Type the shop code",
+    pinWrong: "Wrong shop code",
+    network: "The connection failed, try again",
+    online: "Online",
+    offline: "Offline",
+    offlineNote: "You're offline. Stamps are counted and will sync automatically.",
+    searchPlaceholder: "Last 4 digits of the mobile",
+    scan: "Scan card",
+    preparing: "Loading customers",
+    empty: "No customer with those digits",
+    addCustomer: "Add a new customer",
+    willSync: "Will sync when back online",
+    rewardReady: "Reward ready",
+    of: (n, target) => `${n} of ${target}`,
+    rewardLine: (label) => `Reward: ${label}`,
+    close: "Close",
+    confirmRedeem: "Confirm redemption",
+    confirmBody: (reward, name) =>
+      `Redeem “${reward}” for ${name}? The card resets to zero.`,
+    yesRedeem: "Yes, redeem",
+    no: "No",
+    useReward: "Use reward",
+    addStamp: "+ Stamp",
+    photoCard: "Take a photo of the card",
+    namePlaceholder: "Name",
+    save: "Save",
+    stampedFor: (name) => `Stamped ${name}`,
+    undoIn: (sec) => `Undo (${sec})`,
+    redeemedFor: (name) => `Redeemed a reward for ${name}`,
+    stampSaved: (n, target) => `Saved — ${n} of ${target}. It counts when the connection returns`,
+    stampFailed: "Couldn't record the stamp — try again",
+    done: (n, target) => `Done — ${n} of ${target}`,
+    netDropped: (n, target) => `Connection dropped — ${n} of ${target} will count when it returns`,
+    undoStampFailed: "Couldn't undo the stamp",
+    stampUndone: (n, target) => `Stamp undone — ${n} of ${target}`,
+    redeemFailed: "Couldn't redeem the reward — try again",
+    rewardNotReady: "This card has no reward ready",
+    undoRedeemFailed: "Couldn't undo the redemption",
+    rewardUndone: (n, target) => `Redemption undone — ${n} of ${target}`,
+    cameraFailed: "The camera isn't working — type the last 4 digits.",
+  },
+  ar: {
+    dashboard: "لوحة التحكم",
+    staffPage: "صفحة الموظف",
+    shopCode: "كود المحل",
+    signIn: "دخول",
+    loading: "لحظة...",
+    pinMissingSlug: "اللينك ده مش فيه كود محل — افتح لينك صفحة الموظف الصح",
+    pinRequired: "اكتب كود المحل",
+    pinWrong: "كود المحل غلط",
+    network: "النت فيه مشكلة، جرّب تاني",
+    online: "متصل",
+    offline: "من غير نت",
+    offlineNote: "النت واقف. الستامبس بتتحسب وتترفع لوحدها.",
+    searchPlaceholder: "آخر ٤ أرقام من الموبايل",
+    scan: "امسح الكارت",
+    preparing: "بنجهز الزباين",
+    empty: "مفيش زبون بالأرقام دي",
+    addCustomer: "ضيف زبون جديد",
+    willSync: "هيتحسب لما النت يرجع",
+    rewardReady: "مكافأة جاهزة",
+    of: (n, target) => `${n} من ${target}`,
+    rewardLine: (label) => `المكافأة: ${label}`,
+    close: "إغلاق",
+    confirmRedeem: "تأكيد صرف المكافأة",
+    confirmBody: (reward, name) =>
+      `هتصرف «${reward}» لـ ${name} وهيرجع الكارت صفر. متأكد؟`,
+    yesRedeem: "أيوة، اصرف",
+    no: "لأ",
+    useReward: "استخدم المكافأة",
+    addStamp: "+ ستامب",
+    photoCard: "صوّر الكارت بالكاميرا",
+    namePlaceholder: "اسمك",
+    save: "حفظ",
+    stampedFor: (name) => `ختم لـ ${name}`,
+    undoIn: (sec) => `تراجع (${sec})`,
+    redeemedFor: (name) => `صرفت مكافأة ${name}`,
+    stampSaved: (n, target) => `اتحفظ — ${n} من ${target} وهيتحسب لما النت يرجع`,
+    stampFailed: "مقدرناش نسجّل الستامب — جرّب تاني",
+    done: (n, target) => `تم — ${n} من ${target}`,
+    netDropped: (n, target) => `النت قطع — ${n} من ${target} هيتحسب لما يرجع`,
+    undoStampFailed: "مقدرناش نرجّع الستامب",
+    stampUndone: (n, target) => `رجّعنا الستامب — ${n} من ${target}`,
+    redeemFailed: "مقدرناش نصرف المكافأة — جرّب تاني",
+    rewardNotReady: "المكافأة مش جاهزة على الكارت ده",
+    undoRedeemFailed: "مقدرناش نرجّع المكافأة",
+    rewardUndone: (n, target) => `رجّعنا المكافأة — ${n} من ${target}`,
+    cameraFailed: "الكاميرا مش شغالة — اكتب آخر ٤ أرقام.",
+  },
+};
 
 interface ShopInfo {
   id: string;
@@ -41,6 +190,8 @@ export function StaffClient({
   const [pinError, setPinError] = useState<string | null>(null);
   const [pinLoading, setPinLoading] = useState(false);
 
+  const { lang } = useLanguage();
+  const t = copy[lang];
   const [online, setOnline] = useState(true);
   const [query, setQuery] = useState("");
   const [members, setMembers] = useState<CachedMember[]>([]);
@@ -269,13 +420,13 @@ export function StaffClient({
     setPinError(null);
 
     if (!shop.slug.trim()) {
-      setPinError("اللينك ده مش فيه كود محل — افتح لينك صفحة الموظف الصح");
+      setPinError(t.pinMissingSlug);
       pinInputRef.current?.focus();
       return;
     }
 
     if (!pin.trim()) {
-      setPinError("اكتب كود المحل");
+      setPinError(t.pinRequired);
       pinInputRef.current?.focus();
       return;
     }
@@ -289,13 +440,13 @@ export function StaffClient({
       });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
-        setPinError(data.error || "كود الموظف غلط");
+        setPinError(lang === "en" ? t.pinWrong : data.error || t.pinWrong);
         setPinLoading(false);
         return;
       }
       setAuthenticated(true);
     } catch {
-      setPinError("النت فيه مشكلة، جرّب تاني");
+      setPinError(t.network);
     } finally {
       setPinLoading(false);
     }
@@ -340,7 +491,7 @@ export function StaffClient({
       });
       await refreshOutboxBadges();
       showToast(
-        `اتحفظ — ${optimistic} من ${shop.rewardTarget} وهيتحسب لما النت يرجع`
+        t.stampSaved(optimistic, shop.rewardTarget)
       );
       setBusy(false);
       return;
@@ -357,7 +508,7 @@ export function StaffClient({
       });
 
       if (!res.ok) {
-        rollback("مقدرناش نسجّل الستامب — جرّب تاني");
+        rollback(t.stampFailed);
         return;
       }
 
@@ -381,7 +532,7 @@ export function StaffClient({
           }),
         });
         if (!res.ok) {
-          rollback("مقدرناش نسجّل الستامب — جرّب تاني");
+          rollback(t.stampFailed);
           return;
         }
         data = (await res.json()) as StampResult;
@@ -396,7 +547,7 @@ export function StaffClient({
         key: uuid,
         secondsLeft: 5,
       });
-      showToast(`تم — ${data.stamps} من ${data.reward_target}`);
+      showToast(t.done(data.stamps, data.reward_target));
       searchInputRef.current?.focus();
     } catch {
       // Network dropped mid-request: queue it so the stamp is not lost.
@@ -409,7 +560,7 @@ export function StaffClient({
       });
       await refreshOutboxBadges();
       showToast(
-        `النت قطع — ${optimistic} من ${shop.rewardTarget} هيتحسب لما يرجع`
+        t.netDropped(optimistic, shop.rewardTarget)
       );
     } finally {
       setBusy(false);
@@ -431,16 +582,16 @@ export function StaffClient({
       });
       const data = (await res.json()) as { stamps?: number; error?: string };
       if (!res.ok || typeof data.stamps !== "number") {
-        showToast(data.error || "مقدرناش نرجّع الستامب", "error");
+        showToast(lang === "en" ? t.undoStampFailed : data.error || t.undoStampFailed, "error");
         return;
       }
       const restored = data.stamps;
       setMembers((prev) =>
         prev.map((m) => (m.id === state.memberId ? { ...m, stamps: restored } : m))
       );
-      showToast(`رجّعنا الستامب — ${restored} من ${shop.rewardTarget}`);
+      showToast(t.stampUndone(restored, shop.rewardTarget));
     } catch {
-      showToast("النت فيه مشكلة — جرّب تاني", "error");
+      showToast(t.network, "error");
     }
   }
 
@@ -466,7 +617,7 @@ export function StaffClient({
         }),
       });
       if (!res.ok) {
-        showToast("مقدرناش نصرف المكافأة — جرّب تاني", "error");
+        showToast(t.redeemFailed, "error");
         return;
       }
       const data = (await res.json()) as {
@@ -475,7 +626,7 @@ export function StaffClient({
         applied?: boolean;
       };
       if (data.applied === false) {
-        showToast("المكافأة مش جاهزة على الكارت ده", "error");
+        showToast(t.rewardNotReady, "error");
         return;
       }
       setMembers((prev) =>
@@ -489,10 +640,10 @@ export function StaffClient({
         key: uuid,
         secondsLeft: 30,
       });
-      showToast(`تم — ${data.stamps} من ${data.reward_target}`);
+      showToast(t.done(data.stamps, data.reward_target));
       searchInputRef.current?.focus();
     } catch {
-      showToast("النت فيه مشكلة — جرّب تاني", "error");
+      showToast(t.network, "error");
     } finally {
       setBusy(false);
     }
@@ -513,16 +664,16 @@ export function StaffClient({
       });
       const data = (await res.json()) as { stamps?: number; error?: string };
       if (!res.ok || typeof data.stamps !== "number") {
-        showToast(data.error || "مقدرناش نرجّع المكافأة", "error");
+        showToast(lang === "en" ? t.undoRedeemFailed : data.error || t.undoRedeemFailed, "error");
         return;
       }
       const restored = data.stamps;
       setMembers((prev) =>
         prev.map((m) => (m.id === state.memberId ? { ...m, stamps: restored } : m))
       );
-      showToast(`رجّعنا المكافأة — ${restored} من ${shop.rewardTarget}`);
+      showToast(t.rewardUndone(restored, shop.rewardTarget));
     } catch {
-      showToast("النت فيه مشكلة — جرّب تاني", "error");
+      showToast(t.network, "error");
     }
   }
 
@@ -549,7 +700,7 @@ export function StaffClient({
     scanFailCount.current += 1;
     if (scanFailCount.current >= 2) {
       setScannerOpen(false);
-      setScannerError("الكاميرا مش شغالة — اكتب آخر ٤ أرقام.");
+      setScannerError(t.cameraFailed);
       searchInputRef.current?.focus();
     }
   }
@@ -621,7 +772,7 @@ export function StaffClient({
         }
       } catch {
         setScannerOpen(false);
-        setScannerError("الكاميرا مش شغالة — اكتب آخر ٤ أرقام.");
+        setScannerError(t.cameraFailed);
         searchInputRef.current?.focus();
       }
     };
@@ -652,7 +803,7 @@ export function StaffClient({
         void handleTokenLookup(code.data);
       } else {
         setScannerOpen(false);
-        setScannerError("الكاميرا مش شغالة — اكتب آخر ٤ أرقام.");
+        setScannerError(t.cameraFailed);
         searchInputRef.current?.focus();
       }
     };
@@ -693,7 +844,7 @@ export function StaffClient({
           <div>
             <p className="text-[14px] text-[#57534E]">{shop.name}</p>
             <h1 className="font-display text-[22px] font-semibold text-[#1C1917]">
-              صفحة الموظف
+              {t.staffPage}
             </h1>
           </div>
 
@@ -702,7 +853,7 @@ export function StaffClient({
               htmlFor="staff-pin"
               className="block text-[14px] font-medium text-[#1C1917] mb-1.5"
             >
-              كود المحل
+              {t.shopCode}
             </label>
             <input
               id="staff-pin"
@@ -738,14 +889,14 @@ export function StaffClient({
             className="w-full h-[56px] rounded-[16px] text-white text-[17px] font-semibold"
             style={{ backgroundColor: shop.brandColor }}
           >
-            {pinLoading ? "لحظة..." : "دخول"}
+            {pinLoading ? t.loading : t.signIn}
           </button>
 
           <a
             href="/app"
             className="block w-full text-center text-[14px] font-medium text-[#57534E] hover:text-[#1C1917] pt-1"
           >
-            ← Back to Dashboard / رجوع للوحة التحكم
+            {t.dashboard}
           </a>
         </form>
       </main>
@@ -767,13 +918,14 @@ export function StaffClient({
             href="/app"
             className="h-9 px-3 inline-flex items-center rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-medium text-[#57534E] hover:text-[#1C1917] transition-colors"
           >
-            لوحة التحكم
+            {t.dashboard}
           </a>
           <span className="font-semibold text-[16px] text-[#1C1917]">
             {shop.name}
           </span>
         </div>
         <div className="flex items-center gap-3">
+          <LanguageToggle />
           <span
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold ${
               online
@@ -786,7 +938,7 @@ export function StaffClient({
                 online ? "bg-emerald-600" : "bg-amber-600"
               }`}
             />
-            {online ? "متصل" : "من غير نت"}
+            {online ? t.online : t.offline}
           </span>
         </div>
       </header>
@@ -794,7 +946,7 @@ export function StaffClient({
       <div className="max-w-lg mx-auto px-5 pt-4 space-y-4">
         {!online && (
           <p className="text-[13px] text-amber-800 bg-amber-50 border border-amber-200 rounded-[12px] px-3 py-2">
-            النت واقف. الستامبس بتتحسب وتترفع لوحدها.
+            {t.offlineNote}
           </p>
         )}
 
@@ -825,7 +977,7 @@ export function StaffClient({
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="آخر ٤ أرقام من الموبايل"
+              placeholder={t.searchPlaceholder}
               className="w-full h-[60px] pr-12 pl-4 rounded-[16px] bg-white border border-[#EAE4DC] text-[20px] text-[#1C1917] placeholder:text-[16px] placeholder:text-[#57534E] tabular-nums focus:outline-2 focus:outline-[#A8532A]"
             />
           </div>
@@ -837,14 +989,14 @@ export function StaffClient({
             }}
             className="h-[60px] px-4 rounded-[16px] bg-white border border-[#EAE4DC] text-[14px] font-semibold text-[#1C1917] shrink-0"
           >
-            امسح الكارت
+            {t.scan}
           </button>
         </div>
 
         {/* Results */}
         <div className="bg-white rounded-[20px] border border-[#EAE4DC] divide-y divide-[#EAE4DC] overflow-hidden">
           {loading ? (
-            <div className="p-4 space-y-3.5" aria-busy="true" aria-label="بنجهز الزباين">
+            <div className="p-4 space-y-3.5" aria-busy="true" aria-label={t.preparing}>
               {[0, 1, 2].map((i) => (
                 <div key={i} className="flex items-center justify-between gap-3">
                   <div className="space-y-2">
@@ -858,14 +1010,14 @@ export function StaffClient({
           ) : members.length === 0 ? (
             <div className="p-6 text-center space-y-3">
               <p className="text-[15px] text-[#57534E]">
-                مفيش زبون بالأرقام دي
+                {t.empty}
               </p>
               <button
                 type="button"
                 onClick={() => setAddOpen(true)}
                 className="min-h-[48px] px-4 text-[15px] font-semibold text-[#A8532A]"
               >
-                ضيف زبون جديد
+                {t.addCustomer}
               </button>
             </div>
           ) : (
@@ -893,16 +1045,16 @@ export function StaffClient({
                   <div className="flex items-center gap-2">
                     {isQueued && (
                       <span className="px-2 py-1 rounded-[12px] bg-amber-50 text-amber-800 text-[11px] font-semibold">
-                        هيتحسب لما النت يرجع
+                        {t.willSync}
                       </span>
                     )}
                     {ready && (
                       <span className="px-2.5 py-1 rounded-full bg-[#B08A3E]/15 text-[#8A6A2A] text-[11px] font-semibold whitespace-nowrap">
-                        مكافأة جاهزة
+                        {t.rewardReady}
                       </span>
                     )}
                     <span className="px-3 py-1 rounded-[12px] text-[12px] font-semibold tabular-nums bg-[#FBF8F4] text-[#1C1917]">
-                      {m.stamps} من {shop.rewardTarget}
+                      {t.of(m.stamps, shop.rewardTarget)}
                     </span>
                   </div>
                 </button>
@@ -933,17 +1085,17 @@ export function StaffClient({
                   {displayPhone(selected)}
                 </p>
                 <p className="text-[13px] text-[#57534E] mt-1">
-                  المكافأة: {shop.rewardLabel}
+                  {t.rewardLine(shop.rewardLabel)}
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <span className="text-[15px] font-semibold tabular-nums text-[#57534E]">
-                  {selected.stamps} من {shop.rewardTarget}
+                  {t.of(selected.stamps, shop.rewardTarget)}
                 </span>
                 <button
                   type="button"
                   onClick={() => setSelected(null)}
-                  aria-label="إغلاق"
+                  aria-label={t.close}
                   className="w-8 h-8 flex items-center justify-center rounded-full text-[#78716C] hover:bg-[#FBF8F4]"
                 >
                   <svg
@@ -973,11 +1125,10 @@ export function StaffClient({
             {redeemConfirm ? (
               <div className="space-y-3 pt-2">
                 <p className="text-[16px] font-semibold text-[#1C1917]">
-                  تأكيد صرف المكافأة
+                  {t.confirmRedeem}
                 </p>
                 <p className="text-[14px] text-[#57534E] leading-relaxed">
-                  هتصرف «{shop.rewardLabel}» لـ {selected.name} وهيرجع الكارت
-                  صفر. متأكد؟
+                  {t.confirmBody(shop.rewardLabel, selected.name)}
                 </p>
                 <div className="flex gap-3">
                   <button
@@ -987,14 +1138,14 @@ export function StaffClient({
                     className="flex-1 h-[56px] rounded-[16px] text-white text-[17px] font-semibold disabled:opacity-60"
                     style={{ backgroundColor: shop.brandColor }}
                   >
-                    أيوة، اصرف
+                    {t.yesRedeem}
                   </button>
                   <button
                     type="button"
                     onClick={() => setRedeemConfirm(false)}
                     className="flex-1 h-[56px] rounded-[16px] border border-[#EAE4DC] text-[17px] font-semibold text-[#1C1917]"
                   >
-                    لأ
+                    {t.no}
                   </button>
                 </div>
               </div>
@@ -1008,7 +1159,7 @@ export function StaffClient({
                     className="w-full h-[56px] rounded-[16px] text-white text-[17px] font-semibold disabled:opacity-60"
                     style={{ backgroundColor: shop.brandColor }}
                   >
-                    استخدم المكافأة
+                    {t.useReward}
                   </button>
                   <button
                     type="button"
@@ -1016,7 +1167,7 @@ export function StaffClient({
                     onClick={() => void handleStamp()}
                     className="w-full h-[56px] rounded-[16px] border border-[#EAE4DC] text-[17px] font-semibold text-[#1C1917] disabled:opacity-60"
                   >
-                    + ستامب
+                    {t.addStamp}
                   </button>
                 </div>
               ) : (
@@ -1028,7 +1179,7 @@ export function StaffClient({
                     className="w-full h-[56px] rounded-[16px] text-white text-[17px] font-semibold disabled:opacity-60"
                     style={{ backgroundColor: shop.brandColor }}
                   >
-                    + ستامب
+                    {t.addStamp}
                   </button>
                 </div>
               )
@@ -1055,7 +1206,7 @@ export function StaffClient({
               muted
             />
             <label className="block w-full h-[52px] rounded-[16px] border border-[#EAE4DC] flex items-center justify-center text-[15px] font-medium text-[#1C1917] cursor-pointer">
-              صوّر الكارت بالكاميرا
+              {t.photoCard}
               <input
                 type="file"
                 accept="image/*"
@@ -1081,12 +1232,12 @@ export function StaffClient({
           >
             <div className="w-10 h-1 rounded-full bg-[#EAE4DC] mx-auto" />
             <h2 className="font-display text-[20px] font-semibold text-[#1C1917]">
-              ضيف زبون جديد
+              {t.addCustomer}
             </h2>
             <input
               type="text"
               required
-              placeholder="اسمك"
+              placeholder={t.namePlaceholder}
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               className="w-full h-[52px] px-4 rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] text-[16px]"
@@ -1107,7 +1258,7 @@ export function StaffClient({
               className="w-full h-[56px] rounded-[16px] text-white text-[17px] font-semibold"
               style={{ backgroundColor: shop.brandColor }}
             >
-              حفظ
+              {t.save}
             </button>
           </form>
         </div>
@@ -1128,14 +1279,14 @@ export function StaffClient({
       {stampUndo && (
         <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-32px)] max-w-sm bg-white border border-[#EAE4DC] rounded-[16px] px-4 py-3 flex items-center justify-between gap-3 shadow-lg">
           <span className="text-[13px] text-[#1C1917]">
-            ختم لـ {stampUndo.memberName}
+            {t.stampedFor(stampUndo.memberName)}
           </span>
           <button
             type="button"
             onClick={() => void handleStampUndo()}
             className="h-9 px-3 rounded-[10px] bg-[#1C1917] text-white text-[13px] font-semibold shrink-0"
           >
-            تراجع ({stampUndo.secondsLeft})
+            {t.undoIn(stampUndo.secondsLeft)}
           </button>
         </div>
       )}
@@ -1144,14 +1295,14 @@ export function StaffClient({
       {undoState && (
         <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-32px)] max-w-sm bg-white border border-[#EAE4DC] rounded-[16px] px-4 py-3 flex items-center justify-between gap-3 shadow-lg">
           <span className="text-[13px] text-[#1C1917]">
-            صرفت مكافأة {undoState.memberName}
+            {t.redeemedFor(undoState.memberName)}
           </span>
           <button
             type="button"
             onClick={() => void handleUndo()}
             className="h-9 px-3 rounded-[10px] bg-[#1C1917] text-white text-[13px] font-semibold shrink-0"
           >
-            تراجع ({undoState.secondsLeft})
+            {t.undoIn(undoState.secondsLeft)}
           </button>
         </div>
       )}

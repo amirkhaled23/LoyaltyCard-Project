@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { brandDeep, hexWithAlpha, textOnBrand } from "@/lib/color";
 import { GiftIcon, StampGrid } from "@/components/StampGrid";
+import { useLanguage, type Language } from "@/lib/i18n";
 
 interface CardState {
   shop_name: string;
@@ -16,33 +17,107 @@ interface CardState {
   created_at: string;
 }
 
-const AR_MONTHS = [
-  "يناير",
-  "فبراير",
-  "مارس",
-  "أبريل",
-  "مايو",
-  "يونيو",
-  "يوليو",
-  "أغسطس",
-  "سبتمبر",
-  "أكتوبر",
-  "نوفمبر",
-  "ديسمبر",
-];
+const MONTHS: Record<Language, string[]> = {
+  en: [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+  ],
+  ar: [
+    "يناير",
+    "فبراير",
+    "مارس",
+    "أبريل",
+    "مايو",
+    "يونيو",
+    "يوليو",
+    "أغسطس",
+    "سبتمبر",
+    "أكتوبر",
+    "نوفمبر",
+    "ديسمبر",
+  ],
+};
 
-const STAMP_MESSAGES = [
-  "منورنا النهاردة! زاد لك ختم جديد",
-  "أحلى قهوة ليك! كمل طريقك للمكافأة",
-  "ختم جديد اتضاف! نورت الكافيه",
-  "كل زيارة بتقربك من هديتك",
-];
+const STAMP_MESSAGES: Record<Language, string[]> = {
+  en: [
+    "Nice to see you! A new stamp is on your card",
+    "One more stamp on the way to your reward",
+    "Stamp added — enjoy your visit",
+    "Every visit brings your reward closer",
+  ],
+  ar: [
+    "منورنا النهاردة! زاد لك ختم جديد",
+    "أحلى قهوة ليك! كمل طريقك للمكافأة",
+    "ختم جديد اتضاف! نورت الكافيه",
+    "كل زيارة بتقربك من هديتك",
+  ],
+};
 
-function stampMessage(stamps: number, target: number): string {
-  if (stamps >= target) return "مبروك! مكافأتك جاهزة";
-  if (target - stamps === 1) return "هانت! فاضل ختم واحد على مكافأتك";
-  return STAMP_MESSAGES[stamps % STAMP_MESSAGES.length];
-}
+const copy = {
+  en: {
+    welcome: (name: string) => `Welcome, ${name}`,
+    memberSince: (when: string) => `Member since ${when}`,
+    remaining: (n: number, reward: string) =>
+      n === 1 ? `1 stamp to go for ${reward}` : `${n} stamps to go for ${reward}`,
+    rewardReady: "Your reward is ready!",
+    rewardHint: "Tell the staff to redeem it",
+    showCode: "Show this code to staff",
+    walletOff: "Wallet passes aren't live yet — your browser card always works",
+    homeScreen: "Add the card to your home screen",
+    sheetTitle: "Add the card to your home screen",
+    sheetIos: "iPhone: tap Share, then “Add to Home Screen”.",
+    sheetAndroid: "Android: tap the ⋮ menu, then “Add to Home screen”.",
+    footer: "Stamp · Digital loyalty card",
+    offline: "You're offline — this is the last saved version of your card",
+    redeemed: "Reward redeemed — a new card has started",
+    close: "Close",
+    switchTo: "عربي",
+    switchLabel: "Switch to Arabic",
+    stampToast: (stamps: number, target: number) =>
+      stamps >= target
+        ? "Your reward is ready!"
+        : target - stamps === 1
+        ? "Almost there — one stamp left"
+        : STAMP_MESSAGES.en[stamps % STAMP_MESSAGES.en.length],
+  },
+  ar: {
+    welcome: (name: string) => `أهلاً ${name}`,
+    memberSince: (when: string) => `عضو من ${when}`,
+    remaining: (n: number, reward: string) =>
+      n === 1 ? `باقي ختم واحد على ${reward}` : `باقي ${n} أختام على ${reward}`,
+    rewardReady: "مبروك! مكافأتك جاهزة",
+    rewardHint: "قول للموظف يستخدمها",
+    showCode: "ورّي الكود للموظف",
+    walletOff: "المحفظة لسه مش مفعّلة — كارتك في المتصفح شغال",
+    homeScreen: "أضف الكارت للشاشة الرئيسية",
+    sheetTitle: "ضيف الكارت على شاشتك",
+    sheetIos: "آيفون: دوس على زرار المشاركة، وبعدين «إضافة إلى الشاشة الرئيسية».",
+    sheetAndroid:
+      "أندرويد: دوس على النقط التلاتة، وبعدين «إضافة إلى الشاشة الرئيسية».",
+    footer: "ستامب · بطاقة ولاء رقمية",
+    offline: "النت واقف — ده آخر شكل محفوظ من كارتك",
+    redeemed: "اتسجلت مكافأتك — كارت جديد بدأ",
+    close: "إغلاق",
+    switchTo: "EN",
+    switchLabel: "Switch to English",
+    stampToast: (stamps: number, target: number) =>
+      stamps >= target
+        ? "مبروك! مكافأتك جاهزة"
+        : target - stamps === 1
+        ? "هانت! فاضل ختم واحد على مكافأتك"
+        : STAMP_MESSAGES.ar[stamps % STAMP_MESSAGES.ar.length],
+  },
+};
 
 function AppleGlyph() {
   return (
@@ -109,6 +184,10 @@ export function CardView({
   shopHours: string;
   walletEnabled: boolean;
 }) {
+  const { lang, toggleLang } = useLanguage();
+  const t = copy[lang];
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const [state, setState] = useState<CardState>(initialState);
   const [offline, setOffline] = useState(false);
   const [toast, setToast] = useState<{ text: string; tone: "ok" | "redeem" } | null>(
@@ -159,9 +238,13 @@ export function CardView({
           const next = (await res.json()) as CardState;
           const wasReady = prevStamps.current >= state.reward_target;
           if (next.stamps > prevStamps.current) {
-            showToast(stampMessage(next.stamps, next.reward_target), "ok", 4000);
+            showToast(
+              copy[langRef.current].stampToast(next.stamps, next.reward_target),
+              "ok",
+              4000
+            );
           } else if (next.stamps < prevStamps.current) {
-            showToast("اتسجلت مكافأتك — كارت جديد بدأ", "redeem", 2500);
+            showToast(copy[langRef.current].redeemed, "redeem", 2500);
           }
           if (!wasReady && next.stamps >= next.reward_target) {
             setQrPulse(true);
@@ -214,10 +297,8 @@ export function CardView({
   const on = textOnBrand(brand);
   const remaining = Math.max(0, state.reward_target - state.stamps);
   const rewardReady = state.stamps >= state.reward_target;
-  const firstName =
-    state.member_name.trim().split(/\s+/).filter(Boolean)[0] || state.member_name;
   const since = new Date(state.created_at);
-  const memberSince = `${AR_MONTHS[since.getMonth()] || ""} ${since.getFullYear()}`;
+  const memberSince = `${MONTHS[lang][since.getMonth()] || ""} ${since.getFullYear()}`;
 
   function openWallet() {
     setWalletBusy(true);
@@ -238,8 +319,6 @@ export function CardView({
 
   return (
     <main
-      lang="ar"
-      dir="rtl"
       className="min-h-dvh flex flex-col items-center"
       style={{ background: "#F7F3ED", padding: "24px 20px 32px" }}
     >
@@ -248,7 +327,7 @@ export function CardView({
           role="status"
           className="fixed top-0 inset-x-0 z-50 bg-amber-100 text-amber-900 text-[13px] font-semibold text-center px-4 py-2"
         >
-          النت واقف — ده آخر شكل محفوظ من كارتك
+          {t.offline}
         </div>
       )}
 
@@ -307,20 +386,24 @@ export function CardView({
             >
               {state.shop_name}
             </span>
-            <span
-              aria-label="اللغة: العربية"
+            <button
+              type="button"
+              onClick={toggleLang}
+              aria-label={t.switchLabel}
               className="inline-flex items-center justify-center shrink-0"
               style={{
                 height: 32,
                 padding: "0 10px",
                 borderRadius: 999,
                 border: `1px solid ${hexWithAlpha(on, 0.28)}`,
+                color: on,
+                background: "transparent",
                 fontSize: 13,
                 fontWeight: 500,
               }}
             >
-              عربي
-            </span>
+              {t.switchTo}
+            </button>
           </div>
 
           {/* Greeting */}
@@ -329,10 +412,10 @@ export function CardView({
               className="clamp-2"
               style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.3 }}
             >
-              أهلاً، {firstName}
+              {t.welcome(state.member_name)}
             </h1>
             <p style={{ fontSize: 12.5, marginTop: 4, opacity: 0.72 }}>
-              عضو من {memberSince}
+              {t.memberSince(memberSince)}
             </p>
           </div>
 
@@ -362,10 +445,10 @@ export function CardView({
                 }}
               >
                 <GiftIcon size={18} color={brand} filled />
-                مبروك! مكافأتك جاهزة
+                {t.rewardReady}
               </div>
               <p style={{ marginTop: 6, fontSize: 12.5, opacity: 0.75 }}>
-                قول للموظف يستخدمها
+                {t.rewardHint}
               </p>
             </div>
           ) : (
@@ -374,9 +457,7 @@ export function CardView({
               style={{ marginTop: 20 }}
             >
               <p style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}>
-                {remaining === 1
-                  ? `باقي ختم واحد على ${state.reward_label}`
-                  : `باقي ${remaining} أختام على ${state.reward_label}`}
+                {t.remaining(remaining, state.reward_label)}
               </p>
               <span
                 dir="ltr"
@@ -398,7 +479,7 @@ export function CardView({
           {/* QR */}
           <div className="flex flex-col items-center" style={{ marginTop: 22 }}>
             <p style={{ fontSize: 12.5, fontWeight: 500, opacity: 0.72 }}>
-              ورّي الكود للموظف
+              {t.showCode}
             </p>
             <div
               className={qrPulse ? "qr-pulse" : undefined}
@@ -534,7 +615,7 @@ export function CardView({
             textAlign: "center",
           }}
         >
-          المحفظة لسه مش مفعّلة — كارتك في المتصفح شغال
+          {t.walletOff}
         </p>
 
         {/* Home screen */}
@@ -545,7 +626,7 @@ export function CardView({
           style={{ marginTop: 14, height: 44, fontSize: 13, fontWeight: 500, color: "#1C1917" }}
         >
           <ShareGlyph />
-          أضف الكارت للشاشة الرئيسية
+          {t.homeScreen}
         </button>
 
         <p
@@ -557,7 +638,7 @@ export function CardView({
             textAlign: "center",
           }}
         >
-          ستامب · بطاقة ولاء رقمية
+          {t.footer}
         </p>
       </div>
 
@@ -579,12 +660,12 @@ export function CardView({
           >
             <div className="flex items-center justify-between">
               <h2 style={{ fontSize: 17, fontWeight: 700, color: "#1C1917" }}>
-                ضيف الكارت على شاشتك
+                {t.sheetTitle}
               </h2>
               <button
                 type="button"
                 onClick={() => setSheetOpen(false)}
-                aria-label="إغلاق"
+                aria-label={t.close}
                 className="flex items-center justify-center"
                 style={{ width: 32, height: 32, color: "#78716C" }}
               >
@@ -616,11 +697,10 @@ export function CardView({
                     color: "#1C1917",
                   }}
                 >
-                  ١
+                  {lang === "ar" ? "١" : "1"}
                 </span>
                 <p style={{ fontSize: 14, color: "#1C1917", lineHeight: 1.6 }}>
-                  آيفون: دوس على زرار المشاركة تحت، وبعدين «إضافة إلى الشاشة
-                  الرئيسية».
+                  {t.sheetIos}
                 </p>
               </div>
               <div className="flex items-start gap-3">
@@ -636,11 +716,10 @@ export function CardView({
                     color: "#1C1917",
                   }}
                 >
-                  ٢
+                  {lang === "ar" ? "٢" : "2"}
                 </span>
                 <p style={{ fontSize: 14, color: "#1C1917", lineHeight: 1.6 }}>
-                  أندرويد: دوس على النقط التلاتة فوق، وبعدين «إضافة إلى الشاشة
-                  الرئيسية».
+                  {t.sheetAndroid}
                 </p>
               </div>
             </div>

@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useRouter } from "next/navigation";
 
 export type Language = "en" | "ar";
 
@@ -18,28 +19,25 @@ interface LanguageContextValue {
 }
 
 const LanguageContext = createContext<LanguageContextValue>({
-  lang: "ar",
+  lang: "en",
   setLang: () => {},
   toggleLang: () => {},
-  isRtl: true,
+  isRtl: false,
 });
 
 const STORAGE_KEY = "stamp_lang";
+export const LANG_COOKIE = "stamp_lang";
 
-export function LanguageProvider({ children }: { children: ReactNode }) {
-  // Arabic is the default for everyone who has not explicitly chosen English.
-  const [lang, setLangState] = useState<Language>("ar");
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved === "ar" || saved === "en") {
-        setLangState(saved);
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
+export function LanguageProvider({
+  children,
+  initialLang = "en",
+}: {
+  children: ReactNode;
+  initialLang?: Language;
+}) {
+  // English is the default. Arabic only after someone picks it, and the choice
+  // is stored in a cookie so the server renders the same language first paint.
+  const [lang, setLangState] = useState<Language>(initialLang);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -49,6 +47,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     } catch {
       // ignore storage errors
     }
+    document.cookie = `${LANG_COOKIE}=${lang}; path=/; max-age=31536000; samesite=lax`;
   }, [lang]);
 
   const setLang = (next: Language) => setLangState(next);
@@ -69,11 +68,16 @@ export function useLanguage() {
 
 export function LanguageToggle({ className = "" }: { className?: string }) {
   const { lang, toggleLang } = useLanguage();
+  const router = useRouter();
 
   return (
     <button
       type="button"
-      onClick={toggleLang}
+      onClick={() => {
+        toggleLang();
+        // Server-rendered copy (join page headings, metadata) follows the cookie.
+        router.refresh();
+      }}
       aria-label={lang === "en" ? "Switch to Arabic" : "Switch to English"}
       className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-full border border-[#EAE4DC] bg-white/90 text-[13px] font-medium text-[#1C1917] shadow-[0_1px_2px_rgba(28,25,23,0.04)] hover:border-[#A8532A]/40 hover:bg-white transition-colors cursor-pointer ${className}`}
     >

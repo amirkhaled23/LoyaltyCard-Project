@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import { IBM_Plex_Sans_Arabic, Alexandria } from "next/font/google";
-import { LanguageProvider } from "@/lib/i18n";
+import { LanguageProvider, type Language } from "@/lib/i18n";
 import "./globals.css";
 
 const ibmPlexSansArabic = IBM_Plex_Sans_Arabic({
@@ -29,19 +30,25 @@ export const viewport: Viewport = {
   themeColor: "#FBF8F4",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // The language is read on the server so lang/dir are right on the first paint
+  // and do not flip when React hydrates.
+  const cookieStore = await cookies();
+  const lang: Language =
+    cookieStore.get("stamp_lang")?.value === "ar" ? "ar" : "en";
+
   return (
     <html
-      lang="ar"
-      dir="rtl"
+      lang={lang}
+      dir={lang === "ar" ? "rtl" : "ltr"}
       className={`${ibmPlexSansArabic.variable} ${alexandria.variable}`}
     >
       <body className="min-h-dvh bg-[#FBF8F4] text-[#1C1917] font-sans antialiased overflow-x-hidden">
-        <LanguageProvider>{children}</LanguageProvider>
+        <LanguageProvider initialLang={lang}>{children}</LanguageProvider>
       </body>
     </html>
   );

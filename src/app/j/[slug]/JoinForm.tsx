@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLanguage, type Language } from "@/lib/i18n";
 
 interface JoinFormProps {
   slug: string;
@@ -9,8 +10,58 @@ interface JoinFormProps {
   walletEnabled: boolean;
 }
 
+const copy: Record<
+  Language,
+  {
+    nameLabel: string;
+    namePlaceholder: string;
+    phoneLabel: string;
+    errName: string;
+    errPhone: string;
+    errGeneric: string;
+    errNetwork: string;
+    loading: string;
+    submitWallet: string;
+    submitBrowser: string;
+    openInBrowser: string;
+    successWallet: string;
+  }
+> = {
+  en: {
+    nameLabel: "Your name",
+    namePlaceholder: "e.g. Ahmed Mahmoud",
+    phoneLabel: "Mobile number",
+    errName: "Type your name",
+    errPhone: "Type your mobile number",
+    errGeneric: "Something went wrong, try again",
+    errNetwork: "The connection failed, try again",
+    loading: "One moment…",
+    submitWallet: "Add the card to my wallet",
+    submitBrowser: "Open my card",
+    openInBrowser: "Open the card in the browser",
+    successWallet:
+      "Done. Your card is in your wallet, and the staff will stamp it on every visit.",
+  },
+  ar: {
+    nameLabel: "اسمك",
+    namePlaceholder: "مثال: أحمد محمود",
+    phoneLabel: "رقم الموبايل",
+    errName: "اكتب اسمك",
+    errPhone: "اكتب رقم موبايلك",
+    errGeneric: "حصلت مشكلة، جرّب تاني",
+    errNetwork: "النت فيه مشكلة، جرّب تاني",
+    loading: "لحظة...",
+    submitWallet: "أضف الكارت للمحفظة",
+    submitBrowser: "افتح الكارت",
+    openInBrowser: "افتح الكارت في المتصفح",
+    successWallet: "تمام. كارتك بقى في محفظتك، والموظف هيدوس ستامب كل زيارة.",
+  },
+};
+
 export function JoinForm({ slug, brandColor, walletEnabled }: JoinFormProps) {
   const router = useRouter();
+  const { lang } = useLanguage();
+  const t = copy[lang];
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
@@ -20,11 +71,11 @@ export function JoinForm({ slug, brandColor, walletEnabled }: JoinFormProps) {
   async function handleSubmit(mode: "wallet" | "browser") {
     setError(null);
     if (!name.trim()) {
-      setError("اكتب اسمك");
+      setError(t.errName);
       return;
     }
     if (!phone.trim()) {
-      setError("اكتب رقم موبايلك");
+      setError(t.errPhone);
       return;
     }
 
@@ -42,7 +93,7 @@ export function JoinForm({ slug, brandColor, walletEnabled }: JoinFormProps) {
       };
 
       if (!res.ok || !data.cardPath) {
-        setError(data.error || "حصلت مشكلة، جرّب تاني");
+        setError(data.error || t.errGeneric);
         setLoading(false);
         return;
       }
@@ -55,7 +106,7 @@ export function JoinForm({ slug, brandColor, walletEnabled }: JoinFormProps) {
 
       router.push(data.cardPath);
     } catch {
-      setError("النت فيه مشكلة، جرّب تاني");
+      setError(t.errNetwork);
       setLoading(false);
     }
   }
@@ -63,16 +114,14 @@ export function JoinForm({ slug, brandColor, walletEnabled }: JoinFormProps) {
   if (successCardPath) {
     return (
       <div className="space-y-4">
-        <p className="text-[16px] font-medium text-[#1C1917]">
-          تمام. كارتك بقى في محفظتك، والموظف هيدوس ستامب كل زيارة.
-        </p>
+        <p className="text-[16px] font-medium text-[#1C1917]">{t.successWallet}</p>
         <button
           type="button"
           onClick={() => router.push(successCardPath)}
           className="w-full h-[56px] rounded-[16px] text-white text-[17px] font-semibold"
           style={{ backgroundColor: brandColor }}
         >
-          افتح الكارت في المتصفح
+          {t.openInBrowser}
         </button>
       </div>
     );
@@ -91,7 +140,7 @@ export function JoinForm({ slug, brandColor, walletEnabled }: JoinFormProps) {
           htmlFor="join-name"
           className="block text-[14px] font-medium text-[#1C1917] mb-1.5"
         >
-          اسمك
+          {t.nameLabel}
         </label>
         <input
           id="join-name"
@@ -100,7 +149,7 @@ export function JoinForm({ slug, brandColor, walletEnabled }: JoinFormProps) {
           value={name}
           onChange={(e) => setName(e.target.value)}
           className="w-full h-[52px] px-4 rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] text-[16px] text-[#1C1917] focus:outline-2 focus:outline-[#A8532A]"
-          placeholder="مثال: أحمد محمود"
+          placeholder={t.namePlaceholder}
         />
       </div>
 
@@ -109,7 +158,7 @@ export function JoinForm({ slug, brandColor, walletEnabled }: JoinFormProps) {
           htmlFor="join-phone"
           className="block text-[14px] font-medium text-[#1C1917] mb-1.5"
         >
-          رقم الموبايل
+          {t.phoneLabel}
         </label>
         <input
           id="join-phone"
@@ -137,11 +186,7 @@ export function JoinForm({ slug, brandColor, walletEnabled }: JoinFormProps) {
         className="w-full h-[56px] rounded-[16px] text-white text-[17px] font-semibold transition-opacity duration-150 ease-out disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2"
         style={{ backgroundColor: brandColor }}
       >
-        {loading
-          ? "لحظة..."
-          : walletEnabled
-          ? "أضف الكارت للمحفظة"
-          : "افتح الكارت"}
+        {loading ? t.loading : walletEnabled ? t.submitWallet : t.submitBrowser}
       </button>
 
       {walletEnabled && (
@@ -151,7 +196,7 @@ export function JoinForm({ slug, brandColor, walletEnabled }: JoinFormProps) {
           onClick={() => void handleSubmit("browser")}
           className="w-full min-h-[48px] text-[14px] font-medium text-[#57534E] hover:text-[#1C1917] underline underline-offset-4"
         >
-          افتح الكارت في المتصفح
+          {t.openInBrowser}
         </button>
       )}
     </form>

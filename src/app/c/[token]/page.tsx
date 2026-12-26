@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -8,13 +9,17 @@ import { CardView } from "./CardView";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "كارتك — ستامب",
-  robots: {
-    index: false,
-    follow: false,
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const cookieStore = await cookies();
+  const lang = cookieStore.get("stamp_lang")?.value === "ar" ? "ar" : "en";
+  return {
+    title: lang === "ar" ? "كارتك — ستامب" : "Your card — Stamp",
+    robots: {
+      index: false,
+      follow: false,
+    },
+  };
+}
 
 type ShopRow = {
   address?: string | null;
