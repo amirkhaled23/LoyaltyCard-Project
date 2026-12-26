@@ -1,0 +1,104 @@
+import { NextResponse } from "next/server";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
+
+const ALLOWED_TYPES: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "image/svg+xml": "svg",
+};
+
+const MAX_BYTES = 2 * 1024 * 1024;
+const BUCKET_NAME = "shop-logos";
+
+export async function POST(request: Request) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { data: shop } = await supabase
+    .from("shops")
+    .select("id")
+    .eq("owner_id", user.id)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  if (!shop) {
+    return NextResponse.json({ error: "Shop not found" }, { status: 404 });
+  }
+
+  let formData: FormData;
+  try {
+    formData = await request.formData();
+  } catch {
+    return NextResponse.json({ error: "Invalid form data" }, { status: 400 });
+  }
+
+  const file = formData.get("file");
+  if (!(file instanceof File)) {
+    return NextResponse.json({ error: "No image provided" }, { status: 400 });
+  }
+
+  const ext = ALLOWED_TYPES[file.type];
+  if (!ext) {
+    return NextResponse.json(
+      { error: "Unsupported format (use PNG, JPG, WebP, or SVG)" },
+      { status: 400 }
+    );
+  }
+
+  if (file.size > MAX_BYTES) {
+    return NextResponse.json(
+      { error: "Image must be smaller than 2 MB" },
+      { status: 400 }
+    );
+  }
+
+  const admin = createAdminClient();
+  const { data: buckets } = await admin.storage.listBuckets();
+  const exists = (buckets ?? []).some((b) => b.name === BUCKET_NAME);
+
+  if (!exists) {
+    const { error: bucketErr } = await admin.storage.createBucket(BUCKET_NAME, {
+      public: true,
+      fileSizeLimit: MAX_BYTES,
+    });
+    if (bucketErr) {
+      console.error("[Logo] Create bucket error:", bucketErr);
+      return NextResponse.json(
+        { error: "Storage bucket could not be created" },
+        { status: 500 }
+      );
+    }
+  }
+
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const filePath = `${shop.id}/${Date.now()}.${ext}`;
+
+  const { error: uploadErr } = await admin.storage
+    .from(BUCKET_NAME)
+    .upload(filePath, buffer, {
+      contentType: file.type,
+      upsert: true,
+    });
+
+  if (uploadErr) {
+    console.error("[Logo] Upload error:", uploadErr);
+    return NextResponse.json(
+      { error: "Failed to upload logo" },
+      { status: 500 }
+    );
+  }
+
+  const { data: publicUrlData } = admin.storage
+    .from(BUCKET_NAME)
+    .getPublicUrl(filePath);
+
+  return NextResponse.json({ url: publicUrlData.publicUrl });
+}

@@ -1,0 +1,270 @@
+import { createAdminClient } from "@/lib/supabase/server";
+
+const PASSLET_BASE_URL = "https://api.passlet.io";
+const REQUEST_TIMEOUT_MS = 10_000;
+
+export interface PassletMember {
+  id: string;
+  name: string;
+  stamps: number;
+  card_token: string;
+  created_at: string;
+  passlet_pass_id: string | null;
+  passlet_revision: number | null;
+}
+
+export interface PassletShop {
+  id: string;
+  name: string;
+  reward_target: number;
+  reward_label: string;
+}
+
+export interface PassletVariables {
+  shopName: string;
+  memberName: string;
+  stampLine: string;
+  rewardLine: string;
+  cardUrl: string;
+  memberSince: string;
+}
+
+export interface PassletPass {
+  id: string;
+  status: "QUEUED" | "ISSUING" | "ISSUED" | "FAILED" | string;
+  revision: number;
+  variables?: Record<string, string>;
+  hostedLinks?: {
+    apple: string | null;
+    google: string | null;
+    smart: string | null;
+  };
+}
+
+export class PassletError extends Error {
+  status: number;
+  errorCode: string;
+  correlationId?: string;
+
+  constructor(
+    message: string,
+    status: number,
+    errorCode: string,
+    correlationId?: string
+  ) {
+    super(message);
+    this.name = "PassletError";
+    this.status = status;
+    this.errorCode = errorCode;
+    this.correlationId = correlationId;
+  }
+}
+
+function getPassletConfig(): { token: string; templateId: string } {
+  const token = process.env.PASSLET_API_TOKEN;
+  const templateId = process.env.PASSLET_TEMPLATE_ID;
+  if (!token || !templateId) {
+    throw new PassletError(
+      "Passlet is not configured",
+      500,
+      "PASSLET_NOT_CONFIGURED"
+    );
+  }
+  return { token, templateId };
+}
+
+function formatMonthYear(isoDate: string): string {
+  return new Intl.DateTimeFormat("ar-EG", {
+    month: "long",
+    year: "numeric",
+  }).format(new Date(isoDate));
+}
+
+export function passVariables(
+  member: PassletMember,
+  shop: PassletShop
+): PassletVariables {
+  const siteUrl = (
+    process.env.NEXT_PUBLIC_SITE_URL || "https://stamp-eg.vercel.app"
+  ).replace(/\/+$/, "");
+  const remaining = Math.max(0, shop.reward_target - member.stamps);
+
+  return {
+    shopName: String(shop.name),
+    memberName: String(member.name),
+    stampLine: `${member.stamps} من ${shop.reward_target}`,
+    rewardLine:
+      member.stamps >= shop.reward_target
+        ? "مكافأتك جاهزة"
+        : `باقي ${remaining} على ${shop.reward_label}`,
+    cardUrl: `${siteUrl}/c/${member.card_token}`,
+    memberSince: `عضو من ${formatMonthYear(member.created_at)}`,
+  };
+}
+
+async function passletFetch<T>(
+  path: string,
+  init: RequestInit & { token: string }
+): Promise<T> {
+  const { token, ...rest } = init;
+  const res = await fetch(`${PASSLET_BASE_URL}${path}`, {
+    ...rest,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      ...(rest.headers || {}),
+    },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+
+  if (!res.ok) {
+    let errorCode = `HTTP_${res.status}`;
+    let message = `Passlet request failed (${res.status})`;
+    let correlationId: string | undefined;
+    try {
+      const errBody = (await res.json()) as {
+        errorCode?: string;
+        message?: string;
+        correlationId?: string;
+      };
+      if (errBody.errorCode) errorCode = errBody.errorCode;
+      if (errBody.message) message = errBody.message;
+      if (errBody.correlationId) correlationId = errBody.correlationId;
+    } catch {
+      // Ignore JSON parse error
+    }
+    console.error("[Passlet] Request failed", {
+      path,
+      status: res.status,
+      errorCode,
+      correlationId,
+      message,
+    });
+    throw new PassletError(message, res.status, errorCode, correlationId);
+  }
+
+  return (await res.json()) as T;
+}
+
+export async function getPass(passId: string): Promise<PassletPass> {
+  const { token } = getPassletConfig();
+  return passletFetch<PassletPass>(`/v1/passes/${encodeURIComponent(passId)}`, {
+    method: "GET",
+    token,
+  });
+}
+
+async function createPass(
+  member: PassletMember,
+  shop: PassletShop
+): Promise<PassletPass> {
+  const { token, templateId } = getPassletConfig();
+  const variables = passVariables(member, shop);
+
+  const created = await passletFetch<PassletPass>("/v1/passes", {
+    method: "POST",
+    token,
+    body: JSON.stringify({
+      externalPassId: `stamp-eg:member:${member.id}`,
+      label: member.name,
+      templateId,
+      variables,
+    }),
+  });
+
+  const admin = createAdminClient();
+  await admin
+    .from("members")
+    .update({
+      passlet_pass_id: created.id,
+      passlet_revision: created.revision,
+    })
+    .eq("id", member.id);
+
+  member.passlet_pass_id = created.id;
+  member.passlet_revision = created.revision;
+
+  return created;
+}
+
+export async function ensurePass(
+  member: PassletMember,
+  shop: PassletShop
+): Promise<PassletPass> {
+  if (member.passlet_pass_id) {
+    try {
+      return await getPass(member.passlet_pass_id);
+    } catch (err) {
+      if (
+        err instanceof PassletError &&
+        (err.status === 404 || err.errorCode === "PASS_NOT_FOUND")
+      ) {
+        return createPass(member, shop);
+      }
+      throw err;
+    }
+  }
+  return createPass(member, shop);
+}
+
+function variablesDiffer(
+  current: Record<string, string> | undefined,
+  next: PassletVariables
+): boolean {
+  if (!current) return true;
+  return (
+    current.shopName !== next.shopName ||
+    current.memberName !== next.memberName ||
+    current.stampLine !== next.stampLine ||
+    current.rewardLine !== next.rewardLine ||
+    current.cardUrl !== next.cardUrl ||
+    current.memberSince !== next.memberSince
+  );
+}
+
+export async function syncPass(
+  member: PassletMember,
+  shop: PassletShop
+): Promise<PassletPass> {
+  const { token } = getPassletConfig();
+  const pass = await ensurePass(member, shop);
+  const nextVars = passVariables(member, shop);
+
+  if (!variablesDiffer(pass.variables, nextVars)) {
+    return pass;
+  }
+
+  try {
+    const updated = await passletFetch<PassletPass>(
+      `/v1/passes/${encodeURIComponent(pass.id)}`,
+      {
+        method: "PATCH",
+        token,
+        body: JSON.stringify({ variables: nextVars }),
+      }
+    );
+
+    const admin = createAdminClient();
+    await admin
+      .from("members")
+      .update({ passlet_revision: updated.revision })
+      .eq("id", member.id);
+
+    return updated;
+  } catch (err) {
+    if (
+      err instanceof PassletError &&
+      (err.status === 404 || err.errorCode === "PASS_NOT_FOUND")
+    ) {
+      const admin = createAdminClient();
+      await admin
+        .from("members")
+        .update({ passlet_pass_id: null, passlet_revision: null })
+        .eq("id", member.id);
+      member.passlet_pass_id = null;
+      member.passlet_revision = null;
+      return createPass(member, shop);
+    }
+    throw err;
+  }
+}

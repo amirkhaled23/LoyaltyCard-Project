@@ -1,0 +1,582 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { useLanguage } from "@/lib/i18n";
+import { mapAuthError } from "@/lib/auth-errors";
+
+interface ShopSettings {
+  id: string;
+  slug: string;
+  name: string;
+  brand_color: string;
+  logo_url: string | null;
+  reward_target: number;
+  reward_label: string;
+}
+
+const copy = {
+  en: {
+    shopSection: "Shop details",
+    shopName: "Shop name",
+    shopSlug: "Shop code (slug)",
+    shopSlugHint: "Lowercase letters, numbers, and dashes only (3–40 chars). Used in /j/ and /s/ links.",
+    brandColor: "Brand color",
+    rewardTarget: "Stamps for reward",
+    rewardLabel: "Reward label",
+    logoSection: "Logo",
+    uploadLogo: "Upload logo",
+    uploading: "Uploading...",
+    logoHint: "PNG, JPG, WebP, or SVG — max 2 MB",
+    logoUrlLabel: "Or paste logo URL (optional)",
+    backupPin: "Backup shop PIN (optional)",
+    backupPinPlaceholder: "Leave blank to keep current",
+    saveShop: "Save shop settings",
+    saving: "Saving...",
+    saved: "Saved successfully",
+    saveError: "Could not save changes",
+    slugTaken: "That shop code is already taken — choose another",
+    errSlugFormat: "Shop code must be 3–40 lowercase letters, numbers, or dashes",
+    errName: "Shop name must be at least 2 characters",
+    accountSection: "Owner account",
+    currentEmail: "Email address",
+    updateEmail: "Update email",
+    emailUpdated: "Confirmation links sent — check both your old and new inbox to confirm.",
+    errEmail: "Enter a valid email address",
+    newPassword: "New password",
+    confirmPassword: "Confirm new password",
+    updatePassword: "Change password",
+    passwordUpdated: "Password updated successfully",
+    errPasswordLen: "Password must be at least 8 characters",
+    errPasswordMatch: "Passwords do not match",
+    dangerSection: "Danger zone",
+    dangerDesc: (name: string) =>
+      `Deleting your shop permanently removes all members, stamp history, staff accounts, and invoices. Type "${name}" to confirm.`,
+    confirmPlaceholder: "Type exact shop name",
+    deleteBtn: "Delete shop permanently",
+    deleting: "Deleting...",
+    deleteErr: "Could not delete shop — make sure the name matches exactly.",
+  },
+  ar: {
+    shopSection: "بيانات المحل",
+    shopName: "اسم المحل",
+    shopSlug: "كود المحل (slug)",
+    shopSlugHint: "حروف إنجليزية صغيرة وأرقام وشرطة بس (3 إلى 40 حرف). بيظهر في روابط /j/ و /s/.",
+    brandColor: "لون المحل",
+    rewardTarget: "كام ستامب على المكافأة؟",
+    rewardLabel: "المكافأة إيه؟",
+    logoSection: "اللوجو",
+    uploadLogo: "رفع صورة اللوجو",
+    uploading: "جاري الرفع...",
+    logoHint: "PNG أو JPG أو WebP أو SVG — بحد أقصى 2 ميجا",
+    logoUrlLabel: "أو حط رابط اللوجو (اختياري)",
+    backupPin: "كود الموظف الاحتياطي (اختياري)",
+    backupPinPlaceholder: "سيبه فاضي لو مش هتغيره",
+    saveShop: "حفظ إعدادات المحل",
+    saving: "جاري الحفظ...",
+    saved: "تم الحفظ بنجاح",
+    saveError: "حصلت مشكلة أثناء الحفظ",
+    slugTaken: "كود المحل ده مستخدم بالفعل — اختار كود تاني",
+    errSlugFormat: "كود المحل لازم يكون من 3 إلى 40 حرف إنجليزي صغير أو رقم أو -",
+    errName: "اسم المحل لازم يكون حرفين على الأقل",
+    accountSection: "حساب صاحب المحل",
+    currentEmail: "البريد الإلكتروني",
+    updateEmail: "تغيير الإيميل",
+    emailUpdated: "بعتنا رابط تأكيد — راجع الإيميل القديم والجديد لتأكيد التغيير.",
+    errEmail: "اكتب بريد إلكتروني صحيح",
+    newPassword: "كلمة السر الجديدة",
+    confirmPassword: "تأكيد كلمة السر",
+    updatePassword: "تغيير كلمة السر",
+    passwordUpdated: "تم تغيير كلمة السر بنجاح",
+    errPasswordLen: "كلمة السر لازم تكون 8 حروف على الأقل",
+    errPasswordMatch: "كلمتين السر مش متطابقين",
+    dangerSection: "منطقة خطر — حذف المحل",
+    dangerDesc: (name: string) =>
+      `حذف المحل بيمسح كل الأعضاء وسجل الأختام والموظفين والفواتير نهائيًا. اكتب "${name}" للتأكيد.`,
+    confirmPlaceholder: "اكتب اسم المحل بالظبط",
+    deleteBtn: "حذف المحل نهائيًا",
+    deleting: "جاري الحذف...",
+    deleteErr: "تعذّر حذف المحل — تأكد من مطابقة الاسم.",
+  },
+} as const;
+
+export function SettingsForm({
+  shop,
+  ownerEmail,
+}: {
+  shop: ShopSettings;
+  ownerEmail: string;
+}) {
+  const router = useRouter();
+  const { lang } = useLanguage();
+  const t = copy[lang];
+
+  // Shop fields
+  const [name, setName] = useState(shop.name);
+  const [slug, setSlug] = useState(shop.slug);
+  const [brandColor, setBrandColor] = useState(shop.brand_color);
+  const [logoUrl, setLogoUrl] = useState(shop.logo_url || "");
+  const [rewardTarget, setRewardTarget] = useState(shop.reward_target);
+  const [rewardLabel, setRewardLabel] = useState(shop.reward_label);
+  const [staffPin, setStaffPin] = useState("");
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [shopMsg, setShopMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // Account fields
+  const [email, setEmail] = useState(ownerEmail);
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [emailMsg, setEmailMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [pwBusy, setPwBusy] = useState(false);
+  const [pwMsg, setPwMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // Delete shop
+  const [confirmName, setConfirmName] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [deleteErr, setDeleteErr] = useState<string | null>(null);
+
+  async function handleLogoFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setLogoError(null);
+    setUploadingLogo(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/owner/logo", {
+        method: "POST",
+        body: fd,
+      });
+      const data = (await res.json()) as { url?: string; error?: string };
+      if (!res.ok || !data.url) {
+        setLogoError(data.error || t.saveError);
+        return;
+      }
+      setLogoUrl(data.url);
+    } catch {
+      setLogoError(t.saveError);
+    } finally {
+      setUploadingLogo(false);
+    }
+  }
+
+  async function handleSaveShop(e: React.FormEvent) {
+    e.preventDefault();
+    setShopMsg(null);
+    const cleanName = name.trim();
+    const cleanSlug = slug.trim().toLowerCase();
+
+    if (cleanName.length < 2) {
+      setShopMsg({ ok: false, text: t.errName });
+      return;
+    }
+    if (!/^[a-z0-9-]{3,40}$/.test(cleanSlug)) {
+      setShopMsg({ ok: false, text: t.errSlugFormat });
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const res = await fetch("/api/owner/shop", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: shop.id,
+          name: cleanName,
+          slug: cleanSlug,
+          brand_color: brandColor,
+          logo_url: logoUrl.trim(),
+          reward_target: rewardTarget,
+          reward_label: rewardLabel.trim(),
+          staff_pin: staffPin.trim(),
+        }),
+      });
+      const data = (await res.json()) as { code?: string; error?: string };
+      if (!res.ok) {
+        setShopMsg({
+          ok: false,
+          text: data.code === "slug_taken" ? t.slugTaken : data.error || t.saveError,
+        });
+        return;
+      }
+      setStaffPin("");
+      setShopMsg({ ok: true, text: t.saved });
+      router.refresh();
+    } catch {
+      setShopMsg({ ok: false, text: t.saveError });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleUpdateEmail(e: React.FormEvent) {
+    e.preventDefault();
+    setEmailMsg(null);
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setEmailMsg({ ok: false, text: t.errEmail });
+      return;
+    }
+    setEmailBusy(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.updateUser({ email: cleanEmail });
+      if (error) {
+        setEmailMsg({ ok: false, text: mapAuthError(error.message, lang) });
+        return;
+      }
+      setEmailMsg({ ok: true, text: t.emailUpdated });
+    } catch {
+      setEmailMsg({ ok: false, text: mapAuthError("network", lang) });
+    } finally {
+      setEmailBusy(false);
+    }
+  }
+
+  async function handleUpdatePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setPwMsg(null);
+    if (newPassword.length < 8) {
+      setPwMsg({ ok: false, text: t.errPasswordLen });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwMsg({ ok: false, text: t.errPasswordMatch });
+      return;
+    }
+    setPwBusy(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        setPwMsg({ ok: false, text: mapAuthError(error.message, lang) });
+        return;
+      }
+      setNewPassword("");
+      setConfirmPassword("");
+      setPwMsg({ ok: true, text: t.passwordUpdated });
+    } catch {
+      setPwMsg({ ok: false, text: mapAuthError("network", lang) });
+    } finally {
+      setPwBusy(false);
+    }
+  }
+
+  async function handleDeleteShop(e: React.FormEvent) {
+    e.preventDefault();
+    setDeleteErr(null);
+    if (confirmName.trim() !== name.trim()) {
+      setDeleteErr(t.deleteErr);
+      return;
+    }
+    setDeleting(true);
+    try {
+      const res = await fetch("/api/owner/shop", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: shop.id,
+          confirmName: confirmName.trim(),
+        }),
+      });
+      if (!res.ok) {
+        setDeleteErr(t.deleteErr);
+        return;
+      }
+      router.push("/onboarding");
+      router.refresh();
+    } catch {
+      setDeleteErr(t.deleteErr);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Shop Details */}
+      <form
+        onSubmit={handleSaveShop}
+        noValidate
+        className="bg-white rounded-[22px] p-6 border border-[#EAE4DC] space-y-4"
+      >
+        <h2 className="font-display text-[17px] font-bold text-[#1C1917]">
+          {t.shopSection}
+        </h2>
+
+        <div>
+          <label className="block text-[14px] font-medium mb-1">
+            {t.shopName}
+          </label>
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4]"
+          />
+        </div>
+
+        <div>
+          <label className="block text-[14px] font-medium mb-1">
+            {t.shopSlug}
+          </label>
+          <input
+            type="text"
+            dir="ltr"
+            value={slug}
+            onChange={(e) => setSlug(e.target.value.toLowerCase())}
+            className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] font-mono text-[14px]"
+          />
+          <p className="mt-1 text-[12px] text-[#57534E]">{t.shopSlugHint}</p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="block text-[14px] font-medium mb-1">
+              {t.brandColor}
+            </label>
+            <input
+              type="color"
+              value={brandColor}
+              onChange={(e) => setBrandColor(e.target.value)}
+              className="w-full h-[50px] p-1 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4]"
+            />
+          </div>
+          <div>
+            <label className="block text-[14px] font-medium mb-1">
+              {t.rewardTarget}
+            </label>
+            <input
+              type="number"
+              min={2}
+              max={20}
+              value={rewardTarget}
+              onChange={(e) => setRewardTarget(Number(e.target.value))}
+              className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-[14px] font-medium mb-1">
+            {t.rewardLabel}
+          </label>
+          <input
+            type="text"
+            value={rewardLabel}
+            onChange={(e) => setRewardLabel(e.target.value)}
+            className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4]"
+          />
+        </div>
+
+        {/* Logo upload + live preview */}
+        <div className="space-y-2.5 pt-1">
+          <label className="block text-[14px] font-medium">{t.logoSection}</label>
+          <div className="flex items-center gap-4">
+            {logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={logoUrl}
+                alt={name}
+                className="w-16 h-16 rounded-full object-cover border border-[#EAE4DC] shrink-0"
+              />
+            ) : (
+              <div
+                className="w-16 h-16 rounded-full flex items-center justify-center text-white font-display font-bold text-[22px] shrink-0"
+                style={{ backgroundColor: brandColor || "#A8532A" }}
+              >
+                {name.trim().slice(0, 1) || "S"}
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <label className="inline-flex items-center justify-center h-9 px-4 rounded-[10px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13px] font-semibold text-[#1C1917] hover:border-[#A8532A]/40 cursor-pointer">
+                {uploadingLogo ? t.uploading : t.uploadLogo}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                  onChange={(e) => void handleLogoFile(e)}
+                  disabled={uploadingLogo}
+                  className="sr-only"
+                />
+              </label>
+              <p className="text-[12px] text-[#57534E]">{t.logoHint}</p>
+            </div>
+          </div>
+          {logoError && (
+            <p className="text-[12px] text-[#C0362C] font-medium" role="alert">
+              {logoError}
+            </p>
+          )}
+          <input
+            type="url"
+            dir="ltr"
+            value={logoUrl}
+            onChange={(e) => setLogoUrl(e.target.value)}
+            placeholder={t.logoUrlLabel}
+            className="w-full h-[44px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13px]"
+          />
+        </div>
+
+        <div>
+          <label className="block text-[14px] font-medium mb-1">
+            {t.backupPin}
+          </label>
+          <input
+            type="tel"
+            inputMode="numeric"
+            dir="ltr"
+            value={staffPin}
+            onChange={(e) => setStaffPin(e.target.value)}
+            className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
+            placeholder={t.backupPinPlaceholder}
+          />
+        </div>
+
+        {shopMsg && (
+          <p
+            className={`text-[13px] font-medium ${
+              shopMsg.ok ? "text-emerald-700" : "text-[#C0362C]"
+            }`}
+            role="alert"
+          >
+            {shopMsg.text}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          disabled={saving || uploadingLogo}
+          className="w-full h-[52px] rounded-[14px] bg-[#A8532A] hover:bg-[#934621] text-white text-[16px] font-semibold transition-colors cursor-pointer disabled:opacity-60"
+        >
+          {saving ? t.saving : t.saveShop}
+        </button>
+      </form>
+
+      {/* Owner Account */}
+      <section className="bg-white rounded-[22px] p-6 border border-[#EAE4DC] space-y-6">
+        <h2 className="font-display text-[17px] font-bold text-[#1C1917]">
+          {t.accountSection}
+        </h2>
+
+        <form onSubmit={handleUpdateEmail} noValidate className="space-y-3">
+          <div>
+            <label className="block text-[13px] font-medium mb-1">
+              {t.currentEmail}
+            </label>
+            <input
+              type="email"
+              dir="ltr"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full h-[46px] px-4 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px]"
+            />
+          </div>
+          {emailMsg && (
+            <p
+              className={`text-[13px] font-medium ${
+                emailMsg.ok ? "text-emerald-700" : "text-[#C0362C]"
+              }`}
+              role="alert"
+            >
+              {emailMsg.text}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={emailBusy}
+            className="h-[42px] px-5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13px] font-semibold text-[#1C1917] cursor-pointer disabled:opacity-60"
+          >
+            {emailBusy ? t.saving : t.updateEmail}
+          </button>
+        </form>
+
+        <div className="border-t border-[#EAE4DC] pt-5">
+          <form onSubmit={handleUpdatePassword} noValidate className="space-y-3">
+            <div>
+              <label className="block text-[13px] font-medium mb-1">
+                {t.newPassword}
+              </label>
+              <input
+                type="password"
+                dir="ltr"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full h-[46px] px-4 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px]"
+              />
+            </div>
+            <div>
+              <label className="block text-[13px] font-medium mb-1">
+                {t.confirmPassword}
+              </label>
+              <input
+                type="password"
+                dir="ltr"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full h-[46px] px-4 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px]"
+              />
+            </div>
+            {pwMsg && (
+              <p
+                className={`text-[13px] font-medium ${
+                  pwMsg.ok ? "text-emerald-700" : "text-[#C0362C]"
+                }`}
+                role="alert"
+              >
+                {pwMsg.text}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={pwBusy}
+              className="h-[42px] px-5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13px] font-semibold text-[#1C1917] cursor-pointer disabled:opacity-60"
+            >
+              {pwBusy ? t.saving : t.updatePassword}
+            </button>
+          </form>
+        </div>
+      </section>
+
+      {/* Danger Zone: Delete Shop */}
+      <form
+        onSubmit={handleDeleteShop}
+        noValidate
+        className="bg-white rounded-[22px] p-6 border border-red-200 space-y-4"
+      >
+        <h2 className="font-display text-[17px] font-bold text-[#C0362C]">
+          {t.dangerSection}
+        </h2>
+        <p className="text-[13px] text-[#57534E] leading-relaxed">
+          {t.dangerDesc(name.trim() || shop.name)}
+        </p>
+        <input
+          type="text"
+          value={confirmName}
+          onChange={(e) => setConfirmName(e.target.value)}
+          placeholder={t.confirmPlaceholder}
+          className="w-full h-[46px] px-4 rounded-[12px] border border-red-200 bg-red-50/30 text-[14px]"
+        />
+        {deleteErr && (
+          <p className="text-[13px] text-[#C0362C] font-medium" role="alert">
+            {deleteErr}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={deleting || confirmName.trim() !== (name.trim() || shop.name)}
+          className="w-full h-[46px] rounded-[12px] bg-[#C0362C] text-white text-[14px] font-semibold cursor-pointer disabled:opacity-40"
+        >
+          {deleting ? t.deleting : t.deleteBtn}
+        </button>
+      </form>
+    </div>
+  );
+}

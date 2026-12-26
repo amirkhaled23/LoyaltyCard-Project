@@ -1,0 +1,401 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { LanguageToggle, useLanguage } from "@/lib/i18n";
+import { PLANS } from "@/lib/plans";
+import type { InvoiceRecord } from "@/lib/billing";
+
+interface PayClientProps {
+  shopName: string;
+  initialInvoice: InvoiceRecord | null;
+  invoices: InvoiceRecord[];
+  paymentConfig: {
+    whatsapp: string | null;
+    instapay: string | null;
+    vodafoneCash: string | null;
+  };
+}
+
+const copy = {
+  en: {
+    backDashboard: "← Dashboard",
+    billingLink: "Billing history",
+    title: "Activate or renew subscription",
+    choosePlan: "Choose plan",
+    paymentMethod: "Payment method",
+    instapay: "InstaPay",
+    vodafoneCash: "Vodafone Cash",
+    invoiceLabel: "Invoice number",
+    amountDue: "Amount due",
+    planLabel: "Plan",
+    periodLabel: "Billing period",
+    statusLabel: "Status",
+    statusMap: {
+      draft: "Draft",
+      sent: "Awaiting payment",
+      paid: "Paid",
+      void: "Cancelled",
+    },
+    egp: "EGP",
+    instructionsTitle: "Transfer instructions",
+    instapayLine: (handle: string) => `Transfer to InstaPay: ${handle}`,
+    vodafoneLine: (num: string) => `Transfer to Vodafone Cash: ${num}`,
+    notConfiguredInstapay:
+      "InstaPay handle is not configured on the server yet (INSTAPAY_HANDLE).",
+    notConfiguredVodafone:
+      "Vodafone Cash number is not configured on the server yet (VODAFONE_CASH_NUMBER).",
+    noteSameDay:
+      "After transferring, send the transfer screenshot on WhatsApp with your invoice number. Your subscription will be activated the same day.",
+    sendWhatsapp: "Send transfer screenshot on WhatsApp",
+    whatsappMissing:
+      "Payment WhatsApp number is not configured yet (set PAYMENT_WHATSAPP in server environment variables).",
+    copyRef: "Copy",
+    copied: "Copied ✓",
+    updating: "Updating invoice...",
+    errorCreate: "Could not load invoice right now. Please try again.",
+    historyTitle: "Previous invoices",
+    noHistory: "No invoices yet.",
+    noCardNotice:
+      "Manual transfer only — no credit card required and no automatic charges.",
+  },
+  ar: {
+    backDashboard: "← لوحة التحكم",
+    billingLink: "سجل الفواتير",
+    title: "تفعيل أو تجديد الاشتراك",
+    choosePlan: "اختر الباقة",
+    paymentMethod: "طريقة الدفع",
+    instapay: "InstaPay",
+    vodafoneCash: "فودافون كاش",
+    invoiceLabel: "رقم الفاتورة",
+    amountDue: "المبلغ المطلوب",
+    planLabel: "الباقة",
+    periodLabel: "الفترة",
+    statusLabel: "الحالة",
+    statusMap: {
+      draft: "مسودة",
+      sent: "في انتظار الدفع",
+      paid: "مدفوعة",
+      void: "ملغية",
+    },
+    egp: "ج.م",
+    instructionsTitle: "بيانات التحويل",
+    instapayLine: (handle: string) => `حوّل على حساب InstaPay: ${handle}`,
+    vodafoneLine: (num: string) => `حوّل على رقم فودافون كاش: ${num}`,
+    notConfiguredInstapay:
+      "حساب InstaPay غير مُعد بعد في متغيرات الخادم (INSTAPAY_HANDLE).",
+    notConfiguredVodafone:
+      "رقم فودافون كاش غير مُعد بعد في متغيرات الخادم (VODAFONE_CASH_NUMBER).",
+    noteSameDay:
+      "بعد التحويل، ابعت صورة التحويل على واتساب مع رقم الفاتورة، وهيتفعّل اشتراكك في نفس اليوم.",
+    sendWhatsapp: "ابعت صورة التحويل على واتساب",
+    whatsappMissing:
+      "رقم واتساب الدفع غير مُعد بعد (أضف PAYMENT_WHATSAPP في إعدادات الخادم).",
+    copyRef: "نسخ",
+    copied: "تم النسخ ✓",
+    updating: "جاري تحديث الفاتورة...",
+    errorCreate: "تعذّر تجهيز الفاتورة حاليًا، جرّب تاني.",
+    historyTitle: "الفواتير السابقة",
+    noHistory: "لسه مفيش فواتير.",
+    noCardNotice: "دفع يدوي فقط — مفيش كارت بنكي ومفيش خصم تلقائي.",
+  },
+} as const;
+
+export function PayClient({
+  shopName,
+  initialInvoice,
+  invoices: initialInvoices,
+  paymentConfig,
+}: PayClientProps) {
+  const { lang } = useLanguage();
+  const t = copy[lang];
+
+  const paidPlans = PLANS.filter((p) => p.id === "monthly" || p.id === "yearly");
+  const defaultPlanId: "monthly" | "yearly" =
+    initialInvoice?.plan_id === "yearly" ? "yearly" : "monthly";
+  const defaultMethod: "instapay" | "vodafone_cash" =
+    initialInvoice?.method === "vodafone_cash" ? "vodafone_cash" : "instapay";
+
+  const [planId, setPlanId] = useState<"monthly" | "yearly">(defaultPlanId);
+  const [method, setMethod] = useState<"instapay" | "vodafone_cash">(defaultMethod);
+  const [invoice, setInvoice] = useState<InvoiceRecord | null>(initialInvoice);
+  const [invoices, setInvoices] = useState<InvoiceRecord[]>(initialInvoices);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [copiedRef, setCopiedRef] = useState(false);
+
+  async function selectPlanOrMethod(
+    nextPlan: "monthly" | "yearly",
+    nextMethod: "instapay" | "vodafone_cash"
+  ) {
+    setPlanId(nextPlan);
+    setMethod(nextMethod);
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await fetch("/api/owner/invoices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planId: nextPlan, method: nextMethod }),
+      });
+      const data = (await res.json()) as { invoice?: InvoiceRecord };
+      if (!res.ok || !data.invoice) {
+        setError(t.errorCreate);
+        return;
+      }
+      setInvoice(data.invoice);
+      setInvoices((prev) => {
+        const exists = prev.some((i) => i.id === data.invoice!.id);
+        if (exists) {
+          return prev.map((i) => (i.id === data.invoice!.id ? data.invoice! : i));
+        }
+        return [data.invoice!, ...prev];
+      });
+    } catch {
+      setError(t.errorCreate);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const activePlan = paidPlans.find((p) => p.id === planId) ?? paidPlans[0];
+  const invoiceRef = invoice?.reference || invoice?.id.slice(0, 8).toUpperCase() || "—";
+  const formatDate = (iso: string) =>
+    new Date(iso).toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+
+  const waMessage = `أهلاً، عايز أفعّل اشتراك ستامب لمحل ${shopName} — فاتورة رقم ${invoiceRef} — باقة ${activePlan.nameAr} — المبلغ ${invoice?.amount_egp ?? activePlan.priceEgp} ج.م`;
+  const waHref = paymentConfig.whatsapp
+    ? `https://wa.me/${paymentConfig.whatsapp}?text=${encodeURIComponent(waMessage)}`
+    : null;
+
+  return (
+    <div className="min-h-dvh bg-[#FBF8F4] text-[#1C1917]">
+      <header className="max-w-3xl mx-auto px-5 h-16 flex items-center justify-between border-b border-[#EAE4DC]">
+        <div className="flex items-center gap-4">
+          <Link href="/app" className="text-[14px] font-medium text-[#57534E] hover:text-[#1C1917]">
+            {t.backDashboard}
+          </Link>
+          <Link href="/app/billing" className="text-[14px] font-medium text-[#A8532A] hover:underline">
+            {t.billingLink}
+          </Link>
+        </div>
+        <LanguageToggle />
+      </header>
+
+      <main className="max-w-xl mx-auto px-5 py-8 space-y-6">
+        <div className="bg-white rounded-[24px] p-6 border border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,0.04)] space-y-5">
+          <div>
+            <h1 className="font-display text-[22px] font-bold text-[#1C1917]">
+              {t.title}
+            </h1>
+            <p className="text-[13px] text-[#57534E] mt-1">{shopName}</p>
+          </div>
+
+          {/* Plan Selector */}
+          <div className="space-y-2">
+            <p className="text-[13px] font-semibold text-[#1C1917]">
+              {t.choosePlan}
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              {paidPlans.map((p) => {
+                const selected = planId === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    disabled={loading}
+                    onClick={() =>
+                      void selectPlanOrMethod(p.id as "monthly" | "yearly", method)
+                    }
+                    className={`p-3.5 rounded-[14px] border text-start transition-colors cursor-pointer disabled:opacity-60 ${
+                      selected
+                        ? "border-[#A8532A] bg-[#A8532A]/5"
+                        : "border-[#EAE4DC] bg-[#FBF8F4]"
+                    }`}
+                  >
+                    <p className="text-[14px] font-bold text-[#1C1917]">
+                      {lang === "ar" ? p.nameAr : p.nameEn}
+                    </p>
+                    <p className="text-[13px] text-[#A8532A] font-semibold tabular-nums mt-0.5">
+                      {p.priceEgp} {t.egp}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Method Selector */}
+          <div className="space-y-2">
+            <p className="text-[13px] font-semibold text-[#1C1917]">
+              {t.paymentMethod}
+            </p>
+            <div className="grid grid-cols-2 gap-2 p-1 rounded-[14px] bg-[#FBF8F4] border border-[#EAE4DC]">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => void selectPlanOrMethod(planId, "instapay")}
+                className={`h-9 rounded-[10px] text-[13px] font-semibold cursor-pointer ${
+                  method === "instapay"
+                    ? "bg-white text-[#1C1917] shadow-sm"
+                    : "text-[#57534E]"
+                }`}
+              >
+                {t.instapay}
+              </button>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => void selectPlanOrMethod(planId, "vodafone_cash")}
+                className={`h-9 rounded-[10px] text-[13px] font-semibold cursor-pointer ${
+                  method === "vodafone_cash"
+                    ? "bg-white text-[#1C1917] shadow-sm"
+                    : "text-[#57534E]"
+                }`}
+              >
+                {t.vodafoneCash}
+              </button>
+            </div>
+          </div>
+
+          {error && (
+            <p className="text-[13px] text-[#C0362C] font-medium" role="alert">
+              {error}
+            </p>
+          )}
+
+          {/* Invoice Details */}
+          <div className="p-4 rounded-[16px] bg-[#FBF8F4] border border-[#EAE4DC] space-y-2.5 text-[14px]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[#57534E]">{t.invoiceLabel}</span>
+              <div className="flex items-center gap-2">
+                <code className="font-mono font-bold text-[#1C1917]" dir="ltr">
+                  {loading ? "..." : invoiceRef}
+                </code>
+                {invoice && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(invoiceRef);
+                      setCopiedRef(true);
+                      setTimeout(() => setCopiedRef(false), 1800);
+                    }}
+                    className="h-6 px-2 rounded-md border border-[#EAE4DC] bg-white text-[11px] font-semibold cursor-pointer"
+                  >
+                    {copiedRef ? t.copied : t.copyRef}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[#57534E]">{t.planLabel}</span>
+              <span className="font-semibold text-[#1C1917]">
+                {lang === "ar" ? activePlan.nameAr : activePlan.nameEn}
+              </span>
+            </div>
+
+            {invoice && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#57534E]">{t.periodLabel}</span>
+                <span className="font-medium text-[#1C1917] tabular-nums" dir="ltr">
+                  {formatDate(invoice.period_start)} → {formatDate(invoice.period_end)}
+                </span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[#57534E]">{t.statusLabel}</span>
+              <span className="px-2.5 py-0.5 rounded-full text-[12px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                {invoice ? t.statusMap[invoice.status] : "—"}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#EAE4DC]">
+              <span className="font-semibold text-[#1C1917]">{t.amountDue}</span>
+              <span className="font-display text-[20px] font-bold text-[#A8532A] tabular-nums">
+                {invoice?.amount_egp ?? activePlan.priceEgp} {t.egp}
+              </span>
+            </div>
+          </div>
+
+          {/* Transfer Instructions */}
+          <div className="p-4 rounded-[16px] bg-white border border-[#EAE4DC] space-y-2 text-[14px]">
+            <p className="font-semibold text-[#1C1917]">
+              {t.instructionsTitle}
+            </p>
+            <p className="text-[#1C1917] font-mono text-[13px]" dir="ltr">
+              {method === "instapay"
+                ? paymentConfig.instapay
+                  ? t.instapayLine(paymentConfig.instapay)
+                  : t.notConfiguredInstapay
+                : paymentConfig.vodafoneCash
+                ? t.vodafoneLine(paymentConfig.vodafoneCash)
+                : t.notConfiguredVodafone}
+            </p>
+            <p className="text-[13px] text-[#57534E] leading-relaxed">
+              {t.noteSameDay}
+            </p>
+          </div>
+
+          {waHref ? (
+            <a
+              href={waHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full h-[52px] rounded-[14px] bg-[#25D366] hover:bg-[#1fb858] text-white text-[15px] font-semibold inline-flex items-center justify-center transition-colors"
+            >
+              {t.sendWhatsapp}
+            </a>
+          ) : (
+            <p className="text-[13px] text-amber-800 bg-amber-50 border border-amber-200 px-3.5 py-2.5 rounded-[12px]">
+              {t.whatsappMissing}
+            </p>
+          )}
+
+          <p className="text-center text-[12px] text-[#57534E]">
+            {t.noCardNotice}
+          </p>
+        </div>
+
+        {/* History snippet */}
+        {invoices.length > 0 && (
+          <section className="bg-white rounded-[20px] p-5 border border-[#EAE4DC] space-y-3">
+            <h2 className="font-display text-[16px] font-bold text-[#1C1917]">
+              {t.historyTitle}
+            </h2>
+            <div className="divide-y divide-[#EAE4DC]">
+              {invoices.slice(0, 5).map((inv) => (
+                <div
+                  key={inv.id}
+                  className="py-2.5 flex items-center justify-between text-[13px] gap-2"
+                >
+                  <div>
+                    <code className="font-mono font-semibold text-[#1C1917]" dir="ltr">
+                      {inv.reference || inv.id.slice(0, 8)}
+                    </code>
+                    <p className="text-[12px] text-[#57534E] tabular-nums" dir="ltr">
+                      {formatDate(inv.period_start)} → {formatDate(inv.period_end)}
+                    </p>
+                  </div>
+                  <div className="text-end">
+                    <p className="font-semibold tabular-nums text-[#1C1917]">
+                      {inv.amount_egp} {t.egp}
+                    </p>
+                    <p className="text-[11px] text-[#57534E]">
+                      {t.statusMap[inv.status]}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}

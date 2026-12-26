@@ -1,0 +1,265 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import bcrypt from "bcryptjs";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { createLoyaltyClass } from "@/lib/wallet";
+import { toWesternDigits } from "@/lib/phone";
+import { syncPass } from "@/lib/passlet";
+
+const createShopSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9-]{3,40}$/),
+  brand_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#A8532A"),
+  logo_url: z.string().trim().url().optional().or(z.literal("")),
+  reward_target: z.coerce.number().int().min(2).max(20).default(8),
+  reward_label: z.string().trim().min(2).max(80).default("قهوة مجانية"),
+  staff_pin: z.string().trim().min(4).max(12),
+});
+
+export async function POST(request: Request) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 400 });
+  }
+
+  const parsed = createShopSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "تأكد من صحة البيانات" },
+      { status: 400 }
+    );
+  }
+
+  const pinHash = await bcrypt.hash(
+    toWesternDigits(parsed.data.staff_pin),
+    10
+  );
+
+  const admin = createAdminClient();
+  const { data: shop, error } = await admin
+    .from("shops")
+    .insert({
+      owner_id: user.id,
+      name: parsed.data.name,
+      slug: parsed.data.slug,
+      brand_color: parsed.data.brand_color,
+      logo_url: parsed.data.logo_url || null,
+      reward_target: parsed.data.reward_target,
+      reward_label: parsed.data.reward_label,
+      staff_pin_hash: pinHash,
+    })
+    .select("id, slug, name, logo_url, brand_color")
+    .single();
+
+  if (error) {
+    console.error("[Stamp] Create shop error:", error);
+    if (error.code === "23505") {
+      return NextResponse.json(
+        { error: "اللينك ده مستخدم قبل كده، اختار غيره" },
+        { status: 409 }
+      );
+    }
+    return NextResponse.json({ error: "حصلت مشكلة" }, { status: 500 });
+  }
+
+  const classId = await createLoyaltyClass({
+    slug: shop.slug,
+    name: shop.name,
+    logo_url: shop.logo_url,
+    brand_color: shop.brand_color,
+  });
+
+  if (classId) {
+    await admin
+      .from("shops")
+      .update({
+        google_issuer_id: process.env.GOOGLE_WALLET_ISSUER_ID,
+        wallet_class_suffix: `shop_${shop.slug.replace(/-/g, "_")}`,
+      })
+      .eq("id", shop.id);
+  }
+
+  return NextResponse.json({ shop });
+}
+
+const updateShopSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().trim().min(2).max(80),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9-]{3,40}$/)
+    .optional(),
+  brand_color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  logo_url: z.string().trim().url().optional().or(z.literal("")),
+  reward_target: z.coerce.number().int().min(2).max(20),
+  reward_label: z.string().trim().min(2).max(80),
+  staff_pin: z.string().trim().min(4).max(12).optional().or(z.literal("")),
+});
+
+export async function PATCH(request: Request) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 400 });
+  }
+
+  const parsed = updateShopSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "تأكد من صحة البيانات" }, { status: 400 });
+  }
+
+  const updates: Record<string, unknown> = {
+    name: parsed.data.name,
+    brand_color: parsed.data.brand_color,
+    logo_url: parsed.data.logo_url || null,
+    reward_target: parsed.data.reward_target,
+    reward_label: parsed.data.reward_label,
+  };
+
+  if (parsed.data.slug) {
+    updates.slug = parsed.data.slug;
+  }
+
+  if (parsed.data.staff_pin) {
+    updates.staff_pin_hash = await bcrypt.hash(
+      toWesternDigits(parsed.data.staff_pin),
+      10
+    );
+  }
+
+  const { error } = await supabase
+    .from("shops")
+    .update(updates)
+    .eq("id", parsed.data.id)
+    .eq("owner_id", user.id);
+
+  if (error) {
+    if (error.code === "23505") {
+      return NextResponse.json(
+        { error: "كود المحل ده مستخدم بالفعل، اختار غيره", code: "slug_taken" },
+        { status: 409 }
+      );
+    }
+    return NextResponse.json({ error: "حصلت مشكلة" }, { status: 500 });
+  }
+
+  const admin = createAdminClient();
+  const { data: members } = await admin
+    .from("members")
+    .select(
+      "id, name, stamps, card_token, created_at, passlet_pass_id, passlet_revision"
+    )
+    .eq("shop_id", parsed.data.id)
+    .not("passlet_pass_id", "is", null);
+
+  if (members && members.length > 0) {
+    const shopInfo = {
+      id: parsed.data.id,
+      name: parsed.data.name,
+      reward_target: parsed.data.reward_target,
+      reward_label: parsed.data.reward_label,
+    };
+    for (const m of members) {
+      try {
+        await syncPass(m, shopInfo);
+      } catch (err) {
+        console.error("[Passlet] Shop update sync failed:", err);
+      }
+    }
+  }
+
+  return NextResponse.json({ ok: true });
+}
+
+const deleteShopSchema = z.object({
+  id: z.string().uuid(),
+  confirmName: z.string().trim().min(1),
+});
+
+export async function DELETE(request: Request) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
+
+  const parsed = deleteShopSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Shop confirmation is required" },
+      { status: 400 }
+    );
+  }
+
+  const { data: shop } = await supabase
+    .from("shops")
+    .select("id, name, owner_id")
+    .eq("id", parsed.data.id)
+    .eq("owner_id", user.id)
+    .maybeSingle();
+
+  if (!shop) {
+    return NextResponse.json({ error: "Shop not found" }, { status: 404 });
+  }
+
+  if (parsed.data.confirmName.trim() !== shop.name.trim()) {
+    return NextResponse.json(
+      { error: "Confirmation name does not match shop name" },
+      { status: 400 }
+    );
+  }
+
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from("shops")
+    .delete()
+    .eq("id", shop.id)
+    .eq("owner_id", user.id);
+
+  if (error) {
+    console.error("[Stamp] Delete shop error:", error);
+    return NextResponse.json(
+      { error: "Failed to delete shop" },
+      { status: 500 }
+    );
+  }
+
+  return NextResponse.json({ ok: true });
+}

@@ -1,0 +1,98 @@
+"use client";
+
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
+
+export type Language = "en" | "ar";
+
+interface LanguageContextValue {
+  lang: Language;
+  setLang: (lang: Language) => void;
+  toggleLang: () => void;
+  isRtl: boolean;
+}
+
+const LanguageContext = createContext<LanguageContextValue>({
+  lang: "en",
+  setLang: () => {},
+  toggleLang: () => {},
+  isRtl: false,
+});
+
+const STORAGE_KEY = "stamp_lang";
+
+export function LanguageProvider({ children }: { children: ReactNode }) {
+  const [lang, setLangState] = useState<Language>("en");
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved === "ar" || saved === "en") {
+        setLangState(saved);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    try {
+      localStorage.setItem(STORAGE_KEY, lang);
+    } catch {
+      // ignore storage errors
+    }
+  }, [lang]);
+
+  const setLang = (next: Language) => setLangState(next);
+  const toggleLang = () => setLangState((prev) => (prev === "en" ? "ar" : "en"));
+
+  return (
+    <LanguageContext.Provider
+      value={{ lang, setLang, toggleLang, isRtl: lang === "ar" }}
+    >
+      {children}
+    </LanguageContext.Provider>
+  );
+}
+
+export function useLanguage() {
+  return useContext(LanguageContext);
+}
+
+export function LanguageToggle({ className = "" }: { className?: string }) {
+  const { lang, toggleLang } = useLanguage();
+
+  return (
+    <button
+      type="button"
+      onClick={toggleLang}
+      aria-label={lang === "en" ? "Switch to Arabic" : "Switch to English"}
+      className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-full border border-[#EAE4DC] bg-white/90 text-[13px] font-medium text-[#1C1917] shadow-[0_1px_2px_rgba(28,25,23,0.04)] hover:border-[#A8532A]/40 hover:bg-white transition-colors cursor-pointer ${className}`}
+    >
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="text-[#A8532A]"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+        <path d="M2 12h20" />
+      </svg>
+      <span>{lang === "en" ? "عربي" : "EN"}</span>
+    </button>
+  );
+}

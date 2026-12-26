@@ -1,0 +1,100 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useLanguage } from "@/lib/i18n";
+
+interface MemberRow {
+  id: string;
+  name: string;
+  phone: string;
+  phone_last4: string;
+  stamps: number;
+  last_visit_at: string | null;
+}
+
+export function MembersClient({
+  members,
+  rewardTarget,
+}: {
+  members: MemberRow[];
+  rewardTarget: number;
+}) {
+  const { lang } = useLanguage();
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+
+  const filtered = q
+    ? members.filter(
+        (m) =>
+          m.name.toLowerCase().includes(q) ||
+          m.phone.includes(q) ||
+          m.phone_last4.includes(q)
+      )
+    : members;
+
+  return (
+    <div className="space-y-4">
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder={
+          lang === "ar"
+            ? "ابحث بالاسم أو آخر ٤ أرقام"
+            : "Search by name or last 4 digits"
+        }
+        className="w-full h-[52px] px-4 rounded-[16px] bg-white border border-[#EAE4DC] text-[16px]"
+      />
+
+      {filtered.length === 0 ? (
+        <div className="bg-white rounded-[20px] p-6 border border-[#EAE4DC]">
+          <p className="text-[15px] text-[#57534E]">
+            {lang === "ar" ? "مفيش حد بالاسم ده." : "No matching members."}
+          </p>
+        </div>
+      ) : (
+        <div className="bg-white rounded-[20px] border border-[#EAE4DC] divide-y divide-[#EAE4DC] overflow-hidden">
+          {filtered.map((m) => {
+            const pct = Math.min(100, Math.round((m.stamps / rewardTarget) * 100));
+            return (
+              <Link
+                key={m.id}
+                href={`/app/members/${m.id}`}
+                className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FBF8F4]/70 transition-colors"
+              >
+                <div>
+                  <p className="text-[16px] font-medium text-[#1C1917]">
+                    {m.name}
+                  </p>
+                  <p className="text-[13px] text-[#57534E] tabular-nums" dir="ltr">
+                    {m.phone.startsWith("20") && m.phone.length === 12
+                      ? `0${m.phone.slice(2)}`
+                      : m.phone}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-4">
+                  <div className="w-28 h-2 rounded-full bg-[#EAE4DC] overflow-hidden">
+                    <div
+                      className="h-full bg-[#A8532A]"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                  <span
+                    dir={lang === "ar" ? "rtl" : "ltr"}
+                    className="text-[13px] font-semibold tabular-nums text-[#1C1917]"
+                  >
+                    {lang === "ar"
+                      ? `${m.stamps} من ${rewardTarget}`
+                      : `${m.stamps} / ${rewardTarget}`}
+                  </span>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
