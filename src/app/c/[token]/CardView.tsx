@@ -43,6 +43,7 @@ const copy = {
     showCode: "Show this code to staff",
     walletOff: "Wallet passes aren't live yet — your browser card always works",
     browserCard: "Your browser card always works, with or without the wallet",
+    googleUnavailable: "Google Wallet isn't available for this shop yet",
     homeScreen: "Add the card to your home screen",
     sheetTitle: "Add the card to your home screen",
     sheetIos: "iPhone: tap Share, then “Add to Home Screen”.",
@@ -70,6 +71,7 @@ const copy = {
     showCode: "ورّي الكود للموظف",
     walletOff: "المحفظة لسه مش مفعّلة — كارتك في المتصفح شغال",
     browserCard: "كارتك في المتصفح شغال دايمًا، بالمحفظة أو من غيرها",
+    googleUnavailable: "محفظة Google لسه مش متاحة للمحل ده",
     homeScreen: "أضف الكارت للشاشة الرئيسية",
     sheetTitle: "ضيف الكارت على شاشتك",
     sheetIos: "آيفون: دوس على زرار المشاركة، وبعدين «إضافة إلى الشاشة الرئيسية».",
@@ -387,13 +389,10 @@ export function CardView({
             </div>
           )}
 
-          {wallet.googleUrl || wallet.configured ? (
+          {wallet.googleUrl ? (
             <a
-              href={
-                wallet.googleUrl ||
-                `/api/wallet/${encodeURIComponent(token)}?platform=google`
-              }
-              target={wallet.googleUrl ? "_blank" : undefined}
+              href={wallet.googleUrl}
+              target="_blank"
               rel="noopener noreferrer"
               style={{
                 height: 48,
@@ -446,6 +445,19 @@ export function CardView({
         >
           {wallet.configured ? t.browserCard : t.walletOff}
         </p>
+        {wallet.configured && !wallet.googleUrl && (
+          <p
+            style={{
+              marginTop: 4,
+              fontSize: 11.5,
+              fontWeight: 500,
+              color: "#A8A29E",
+              textAlign: "center",
+            }}
+          >
+            {t.googleUnavailable}
+          </p>
+        )}
 
         {/* Home screen */}
         <button
