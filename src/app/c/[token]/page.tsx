@@ -25,6 +25,8 @@ type ShopRow = {
   address?: string | null;
   hours?: string | null;
   location_message?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
 };
 
 /** Last 8 digits of the phone, grouped 4-4: the code staff can type in. */
@@ -79,6 +81,17 @@ export default async function CardPage({
     ? extraRow?.shops[0] ?? {}
     : extraRow?.shops ?? {};
 
+  const shopAddress = (shopRow.address || shopRow.location_message || "").trim();
+  const lat = typeof shopRow.latitude === "number" ? shopRow.latitude : null;
+  const lng = typeof shopRow.longitude === "number" ? shopRow.longitude : null;
+  const directionsUrl = shopAddress
+    ? lat !== null && lng !== null
+      ? `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`
+      : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+          shopAddress
+        )}`
+    : "";
+
   const cardUrl = `${getSiteUrl()}/c/${token}`;
   const qrSvg = await QRCode.toString(cardUrl, {
     type: "svg",
@@ -97,8 +110,9 @@ export default async function CardPage({
       initialState={state}
       qrSvg={qrSvg}
       memberCode={memberCodeFrom(extraRow?.phone)}
-      shopAddress={(shopRow.address || shopRow.location_message || "").trim()}
+      shopAddress={shopAddress}
       shopHours={(shopRow.hours || "").trim()}
+      directionsUrl={directionsUrl}
       walletEnabled={isWalletConfigured()}
     />
   );

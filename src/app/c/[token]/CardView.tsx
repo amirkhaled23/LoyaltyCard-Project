@@ -63,6 +63,21 @@ const STAMP_MESSAGES: Record<Language, string[]> = {
   ],
 };
 
+const BALLOONS = [
+  { left: 6, size: 16, delay: 0, duration: 1700, color: "#E8B04B" },
+  { left: 16, size: 12, delay: 220, duration: 1500, color: "#D96C6C" },
+  { left: 26, size: 18, delay: 90, duration: 1900, color: "#7BAE7F" },
+  { left: 36, size: 13, delay: 340, duration: 1600, color: "#6C8CD9" },
+  { left: 45, size: 15, delay: 150, duration: 1800, color: "#E8B04B" },
+  { left: 55, size: 12, delay: 400, duration: 1450, color: "#C77DBB" },
+  { left: 64, size: 17, delay: 60, duration: 1850, color: "#D96C6C" },
+  { left: 74, size: 13, delay: 280, duration: 1550, color: "#7BAE7F" },
+  { left: 84, size: 16, delay: 120, duration: 1750, color: "#6C8CD9" },
+  { left: 92, size: 12, delay: 360, duration: 1650, color: "#E8B04B" },
+  { left: 11, size: 14, delay: 480, duration: 1950, color: "#C77DBB" },
+  { left: 69, size: 14, delay: 520, duration: 1500, color: "#D96C6C" },
+];
+
 const copy = {
   en: {
     welcome: (name: string) => `Welcome, ${name}`,
@@ -78,6 +93,7 @@ const copy = {
     sheetIos: "iPhone: tap Share, then “Add to Home Screen”.",
     sheetAndroid: "Android: tap the ⋮ menu, then “Add to Home screen”.",
     footer: "Stamp · Digital loyalty card",
+    directions: "Get directions",
     offline: "You're offline — this is the last saved version of your card",
     redeemed: "Reward redeemed — a new card has started",
     close: "Close",
@@ -105,6 +121,7 @@ const copy = {
     sheetAndroid:
       "أندرويد: دوس على النقط التلاتة، وبعدين «إضافة إلى الشاشة الرئيسية».",
     footer: "ستامب · بطاقة ولاء رقمية",
+    directions: "الاتجاهات",
     offline: "النت واقف — ده آخر شكل محفوظ من كارتك",
     redeemed: "اتسجلت مكافأتك — كارت جديد بدأ",
     close: "إغلاق",
@@ -174,6 +191,7 @@ export function CardView({
   memberCode,
   shopAddress,
   shopHours,
+  directionsUrl,
   walletEnabled,
 }: {
   token: string;
@@ -182,6 +200,7 @@ export function CardView({
   memberCode: string;
   shopAddress: string;
   shopHours: string;
+  directionsUrl: string;
   walletEnabled: boolean;
 }) {
   const { lang, toggleLang } = useLanguage();
@@ -195,6 +214,8 @@ export function CardView({
   );
   const [sheetOpen, setSheetOpen] = useState(false);
   const [qrPulse, setQrPulse] = useState(false);
+  const [celebrate, setCelebrate] = useState(false);
+  const celebrateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [walletBusy, setWalletBusy] = useState(false);
   const prevStamps = useRef(initialState.stamps);
   const failedFetches = useRef(0);
@@ -219,6 +240,7 @@ export function CardView({
     return () => {
       if (toastTimer.current) clearTimeout(toastTimer.current);
       if (pulseTimer.current) clearTimeout(pulseTimer.current);
+      if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
     };
   }, []);
 
@@ -245,6 +267,10 @@ export function CardView({
             );
           } else if (next.stamps < prevStamps.current) {
             showToast(copy[langRef.current].redeemed, "redeem", 2500);
+            // Once per redemption: balloons over the card for ~2 seconds.
+            setCelebrate(true);
+            if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
+            celebrateTimer.current = setTimeout(() => setCelebrate(false), 2200);
           }
           if (!wasReady && next.stamps >= next.reward_target) {
             setQrPulse(true);
@@ -341,6 +367,41 @@ export function CardView({
           }}
         >
           {toast.text}
+        </div>
+      )}
+
+      {celebrate && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-40 pointer-events-none overflow-hidden"
+        >
+          {BALLOONS.map((b, i) => (
+            <span
+              key={i}
+              style={{
+                position: "absolute",
+                left: `${b.left}%`,
+                top: 0,
+                width: b.size,
+                height: Math.round(b.size * 1.18),
+                background: b.color,
+                borderRadius: "50% 50% 50% 50% / 58% 58% 42% 42%",
+                opacity: 0,
+                animation: `balloon-fall ${b.duration}ms cubic-bezier(.35,.1,.6,1) ${b.delay}ms forwards`,
+              }}
+            >
+              <span
+                style={{
+                  position: "absolute",
+                  left: "50%",
+                  top: "100%",
+                  width: 1,
+                  height: 12,
+                  background: "rgba(28,25,23,.28)",
+                }}
+              />
+            </span>
+          ))}
         </div>
       )}
 
@@ -515,7 +576,7 @@ export function CardView({
             )}
           </div>
 
-          {/* Footer */}
+          {/* Footer: hours, then the shop's location */}
           {(shopAddress || shopHours) && (
             <div
               style={{
@@ -525,14 +586,72 @@ export function CardView({
               }}
             >
               {shopAddress && (
-                <p style={{ fontSize: 12, fontWeight: 400, opacity: 0.7 }}>
-                  {shopAddress}
-                </p>
+                <div className="flex items-start gap-2">
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke={on}
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{ marginTop: 2, opacity: 0.75, flexShrink: 0 }}
+                    aria-hidden="true"
+                  >
+                    <path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z" />
+                    <circle cx="12" cy="10" r="2.6" />
+                  </svg>
+                  <p style={{ fontSize: 12.5, fontWeight: 400, opacity: 0.8, flex: 1 }}>
+                    {shopAddress}
+                  </p>
+                </div>
               )}
               {shopHours && (
-                <p style={{ fontSize: 12, fontWeight: 400, opacity: 0.7 }}>
+                <p
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 400,
+                    opacity: 0.7,
+                    marginTop: shopAddress ? 6 : 0,
+                  }}
+                >
                   {shopHours}
                 </p>
+              )}
+              {shopAddress && directionsUrl && (
+                <a
+                  href={directionsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5"
+                  style={{
+                    marginTop: 10,
+                    height: 36,
+                    padding: "0 12px",
+                    borderRadius: 12,
+                    border: `1px solid ${hexWithAlpha(on, 0.28)}`,
+                    color: on,
+                    fontSize: 13,
+                    fontWeight: 600,
+                  }}
+                >
+                  {t.directions}
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M7 17 17 7" />
+                    <path d="M9 7h8v8" />
+                  </svg>
+                </a>
               )}
             </div>
           )}

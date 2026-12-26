@@ -14,6 +14,7 @@ interface ShopSettings {
   logo_url: string | null;
   reward_target: number;
   reward_label: string;
+  location_message?: string | null;
 }
 
 const copy = {
@@ -25,6 +26,9 @@ const copy = {
     brandColor: "Brand color",
     rewardTarget: "Stamps for reward",
     rewardLabel: "Reward label",
+    shopAddress: "Shop address",
+    shopAddressHint:
+      "Shown on the customer card with a directions button. Leave blank to hide it.",
     logoSection: "Logo",
     uploadLogo: "Upload logo",
     uploading: "Uploading...",
@@ -66,6 +70,9 @@ const copy = {
     brandColor: "لون المحل",
     rewardTarget: "كام ستامب على المكافأة؟",
     rewardLabel: "المكافأة إيه؟",
+    shopAddress: "عنوان المحل",
+    shopAddressHint:
+      "بيظهر على كارت الزبون مع زرار الاتجاهات. سيبه فاضي لو مش عايزه.",
     logoSection: "اللوجو",
     uploadLogo: "رفع صورة اللوجو",
     uploading: "جاري الرفع...",
@@ -119,6 +126,7 @@ export function SettingsForm({
   const [logoUrl, setLogoUrl] = useState(shop.logo_url || "");
   const [rewardTarget, setRewardTarget] = useState(shop.reward_target);
   const [rewardLabel, setRewardLabel] = useState(shop.reward_label);
+  const [shopAddress, setShopAddress] = useState(shop.location_message || "");
   const [staffPin, setStaffPin] = useState("");
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [logoError, setLogoError] = useState<string | null>(null);
@@ -193,6 +201,7 @@ export function SettingsForm({
           logo_url: logoUrl.trim(),
           reward_target: rewardTarget,
           reward_label: rewardLabel.trim(),
+          location_message: shopAddress.trim(),
           staff_pin: staffPin.trim(),
         }),
       });
@@ -372,6 +381,19 @@ export function SettingsForm({
             onChange={(e) => setRewardLabel(e.target.value)}
             className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4]"
           />
+        </div>
+
+        <div>
+          <label className="block text-[14px] font-medium mb-1">
+            {t.shopAddress}
+          </label>
+          <input
+            type="text"
+            value={shopAddress}
+            onChange={(e) => setShopAddress(e.target.value)}
+            className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4]"
+          />
+          <p className="mt-1 text-[12px] text-[#57534E]">{t.shopAddressHint}</p>
         </div>
 
         {/* Logo upload + live preview */}

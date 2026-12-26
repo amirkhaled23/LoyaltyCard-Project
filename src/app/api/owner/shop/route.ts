@@ -110,6 +110,7 @@ const updateShopSchema = z.object({
   logo_url: z.string().trim().url().optional().or(z.literal("")),
   reward_target: z.coerce.number().int().min(2).max(20),
   reward_label: z.string().trim().min(2).max(80),
+  location_message: z.string().trim().max(200).optional().or(z.literal("")),
   staff_pin: z.string().trim().min(4).max(12).optional().or(z.literal("")),
 });
 
@@ -141,6 +142,7 @@ export async function PATCH(request: Request) {
     logo_url: parsed.data.logo_url || null,
     reward_target: parsed.data.reward_target,
     reward_label: parsed.data.reward_label,
+    location_message: parsed.data.location_message?.trim() || null,
   };
 
   if (parsed.data.slug) {

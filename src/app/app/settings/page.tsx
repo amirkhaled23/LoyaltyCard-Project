@@ -16,7 +16,7 @@ export default async function SettingsPage() {
 
   const { data: shop } = await supabase
     .from("shops")
-    .select("id, slug, name, brand_color, logo_url, reward_target, reward_label")
+    .select("id, slug, name, brand_color, logo_url, reward_target, reward_label, location_message")
     .eq("owner_id", user.id)
     .order("created_at", { ascending: true })
     .limit(1)
