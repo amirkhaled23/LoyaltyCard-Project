@@ -112,6 +112,16 @@ const updateShopSchema = z.object({
   reward_label: z.string().trim().min(2).max(80),
   location_message: z.string().trim().max(200).optional().or(z.literal("")),
   staff_pin: z.string().trim().min(4).max(12).optional().or(z.literal("")),
+  reward_tiers: z
+    .array(
+      z.object({
+        at: z.coerce.number().int().min(1).max(999),
+        label: z.string().trim().min(1).max(60),
+      })
+    )
+    .max(6)
+    .optional(),
+  stamp_value_egp: z.number().min(0).max(100000).nullable().optional(),
 });
 
 export async function PATCH(request: Request) {
@@ -156,11 +166,32 @@ export async function PATCH(request: Request) {
     );
   }
 
-  const { error } = await supabase
+  if (parsed.data.reward_tiers !== undefined) {
+    updates.reward_tiers = parsed.data.reward_tiers;
+  }
+  if (parsed.data.stamp_value_egp !== undefined) {
+    updates.stamp_value_egp = parsed.data.stamp_value_egp;
+  }
+
+  let { error } = await supabase
     .from("shops")
     .update(updates)
     .eq("id", parsed.data.id)
     .eq("owner_id", user.id);
+
+  // The ladder and the money line need two columns that this shop's database
+  // may not have yet (42703 = undefined column). Everything else still saves.
+  let migrationPending = false;
+  if (error && error.code === "42703") {
+    delete updates.reward_tiers;
+    delete updates.stamp_value_egp;
+    migrationPending = true;
+    ({ error } = await supabase
+      .from("shops")
+      .update(updates)
+      .eq("id", parsed.data.id)
+      .eq("owner_id", user.id));
+  }
 
   if (error) {
     if (error.code === "23505") {
@@ -200,7 +231,7 @@ export async function PATCH(request: Request) {
     }
   }
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, migration_pending: migrationPending });
 }
 
 const deleteShopSchema = z.object({

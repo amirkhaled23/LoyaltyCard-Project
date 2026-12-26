@@ -124,9 +124,9 @@ export function StampGrid({
   lightBg = false,
   textOn,
 }: StampGridProps) {
-  const cell = size === "card" ? 52 : 38;
-  const gap = size === "card" ? 12 : 8;
-  const icon = size === "card" ? 22 : 16;
+  const cell = size === "card" ? 46 : 38;
+  const gap = size === "card" ? 10 : 8;
+  const icon = size === "card" ? 20 : 16;
   const on = textOn || (lightBg ? "#1C1917" : "#FFFFFF");
   const cols = columnsFor(target);
   const ring = lightBg ? hexWithAlpha("#1C1917", 0.3) : hexWithAlpha(on, 0.3);

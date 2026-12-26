@@ -1,6 +1,10 @@
 "use client";
 
-import { CustomerCard, formatMemberSince } from "@/components/CustomerCard";
+import {
+  CustomerCard,
+  formatMemberSince,
+  type RewardTier,
+} from "@/components/CustomerCard";
 import { useLanguage } from "@/lib/i18n";
 
 /**
@@ -13,6 +17,8 @@ export function CardPreview({
   brandColor,
   rewardTarget,
   rewardLabel,
+  rewardTiers,
+  stampValueEgp,
   stamps = 3,
 }: {
   shopName: string;
@@ -20,6 +26,8 @@ export function CardPreview({
   brandColor: string;
   rewardTarget: number;
   rewardLabel: string;
+  rewardTiers?: RewardTier[];
+  stampValueEgp?: number | null;
   stamps?: number;
 }) {
   const { lang } = useLanguage();
@@ -42,6 +50,8 @@ export function CardPreview({
           stamps={Math.min(stamps, target)}
           rewardTarget={target}
           rewardLabel={rewardLabel.trim() || (lang === "ar" ? "قهوة مجانية" : "Free coffee")}
+          rewardTiers={rewardTiers}
+          stampValueEgp={stampValueEgp}
         />
       </div>
       <p className="mt-2 text-center text-[11px] text-[#57534E]">

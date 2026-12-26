@@ -2,7 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { CustomerCard, formatMemberSince } from "@/components/CustomerCard";
+import {
+  CustomerCard,
+  formatMemberSince,
+  type RewardTier,
+} from "@/components/CustomerCard";
 import { Celebration } from "@/components/Celebration";
 import { useLanguage, type Language } from "@/lib/i18n";
 
@@ -147,6 +151,8 @@ export function CardView({
   memberCode,
   shopAddress,
   shopHours,
+  rewardTiers,
+  stampValueEgp,
   wallet,
 }: {
   token: string;
@@ -155,6 +161,8 @@ export function CardView({
   memberCode: string;
   shopAddress: string;
   shopHours: string;
+  rewardTiers: RewardTier[];
+  stampValueEgp: number | null;
   wallet: { configured: boolean; appleUrl: string | null; googleUrl: string | null };
 }) {
   const { lang, toggleLang } = useLanguage();
@@ -339,6 +347,8 @@ export function CardView({
           memberCode={memberCode}
           shopAddress={shopAddress}
           shopHours={shopHours}
+          rewardTiers={rewardTiers}
+          stampValueEgp={stampValueEgp}
           qrPulse={qrPulse}
           flourish={flourish}
           onToggleLang={toggleLang}

@@ -87,6 +87,13 @@ body {
   animation: qr-ring 600ms ease-out 1;
 }
 
+.clamp-1 {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .clamp-2 {
   display: -webkit-box;
   -webkit-line-clamp: 2;

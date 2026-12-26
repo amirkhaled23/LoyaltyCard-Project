@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getSiteUrl, getMissingEnvVars } from "@/lib/env";
+import { assertCleanUrl } from "@/lib/links";
 import { getHostedLinks, isPassletConfigured } from "@/lib/passlet";
 import { SetupScreen } from "@/components/SetupScreen";
 import { CardView } from "./CardView";
@@ -26,7 +27,31 @@ type ShopRow = {
   address?: string | null;
   hours?: string | null;
   location_message?: string | null;
+  reward_tiers?: unknown;
+  stamp_value_egp?: number | string | null;
 };
+
+/** Reward ladder rows a shop defined. Anything malformed is simply dropped. */
+function parseTiers(raw: unknown): { at: number; label: string }[] {
+  if (!Array.isArray(raw)) return [];
+  const rows: { at: number; label: string }[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const at = Number((entry as { at?: unknown }).at);
+    const label = (entry as { label?: unknown }).label;
+    if (!Number.isFinite(at) || at <= 0 || at > 999) continue;
+    if (typeof label !== "string" || !label.trim()) continue;
+    rows.push({ at: Math.round(at), label: label.trim().slice(0, 60) });
+  }
+  return rows.sort((a, b) => a.at - b.at).slice(0, 6);
+}
+
+/** A positive pounds-per-stamp rate, or null when the shop has not set one. */
+function parseRate(raw: unknown): number | null {
+  if (raw === null || raw === undefined || raw === "") return null;
+  const value = Number(raw);
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
 
 /** Last 8 digits of the phone, grouped 4-4: the code staff can type in. */
 function memberCodeFrom(phone: string | null | undefined): string {
@@ -85,6 +110,8 @@ export default async function CardPage({
     : extraRow?.shops ?? {};
 
   const shopAddress = (shopRow.address || shopRow.location_message || "").trim();
+  const rewardTiers = parseTiers(shopRow.reward_tiers);
+  const stampValueEgp = parseRate(shopRow.stamp_value_egp);
 
   // Real wallet links come from the member's Passlet pass. No pass yet is not
   // "wallet is off": the add buttons still create one through /api/wallet.
@@ -92,10 +119,12 @@ export default async function CardPage({
   const hosted = await getHostedLinks(extraRow?.passlet_pass_id || null);
 
   const cardUrl = `${getSiteUrl()}/c/${token}`;
+  // A BOM or a stray space here would be encoded straight into the QR.
+  assertCleanUrl(cardUrl);
   const qrSvg = await QRCode.toString(cardUrl, {
     type: "svg",
     margin: 0,
-    width: 124,
+    width: 220,
     errorCorrectionLevel: "M",
     color: {
       dark: "#1C1917",
@@ -111,6 +140,8 @@ export default async function CardPage({
       memberCode={memberCodeFrom(extraRow?.phone)}
       shopAddress={shopAddress}
       shopHours={(shopRow.hours || "").trim()}
+      rewardTiers={rewardTiers}
+      stampValueEgp={stampValueEgp}
       wallet={{
         configured: passletConfigured,
         appleUrl: hosted.apple,

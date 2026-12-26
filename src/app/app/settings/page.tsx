@@ -24,13 +24,30 @@ export default async function SettingsPage() {
 
   if (!shop) redirect("/onboarding");
 
+  // The reward ladder and the stamp value live in columns added by a
+  // migration. Read them on their own so a database without them still loads.
+  const { data: extras } = await supabase
+    .from("shops")
+    .select("reward_tiers, stamp_value_egp")
+    .eq("owner_id", user.id)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
   return (
     <main className="min-h-dvh bg-[#FBF8F4] px-5 py-6 md:px-8 max-w-3xl mx-auto space-y-6">
       <AppSubHeader titleEn="Settings" titleAr="الإعدادات" />
 
       <SettingsQuickLinks slug={shop.slug} />
 
-      <SettingsForm shop={shop} ownerEmail={user.email || ""} />
+      <SettingsForm
+        shop={{
+          ...shop,
+          reward_tiers: extras?.reward_tiers ?? null,
+          stamp_value_egp: extras?.stamp_value_egp ?? null,
+        }}
+        ownerEmail={user.email || ""}
+      />
     </main>
   );
 }

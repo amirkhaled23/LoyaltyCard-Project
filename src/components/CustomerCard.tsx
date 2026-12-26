@@ -1,6 +1,6 @@
 "use client";
 
-import { brandDeep, hexWithAlpha, textOnBrand } from "@/lib/color";
+import { hexWithAlpha, textOnBrand } from "@/lib/color";
 import { GiftIcon, StampGrid } from "@/components/StampGrid";
 import type { Language } from "@/lib/i18n";
 
@@ -43,14 +43,23 @@ export function formatMemberSince(value: string | Date, lang: Language): string 
   return `${MONTHS[lang][date.getMonth()]} ${date.getFullYear()}`;
 }
 
+/** One rung of the shop's reward ladder. `at` is a stamp count. */
+export interface RewardTier {
+  at: number;
+  label: string;
+}
+
 const copy = {
   en: {
     welcome: (name: string) => `Welcome, ${name}`,
     memberSince: (when: string) => `Member since ${when}`,
-    remaining: (n: number, reward: string) =>
-      n === 1 ? `1 stamp to go for ${reward}` : `${n} stamps to go for ${reward}`,
+    progress: "Your progress",
+    remainingTitle: (n: number) => (n === 1 ? "1 more stamp" : `${n} more stamps`),
+    remainingFor: (reward: string) => `for ${reward}`,
     rewardReady: "Your reward is ready!",
     rewardHint: "Tell the staff to redeem it",
+    rewards: "Rewards",
+    stampsUnit: (n: number) => (n === 1 ? "stamp" : "stamps"),
     showCode: "Show this code to staff",
     switchTo: "عربي",
     switchLabel: "Switch to Arabic",
@@ -58,15 +67,28 @@ const copy = {
   ar: {
     welcome: (name: string) => `أهلاً ${name}`,
     memberSince: (when: string) => `عضو من ${when}`,
-    remaining: (n: number, reward: string) =>
-      n === 1 ? `باقي ختم واحد على ${reward}` : `باقي ${n} أختام على ${reward}`,
+    progress: "تقدمك",
+    remainingTitle: (n: number) =>
+      n === 1 ? "باقي ختم واحد" : `باقي ${n} أختام`,
+    remainingFor: (reward: string) => `على ${reward}`,
     rewardReady: "مبروك! مكافأتك جاهزة",
     rewardHint: "قول للموظف يستخدمها",
+    rewards: "المكافآت",
+    stampsUnit: (n: number) => (n === 1 ? "ختم" : "أختام"),
     showCode: "ورّي الكود للموظف",
     switchTo: "EN",
     switchLabel: "Switch to English",
   },
 };
+
+/** "≈ EGP 30" / "≈ ٣٠ ج.م" — only ever shown when the shop set a rate. */
+function formatMoney(value: number, lang: Language): string {
+  const rounded = Math.round(value * 100) / 100;
+  const text = new Intl.NumberFormat("en-US", {
+    maximumFractionDigits: 2,
+  }).format(rounded);
+  return lang === "ar" ? `≈ ${text} ج.م` : `≈ EGP ${text}`;
+}
 
 export interface CustomerCardProps {
   lang: Language;
@@ -82,6 +104,10 @@ export interface CustomerCardProps {
   memberCode?: string;
   shopAddress?: string;
   shopHours?: string;
+  /** Rungs of the reward ladder. Fewer than two means no ladder at all. */
+  rewardTiers?: RewardTier[];
+  /** Pounds one stamp is worth. Absent or zero means no money line. */
+  stampValueEgp?: number | null;
   qrPulse?: boolean;
   flourish?: boolean;
   onToggleLang?: () => void;
@@ -90,6 +116,11 @@ export interface CustomerCardProps {
 /**
  * The customer card itself. The live card and the owner's setup preview both
  * render this component, so what an owner sees is what a customer gets.
+ *
+ * Layout, top to bottom: the shop's own bar (logo, name, language), the member,
+ * the progress block, the reward ladder when the shop has one, the shop's
+ * address, then the white QR panel with the member's serial as the heaviest
+ * block at the bottom.
  */
 export function CustomerCard({
   lang,
@@ -105,36 +136,60 @@ export function CustomerCard({
   memberCode,
   shopAddress,
   shopHours,
+  rewardTiers,
+  stampValueEgp,
   qrPulse = false,
   flourish = false,
   onToggleLang,
 }: CustomerCardProps) {
   const t = copy[lang];
   const brand = brandColor || "#A8532A";
-  const deep = brandDeep(brand);
   const on = textOnBrand(brand);
+  const hairline = hexWithAlpha(on, 0.16);
   const remaining = Math.max(0, rewardTarget - stamps);
   const rewardReady = stamps >= rewardTarget;
+
+  const tiers = (rewardTiers || [])
+    .filter((tier) => Number.isFinite(tier.at) && tier.at > 0 && tier.label.trim())
+    .slice()
+    .sort((a, b) => a.at - b.at);
+  const ladder = tiers.length >= 2 ? tiers : [];
+  const nextTier = ladder.find((tier) => tier.at > stamps);
+
+  const rate = typeof stampValueEgp === "number" ? stampValueEgp : 0;
+  const money = rate > 0 && stamps > 0 ? formatMoney(stamps * rate, lang) : null;
 
   return (
     <section
       style={{
-        background: `linear-gradient(165deg, ${brand} 0%, ${deep} 100%)`,
+        position: "relative",
+        background: brand,
+        backgroundImage:
+          "radial-gradient(130% 80% at 50% -20%, rgba(255,255,255,.18), rgba(255,255,255,0) 62%)",
         color: on,
-        borderRadius: 28,
-        padding: 20,
+        borderRadius: 26,
+        overflow: "hidden",
         boxShadow:
-          "0 10px 30px rgba(28,25,23,.16), inset 0 1px 0 rgba(255,255,255,.10)",
+          "0 12px 32px rgba(28,25,23,.18), inset 0 1px 0 rgba(255,255,255,.12)",
       }}
     >
-      <div className="flex items-center gap-2.5" style={{ height: 40 }}>
+      {/* The shop's own bar: logo, name, language. Nothing of ours up here. */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          padding: "15px 16px 0",
+        }}
+      >
         <div
           className="flex items-center justify-center shrink-0 overflow-hidden"
           style={{
-            width: 40,
-            height: 40,
-            borderRadius: 12,
+            width: 38,
+            height: 38,
+            borderRadius: 11,
             background: hexWithAlpha(on, 0.16),
+            border: `1px solid ${hexWithAlpha(on, 0.1)}`,
           }}
         >
           {logoUrl ? (
@@ -146,14 +201,14 @@ export function CustomerCard({
               style={{ width: 24, height: 24 }}
             />
           ) : (
-            <span style={{ fontSize: 18, fontWeight: 700, lineHeight: 1 }}>
+            <span style={{ fontSize: 17, fontWeight: 700, lineHeight: 1 }}>
               {shopName.trim().slice(0, 1)}
             </span>
           )}
         </div>
         <span
           className="truncate flex-1"
-          style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.2 }}
+          style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.2 }}
         >
           {shopName}
         </span>
@@ -164,14 +219,14 @@ export function CustomerCard({
             aria-label={t.switchLabel}
             className="inline-flex items-center justify-center shrink-0"
             style={{
-              height: 32,
-              padding: "0 10px",
+              height: 30,
+              padding: "0 11px",
               borderRadius: 999,
-              border: `1px solid ${hexWithAlpha(on, 0.28)}`,
+              border: `1px solid ${hexWithAlpha(on, 0.3)}`,
               color: on,
               background: "transparent",
-              fontSize: 13,
-              fontWeight: 500,
+              fontSize: 12.5,
+              fontWeight: 600,
             }}
           >
             {t.switchTo}
@@ -179,141 +234,269 @@ export function CustomerCard({
         )}
       </div>
 
-      <div style={{ marginTop: 18 }}>
+      {/* The member. */}
+      <div style={{ padding: "18px 16px 0" }}>
         <h1
           className="clamp-2"
-          style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.3 }}
+          style={{
+            fontSize: 23,
+            fontWeight: 700,
+            lineHeight: 1.25,
+            letterSpacing: "-0.01em",
+          }}
         >
           {t.welcome(memberName)}
         </h1>
-        <p style={{ fontSize: 12.5, marginTop: 4, opacity: 0.72 }}>
+        <p style={{ fontSize: 11.5, fontWeight: 500, marginTop: 3, opacity: 0.62 }}>
           {t.memberSince(memberSince)}
         </p>
       </div>
 
-      <div style={{ marginTop: 22 }}>
-        <StampGrid
-          stamps={stamps}
-          target={rewardTarget}
-          brandColor={brand}
-          size="card"
-          textOn={on}
-        />
-      </div>
-
-      {rewardReady ? (
-        <div style={{ marginTop: 20 }}>
-          <div
-            className={`w-full flex items-center justify-center gap-2 ${
-              flourish ? "reward-glow" : ""
-            }`}
+      {/* Progress. */}
+      <div style={{ margin: "15px 16px 0", paddingTop: 13, borderTop: `1px solid ${hairline}` }}>
+        <div className="flex items-center justify-between" style={{ gap: 8 }}>
+          <p
             style={{
-              height: 48,
-              borderRadius: 14,
-              background: "#FFFFFF",
-              color: brand,
-              fontSize: 15,
+              fontSize: 10.5,
               fontWeight: 700,
+              letterSpacing: "0.11em",
+              textTransform: "uppercase",
+              opacity: 0.6,
             }}
           >
-            <GiftIcon size={18} color={brand} filled />
-            {t.rewardReady}
-          </div>
-          <p style={{ marginTop: 6, fontSize: 12.5, opacity: 0.75 }}>
-            {t.rewardHint}
-          </p>
-        </div>
-      ) : (
-        <div
-          className="flex items-center justify-between gap-3"
-          style={{ marginTop: 20 }}
-        >
-          <p style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}>
-            {t.remaining(remaining, rewardLabel)}
+            {t.progress}
           </p>
           <span
             dir="ltr"
-            className="tabular-nums shrink-0 inline-flex items-center"
+            className="tabular-nums shrink-0 inline-flex items-center justify-center"
             style={{
-              height: 26,
+              height: 24,
               padding: "0 10px",
               borderRadius: 999,
-              background: hexWithAlpha(on, 0.14),
-              fontSize: 12.5,
-              fontWeight: 600,
+              background: hexWithAlpha(on, 0.16),
+              fontSize: 12,
+              fontWeight: 700,
             }}
           >
             {stamps} / {rewardTarget}
           </span>
         </div>
-      )}
 
-      <div className="flex flex-col items-center" style={{ marginTop: 22 }}>
-        <p style={{ fontSize: 12.5, fontWeight: 500, opacity: 0.72 }}>
-          {t.showCode}
-        </p>
-        <div
-          className={qrPulse ? "qr-pulse" : undefined}
+        <p
+          className={rewardReady && flourish ? "reward-glow" : undefined}
           style={{
-            marginTop: 8,
-            width: 148,
-            height: 148,
-            borderRadius: 18,
-            background: "#FFFFFF",
-            padding: 12,
-            boxShadow: "0 4px 14px rgba(28,25,23,.14)",
+            marginTop: 7,
+            fontSize: 20,
+            fontWeight: 700,
+            lineHeight: 1.3,
+            display: "flex",
+            alignItems: "center",
+            gap: 7,
           }}
         >
-          {qrSvg ? (
-            <div
-              className="w-full h-full [&>svg]:w-full [&>svg]:h-full"
-              dangerouslySetInnerHTML={{ __html: qrSvg }}
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center">
-              <svg width="88" height="88" viewBox="0 0 24 24" fill="#1C1917" aria-hidden="true">
-                <path d="M3 3h7v7H3V3Zm2 2v3h3V5H5Zm9-2h7v7h-7V3Zm2 2v3h3V5h-3ZM3 14h7v7H3v-7Zm2 2v3h3v-3H5Zm9-2h3v3h-3v-3Zm5 0h2v2h-2v-2Zm-5 5h2v2h-2v-2Zm3 0h4v2h-4v-2Z" />
-              </svg>
-            </div>
+          {rewardReady && <GiftIcon size={19} color={on} filled />}
+          {rewardReady ? t.rewardReady : t.remainingTitle(remaining)}
+        </p>
+
+        <div
+          className="flex items-baseline justify-between"
+          style={{ gap: 10, marginTop: 2 }}
+        >
+          <p style={{ fontSize: 13, fontWeight: 500, opacity: 0.8 }}>
+            {rewardReady ? t.rewardHint : t.remainingFor(rewardLabel)}
+          </p>
+          {money && (
+            <p
+              dir="ltr"
+              className="tabular-nums shrink-0"
+              style={{ fontSize: 13, fontWeight: 700 }}
+            >
+              {money}
+            </p>
           )}
         </div>
-        {memberCode && (
+
+        <div style={{ marginTop: 13 }}>
+          <StampGrid
+            stamps={stamps}
+            target={rewardTarget}
+            brandColor={brand}
+            size="card"
+            textOn={on}
+          />
+        </div>
+      </div>
+
+      {/* The reward ladder: only when the shop defined two or more rewards. */}
+      {ladder.length > 0 && (
+        <div
+          style={{
+            margin: "15px 16px 0",
+            paddingTop: 13,
+            borderTop: `1px solid ${hairline}`,
+          }}
+        >
           <p
-            dir="ltr"
-            className="tabular-nums"
             style={{
-              marginTop: 8,
-              fontSize: 11,
-              fontWeight: 600,
-              letterSpacing: "0.08em",
-              color: "rgba(28,25,23,.55)",
+              fontSize: 10.5,
+              fontWeight: 700,
+              letterSpacing: "0.11em",
+              textTransform: "uppercase",
+              opacity: 0.6,
             }}
           >
-            {memberCode}
+            {t.rewards}
           </p>
-        )}
-      </div>
+          <div style={{ marginTop: 7, display: "grid", gap: 1 }}>
+            {ladder.map((tier) => {
+              const reached = stamps >= tier.at;
+              const isNext = nextTier?.at === tier.at;
+              return (
+                <div
+                  key={`${tier.at}-${tier.label}`}
+                  className="flex items-center"
+                  style={{
+                    gap: 9,
+                    padding: "6px 8px",
+                    borderRadius: 10,
+                    background: isNext ? hexWithAlpha(on, 0.12) : "transparent",
+                    opacity: reached || isNext ? 1 : 0.6,
+                  }}
+                >
+                  <span
+                    className="shrink-0 inline-flex items-center justify-center"
+                    style={{
+                      width: 14,
+                      height: 14,
+                      borderRadius: 999,
+                      background: reached ? on : "transparent",
+                      border: reached ? "none" : `1.5px solid ${hexWithAlpha(on, 0.55)}`,
+                    }}
+                  >
+                    {reached && (
+                      <svg
+                        width="9"
+                        height="9"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke={brand}
+                        strokeWidth="3.4"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="m4 12.5 5.2 5.2L20 7" />
+                      </svg>
+                    )}
+                  </span>
+                  <span
+                    className="flex-1 clamp-1"
+                    style={{ fontSize: 12.5, fontWeight: reached || isNext ? 600 : 500 }}
+                  >
+                    {tier.label}
+                  </span>
+                  <span
+                    dir="ltr"
+                    className="tabular-nums shrink-0"
+                    style={{ fontSize: 11.5, fontWeight: 600, opacity: 0.68 }}
+                  >
+                    {tier.at} {t.stampsUnit(tier.at)}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {(shopAddress || shopHours) && (
         <div
           style={{
-            marginTop: 16,
-            borderTop: `1px solid ${hexWithAlpha(on, 0.14)}`,
-            paddingTop: 12,
+            margin: "15px 16px 0",
+            paddingTop: 11,
+            borderTop: `1px solid ${hairline}`,
           }}
         >
           {shopAddress && (
-            <p style={{ fontSize: 12, fontWeight: 400, opacity: 0.7 }}>
+            <p style={{ fontSize: 11.5, fontWeight: 400, opacity: 0.7 }}>
               {shopAddress}
             </p>
           )}
           {shopHours && (
-            <p style={{ fontSize: 12, fontWeight: 400, opacity: 0.7 }}>
+            <p style={{ fontSize: 11.5, fontWeight: 400, opacity: 0.7 }}>
               {shopHours}
             </p>
           )}
         </div>
       )}
+
+      {/* The QR panel: the heaviest single block on the card. */}
+      <div style={{ padding: "15px 14px 14px" }}>
+        <div
+          style={{
+            background: "#FFFFFF",
+            borderRadius: 18,
+            padding: "14px 12px 12px",
+            textAlign: "center",
+            boxShadow: "0 6px 18px rgba(28,25,23,.16)",
+          }}
+        >
+          <div
+            className={qrPulse ? "qr-pulse" : undefined}
+            style={{
+              width: 200,
+              maxWidth: "100%",
+              aspectRatio: "1 / 1",
+              margin: "0 auto",
+              borderRadius: 8,
+            }}
+          >
+            {qrSvg ? (
+              <div
+                className="w-full h-full [&>svg]:w-full [&>svg]:h-full"
+                dangerouslySetInnerHTML={{ __html: qrSvg }}
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center">
+                <svg
+                  width="150"
+                  height="150"
+                  viewBox="0 0 24 24"
+                  fill="#1C1917"
+                  aria-hidden="true"
+                >
+                  <path d="M3 3h7v7H3V3Zm2 2v3h3V5H5Zm9-2h7v7h-7V3Zm2 2v3h3V5h-3ZM3 14h7v7H3v-7Zm2 2v3h3v-3H5Zm9-2h3v3h-3v-3Zm5 0h2v2h-2v-2Zm-5 5h2v2h-2v-2Zm3 0h4v2h-4v-2Z" />
+                </svg>
+              </div>
+            )}
+          </div>
+          {memberCode && (
+            <p
+              dir="ltr"
+              className="tabular-nums"
+              style={{
+                marginTop: 9,
+                fontSize: 12,
+                fontWeight: 700,
+                letterSpacing: "0.14em",
+                color: "#57534E",
+              }}
+            >
+              {memberCode}
+            </p>
+          )}
+          <p
+            style={{
+              marginTop: 2,
+              fontSize: 10.5,
+              fontWeight: 600,
+              color: "#A8A29E",
+            }}
+          >
+            {t.showCode}
+          </p>
+        </div>
+      </div>
     </section>
   );
 }

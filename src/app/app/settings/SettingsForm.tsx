@@ -17,6 +17,8 @@ interface ShopSettings {
   reward_target: number;
   reward_label: string;
   location_message?: string | null;
+  reward_tiers?: unknown;
+  stamp_value_egp?: number | string | null;
 }
 
 const copy = {
@@ -28,6 +30,16 @@ const copy = {
     brandColor: "Brand color",
     rewardTarget: "Stamps for reward",
     rewardLabel: "Reward label",
+    ladderSection: "Reward ladder",
+    ladderHint:
+      "Two or more rewards show a ladder on the card, so the member always has a next step. Leave a row blank to skip it.",
+    tierAt: "Stamps",
+    tierLabel: "Reward",
+    stampValue: "Value of one stamp (EGP)",
+    stampValueHint:
+      "Turns the member's stamps into pounds on the card, e.g. 6 stamps = EGP 30. Leave blank to hide the money line.",
+    migrationPending:
+      "Saved. The reward ladder and stamp value need a one-time database update before they can show on cards.",
     shopAddress: "Shop address",
     shopAddressHint:
       "Shown on the customer card with a directions button. Leave blank to hide it.",
@@ -72,6 +84,16 @@ const copy = {
     brandColor: "لون المحل",
     rewardTarget: "كام ستامب على المكافأة؟",
     rewardLabel: "المكافأة إيه؟",
+    ladderSection: "سلم المكافآت",
+    ladderHint:
+      "لو حطيت مكافأتين أو أكتر بيظهر سلم على الكارت، فالزبون دايمًا شايف الخطوة اللي بعدها. سيب السطر فاضي لو مش عايزه.",
+    tierAt: "أختام",
+    tierLabel: "المكافأة",
+    stampValue: "قيمة الختم بالجنيه",
+    stampValueHint:
+      "بتحوّل أختام الزبون لفلوس على الكارت، مثلاً 6 أختام = 30 ج.م. سيبه فاضي لو مش عايز السطر ده.",
+    migrationPending:
+      "اتحفظ. سلم المكافآت وقيمة الختم محتاجين تحديث قاعدة البيانات مرة واحدة قبل ما يظهروا على الكروت.",
     shopAddress: "عنوان المحل",
     shopAddressHint:
       "بيظهر على كارت الزبون مع زرار الاتجاهات. سيبه فاضي لو مش عايزه.",
@@ -129,6 +151,27 @@ export function SettingsForm({
   const [rewardTarget, setRewardTarget] = useState(shop.reward_target);
   const [rewardLabel, setRewardLabel] = useState(shop.reward_label);
   const [shopAddress, setShopAddress] = useState(shop.location_message || "");
+  const [stampValue, setStampValue] = useState(
+    shop.stamp_value_egp === null || shop.stamp_value_egp === undefined
+      ? ""
+      : String(shop.stamp_value_egp)
+  );
+  const [tiers, setTiers] = useState<{ at: string; label: string }[]>(() => {
+    const raw = Array.isArray(shop.reward_tiers) ? shop.reward_tiers : [];
+    const rows = raw
+      .filter(
+        (tier): tier is { at: number; label: string } =>
+          Boolean(tier) &&
+          typeof tier === "object" &&
+          Number.isFinite(Number((tier as { at?: unknown }).at)) &&
+          typeof (tier as { label?: unknown }).label === "string"
+      )
+      .map((tier) => ({ at: String(tier.at), label: tier.label }))
+      .slice(0, 3);
+    while (rows.length < 3) rows.push({ at: "", label: "" });
+    return rows;
+  });
+  const [migrationPending, setMigrationPending] = useState(false);
   const [staffPin, setStaffPin] = useState("");
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [logoError, setLogoError] = useState<string | null>(null);
@@ -175,6 +218,15 @@ export function SettingsForm({
     }
   }
 
+  function updateTier(
+    index: number,
+    patch: Partial<{ at: string; label: string }>
+  ) {
+    setTiers((prev) =>
+      prev.map((tier, i) => (i === index ? { ...tier, ...patch } : tier))
+    );
+  }
+
   async function handleSaveShop(e: React.FormEvent) {
     e.preventDefault();
     setShopMsg(null);
@@ -189,6 +241,12 @@ export function SettingsForm({
       setShopMsg({ ok: false, text: t.errSlugFormat });
       return;
     }
+
+    const cleanTiers = tiers
+      .map((tier) => ({ at: Number(tier.at), label: tier.label.trim() }))
+      .filter((tier) => Number.isFinite(tier.at) && tier.at > 0 && tier.label)
+      .sort((a, b) => a.at - b.at);
+    const cleanValue = Number(stampValue);
 
     setSaving(true);
     try {
@@ -205,9 +263,18 @@ export function SettingsForm({
           reward_label: rewardLabel.trim(),
           location_message: shopAddress.trim(),
           staff_pin: staffPin.trim(),
+          reward_tiers: cleanTiers,
+          stamp_value_egp:
+            stampValue.trim() !== "" && Number.isFinite(cleanValue) && cleanValue > 0
+              ? cleanValue
+              : null,
         }),
       });
-      const data = (await res.json()) as { code?: string; error?: string };
+      const data = (await res.json()) as {
+        code?: string;
+        error?: string;
+        migration_pending?: boolean;
+      };
       if (!res.ok) {
         setShopMsg({
           ok: false,
@@ -216,6 +283,7 @@ export function SettingsForm({
         return;
       }
       setStaffPin("");
+      setMigrationPending(Boolean(data.migration_pending));
       setShopMsg({ ok: true, text: t.saved });
       router.refresh();
     } catch {
@@ -379,6 +447,60 @@ export function SettingsForm({
           />
         </div>
 
+        <div className="pt-1 space-y-2">
+          <label className="block text-[14px] font-medium">
+            {t.ladderSection}
+          </label>
+          <p className="text-[12px] text-[#57534E]">{t.ladderHint}</p>
+          <div className="space-y-2">
+            {tiers.map((tier, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={1}
+                  max={999}
+                  dir="ltr"
+                  value={tier.at}
+                  onChange={(e) => updateTier(i, { at: e.target.value })}
+                  placeholder={t.tierAt}
+                  aria-label={`${t.tierAt} ${i + 1}`}
+                  className="w-[92px] h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums text-[14px]"
+                />
+                <input
+                  type="text"
+                  value={tier.label}
+                  onChange={(e) => updateTier(i, { label: e.target.value })}
+                  placeholder={t.tierLabel}
+                  aria-label={`${t.tierLabel} ${i + 1}`}
+                  className="flex-1 h-[44px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px]"
+                />
+              </div>
+            ))}
+          </div>
+          {migrationPending && (
+            <p className="text-[12px] font-medium text-amber-700" role="status">
+              {t.migrationPending}
+            </p>
+          )}
+        </div>
+
+        <div>
+          <label className="block text-[14px] font-medium mb-1">
+            {t.stampValue}
+          </label>
+          <input
+            type="number"
+            min={0}
+            step="0.5"
+            dir="ltr"
+            value={stampValue}
+            onChange={(e) => setStampValue(e.target.value)}
+            placeholder="0"
+            className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
+          />
+          <p className="mt-1 text-[12px] text-[#57534E]">{t.stampValueHint}</p>
+        </div>
+
         <div>
           <label className="block text-[14px] font-medium mb-1">
             {t.shopAddress}
@@ -483,6 +605,10 @@ export function SettingsForm({
           brandColor={brandColor}
           rewardTarget={rewardTarget}
           rewardLabel={rewardLabel}
+          rewardTiers={tiers
+            .map((tier) => ({ at: Number(tier.at), label: tier.label.trim() }))
+            .filter((tier) => Number.isFinite(tier.at) && tier.at > 0 && tier.label)}
+          stampValueEgp={Number(stampValue) > 0 ? Number(stampValue) : null}
         />
       </div>
       </div>
