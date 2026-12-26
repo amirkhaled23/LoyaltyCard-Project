@@ -33,7 +33,7 @@ export async function GET(
   const { data: row, error } = await admin
     .from("members")
     .select(
-      "id, name, stamps, card_token, created_at, passlet_pass_id, passlet_revision, shops!inner(id, name, reward_target, reward_label)"
+      "id, name, stamps, card_token, created_at, passlet_pass_id, passlet_revision, shops!inner(id, name, slug, brand_color, logo_url, reward_target, reward_label)"
     )
     .eq("card_token", token)
     .single();
@@ -55,6 +55,9 @@ export async function GET(
   const shop: PassletShop = {
     id: shopRaw.id,
     name: shopRaw.name,
+    slug: shopRaw.slug,
+    brand_color: shopRaw.brand_color,
+    logo_url: shopRaw.logo_url,
     reward_target: shopRaw.reward_target,
     reward_label: shopRaw.reward_label,
   };

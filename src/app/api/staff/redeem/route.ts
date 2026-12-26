@@ -33,7 +33,7 @@ export async function POST(request: Request) {
   const { data: member } = await admin
     .from("members")
     .select(
-      "id, shop_id, name, card_token, created_at, passlet_pass_id, passlet_revision, shops!inner(id, name, reward_target, reward_label)"
+      "id, shop_id, name, card_token, created_at, passlet_pass_id, passlet_revision, shops!inner(id, name, slug, brand_color, logo_url, reward_target, reward_label)"
     )
     .eq("id", parsed.data.memberId)
     .eq("shop_id", session.shopId)
@@ -84,6 +84,9 @@ export async function POST(request: Request) {
         {
           id: shop.id,
           name: shop.name,
+          slug: shop.slug,
+          brand_color: shop.brand_color,
+          logo_url: shop.logo_url,
           reward_target: shop?.reward_target || 8,
           reward_label: shop?.reward_label || "قهوة مجانية",
         }

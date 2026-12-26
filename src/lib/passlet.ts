@@ -16,6 +16,9 @@ export interface PassletMember {
 export interface PassletShop {
   id: string;
   name: string;
+  slug?: string;
+  brand_color?: string;
+  logo_url?: string | null;
   reward_target: number;
   reward_label: string;
 }
@@ -27,6 +30,8 @@ export interface PassletVariables {
   rewardLine: string;
   cardUrl: string;
   memberSince: string;
+  brandColor: string;
+  logoUrl: string;
 }
 
 export interface PassletPass {
@@ -89,6 +94,15 @@ export function passVariables(
   ).replace(/\/+$/, "");
   const remaining = Math.max(0, shop.reward_target - member.stamps);
 
+  // The pass carries the shop's own colour and logo; when the shop has no logo
+  // we fall back to the per-shop icon the app already generates.
+  const brandColor = (shop.brand_color || "#A8532A").trim();
+  const logoUrl = shop.logo_url
+    ? String(shop.logo_url)
+    : shop.slug
+    ? `${siteUrl}/api/shop-icon/${shop.slug}/512`
+    : "";
+
   return {
     shopName: String(shop.name),
     memberName: String(member.name),
@@ -99,6 +113,8 @@ export function passVariables(
         : `باقي ${remaining} على ${shop.reward_label}`,
     cardUrl: `${siteUrl}/c/${member.card_token}`,
     memberSince: `عضو من ${formatMonthYear(member.created_at)}`,
+    brandColor,
+    logoUrl,
   };
 }
 
@@ -249,7 +265,9 @@ function variablesDiffer(
     current.stampLine !== next.stampLine ||
     current.rewardLine !== next.rewardLine ||
     current.cardUrl !== next.cardUrl ||
-    current.memberSince !== next.memberSince
+    current.memberSince !== next.memberSince ||
+    current.brandColor !== next.brandColor ||
+    current.logoUrl !== next.logoUrl
   );
 }
 

@@ -185,6 +185,9 @@ export async function PATCH(request: Request) {
     const shopInfo = {
       id: parsed.data.id,
       name: parsed.data.name,
+      slug: parsed.data.slug,
+      brand_color: parsed.data.brand_color,
+      logo_url: parsed.data.logo_url || null,
       reward_target: parsed.data.reward_target,
       reward_label: parsed.data.reward_label,
     };

@@ -52,7 +52,7 @@ export async function POST(request: Request) {
   const { data: shop, error: shopError } = await admin
     .from("shops")
     .select(
-      "id, slug, name, brand_color, reward_target, reward_label, plan_id, subscription_status, trial_ends_at, paid_until, created_at"
+      "id, slug, name, brand_color, logo_url, reward_target, reward_label, plan_id, subscription_status, trial_ends_at, paid_until, created_at"
     )
     .eq("slug", parsed.data.slug)
     .single();
