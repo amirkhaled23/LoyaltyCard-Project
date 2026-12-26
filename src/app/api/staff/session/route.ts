@@ -61,36 +61,11 @@ export async function POST(request: Request) {
   }
 
   if (shop) {
-    // Check per-staff PINs first
-    const { data: staffRows } = await admin
-      .from("staff")
-      .select("id, name, pin_hash, active")
-      .eq("shop_id", shop.id)
-      .eq("active", true);
-
-    let matchedStaffId: string | undefined;
-    let matchedStaffName: string | undefined;
-    for (const st of staffRows ?? []) {
-      if (await bcrypt.compare(normalizedPin, st.pin_hash)) {
-        matchedStaffId = st.id;
-        matchedStaffName = st.name;
-        await admin
-          .from("staff")
-          .update({ last_seen_at: new Date().toISOString() })
-          .eq("id", st.id);
-        break;
-      }
-    }
-
-    if (
-      matchedStaffId ||
-      (await bcrypt.compare(normalizedPin, shop.staff_pin_hash))
-    ) {
-      const token = await createStaffSessionToken(shop.id, matchedStaffId);
+    if (await bcrypt.compare(normalizedPin, shop.staff_pin_hash)) {
+      const token = await createStaffSessionToken(shop.id);
       const res = NextResponse.json({
         ok: true,
         slug: shop.slug,
-        staffName: matchedStaffName ?? null,
       });
       res.cookies.set(STAFF_COOKIE_NAME, token, {
         httpOnly: true,

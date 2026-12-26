@@ -20,13 +20,7 @@ export function SettingsQuickLinks({ slug }: { slug: string }) {
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3">
-        <Link
-          href="/app/settings/staff"
-          className="h-12 px-4 rounded-[14px] bg-white border border-[#EAE4DC] text-[14px] font-semibold text-[#1C1917] flex items-center justify-center hover:border-[#A8532A]/40 transition-colors"
-        >
-          {lang === "ar" ? "إدارة الموظفين" : "Manage Staff"}
-        </Link>
+      <div className="grid grid-cols-1 gap-3">
         <Link
           href="/app/billing"
           className="h-12 px-4 rounded-[14px] bg-white border border-[#EAE4DC] text-[14px] font-semibold text-[#A8532A] flex items-center justify-center hover:border-[#A8532A]/40 transition-colors"

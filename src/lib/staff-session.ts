@@ -5,7 +5,11 @@ export const STAFF_COOKIE_NAME = "stamp_staff_session";
 const SESSION_TTL_SEC = 12 * 60 * 60; // 12 hours
 
 function getSecret(): string {
-  return process.env.STAFF_SESSION_SECRET || "dev-fallback-secret-change-me";
+  const secret = process.env.STAFF_SESSION_SECRET;
+  if (!secret) {
+    throw new Error("STAFF_SESSION_SECRET is not set");
+  }
+  return secret;
 }
 
 async function hmacSign(payload: string): Promise<string> {
