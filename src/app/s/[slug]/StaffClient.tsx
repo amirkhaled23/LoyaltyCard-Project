@@ -42,7 +42,6 @@ export function StaffClient({
     new Set()
   );
   const [selected, setSelected] = useState<CachedMember | null>(null);
-  const [revealedIds, setRevealedIds] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [needsConfirm, setNeedsConfirm] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -693,24 +692,11 @@ export function StaffClient({
                       {m.name}
                     </p>
                     <p className="text-[13px] text-[#57534E] tabular-nums" dir="ltr">
-                      {revealedIds.has(m.id) && m.phone
+                      {m.phone
                         ? m.phone.startsWith("20") && m.phone.length === 12
                           ? `0${m.phone.slice(2)}`
                           : m.phone
                         : `010* *** ${m.phone_last4}`}
-                      {!revealedIds.has(m.id) && m.phone && (
-                        <span
-                          role="button"
-                          tabIndex={0}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setRevealedIds((prev) => new Set(prev).add(m.id));
-                          }}
-                          className="ms-2 text-[11px] text-[#A8532A] underline"
-                        >
-                          {lang === "ar" ? "إظهار" : "Show"}
-                        </span>
-                      )}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
