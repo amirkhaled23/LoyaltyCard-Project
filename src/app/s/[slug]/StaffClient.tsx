@@ -44,7 +44,15 @@ export function StaffClient({
   const [selected, setSelected] = useState<CachedMember | null>(null);
   const [busy, setBusy] = useState(false);
   const [needsConfirm, setNeedsConfirm] = useState(false);
+  const [redeemConfirm, setRedeemConfirm] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [toastTone, setToastTone] = useState<"ok" | "error">("ok");
+  const [undoState, setUndoState] = useState<{
+    memberId: string;
+    memberName: string;
+    key: string;
+    secondsLeft: number;
+  } | null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scannerError, setScannerError] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
@@ -52,8 +60,10 @@ export function StaffClient({
   const [newPhone, setNewPhone] = useState("");
 
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const pinInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const scanFailCount = useRef(0);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Register Service Worker under /s/
   useEffect(() => {
@@ -201,14 +211,47 @@ export function StaffClient({
     };
   }, [query, authenticated]);
 
-  function showToast(msg: string) {
+  function showToast(msg: string, tone: "ok" | "error" = "ok") {
     setToast(msg);
-    setTimeout(() => setToast(null), 2000);
+    setToastTone(tone);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(
+      () => setToast(null),
+      tone === "error" ? 4000 : 2000
+    );
   }
+
+  // Countdown for the 30-second undo window after a redemption
+  useEffect(() => {
+    if (!undoState) return;
+    if (undoState.secondsLeft <= 0) {
+      setUndoState(null);
+      return;
+    }
+    const id = setTimeout(() => {
+      setUndoState((prev) =>
+        prev ? { ...prev, secondsLeft: prev.secondsLeft - 1 } : prev
+      );
+    }, 1000);
+    return () => clearTimeout(id);
+  }, [undoState]);
 
   async function handlePinSubmit(e: React.FormEvent) {
     e.preventDefault();
     setPinError(null);
+
+    if (!shop.slug.trim()) {
+      setPinError("اللينك ده مش فيه كود محل — افتح لينك صفحة الموظف الصح");
+      pinInputRef.current?.focus();
+      return;
+    }
+
+    if (!pin.trim()) {
+      setPinError("اكتب كود المحل");
+      pinInputRef.current?.focus();
+      return;
+    }
+
     setPinLoading(true);
     try {
       const res = await fetch("/api/staff/session", {
@@ -238,45 +281,58 @@ export function StaffClient({
 
   async function handleStamp(confirm = false) {
     if (!selected || busy) return;
-    setBusy(true);
+    const target = selected;
+    const before = target.stamps;
+    const optimistic = before + 1;
     const uuid = crypto.randomUUID();
     const idempotencyKey = confirm ? `${uuid}:confirm` : uuid;
 
-    // Optimistic update
-    const nextStamps = selected.stamps + 1;
+    setBusy(true);
+    setNeedsConfirm(false);
+    setRedeemConfirm(false);
+    // Optimistic: the list shows the new count straight away.
+    setMembers((prev) =>
+      prev.map((m) => (m.id === target.id ? { ...m, stamps: optimistic } : m))
+    );
+    setSelected(null);
+    setQuery("");
+
+    const rollback = (message: string) => {
+      setMembers((prev) =>
+        prev.map((m) => (m.id === target.id ? { ...m, stamps: before } : m))
+      );
+      showToast(message, "error");
+    };
+
+    if (!navigator.onLine) {
+      await addToOutbox({
+        id: uuid,
+        memberId: target.id,
+        kind: "stamp",
+        idempotencyKey,
+        createdAt: Date.now(),
+      });
+      await refreshOutboxBadges();
+      showToast(
+        `اتحفظ — ${optimistic} من ${shop.rewardTarget} وهيتحسب لما النت يرجع`
+      );
+      setBusy(false);
+      return;
+    }
 
     try {
-      if (!navigator.onLine) {
-        await addToOutbox({
-          id: uuid,
-          memberId: selected.id,
-          kind: "stamp",
-          idempotencyKey,
-          createdAt: Date.now(),
-        });
-        await refreshOutboxBadges();
-        setMembers((prev) =>
-          prev.map((m) =>
-            m.id === selected.id ? { ...m, stamps: nextStamps } : m
-          )
-        );
-        setSelected(null);
-        setQuery("");
-        showToast(`تم — ${nextStamps} من ${shop.rewardTarget}`);
-        return;
-      }
-
       const res = await fetch("/api/staff/stamp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          memberId: selected.id,
+          memberId: target.id,
           idempotencyKey,
         }),
       });
 
       if (!res.ok) {
-        throw new Error("network");
+        rollback("مقدرناش نسجّل الستامب — جرّب تاني");
+        return;
       }
 
       const data = (await res.json()) as {
@@ -286,74 +342,116 @@ export function StaffClient({
       };
 
       if (data.needs_confirm) {
+        setMembers((prev) =>
+          prev.map((m) => (m.id === target.id ? { ...m, stamps: before } : m))
+        );
+        setSelected({ ...target, stamps: before });
         setNeedsConfirm(true);
-        setBusy(false);
         return;
       }
 
-      setNeedsConfirm(false);
       setMembers((prev) =>
-        prev.map((m) =>
-          m.id === selected.id ? { ...m, stamps: data.stamps } : m
-        )
+        prev.map((m) => (m.id === target.id ? { ...m, stamps: data.stamps } : m))
       );
-      setSelected(null);
-      setQuery("");
       showToast(`تم — ${data.stamps} من ${data.reward_target}`);
       searchInputRef.current?.focus();
     } catch {
+      // Network dropped mid-request: queue it so the stamp is not lost.
       await addToOutbox({
         id: uuid,
-        memberId: selected.id,
+        memberId: target.id,
         kind: "stamp",
         idempotencyKey,
         createdAt: Date.now(),
       });
       await refreshOutboxBadges();
-      setMembers((prev) =>
-        prev.map((m) =>
-          m.id === selected.id ? { ...m, stamps: nextStamps } : m
-        )
+      showToast(
+        `النت قطع — ${optimistic} من ${shop.rewardTarget} هيتحسب لما يرجع`
       );
-      setSelected(null);
-      setQuery("");
-      showToast(`تم — ${nextStamps} من ${shop.rewardTarget}`);
     } finally {
       setBusy(false);
     }
   }
 
+  function requestRedeem() {
+    if (!selected || busy) return;
+    setRedeemConfirm(true);
+  }
+
   async function handleRedeem() {
     if (!selected || busy) return;
-    setBusy(true);
+    const target = selected;
     const uuid = crypto.randomUUID();
+    setBusy(true);
+    setRedeemConfirm(false);
 
     try {
       const res = await fetch("/api/staff/redeem", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          memberId: selected.id,
+          memberId: target.id,
           idempotencyKey: uuid,
         }),
       });
-      if (res.ok) {
-        const data = (await res.json()) as {
-          stamps: number;
-          reward_target: number;
-        };
-        setMembers((prev) =>
-          prev.map((m) =>
-            m.id === selected.id ? { ...m, stamps: data.stamps } : m
-          )
-        );
-        setSelected(null);
-        setQuery("");
-        showToast(`تم — ${data.stamps} من ${data.reward_target}`);
-        searchInputRef.current?.focus();
+      if (!res.ok) {
+        showToast("مقدرناش نصرف المكافأة — جرّب تاني", "error");
+        return;
       }
+      const data = (await res.json()) as {
+        stamps: number;
+        reward_target: number;
+        applied?: boolean;
+      };
+      if (data.applied === false) {
+        showToast("المكافأة مش جاهزة على الكارت ده", "error");
+        return;
+      }
+      setMembers((prev) =>
+        prev.map((m) => (m.id === target.id ? { ...m, stamps: data.stamps } : m))
+      );
+      setSelected(null);
+      setQuery("");
+      setUndoState({
+        memberId: target.id,
+        memberName: target.name,
+        key: uuid,
+        secondsLeft: 30,
+      });
+      showToast(`تم — ${data.stamps} من ${data.reward_target}`);
+      searchInputRef.current?.focus();
+    } catch {
+      showToast("النت فيه مشكلة — جرّب تاني", "error");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleUndo() {
+    if (!undoState) return;
+    const state = undoState;
+    setUndoState(null);
+    try {
+      const res = await fetch("/api/staff/redeem/undo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          memberId: state.memberId,
+          idempotencyKey: state.key,
+        }),
+      });
+      const data = (await res.json()) as { stamps?: number; error?: string };
+      if (!res.ok || typeof data.stamps !== "number") {
+        showToast(data.error || "مقدرناش نرجّع المكافأة", "error");
+        return;
+      }
+      const restored = data.stamps;
+      setMembers((prev) =>
+        prev.map((m) => (m.id === state.memberId ? { ...m, stamps: restored } : m))
+      );
+      showToast(`رجّعنا المكافأة — ${restored} من ${shop.rewardTarget}`);
+    } catch {
+      showToast("النت فيه مشكلة — جرّب تاني", "error");
     }
   }
 
@@ -533,23 +631,32 @@ export function StaffClient({
               htmlFor="staff-pin"
               className="block text-[14px] font-medium text-[#1C1917] mb-1.5"
             >
-              كود الموظف
+              كود المحل
             </label>
             <input
               id="staff-pin"
+              ref={pinInputRef}
               type="password"
               inputMode="numeric"
               autoFocus
-              required
               dir="ltr"
               value={pin}
-              onChange={(e) => setPin(e.target.value)}
+              aria-invalid={pinError ? true : undefined}
+              aria-describedby={pinError ? "staff-pin-error" : undefined}
+              onChange={(e) => {
+                setPin(e.target.value);
+                if (pinError) setPinError(null);
+              }}
               className="w-full h-[52px] px-4 rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] text-[20px] text-center tracking-widest tabular-nums focus:outline-2 focus:outline-[#A8532A]"
             />
           </div>
 
           {pinError && (
-            <p className="text-[14px] text-[#C0362C] font-medium" role="alert">
+            <p
+              id="staff-pin-error"
+              className="text-[14px] text-[#C0362C] font-medium"
+              role="alert"
+            >
               {pinError}
             </p>
           )}
@@ -683,6 +790,7 @@ export function StaffClient({
                   type="button"
                   onClick={() => {
                     setNeedsConfirm(false);
+                    setRedeemConfirm(false);
                     setSelected(m);
                   }}
                   className="w-full min-h-[64px] px-4 py-3 flex items-center justify-between text-right hover:bg-[#FBF8F4] transition-colors"
@@ -785,6 +893,34 @@ export function StaffClient({
                   </button>
                 </div>
               </div>
+            ) : redeemConfirm ? (
+              <div className="space-y-3 pt-2">
+                <p className="text-[16px] font-semibold text-[#1C1917]">
+                  تأكيد صرف المكافأة
+                </p>
+                <p className="text-[14px] text-[#57534E] leading-relaxed">
+                  هتصرف «{shop.rewardLabel}» لـ {selected.name} وهيرجع الكارت
+                  صفر. متأكد؟
+                </p>
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleRedeem()}
+                    className="flex-1 h-[56px] rounded-[16px] text-white text-[17px] font-semibold disabled:opacity-60"
+                    style={{ backgroundColor: shop.brandColor }}
+                  >
+                    أيوة، اصرف
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRedeemConfirm(false)}
+                    className="flex-1 h-[56px] rounded-[16px] border border-[#EAE4DC] text-[17px] font-semibold text-[#1C1917]"
+                  >
+                    لأ
+                  </button>
+                </div>
+              </div>
             ) : (
               <div className="space-y-2.5 pt-2">
                 <button
@@ -800,7 +936,7 @@ export function StaffClient({
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => void handleRedeem()}
+                    onClick={() => requestRedeem()}
                     className="w-full h-[56px] rounded-[16px] border-2 border-[#B08A3E] text-[#B08A3E] text-[17px] font-semibold"
                   >
                     استخدم المكافأة
@@ -890,8 +1026,28 @@ export function StaffClient({
 
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 px-5 py-3 rounded-full bg-[#1C1917] text-white text-[15px] font-semibold shadow-lg">
+        <div
+          className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-40 px-5 py-3 rounded-full text-white text-[15px] font-semibold shadow-lg ${
+            toastTone === "error" ? "bg-[#C0362C]" : "bg-[#1C1917]"
+          }`}
+        >
           {toast}
+        </div>
+      )}
+
+      {/* 30-second undo after a redemption */}
+      {undoState && (
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-32px)] max-w-sm bg-white border border-[#EAE4DC] rounded-[16px] px-4 py-3 flex items-center justify-between gap-3 shadow-lg">
+          <span className="text-[13px] text-[#1C1917]">
+            صرفت مكافأة {undoState.memberName}
+          </span>
+          <button
+            type="button"
+            onClick={() => void handleUndo()}
+            className="h-9 px-3 rounded-[10px] bg-[#1C1917] text-white text-[13px] font-semibold shrink-0"
+          >
+            تراجع ({undoState.secondsLeft})
+          </button>
         </div>
       )}
     </main>

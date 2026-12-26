@@ -2,8 +2,65 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AppSubHeader } from "@/components/AppSubHeader";
 import { StampGrid } from "@/components/StampGrid";
+import { MemberEditor } from "./MemberEditor";
 
 export const dynamic = "force-dynamic";
+
+interface VisitRow {
+  id: string;
+  kind: string;
+  delta: number | null;
+  staff_label: string | null;
+  created_at: string;
+}
+
+const HISTORY_LIMIT = 8;
+
+function visitLabel(kind: string, lang: "ar" | "en"): string {
+  if (lang === "en") {
+    switch (kind) {
+      case "redeem":
+        return "Reward redeemed";
+      case "join":
+        return "Joined";
+      case "undo":
+        return "Redemption undone";
+      case "adjust":
+        return "Card adjusted";
+      default:
+        return "Stamp";
+    }
+  }
+  switch (kind) {
+    case "redeem":
+      return "مكافأة اتصرفت";
+    case "join":
+      return "انضم للكارت";
+    case "undo":
+      return "رجّعنا المكافأة";
+    case "adjust":
+      return "تعديل على الكارت";
+    default:
+      return "ختم";
+  }
+}
+
+function whoLabel(staffLabel: string | null, lang: "ar" | "en"): string {
+  const who = (staffLabel || "").trim();
+  if (!who || who === "staff") {
+    return lang === "ar" ? "الستاف" : "Staff";
+  }
+  return who;
+}
+
+function formatWhen(iso: string): string {
+  return new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}
 
 export default async function MemberDetailPage({
   params,
@@ -30,19 +87,36 @@ export default async function MemberDetailPage({
 
   const { data: member } = await supabase
     .from("members")
-    .select("id, name, phone, stamps, card_token, created_at")
+    .select("id, name, phone, stamps, lifetime_stamps, card_token, created_at")
     .eq("id", id)
     .eq("shop_id", shop.id)
     .maybeSingle();
 
   if (!member) notFound();
 
-  const { data: visits } = await supabase
-    .from("visits")
-    .select("id, kind, created_at")
+  const { data: events } = await supabase
+    .from("stamp_events")
+    .select("id, kind, delta, staff_label, created_at")
     .eq("member_id", member.id)
+    .eq("shop_id", shop.id)
     .order("created_at", { ascending: false })
-    .limit(5);
+    .limit(HISTORY_LIMIT);
+
+  const history: VisitRow[] = [
+    ...((events as VisitRow[] | null) ?? []),
+    {
+      id: `join-${member.id}`,
+      kind: "join",
+      delta: 0,
+      staff_label: null,
+      created_at: member.created_at,
+    },
+  ]
+    .sort(
+      (a, b) =>
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    )
+    .slice(0, HISTORY_LIMIT);
 
   const displayPhone =
     member.phone.startsWith("20") && member.phone.length === 12
@@ -58,7 +132,7 @@ export default async function MemberDetailPage({
       <AppSubHeader titleEn={member.name} titleAr={member.name} />
 
       <div className="bg-white rounded-[22px] p-6 border border-[#EAE4DC] space-y-5">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-[20px] font-bold text-[#1C1917]">
               {member.name}
@@ -71,7 +145,7 @@ export default async function MemberDetailPage({
             href={waUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="h-10 px-4 rounded-[12px] bg-[#25D366] text-white text-[13px] font-semibold inline-flex items-center"
+            className="h-10 px-4 rounded-[12px] bg-[#25D366] text-white text-[13px] font-semibold inline-flex items-center shrink-0"
           >
             واتساب
           </a>
@@ -84,22 +158,42 @@ export default async function MemberDetailPage({
           lightBg
         />
 
+        <div className="grid grid-cols-2 gap-3">
+          <div className="rounded-[14px] bg-[#FBF8F4] border border-[#EAE4DC] px-4 py-3">
+            <p className="text-[12px] text-[#57534E]">الأختام الحالية</p>
+            <p className="text-[18px] font-bold text-[#1C1917] tabular-nums">
+              {member.stamps}
+            </p>
+          </div>
+          <div className="rounded-[14px] bg-[#FBF8F4] border border-[#EAE4DC] px-4 py-3">
+            <p className="text-[12px] text-[#57534E]">إجمالي الأختام</p>
+            <p className="text-[18px] font-bold text-[#1C1917] tabular-nums">
+              {member.lifetime_stamps}
+            </p>
+          </div>
+        </div>
+
         <div className="space-y-2 pt-2 border-t border-[#EAE4DC]">
-          <h3 className="text-[14px] font-bold text-[#1C1917]">آخر 5 زيارات</h3>
-          {!visits || visits.length === 0 ? (
+          <h3 className="text-[14px] font-bold text-[#1C1917]">آخر الزيارات</h3>
+          {history.length === 0 ? (
             <p className="text-[13px] text-[#57534E]">لسه مفيش زيارات مسجلة.</p>
           ) : (
             <div className="divide-y divide-[#EAE4DC]">
-              {visits.map((v) => (
+              {history.map((v) => (
                 <div
                   key={v.id}
-                  className="py-2 flex items-center justify-between text-[13px]"
+                  className="py-2.5 flex items-center justify-between gap-3 text-[13px]"
                 >
-                  <span className="font-medium text-[#1C1917]">
-                    {v.kind === "redeem" ? "مكافأة اتصرفت" : "ختم"}
-                  </span>
+                  <div className="flex flex-col">
+                    <span className="font-medium text-[#1C1917]">
+                      {visitLabel(v.kind, "ar")}
+                    </span>
+                    <span className="text-[12px] text-[#57534E]">
+                      {whoLabel(v.staff_label, "ar")}
+                    </span>
+                  </div>
                   <span className="text-[#57534E] tabular-nums" dir="ltr">
-                    {new Date(v.created_at).toLocaleDateString("en-GB")}
+                    {formatWhen(v.created_at)}
                   </span>
                 </div>
               ))}
@@ -107,6 +201,13 @@ export default async function MemberDetailPage({
           )}
         </div>
       </div>
+
+      <MemberEditor
+        memberId={member.id}
+        memberName={member.name}
+        memberPhone={displayPhone}
+        shopName={shop.name}
+      />
     </main>
   );
 }

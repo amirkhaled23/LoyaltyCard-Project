@@ -7,6 +7,7 @@ import { createSaveWalletUrl } from "@/lib/wallet";
 import { isWalletConfigured } from "@/lib/env";
 import { syncPass } from "@/lib/passlet";
 import { getShopSubscription } from "@/lib/billing";
+import { recordVisit } from "@/lib/visits";
 
 const joinSchema = z.object({
   slug: z.string().regex(/^[a-z0-9-]{3,40}$/),
@@ -100,6 +101,8 @@ export async function POST(request: Request) {
       );
     }
     member = created;
+
+    await recordVisit({ shopId: shop.id, memberId: created.id, kind: "join" });
 
     try {
       await syncPass(created, shop);

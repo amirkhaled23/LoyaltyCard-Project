@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { getStaffSession } from "@/lib/staff-session";
 import { patchLoyaltyObjectInBackground } from "@/lib/wallet";
 import { syncPass } from "@/lib/passlet";
+import { recordVisit } from "@/lib/visits";
 
 const stampSchema = z.object({
   memberId: z.string().uuid(),
@@ -62,6 +63,12 @@ export async function POST(request: Request) {
 
   if (result.applied) {
     const shop = Array.isArray(member.shops) ? member.shops[0] : member.shops;
+    await recordVisit({
+      shopId: session.shopId,
+      memberId: parsed.data.memberId,
+      kind: "stamp",
+      staffLabel: "staff",
+    });
     void patchLoyaltyObjectInBackground({
       memberId: parsed.data.memberId,
       stamps: result.stamps,
