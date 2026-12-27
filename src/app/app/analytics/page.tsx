@@ -57,6 +57,12 @@ export default async function AnalyticsPage({
   if (to > today) to = today;
   if (to < from) to = from;
 
+  // Keep the address bar honest: a swapped or out-of-range link is rewritten to
+  // the period actually shown, so a copied link opens the same numbers.
+  if (asDayKey(params?.from) !== from || asDayKey(params?.to) !== to) {
+    redirect(`/app/analytics?from=${from}&to=${to}`);
+  }
+
   // One spare day before the range so a shop day that starts the evening before
   // in UTC is not cut off.
   const since = new Date(`${shiftKey(joinKey, -1)}T00:00:00Z`).toISOString();
