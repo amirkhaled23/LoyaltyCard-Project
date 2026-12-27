@@ -67,7 +67,8 @@ const copy = {
     welcome: (name: string) => `Welcome, ${name}`,
     memberSince: (when: string) => `Member since ${when}`,
     progress: "Your progress",
-    toGo: (n: number) => (n === 1 ? "1 stamp to go" : `${n} stamps to go`),
+    stampsToGo: "stamps to go",
+    stampToGo: "stamp to go",
     rewardFor: "for",
     rewardReady: "Your reward is ready!",
     rewards: "Rewards",
@@ -80,7 +81,8 @@ const copy = {
     welcome: (name: string) => `أهلاً يا ${name}`,
     memberSince: (when: string) => `معانا من ${when}`,
     progress: "تقدمك",
-    toGo: (n: number) => `فاضل ${stampsAr(n)}`,
+    stampsToGo: "أختام باقية",
+    stampToGo: "ختم باقي",
     rewardFor: "على",
     rewardReady: "مبروك، مكافأتك جاهزة",
     rewards: "المكافآت",
@@ -294,39 +296,53 @@ export function CustomerCard({
           </span>
         </div>
 
-        <p
-          className={rewardReady && flourish ? "reward-glow" : undefined}
-          style={{
-            marginTop: 7,
-            fontSize: 20,
-            fontWeight: 700,
-            lineHeight: 1.3,
-            display: "flex",
-            alignItems: "center",
-            gap: 7,
-          }}
-        >
-          {rewardReady && <GiftIcon size={19} color={on} filled />}
-          {rewardReady ? t.rewardReady : t.toGo(remaining)}
-        </p>
-
-        <div
-          className="flex items-baseline justify-between"
-          style={{ gap: 10, marginTop: 2 }}
-        >
-          <p style={{ fontSize: 13, fontWeight: 500, opacity: 0.8 }}>
-            {rewardReady ? null : `${t.rewardFor} `}
-            {/* The shop types the reward; keep it its own run so a name in
-                another script cannot reorder the line around it. */}
+        <div style={{ marginTop: 8 }}>
+          {/* The reward is the hero of the card: what the customer is working
+              towards, in the shop's own words, allowed to wrap to two lines
+              rather than shrink. The progress sits quietly under it, and the
+              count stays visible in the pill above. */}
+          <p
+            className={rewardReady && flourish ? "reward-glow" : undefined}
+            style={{
+              fontSize: 24,
+              fontWeight: 700,
+              lineHeight: 1.3,
+              letterSpacing: "-0.01em",
+              textWrap: "pretty",
+            }}
+          >
             <span dir="auto" style={{ unicodeBidi: "isolate" }}>
               {rewardName}
             </span>
           </p>
+
+          <p
+            style={{
+              marginTop: 4,
+              fontSize: 14.5,
+              fontWeight: 600,
+              opacity: 0.85,
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+            }}
+          >
+            {rewardReady && <GiftIcon size={16} color={on} filled />}
+            {rewardReady
+              ? t.rewardReady
+              : `${remaining} ${remaining === 1 ? t.stampToGo : t.stampsToGo}`}
+          </p>
+
           {money && (
             <p
               dir="ltr"
-              className="tabular-nums shrink-0"
-              style={{ fontSize: 13, fontWeight: 700 }}
+              className="tabular-nums"
+              style={{
+                marginTop: 4,
+                fontSize: 13,
+                fontWeight: 700,
+                textAlign: "end",
+              }}
             >
               {money}
             </p>
