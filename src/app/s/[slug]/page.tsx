@@ -30,6 +30,14 @@ export default async function StaffPage({
     notFound();
   }
 
+  // The shop's stamp shape. Its own query: a database without that column
+  // still opens the staff screen, on the default shape.
+  const { data: shapeRow } = await admin
+    .from("shops")
+    .select("stamp_shape")
+    .eq("id", shop.id)
+    .maybeSingle();
+
   // How this shop's members earn. Its own query: a database without the points
   // migration still opens the staff screen, on stamps.
   const { data: loyalty } = await admin
