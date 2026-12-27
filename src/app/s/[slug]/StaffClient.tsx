@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import jsQR from "jsqr";
 import { StampGrid } from "@/components/StampGrid";
 import { LanguageToggle, useLanguage, type Language } from "@/lib/i18n";
-import { stampToast } from "@/lib/stamp-toast";
 import { Celebration } from "@/components/Celebration";
 import { clampStamps } from "@/lib/stamps";
 import {
@@ -470,7 +469,7 @@ export function StaffClient({
         createdAt: Date.now(),
       });
       await refreshOutboxBadges();
-      showToast(stampToast.queued(shop.rewardTarget - optimistic));
+      showToast(t.stampSaved(optimistic, shop.rewardTarget));
       setBusy(false);
       return;
     }
@@ -486,7 +485,7 @@ export function StaffClient({
       });
 
       if (!res.ok) {
-        rollback(stampToast.stampFailed);
+        rollback(t.stampFailed);
         return;
       }
 
@@ -506,7 +505,7 @@ export function StaffClient({
             m.id === target.id ? { ...m, stamps: data.stamps } : m
           )
         );
-        showToast(stampToast.cardFull, "error");
+        showToast(t.cardFull, "error");
         return;
       }
 
@@ -517,9 +516,9 @@ export function StaffClient({
         // The real moment: this stamp completed the card.
         setGoalBurst(true);
         setTimeout(() => setGoalBurst(false), 2000);
-        showToast(stampToast.goal);
+        showToast(t.goalToast);
       } else {
-        showToast(stampToast.added(data.reward_target - data.stamps));
+        showToast(t.done(data.stamps, data.reward_target));
       }
       searchInputRef.current?.focus();
     } catch {
@@ -532,7 +531,7 @@ export function StaffClient({
         createdAt: Date.now(),
       });
       await refreshOutboxBadges();
-      showToast(stampToast.queued(shop.rewardTarget - optimistic));
+      showToast(t.stampSaved(optimistic, shop.rewardTarget));
     } finally {
       setBusy(false);
     }
@@ -560,7 +559,7 @@ export function StaffClient({
         }),
       });
       if (!res.ok) {
-        showToast(stampToast.redeemFailed, "error");
+        showToast(t.redeemFailed, "error");
         return;
       }
       const data = (await res.json()) as {
@@ -569,7 +568,7 @@ export function StaffClient({
         applied?: boolean;
       };
       if (data.applied === false) {
-        showToast(stampToast.notReady, "error");
+        showToast(t.rewardNotReady, "error");
         return;
       }
       setMembers((prev) =>
@@ -583,10 +582,10 @@ export function StaffClient({
         key: uuid,
         secondsLeft: 30,
       });
-      showToast(stampToast.redeemed);
+      showToast(t.done(data.stamps, data.reward_target));
       searchInputRef.current?.focus();
     } catch {
-      showToast(stampToast.network, "error");
+      showToast(t.network, "error");
     } finally {
       setBusy(false);
     }
@@ -607,16 +606,16 @@ export function StaffClient({
       });
       const data = (await res.json()) as { stamps?: number; error?: string };
       if (!res.ok || typeof data.stamps !== "number") {
-        showToast(stampToast.undoRedeemFailed, "error");
+        showToast(t.undoRedeemFailed, "error");
         return;
       }
       const restored = data.stamps;
       setMembers((prev) =>
         prev.map((m) => (m.id === state.memberId ? { ...m, stamps: restored } : m))
       );
-      showToast(stampToast.rewardUndone);
+      showToast(t.rewardUndone(restored, shop.rewardTarget));
     } catch {
-      showToast(stampToast.network, "error");
+      showToast(t.network, "error");
     }
   }
 

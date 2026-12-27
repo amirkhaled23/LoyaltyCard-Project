@@ -2,6 +2,7 @@
 
 import { hexWithAlpha, textOnBrand } from "@/lib/color";
 import { GiftIcon, StampGrid } from "@/components/StampGrid";
+import { cardMessage, cardMessageState, stampsAr } from "@/lib/card-messages";
 import type { Language } from "@/lib/i18n";
 import { clampStamps } from "@/lib/stamps";
 
@@ -48,18 +49,6 @@ export function formatMemberSince(value: string | Date, lang: Language): string 
 export interface RewardTier {
   at: number;
   label: string;
-}
-
-/**
- * Egyptian Arabic counts stamps the way people actually say them: a single
- * stamp, a pair ("ختمين"), three to ten ("أختام"), and a plain singular from
- * eleven up. No machine-translated plurals.
- */
-function stampsAr(n: number): string {
-  if (n === 1) return "ختم واحد";
-  if (n === 2) return "ختمين";
-  if (n >= 3 && n <= 10) return `${n} أختام`;
-  return `${n} ختم`;
 }
 
 const copy = {
@@ -328,9 +317,13 @@ export function CustomerCard({
             }}
           >
             {rewardReady && <GiftIcon size={16} color={on} filled />}
-            {rewardReady
-              ? t.rewardReady
-              : `${remaining} ${remaining === 1 ? t.stampToGo : t.stampsToGo}`}
+            <span dir="rtl" style={{ unicodeBidi: "isolate" }}>
+              {cardMessage(
+                cardMessageState(shown, rewardTarget),
+                remaining,
+                shown * 7 + rewardTarget
+              )}
+            </span>
           </p>
 
           {money && (

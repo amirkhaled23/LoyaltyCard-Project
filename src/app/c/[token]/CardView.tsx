@@ -9,7 +9,7 @@ import {
 } from "@/components/CustomerCard";
 import { Celebration } from "@/components/Celebration";
 import { useLanguage, type Language } from "@/lib/i18n";
-import { stampToast } from "@/lib/stamp-toast";
+import { cardMessage, cardMessageState } from "@/lib/card-messages";
 
 interface CardState {
   shop_name: string;
@@ -245,14 +245,16 @@ export function CardView({
           const wasReady = prevStamps.current >= state.reward_target;
           if (next.stamps > prevStamps.current) {
             showToast(
-              Math.max(0, next.reward_target - next.stamps) === 0
-                ? stampToast.goal
-                : stampToast.added(Math.max(0, next.reward_target - next.stamps)),
+              cardMessage(
+                cardMessageState(next.stamps, next.reward_target),
+                Math.max(0, next.reward_target - next.stamps),
+                Math.random() * 1000
+              ),
               "ok",
               4000
             );
           } else if (next.stamps < prevStamps.current) {
-            showToast(stampToast.redeemed, "redeem", 2500);
+            showToast(cardMessage("used", 0, Math.random() * 1000), "redeem", 2500);
             // Once per redemption: balloons over the card for ~2 seconds.
             setCelebrate(true);
             if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
