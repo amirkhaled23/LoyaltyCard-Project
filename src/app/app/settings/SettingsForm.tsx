@@ -93,6 +93,7 @@ const copy = {
     comebackTestPlaceholder: "Name, phone, or card link",
     comebackSending: "Sending...",
     comebackSent: "Sent",
+    deliveryFailed: "The wallet did not take it",
     comebackPick: "Which one?",
     comebackNotFound: "No member matched that.",
     comebackNoPass: "That member has no wallet pass yet.",
@@ -192,6 +193,7 @@ const copy = {
     comebackTestPlaceholder: "اسم، رقم، أو لينك الكارت",
     comebackSending: "بنبعت...",
     comebackSent: "اتبعتت",
+    deliveryFailed: "المحفظة مارضيتش تستقبلها",
     comebackPick: "أنهي واحد؟",
     comebackNotFound: "مفيش عضو بالبيانات دي.",
     comebackNoPass: "العضو ده معندوش كارت محفظة لسه.",
@@ -313,8 +315,8 @@ export function SettingsForm({
   // its own time and id, then watched until Passlet settles.
   const testRun = useRef(0);
   const [delivery, setDelivery] = useState<{
-    apple?: { status: string; deviceCount: number | null } | null;
-    google?: { status: string } | null;
+    apple?: { status: string; deviceCount: number | null; error?: string | null } | null;
+    google?: { status: string; error?: string | null } | null;
     status?: string | null;
   } | null>(null);
 
@@ -349,8 +351,8 @@ export function SettingsForm({
         notification_id?: string | null;
         notification_status?: string | null;
         member_id?: string;
-        apple?: { status: string; deviceCount: number | null } | null;
-        google?: { status: string } | null;
+        apple?: { status: string; deviceCount: number | null; error?: string | null } | null;
+        google?: { status: string; error?: string | null } | null;
       };
       if (data.multiple) {
         setTestResult({ kind: "multiple", options: data.multiple });
@@ -391,8 +393,8 @@ export function SettingsForm({
               const watched = (await watch.json()) as {
                 notification?: {
                   status?: string;
-                  apple?: { status: string; deviceCount: number | null } | null;
-                  google?: { status: string } | null;
+                  apple?: { status: string; deviceCount: number | null; error?: string | null } | null;
+                  google?: { status: string; error?: string | null } | null;
                 } | null;
               };
               const n = watched.notification;
@@ -1142,18 +1144,20 @@ export function SettingsForm({
                 {testResult.text}
               </p>
             )}
-            {testResult?.kind === "ok" && delivery && (
-              <p className="text-[12px] text-[#57534E] tabular-nums" dir="ltr">
-                {delivery.status ? `${delivery.status} · ` : ""}
-                Apple {delivery.apple?.status || "—"}
-                {typeof delivery.apple?.deviceCount === "number"
-                  ? ` (${delivery.apple.deviceCount} device${
-                      delivery.apple.deviceCount === 1 ? "" : "s"
-                    })`
-                  : ""}
-                {" · "}Google {delivery.google?.status || "—"}
-              </p>
-            )}
+            {testResult?.kind === "ok" &&
+              delivery &&
+              (delivery.apple?.status === "FAILED" ||
+                delivery.google?.status === "FAILED") && (
+                <p className="text-[12px] font-medium text-[#C0362C]" dir="auto">
+                  {t.deliveryFailed}
+                  {delivery.apple?.status === "FAILED" && delivery.apple?.error
+                    ? ` · Apple: ${delivery.apple.error}`
+                    : ""}
+                  {delivery.google?.status === "FAILED" && delivery.google?.error
+                    ? ` · Google: ${delivery.google.error}`
+                    : ""}
+                </p>
+              )}
           </div>
         </div>
 
