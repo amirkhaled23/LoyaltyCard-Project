@@ -975,6 +975,76 @@ export function SettingsForm({
 
         <div className="pt-1 space-y-2">
           <label className="block text-[14px] font-medium">
+            {t.loyaltySection}
+          </label>
+          <p className="text-[12px] text-[#57534E]">{t.loyaltyHint}</p>
+          <div className="flex flex-wrap gap-2">
+            {(["stamps", "points"] as const).map((option) => {
+              const active = mode === option;
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => setMode(option)}
+                  aria-pressed={active}
+                  className={`min-h-[44px] px-4 rounded-[12px] border text-[14px] font-semibold ${
+                    active
+                      ? "text-white"
+                      : "bg-white text-[#1C1917] border-[#EAE4DC]"
+                  }`}
+                  style={
+                    active
+                      ? { backgroundColor: brandColor, borderColor: brandColor }
+                      : undefined
+                  }
+                >
+                  {option === "stamps" ? t.modeStamps : t.modePoints}
+                </button>
+              );
+            })}
+          </div>
+          {mode !== "stamps" && (
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <div>
+                <label className="block text-[13px] font-medium mb-1">
+                  {t.egpPerPoint}
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  step="1"
+                  dir="ltr"
+                  value={egpPerPoint}
+                  onChange={(e) => setEgpPerPoint(e.target.value)}
+                  className="w-full h-[46px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
+                />
+                <p className="mt-1 text-[12px] text-[#57534E]">
+                  {t.egpPerPointHint}
+                </p>
+              </div>
+              <div>
+                <label className="block text-[13px] font-medium mb-1">
+                  {t.pointsTarget}
+                </label>
+                <input
+                  type="number"
+                  min={10}
+                  step="10"
+                  dir="ltr"
+                  value={pointsTarget}
+                  onChange={(e) => setPointsTarget(e.target.value)}
+                  className="w-full h-[46px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
+                />
+                <p className="mt-1 text-[12px] text-[#57534E]">
+                  {t.pointsTargetHint}
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="pt-1 space-y-2">
+          <label className="block text-[14px] font-medium">
             {t.ladderSection}
           </label>
           <p className="text-[12px] text-[#57534E]">{t.ladderHint}</p>
@@ -1067,76 +1137,6 @@ export function SettingsForm({
                 {missingColumns.filter((c) => c !== "unknown").join(", ") || "—"}
               </code>
             </p>
-          )}
-        </div>
-
-        <div className="pt-1 space-y-2">
-          <label className="block text-[14px] font-medium">
-            {t.loyaltySection}
-          </label>
-          <p className="text-[12px] text-[#57534E]">{t.loyaltyHint}</p>
-          <div className="flex flex-wrap gap-2">
-            {(["stamps", "points"] as const).map((option) => {
-              const active = mode === option;
-              return (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => setMode(option)}
-                  aria-pressed={active}
-                  className={`min-h-[44px] px-4 rounded-[12px] border text-[14px] font-semibold ${
-                    active
-                      ? "text-white"
-                      : "bg-white text-[#1C1917] border-[#EAE4DC]"
-                  }`}
-                  style={
-                    active
-                      ? { backgroundColor: brandColor, borderColor: brandColor }
-                      : undefined
-                  }
-                >
-                  {option === "stamps" ? t.modeStamps : t.modePoints}
-                </button>
-              );
-            })}
-          </div>
-          {mode !== "stamps" && (
-            <div className="grid grid-cols-2 gap-3 pt-1">
-              <div>
-                <label className="block text-[13px] font-medium mb-1">
-                  {t.egpPerPoint}
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  step="1"
-                  dir="ltr"
-                  value={egpPerPoint}
-                  onChange={(e) => setEgpPerPoint(e.target.value)}
-                  className="w-full h-[46px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
-                />
-                <p className="mt-1 text-[12px] text-[#57534E]">
-                  {t.egpPerPointHint}
-                </p>
-              </div>
-              <div>
-                <label className="block text-[13px] font-medium mb-1">
-                  {t.pointsTarget}
-                </label>
-                <input
-                  type="number"
-                  min={10}
-                  step="10"
-                  dir="ltr"
-                  value={pointsTarget}
-                  onChange={(e) => setPointsTarget(e.target.value)}
-                  className="w-full h-[46px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
-                />
-                <p className="mt-1 text-[12px] text-[#57534E]">
-                  {t.pointsTargetHint}
-                </p>
-              </div>
-            </div>
           )}
         </div>
 
