@@ -55,6 +55,7 @@ const copy = {
     ladderHint:
       "Two or more rewards show a ladder on the card, so the member always has a next step. Leave a row blank to skip it.",
     tierAt: "Stamps",
+    tierPoints: "Points",
     tierLabel: "Reward",
     loyaltySection: "How members earn",
     loyaltyHint:
@@ -159,6 +160,7 @@ const copy = {
     ladderHint:
       "لو حطيت مكافأتين أو أكتر بيظهر سلم على الكارت، فالزبون دايمًا شايف الخطوة اللي بعدها. سيب السطر فاضي لو مش عايزه.",
     tierAt: "أختام",
+    tierPoints: "نقاط",
     tierLabel: "المكافأة",
     loyaltySection: "العميل بيجمع إزاي",
     loyaltyHint:
@@ -594,10 +596,37 @@ export function SettingsForm({
       return;
     }
 
+    // The ladder is in the shop's unit, so a switch moves its rungs with the
+    // members: a rung that was 3 of 8 stamps becomes 3/8 of the points target,
+    // never "3 points" on a 500-point card.
+    const switchingMode = mode !== savedMode;
+    const rungScale = (() => {
+      if (!switchingMode) return 1;
+      const stamps = Math.max(2, Number(rewardTarget) || 8);
+      const points = Math.max(1, Number(pointsTarget) || 500);
+      return mode === "points" ? points / stamps : stamps / points;
+    })();
+    if (switchingMode) {
+      setTiers((prev) =>
+        prev.map((tier) => {
+          const at = Number(tier.at);
+          if (!Number.isFinite(at) || at <= 0) return tier;
+          return { ...tier, at: String(Math.max(1, Math.round(at * rungScale))) };
+        })
+      );
+    }
+
     // A row with a count and no text is still the owner's intent: keep it and
     // let the card show the reward name on that rung.
     const cleanTiers = tiers
-      .map((tier) => ({ at: Number(tier.at), label: tier.label.trim() }))
+      .map((tier) => {
+        const at = Number(tier.at);
+        const scaled =
+          switchingMode && Number.isFinite(at) && at > 0
+            ? Math.max(1, Math.round(at * rungScale))
+            : at;
+        return { at: scaled, label: tier.label.trim() };
+      })
       .filter((tier) => Number.isFinite(tier.at) && tier.at > 0)
       .sort((a, b) => a.at - b.at);
 
@@ -887,8 +916,8 @@ export function SettingsForm({
                   dir="ltr"
                   value={tier.at}
                   onChange={(e) => updateTier(i, { at: e.target.value })}
-                  placeholder={t.tierAt}
-                  aria-label={`${t.tierAt} ${i + 1}`}
+                  placeholder={mode === "points" ? t.tierPoints : t.tierAt}
+                  aria-label={`${mode === "points" ? t.tierPoints : t.tierAt} ${i + 1}`}
                   className="w-[92px] h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums text-[14px]"
                 />
                 <input
@@ -1129,8 +1158,6 @@ export function SettingsForm({
         </div>
 
         {/* Logo upload + live preview */}
-        </>)}
-        {showPrograms && (<>)
         <div className="space-y-2.5 pt-1">
           <label className="block text-[14px] font-medium">{t.logoSection}</label>
           <div className="flex items-center gap-4">

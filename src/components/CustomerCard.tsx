@@ -82,6 +82,7 @@ const copy = {
     rewardReady: "Your reward is ready!",
     rewards: "Rewards",
     stampsUnit: (n: number) => (n === 1 ? "stamp" : "stamps"),
+    pointsUnit: (n: number) => (n === 1 ? "point" : "points"),
     showCode: "Show this code to staff",
     switchTo: "عربي",
     switchLabel: "Switch to Arabic",
@@ -102,6 +103,12 @@ const copy = {
       if (n === 2) return "ختمين";
       if (n >= 3 && n <= 10) return "أختام";
       return "ختم";
+    },
+    pointsUnit: (n: number) => {
+      if (n === 1) return "نقطة";
+      if (n === 2) return "نقطتين";
+      if (n >= 3 && n <= 10) return "نقاط";
+      return "نقطة";
     },
     showCode: "ورّي الكود للموظف",
     switchTo: "EN",
@@ -466,7 +473,7 @@ export function CustomerCard({
                     className="tabular-nums shrink-0"
                     style={{ fontSize: 11.5, fontWeight: 600, opacity: 0.68 }}
                   >
-                    {tier.at} {t.stampsUnit(tier.at)}
+                    {tier.at} {isPoints ? t.pointsUnit(tier.at) : t.stampsUnit(tier.at)}
                   </span>
                 </div>
               );
