@@ -45,71 +45,111 @@ export function cardLine(state: CardMessageState, left: number): string {
 
 type Line = (left: number) => string;
 
-const toastCollecting: Line[] = [
-  (left) => `فاضل ${stampsAr(left)} ومكافأتك في السكة`,
-  (left) => `فاضل ${stampsAr(left)} بس وتقبض`,
-  (left) => `اتحسبت، فاضل ${stampsAr(left)}`,
-  (left) => `خدت ختم، فاضل ${stampsAr(left)}`,
-  (left) => `قربت، فاضل ${stampsAr(left)}`,
-  (left) => `لسه فاضل ${stampsAr(left)} وتبقى تمام`,
-  (left) => `فاضل ${stampsAr(left)} ومكافأتك مستنياك`,
-  (left) => `كمل، فاضل ${stampsAr(left)}`,
-  (left) => `فاضل ${stampsAr(left)} على ما نوصلك`,
-];
+/** Arabic-Indic digits, so a banner line reads like the owner wrote it. */
+const AR_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
+function arNum(n: number): string {
+  return String(Math.max(0, Math.round(n))).replace(
+    /\d/g,
+    (d) => AR_DIGITS[Number(d)]
+  );
+}
 
-const toastOneLeft: Line[] = [
-  () => "ختم واحد بس وتقبض",
-  () => "فاضل ختم واحد وهتاخدها",
-  () => "آخر ختم وتبقى جاهزة",
-  () => "قربت خلاص، ختم واحد",
-  () => "ختم واحد كمان وتاخد مكافأتك",
-  () => "هانت، ختم واحد بس",
-  () => "باقي ختم واحد وتبقى جاهز",
-  () => "خطوة واحدة وتاخدها",
-  () => "آخر ختم في الطريق",
+/** "ختم واحد" / "ختمين" / "٥ أختام" / "١٢ ختم" - the banner's own plural. */
+function stampsArBanner(n: number): string {
+  if (n === 1) return "ختم واحد";
+  if (n === 2) return "ختمين";
+  if (n >= 3 && n <= 10) return `${arNum(n)} أختام`;
+  return `${arNum(n)} ختم`;
+}
+
+const toastCollecting: Line[] = [
+  (left) => `فاضل ${stampsArBanner(left)} وتخش على الهدية`,
+  (left) => `${stampsArBanner(left)} كمان يا معلم وتبقى جاهز`,
+  (left) => `متبصش للساعة، فاضل ${stampsArBanner(left)} بس`,
+  (left) => `فاضل ${stampsArBanner(left)}، اصبر يعم مش بعيد`,
+  (left) => `${stampsArBanner(left)} وتقول وداعاً للفقر`,
+  (left) => `لسه ${stampsArBanner(left)}، اتحمل شوية`,
+  (left) => `فاضل ${stampsArBanner(left)} والدنيا لسه بخير`,
+  (left) => `${stampsArBanner(left)} وتصبح من الكبار`,
+  (left) => `فاضل ${stampsArBanner(left)}، خد نفسك كده`,
+  (left) => `${stampsArBanner(left)} وتبقى انت اللي بتاخد مش بتدي`,
+  (left) => `فاضل ${stampsArBanner(left)} ومش هنطول عليك`,
+  (left) => `${stampsArBanner(left)} وتدخل نادي المشاهير`,
+  (left) => `فاضل ${stampsArBanner(left)}، استحمل بقى`,
+  (left) => `${stampsArBanner(left)}، متزعلش يعم`,
+  (left) => `فاضل ${stampsArBanner(left)}، اصبر واصبر`,
+  (left) => `${stampsArBanner(left)} وتبقى جاهز يا بطل`,
+  (left) => `فاضل ${stampsArBanner(left)}، مفيش أسهل من كده`,
+  (left) => `${stampsArBanner(left)} وتاخد اللي نفسك فيه`,
+  (left) => `فاضل ${stampsArBanner(left)}، متستعجلش`,
+  (left) => `${stampsArBanner(left)} وهنبسطك بجد`,
+  (left) => `فاضل ${stampsArBanner(left)} وتبقى من أولاد الأصول`,
+  (left) => `${stampsArBanner(left)} وانت في السليم`,
+  (left) => `فاضل ${stampsArBanner(left)}، خليها على الله`,
+  (left) => `${stampsArBanner(left)} وتاخد حاجة تفتخر بيها`,
+  (left) => `فاضل ${stampsArBanner(left)}، صبرك ده هيطلع مكسب`,
+  (left) => `${stampsArBanner(left)} وتقولهم أنا جبتها`,
+  (left) => `فاضل ${stampsArBanner(left)}، الهدية مستنياك مش هتطير`,
+  (left) => `${stampsArBanner(left)} وكله يبقى تمام`,
+  (left) => `فاضل ${stampsArBanner(left)}، انت قربت خلاص`,
 ];
 
 const toastReady: Line[] = [
-  () => "مبروك! مكافأتك جاهزة",
-  () => "مكافأتك جاهزة، قول للموظف",
-  () => "خلصت! مكافأتك مستنياك",
-  () => "مبروك يا معلم، خد مكافأتك",
-  () => "الختم الأخير جه، مكافأتك جاهزة",
-  () => "مبروك! كملت الكارت",
-  () => "مكافأتك جاهزة، ورّي الكود",
-  () => "مبروك! استلم مكافأتك",
-  () => "تمام! مكافأتك جاهزة",
+  () => "خلصت! تعالى خد حقك",
+  () => "الهدية استوت يا وحش، تعالى كلها",
+  () => "جبت آخر ختم، تعالى استلم",
+  () => "الهدية مستنياك من امبارح",
+  () => "تعالى خدها قبل ما تبرد",
+  () => "خلاص يا وحش، هات ايدك",
+  () => "الهدية ساحت على النار، تعالى",
+  () => "الهدية جاهزة يا معلم، تعالى",
+  () => "خد حقك يا وحش",
+  () => "خلاص، انت رسمي بقيت من الكبار، تعالى",
+  () => "الهدية على النار، متتأخرش",
+  () => "جبتها! تعالى استلم",
+  () => "مبروك يا بطل، تعالى خد حقتك",
 ];
 
 const toastUsed: Line[] = [
-  () => "خدت مكافأتك، نبدأ من جديد",
-  () => "اتصرفت، كارت جديد على الطريق",
-  () => "مبروك عليك، نبدأ من جديد",
-  () => "مبروك، جاهزين للي بعده",
-  () => "خدت مكافأتك، كمل من أول وجديد",
-  () => "اتصرفت، يلا نبدأ من جديد",
-  () => "مبروك، كارت جديد بدأ",
-  () => "خلاص خدت مكافأتك، نبدأ من أول",
-  () => "خدت مكافأتك، يلا نكمل تاني",
+  () => "خدت حقك، يلا من أول وجديد",
+  () => "خلصت اللفة، رجعنا للصفر",
+  () => "اتفضلت يا باشا، نبدأ تاني",
+  () => "خدت الهدية ونسيتنا، يلا من تاني",
+  () => "خلصنا اللفة، الجولة الجديدة ببلاش",
+  () => "اتفضلت يا باشا، ارجع اتعذب تاني",
+  () => "رجعنا من الأول، الدنيا كده",
+  () => "خدت حقك وخلاص، يلا من تاني",
+  () => "خلصنا، الجولة الجديدة ببلاش",
+  () => "رجعنا للصفر، يلا نجمع تاني",
+  () => "اتفضلت، الجولة الجاية عليك",
+  () => "خلصت اللفة، يلا من أول",
+  () => "خدت الهدية، ارجع جمع تاني",
 ];
 
+// One stamp left is the same collecting voice: the lines carry the count, and
+// "ختم واحد" reads right there.
 const TOAST_POOLS: Record<CardMessageState, Line[]> = {
   collecting: toastCollecting,
-  oneLeft: toastOneLeft,
+  oneLeft: toastCollecting,
   ready: toastReady,
   used: toastUsed,
 };
 
 /**
  * The Egyptian banner shown right after a stamp or a redeem. Same seed in, same
- * words out, so it does not flicker while it is on screen.
+ * words out, so it does not flicker while it is on screen. Pass the line shown
+ * last and it will not come back a second time in a row.
  */
 export function toastLine(
   state: CardMessageState,
   left: number,
-  seed: number
+  seed: number,
+  avoid?: string | null
 ): string {
   const pool = TOAST_POOLS[state];
+  const count = Math.max(0, left);
   const index = Math.abs(Math.floor(seed)) % pool.length;
-  return pool[index](Math.max(0, left));
+  const first = pool[index](count);
+  if (!avoid || first !== avoid || pool.length < 2) return first;
+  return pool[(index + 1) % pool.length](count);
 }

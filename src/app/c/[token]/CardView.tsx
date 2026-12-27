@@ -197,10 +197,15 @@ export function CardView({
   }
 
   // The banner the customer sees right after being stamped is the one place
-  // with Egyptian Arabic: a different line each time, in the shop's voice.
-  // Errors and the offline notice stay plain and in the card's own language.
-  const banner = (state: CardMessageState, left: number) =>
-    toastLine(state, left, Math.random() * 1000);
+  // with Egyptian Arabic: a different line each time, in the shop's voice, and
+  // never the same one twice in a row on this visit. Errors and the offline
+  // notice stay plain and in the card's own language.
+  const lastBanner = useRef<string | null>(null);
+  const banner = (state: CardMessageState, left: number) => {
+    const text = toastLine(state, left, Math.random() * 1000, lastBanner.current);
+    lastBanner.current = text;
+    return text;
+  };
 
   // Opening a card that is already at goal: one short flourish per session.
   useEffect(() => {
