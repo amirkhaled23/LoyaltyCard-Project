@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/i18n";
@@ -528,6 +528,33 @@ export function SettingsForm({
   const [saving, setSaving] = useState(false);
   const [shopMsg, setShopMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
+  // What the form would save right now, as one string. Compared with the
+  // snapshot taken at the last save (or at load), it decides whether the page
+  // has unsaved changes, which is the whole point of the bar at the bottom.
+  const formSnapshot = () =>
+    JSON.stringify({
+      name,
+      slug,
+      brandColor,
+      logoUrl,
+      rewardTarget,
+      rewardLabel,
+      tiers,
+      mode,
+      egpPerPoint,
+      pointsTarget,
+      stampShape,
+      shopAddress,
+      staffPin,
+      templateId,
+      comebackEnabled,
+      comebackDays,
+      comebackMessage,
+    });
+  // Taken once on mount, from the values the form actually opened with, so the
+  // bar cannot appear before anything has been touched.
+  const [savedSnapshot, setSavedSnapshot] = useState<string>("");
+
   // Account fields
   const [email, setEmail] = useState(ownerEmail);
   const [emailBusy, setEmailBusy] = useState(false);
@@ -760,6 +787,7 @@ export function SettingsForm({
         return;
       }
       setStaffPin("");
+      setSavedSnapshot(formSnapshot());
       setMigrationPending(Boolean(data.migration_pending));
       setMissingColumns(Array.isArray(data.missing_columns) ? data.missing_columns : []);
       setShopMsg({
@@ -859,8 +887,25 @@ export function SettingsForm({
     }
   }
 
+  useEffect(() => {
+    setSavedSnapshot(formSnapshot());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const dirty = savedSnapshot !== "" && formSnapshot() !== savedSnapshot;
+
+  useEffect(() => {
+    if (!dirty) return;
+    const handler = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [dirty]);
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-24">
       {cropSrc && (
         <div
           className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-6"
@@ -1002,6 +1047,7 @@ export function SettingsForm({
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] items-start [&>*]:min-w-0">
       {/* Shop Details */}
       <form
+        id="shop-settings-form"
         onSubmit={handleSaveShop}
         noValidate
         className="min-w-0 bg-white rounded-[22px] p-6 border border-[#EAE4DC] space-y-4 overflow-hidden"
@@ -1687,6 +1733,33 @@ export function SettingsForm({
         </button>
       </form>
       </>)}
+
+      {dirty && (
+        <div className="fixed inset-x-0 bottom-0 z-40 bg-white border-t border-[#EAE4DC] shadow-[0_-6px_20px_rgba(28,25,23,0.08)]">
+          <div className="max-w-[980px] mx-auto px-4 py-3 flex items-center gap-3">
+            <p className="flex-1 min-w-0 text-[13px] font-medium text-[#1C1917]">
+              {lang === "ar" ? "فيه تغييرات لسه ما اتحفظتش" : "You have unsaved changes"}
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="h-10 px-3 rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-semibold text-[#57534E]"
+            >
+              {lang === "ar" ? "إلغاء" : "Discard"}
+            </button>
+            <button
+              type="submit"
+              form="shop-settings-form"
+              className="h-10 px-4 rounded-[10px] text-white text-[13px] font-semibold"
+              style={{ backgroundColor: brandColor }}
+            >
+              {saving
+                ? lang === "ar" ? "بنحفظ…" : "Saving…"
+                : lang === "ar" ? "احفظ" : "Save"}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
