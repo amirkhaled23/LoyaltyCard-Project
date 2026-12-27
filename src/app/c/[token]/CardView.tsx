@@ -359,7 +359,7 @@ export function CardView({
           {wallet.appleUrl || wallet.configured ? (
             <a
               href={wallet.appleUrl || `/api/wallet/${encodeURIComponent(token)}`}
-              target={wallet.appleUrl ? "_blank" : undefined}
+              target="_blank"
               rel="noopener noreferrer"
               style={{
                 height: 48,

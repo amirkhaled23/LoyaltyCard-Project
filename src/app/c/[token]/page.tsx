@@ -5,7 +5,7 @@ import { qrSvgFor } from "@/lib/qr-svg";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getSiteUrl, getMissingEnvVars } from "@/lib/env";
 import { assertCleanUrl } from "@/lib/links";
-import { getHostedLinks, isPassletConfigured } from "@/lib/passlet";
+import { isPassletConfigured } from "@/lib/passlet";
 import { SetupScreen } from "@/components/SetupScreen";
 import { CardView } from "./CardView";
 
@@ -94,14 +94,13 @@ export default async function CardPage({
   // joined shop means a shop without address/hours columns simply renders less.
   const { data: extra } = await admin
     .from("members")
-    .select("phone, passlet_pass_id, shops(*)")
+    .select("phone, shops(*)")
     .eq("card_token", token)
     .maybeSingle();
 
   const extraRow = extra as
     | {
         phone?: string | null;
-        passlet_pass_id?: string | null;
         shops?: ShopRow | ShopRow[] | null;
       }
     | null;
@@ -113,10 +112,11 @@ export default async function CardPage({
   const rewardTiers = parseTiers(shopRow.reward_tiers);
   const stampValueEgp = parseRate(shopRow.stamp_value_egp);
 
-  // Real wallet links come from the member's Passlet pass. No pass yet is not
-  // "wallet is off": the add buttons still create one through /api/wallet.
+  // The add-to-wallet button points at /api/wallet/<token>, which resolves the
+  // member's pass and redirects to it. Looking the hosted link up here instead
+  // put a Passlet round trip in front of every card open, for a button most
+  // customers never press.
   const passletConfigured = isPassletConfigured();
-  const hosted = await getHostedLinks(extraRow?.passlet_pass_id || null);
 
   const cardUrl = `${getSiteUrl()}/c/${token}`;
   // A BOM or a stray space here would be encoded straight into the QR.
@@ -139,8 +139,8 @@ export default async function CardPage({
       stampValueEgp={stampValueEgp}
       wallet={{
         configured: passletConfigured,
-        appleUrl: hosted.apple,
-        googleUrl: hosted.google,
+        appleUrl: null,
+        googleUrl: null,
       }}
     />
   );
