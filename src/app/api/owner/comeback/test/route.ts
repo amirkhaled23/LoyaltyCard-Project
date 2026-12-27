@@ -190,10 +190,16 @@ export async function POST(request: Request) {
   // difference between "we sent it" and "a phone heard about it".
   let delivery = result.notification || null;
   if (result.ok && delivery?.id) {
-    await new Promise((resolve) => setTimeout(resolve, 2500));
-    delivery =
-      (await getPassNotification(String(member.passlet_pass_id), delivery.id)) ||
-      delivery;
+    // Delivery is asynchronous: poll a few times rather than report PENDING.
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      if (delivery && delivery.status !== "PENDING") break;
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      const next = await getPassNotification(
+        String(member.passlet_pass_id),
+        delivery.id
+      );
+      if (next) delivery = next;
+    }
   }
 
   const lastVisit = member.last_visit_at || member.created_at;
@@ -210,6 +216,7 @@ export async function POST(request: Request) {
     // which key he pasted.
     token_source: process.env.PASSLET_NOTIFICATIONS_TOKEN ? "dedicated" : "shared",
     platforms: result.platforms || null,
+    notification_id: delivery?.id || null,
     notification_status: delivery?.status || null,
     apple: delivery?.apple || null,
     google: delivery?.google || null,
