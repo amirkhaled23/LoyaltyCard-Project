@@ -130,7 +130,9 @@ const copy = {
     logoUrlLabel: "Or paste logo URL (optional)",
     backupPin: "Backup shop PIN (optional)",
     backupPinPlaceholder: "Leave blank to keep current",
-    saveShop: "Save shop settings",
+    saveShop: "Save settings",
+    savePrograms: "Save the card",
+    saveMessages: "Save the message",
     saving: "Saving...",
     saved: "Saved successfully",
     saveError: "Could not save changes",
@@ -241,7 +243,9 @@ const copy = {
     logoUrlLabel: "أو حط رابط اللوجو (اختياري)",
     backupPin: "كود الموظف الاحتياطي (اختياري)",
     backupPinPlaceholder: "سيبه فاضي لو مش هتغيره",
-    saveShop: "حفظ إعدادات المحل",
+    saveShop: "احفظ الإعدادات",
+    savePrograms: "احفظ الكارت",
+    saveMessages: "احفظ الرسالة",
     saving: "جاري الحفظ...",
     saved: "تم الحفظ بنجاح",
     saveError: "حصلت مشكلة أثناء الحفظ",
@@ -1584,7 +1588,13 @@ export function SettingsForm({
           disabled={saving || uploadingLogo}
           className="w-full h-[52px] rounded-[14px] bg-[#A8532A] hover:bg-[#934621] text-white text-[16px] font-semibold transition-colors cursor-pointer disabled:opacity-60"
         >
-          {saving ? t.saving : t.saveShop}
+          {saving
+            ? t.saving
+            : showPrograms
+            ? t.savePrograms
+            : showMessages
+            ? t.saveMessages
+            : t.saveShop}
         </button>
       </form>
 
