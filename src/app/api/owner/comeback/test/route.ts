@@ -45,6 +45,42 @@ function cardTokenFrom(query: string): string | null {
   return null;
 }
 
+/** Re-read one notification: delivery is asynchronous, so the owner can look again. */
+export async function GET(request: Request) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+  const url = new URL(request.url);
+  const notificationId = url.searchParams.get("notification_id");
+  const memberId = url.searchParams.get("member_id");
+  if (!notificationId || !memberId) {
+    return NextResponse.json({ error: "bad_request" }, { status: 400 });
+  }
+  const admin = createAdminClient();
+  const { data: member } = await admin
+    .from("members")
+    .select("id, passlet_pass_id, shops!inner(owner_id)")
+    .eq("id", memberId)
+    .single();
+  const shopRow = member
+    ? Array.isArray(member.shops)
+      ? member.shops[0]
+      : member.shops
+    : null;
+  if (!member || !member.passlet_pass_id || shopRow?.owner_id !== user.id) {
+    return NextResponse.json({ error: "not_found" }, { status: 404 });
+  }
+  const notification = await getPassNotification(
+    String(member.passlet_pass_id),
+    notificationId
+  );
+  return NextResponse.json({ notification });
+}
+
 export async function POST(request: Request) {
   const supabase = await createClient();
   const {
