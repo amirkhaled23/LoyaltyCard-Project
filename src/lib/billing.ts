@@ -187,3 +187,55 @@ export function getPaymentEnvConfig() {
 
   return { whatsapp, instapay, vodafoneCash };
 }
+
+/**
+ * Confirming money is one path, whatever took it: the admin typing a reference,
+ * or Paymob calling back. The invoice is marked paid and the shop's paid period
+ * is extended from the later of now and whatever time it already has left, so
+ * paying early never loses days.
+ */
+export async function markInvoicePaid(
+  invoiceId: string,
+  nowMs: number = Date.now()
+): Promise<{ ok: boolean; alreadyPaid?: boolean; paidUntil?: string; error?: string }> {
+  const admin = createAdminClient();
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  const { data: invoice, error } = await admin
+    .from("invoices")
+    .select("id, shop_id, plan_id, status")
+    .eq("id", invoiceId)
+    .maybeSingle();
+
+  if (error || !invoice) return { ok: false, error: "invoice_not_found" };
+  if (invoice.status === "paid") return { ok: true, alreadyPaid: true };
+
+  const { data: shop } = await admin
+    .from("shops")
+    .select("id, paid_until")
+    .eq("id", invoice.shop_id)
+    .maybeSingle();
+
+  const paidUntilMs = shop?.paid_until ? new Date(shop.paid_until).getTime() : 0;
+  const startMs = Math.max(nowMs, paidUntilMs);
+  const days = invoice.plan_id === "yearly" ? 365 : 30;
+  const paidUntil = new Date(startMs + days * DAY_MS).toISOString();
+
+  const { error: markError } = await admin
+    .from("invoices")
+    .update({ status: "paid", paid_at: new Date(nowMs).toISOString() })
+    .eq("id", invoice.id);
+  if (markError) return { ok: false, error: "mark_failed" };
+
+  const { error: shopError } = await admin
+    .from("shops")
+    .update({
+      plan_id: invoice.plan_id,
+      subscription_status: "active",
+      paid_until: paidUntil,
+    })
+    .eq("id", invoice.shop_id);
+  if (shopError) return { ok: false, error: "shop_update_failed" };
+
+  return { ok: true, paidUntil };
+}
