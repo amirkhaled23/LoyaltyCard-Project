@@ -57,7 +57,7 @@ const copy = {
     tierLabel: "Reward",
     loyaltySection: "How members earn",
     loyaltyHint:
-      "Stamps: one tap per visit. Points: the staff type what the customer spent, and it turns into points. Both: the shop has two cards, and each member picks one at sign-up.",
+      "Stamps: one tap per visit. Points: the staff type what the customer spent, and it turns into points.",
     modeStamps: "Stamps",
     modePoints: "Points",
     modeBoth: "Both",
@@ -154,7 +154,7 @@ const copy = {
     tierLabel: "المكافأة",
     loyaltySection: "العميل بيجمع إزاي",
     loyaltyHint:
-      "ستامبس: دوسة كل زيارة. نقاط: الموظف بيكتب المبلغ اللي الزبون دفعه ويتحول نقاط. الاتنين: المحل عنده كارتين، والزبون بيختار واحد وقت التسجيل.",
+      "ستامبس: دوسة كل زيارة. نقاط: الموظف بيكتب المبلغ اللي الزبون دفعه ويتحول نقاط.",
     modeStamps: "ستامبس",
     modePoints: "نقاط",
     modeBoth: "الاتنين",
@@ -1154,6 +1154,8 @@ export function SettingsForm({
         </div>
 
         {/* Logo upload + live preview */}
+        </>)}
+        {showPrograms && (<>)
         <div className="space-y-2.5 pt-1">
           <label className="block text-[14px] font-medium">{t.logoSection}</label>
           <div className="flex items-center gap-4">
