@@ -62,31 +62,14 @@ function stampsAr(n: number): string {
   return `${n} ختم`;
 }
 
-/**
- * The one line a customer reads after a stamp. It is Egyptian Arabic whatever
- * the rest of the card is set to, because that is how the shop talks to its
- * people. The shop's own reward name slots into a sentence that stays correct
- * for any name, and the count follows how Egyptians count: one stamp, a pair,
- * three to ten, then a plain singular.
- */
-function progressLine(
-  stamps: number,
-  target: number,
-  reward: string
-): string {
-  const left = Math.max(0, target - stamps);
-  const name = reward.trim() || "مكافأتك";
-  if (stamps >= target) return `مبروك يا معلم، ${name} على حسابنا`;
-  if (left === 1) return `ختم واحد بس وتقبض ${name}`;
-  if (stamps === 0) return `لسه فاضل ${stampsAr(left)} وتقبض ${name}`;
-  return `فاضل ${stampsAr(left)} و${name} في السكة`;
-}
-
 const copy = {
   en: {
     welcome: (name: string) => `Welcome, ${name}`,
     memberSince: (when: string) => `Member since ${when}`,
     progress: "Your progress",
+    toGo: (n: number) => (n === 1 ? "1 stamp to go" : `${n} stamps to go`),
+    rewardFor: "for",
+    rewardReady: "Your reward is ready!",
     rewards: "Rewards",
     stampsUnit: (n: number) => (n === 1 ? "stamp" : "stamps"),
     showCode: "Show this code to staff",
@@ -97,6 +80,9 @@ const copy = {
     welcome: (name: string) => `أهلاً يا ${name}`,
     memberSince: (when: string) => `معانا من ${when}`,
     progress: "تقدمك",
+    toGo: (n: number) => `فاضل ${stampsAr(n)}`,
+    rewardFor: "على",
+    rewardReady: "مبروك، مكافأتك جاهزة",
     rewards: "المكافآت",
     stampsUnit: (n: number) => stampsAr(n),
     showCode: "ورّي الكود للموظف",
@@ -314,27 +300,38 @@ export function CustomerCard({
             marginTop: 7,
             fontSize: 20,
             fontWeight: 700,
-            lineHeight: 1.45,
+            lineHeight: 1.3,
             display: "flex",
             alignItems: "center",
             gap: 7,
           }}
         >
           {rewardReady && <GiftIcon size={19} color={on} filled />}
-          {progressLine(shown, rewardTarget, rewardName)}
+          {rewardReady ? t.rewardReady : t.toGo(remaining)}
         </p>
 
-        {money && (
-          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 2 }}>
+        <div
+          className="flex items-baseline justify-between"
+          style={{ gap: 10, marginTop: 2 }}
+        >
+          <p style={{ fontSize: 13, fontWeight: 500, opacity: 0.8 }}>
+            {rewardReady ? null : `${t.rewardFor} `}
+            {/* The shop types the reward; keep it its own run so a name in
+                another script cannot reorder the line around it. */}
+            <span dir="auto" style={{ unicodeBidi: "isolate" }}>
+              {rewardName}
+            </span>
+          </p>
+          {money && (
             <p
               dir="ltr"
-              className="tabular-nums"
+              className="tabular-nums shrink-0"
               style={{ fontSize: 13, fontWeight: 700 }}
             >
               {money}
             </p>
-          </div>
-        )}
+          )}
+        </div>
 
         <div style={{ marginTop: 13 }}>
           <StampGrid
@@ -416,7 +413,7 @@ export function CustomerCard({
                     {tier.label}
                   </span>
                   <span
-                    dir="ltr"
+                    dir={lang === "ar" ? "rtl" : "ltr"}
                     className="tabular-nums shrink-0"
                     style={{ fontSize: 11.5, fontWeight: 600, opacity: 0.68 }}
                   >

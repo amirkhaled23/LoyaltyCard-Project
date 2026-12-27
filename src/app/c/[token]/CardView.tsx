@@ -83,15 +83,15 @@ const copy = {
       "أندرويد: دوس على النقط التلاتة، وبعدين «إضافة إلى الشاشة الرئيسية».",
     footer: "ستامب · بطاقة ولاء رقمية",
     offline: "النت واقف — ده آخر شكل محفوظ من كارتك",
-    redeemed: "خدت مكافأتك، نبدأ من جديد",
+    redeemed: "Reward redeemed — a new card has started",
     close: "إغلاق",
     switchTo: "EN",
     switchLabel: "Switch to English",
     stampToast: (stamps: number, target: number) =>
       stamps >= target
-        ? "مبروك يا معلم، مكافأتك جاهزة"
+        ? "Your reward is ready!"
         : target - stamps === 1
-        ? "ختم واحد بس وتقبض مكافأتك"
+        ? "One stamp to go"
         : STAMP_MESSAGES.ar[stamps % STAMP_MESSAGES.ar.length],
   },
 };
@@ -244,12 +244,12 @@ export function CardView({
           const wasReady = prevStamps.current >= state.reward_target;
           if (next.stamps > prevStamps.current) {
             showToast(
-              copy.ar.stampToast(next.stamps, next.reward_target),
+              copy[langRef.current].stampToast(next.stamps, next.reward_target),
               "ok",
               4000
             );
           } else if (next.stamps < prevStamps.current) {
-            showToast(copy.ar.redeemed, "redeem", 2500);
+            showToast(copy[langRef.current].redeemed, "redeem", 2500);
             // Once per redemption: balloons over the card for ~2 seconds.
             setCelebrate(true);
             if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
