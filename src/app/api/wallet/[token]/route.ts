@@ -88,7 +88,12 @@ export async function GET(
       return redirectNoStore(hosted, 307);
     }
 
-    return redirectNoStore(`${origin}/c/${token}?wallet=pending`, 307);
+    // No hosted link for this wallet: say which one is missing on the card
+    // instead of bouncing the customer back with nothing to read.
+    return redirectNoStore(
+      `${origin}/c/${token}?wallet=${platform}-missing`,
+      307
+    );
   } catch (err) {
     console.error("[Passlet] Wallet route error:", err);
     return redirectNoStore(`${origin}/c/${token}?wallet=error`, 307);

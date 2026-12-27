@@ -40,6 +40,10 @@ const copy = {
     rewardHint: "Tell the staff to redeem it",
     showCode: "Show this code to staff",
     walletOff: "Wallet passes aren't live yet — your browser card always works",
+    googleMissing:
+      "This shop's card isn't on Google Wallet yet. Your browser card works everywhere.",
+    appleMissing:
+      "This shop's card isn't on Apple Wallet yet. Your browser card works everywhere.",
     browserCard: "Your browser card always works, with or without the wallet",
     googleUnavailable: "Google Wallet isn't available for this shop yet",
     homeScreen: "Add the card to your home screen",
@@ -62,6 +66,10 @@ const copy = {
     rewardHint: "قول للموظف يستخدمها",
     showCode: "ورّي الكود للموظف",
     walletOff: "المحفظة لسه مش مفعّلة — كارتك في المتصفح شغال",
+    googleMissing:
+      "كارت المحل ده لسه مش على Google Wallet. كارتك في المتصفح شغال في أي مكان.",
+    appleMissing:
+      "كارت المحل ده لسه مش على Apple Wallet. كارتك في المتصفح شغال في أي مكان.",
     browserCard: "كارتك في المتصفح شغال دايمًا، بالمحفظة أو من غيرها",
     googleUnavailable: "محفظة Google لسه مش متاحة للمحل ده",
     homeScreen: "ضيف الكارت على الشاشة الرئيسية",
@@ -153,6 +161,7 @@ export function CardView({
   rewardTiers,
   stampValueEgp,
   wallet,
+  walletNotice,
   build,
   shopLat,
   shopLng,
@@ -177,6 +186,8 @@ export function CardView({
   rewardTiers: RewardTier[];
   stampValueEgp: number | null;
   wallet: { configured: boolean; appleUrl: string | null; googleUrl: string | null };
+  /** Which wallet the pass could not be added to, when the last try failed. */
+  walletNotice?: "apple" | "google" | null;
 }) {
   const { lang, toggleLang } = useLanguage();
   const t = copy[lang];
@@ -579,6 +590,23 @@ export function CardView({
         >
           {wallet.configured ? t.browserCard : t.walletOff}
         </p>
+        {walletNotice && (
+          <p
+            style={{
+              marginTop: 8,
+              fontSize: 12.5,
+              fontWeight: 500,
+              color: "#8A4522",
+              textAlign: "center",
+              background: "#FBF1EA",
+              border: "1px solid #F0DCCD",
+              borderRadius: 12,
+              padding: "8px 10px",
+            }}
+          >
+            {walletNotice === "google" ? t.googleMissing : t.appleMissing}
+          </p>
+        )}
         {wallet.configured && !wallet.googleUrl && (
           <p
             style={{

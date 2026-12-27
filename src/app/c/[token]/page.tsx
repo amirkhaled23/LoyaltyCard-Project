@@ -89,8 +89,10 @@ function memberCodeFrom(phone: string | null | undefined): string {
 
 export default async function CardPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ token: string }>;
+  searchParams: Promise<{ wallet?: string }>;
 }) {
   const missing = getMissingEnvVars();
   if (missing.length > 0) {
@@ -166,9 +168,20 @@ export default async function CardPage({
     light: "#FFFFFF",
   });
 
+  // A wallet the pass cannot be added to yet says so, once, instead of
+  // pretending the button worked.
+  const walletParam = (await searchParams)?.wallet || "";
+  const walletNotice =
+    walletParam === "google-missing"
+      ? "google"
+      : walletParam === "apple-missing"
+        ? "apple"
+        : null;
+
   return (
     <CardView
       token={token}
+      walletNotice={walletNotice}
       initialState={state}
       qrSvg={qrSvg}
       memberCode={memberCodeFrom(extraRow?.phone)}
