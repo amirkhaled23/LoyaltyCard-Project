@@ -35,3 +35,79 @@ export function pointsForAmount(amount: number, egpPerPoint: number): number {
   const rate = parseEgpPerPoint(egpPerPoint);
   return Math.floor(amount / rate);
 }
+
+export type Rung = { at: number; label: string; icon?: string };
+
+/** Rungs as stored: objects or [count, label] pairs. Anything unreadable drops. */
+export function parseRungs(raw: unknown): Rung[] {
+  const list = Array.isArray(raw) ? raw : [];
+  const out: Rung[] = [];
+  for (const item of list) {
+    if (out.length >= 6) break;
+    if (Array.isArray(item)) {
+      const at = Number(item[0]);
+      const label = String(item[1] ?? "").trim();
+      if (Number.isFinite(at) && at > 0) out.push({ at: Math.round(at), label });
+      continue;
+    }
+    if (item && typeof item === "object") {
+      const record = item as {
+        at?: unknown;
+        stamps?: unknown;
+        label?: unknown;
+        reward?: unknown;
+        icon?: unknown;
+      };
+      const at = Number(record.at ?? record.stamps);
+      const label = String(record.label ?? record.reward ?? "").trim();
+      if (!Number.isFinite(at) || at <= 0) continue;
+      const icon =
+        typeof record.icon === "string" && record.icon ? record.icon : undefined;
+      out.push(icon ? { at: Math.round(at), label, icon } : { at: Math.round(at), label });
+    }
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+
+/**
+ * A rung in the shop's other unit. Same ratio the members' balances use, and a
+ * rung that would come out meaningless in the new unit (3 points on a 500-point
+ * card) is spread evenly across the new target instead: a reward that costs 3
+ * points was never a reward.
+ */
+export function convertRungs(
+  rungs: Rung[],
+  fromTarget: number,
+  toTarget: number,
+  toMode: Program
+): Rung[] {
+  if (rungs.length === 0) return [];
+  const from = Math.max(1, Number(fromTarget) || 1);
+  const to = Math.max(1, Number(toTarget) || 1);
+  const ratio = to / from;
+  const scaled = rungs.map((rung) => ({
+    ...rung,
+    at: Math.max(1, Math.round(rung.at * ratio)),
+  }));
+  const floor = toMode === "points" ? Math.max(1, Math.round(to * 0.05)) : 2;
+  const ordered = scaled.every((rung, i) => i === 0 || rung.at > scaled[i - 1].at);
+  const sane = ordered && scaled.every((rung) => rung.at >= floor);
+  if (sane) return scaled;
+  const count = rungs.length;
+  return rungs.map((rung, i) => ({
+    ...rung,
+    at: Math.max(floor, Math.round((to * (i + 1)) / count)),
+  }));
+}
+
+/**
+ * The program a member sees. The shop decides it, and a shop still stored as
+ * "both" lets the member's own choice break the tie.
+ */
+export function resolveProgram(
+  shopModeRaw: unknown,
+  memberProgramRaw: unknown
+): Program {
+  const mode = parseMode(shopModeRaw);
+  return mode === "both" ? parseProgram(memberProgramRaw) : mode;
+}

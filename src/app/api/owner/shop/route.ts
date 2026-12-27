@@ -5,7 +5,7 @@ import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { createLoyaltyClass } from "@/lib/wallet";
 import { toWesternDigits } from "@/lib/phone";
 import { syncPass } from "@/lib/passlet";
-import { parseMode } from "@/lib/loyalty";
+import { convertRungs, parseMode, parseRungs } from "@/lib/loyalty";
 import { planConversion } from "@/lib/loyalty-convert";
 
 const createShopSchema = z.object({
@@ -184,14 +184,37 @@ export async function PATCH(request: Request) {
   }
 
   // Read the mode before it is overwritten: the conversion below needs to know
-  // which card the members hold now.
-  const { data: before } = await supabase
+  // which card the members hold now. Each optional column on its own query, so
+  // a database that has not been migrated still reads the mode.
+  const adminReader = createAdminClient();
+  const { data: before } = await adminReader
     .from("shops")
-    .select("loyalty_mode")
+    .select("loyalty_mode, reward_target")
     .eq("id", parsed.data.id)
-    .eq("owner_id", user.id)
+    .maybeSingle();
+  const { data: tiersBefore } = await adminReader
+    .from("shops")
+    .select("reward_tiers")
+    .eq("id", parsed.data.id)
+    .maybeSingle();
+  const { data: pointsBefore } = await adminReader
+    .from("shops")
+    .select("points_target")
+    .eq("id", parsed.data.id)
     .maybeSingle();
   const previousMode = parseMode(before?.loyalty_mode) === "points" ? "points" : "stamps";
+  const nextMode =
+    parsed.data.loyalty_mode === "points" || parsed.data.loyalty_mode === "stamps"
+      ? parsed.data.loyalty_mode
+      : previousMode;
+  const stampsTarget = Math.max(
+    2,
+    Number(before?.reward_target ?? parsed.data.reward_target) || 8
+  );
+  const pointsTargetStored = Math.max(
+    1,
+    Number(pointsBefore?.points_target ?? parsed.data.points_target) || 500
+  );
 
   const updates: Record<string, unknown> = {
     name: parsed.data.name,
@@ -248,6 +271,22 @@ export async function PATCH(request: Request) {
   }
   if (parsed.data.points_target !== undefined) {
     updates.points_target = parsed.data.points_target;
+  }
+
+  // The ladder belongs to the card type: a switch converts the rungs this shop
+  // actually stores by the same ratio the members' balances use, so the card can
+  // never show "3 points" out of 500. The server does the maths, from the stored
+  // rungs, so the saved ladder and the preview cannot disagree.
+  if (nextMode !== previousMode) {
+    const storedRungs = parseRungs(tiersBefore?.reward_tiers);
+    if (storedRungs.length > 0) {
+      updates.reward_tiers = convertRungs(
+        storedRungs,
+        previousMode === "points" ? pointsTargetStored : stampsTarget,
+        nextMode === "points" ? pointsTargetStored : stampsTarget,
+        nextMode
+      );
+    }
   }
 
   // A filter that matches no row still answers "ok" from PostgREST, so a save
@@ -391,22 +430,7 @@ export async function PATCH(request: Request) {
   // The card type belongs to the shop, so a switch moves every member with it.
   // Their progress is converted by the shop's own ratio; nothing is dropped.
   let converted = 0;
-  const nextMode =
-    parsed.data.loyalty_mode === "points" || parsed.data.loyalty_mode === "stamps"
-      ? parsed.data.loyalty_mode
-      : previousMode;
   if (nextMode !== previousMode && !missingColumns.includes("loyalty_mode")) {
-    const { data: shopRow } = await supabase
-      .from("shops")
-      .select("reward_target")
-      .eq("id", parsed.data.id)
-      .eq("owner_id", user.id)
-      .maybeSingle();
-    const { data: loyalty } = await admin
-      .from("shops")
-      .select("points_target")
-      .eq("id", parsed.data.id)
-      .maybeSingle();
     const { data: rows } = await admin
       .from("members")
       .select("id, stamps, points")
@@ -416,8 +440,8 @@ export async function PATCH(request: Request) {
       rows: (rows || []) as { id: string; stamps: number; points: number }[],
       from: previousMode,
       to: nextMode,
-      stampsTarget: Math.max(2, Number(shopRow?.reward_target ?? parsed.data.reward_target) || 8),
-      pointsTarget: Math.max(1, Number(loyalty?.points_target ?? 500) || 500),
+      stampsTarget,
+      pointsTarget: pointsTargetStored,
     });
 
     for (const group of plan.groups) {

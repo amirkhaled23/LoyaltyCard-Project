@@ -6,7 +6,7 @@ import { patchLoyaltyObjectInBackground } from "@/lib/wallet";
 import { syncPass } from "@/lib/passlet";
 import { recordVisit } from "@/lib/visits";
 import { repairOverTarget } from "@/lib/stamps-server";
-import { parseProgram, parsePointsTarget } from "@/lib/loyalty";
+import { resolveProgram, parseProgram, parsePointsTarget } from "@/lib/loyalty";
 
 const redeemSchema = z.object({
   memberId: z.string().uuid(),
@@ -56,8 +56,15 @@ export async function POST(request: Request) {
     .select("program, points")
     .eq("id", member.id)
     .maybeSingle();
+  // The shop's type wins, read fresh: a member row can still carry the card
+  // they joined on after the shop switched.
+  const { data: redeemMode } = await admin
+    .from("shops")
+    .select("loyalty_mode")
+    .eq("id", session.shopId)
+    .maybeSingle();
 
-  if (parseProgram(redeemExtras?.program) === "points") {
+  if (resolveProgram(redeemMode?.loyalty_mode, redeemExtras?.program) === "points") {
     const { data: loyalty } = await admin
       .from("shops")
       .select("points_target")

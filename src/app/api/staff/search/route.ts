@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { getStaffSession } from "@/lib/staff-session";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { toWesternDigits } from "@/lib/phone";
+import { resolveProgram } from "@/lib/loyalty";
 
 /**
  * Points and the card type live in columns the points migration adds. Read them
@@ -11,7 +12,8 @@ import { toWesternDigits } from "@/lib/phone";
  */
 async function withProgram<T extends { id: string; stamps: number }>(
   admin: ReturnType<typeof createAdminClient>,
-  members: T[] | null
+  members: T[] | null,
+  shopMode: unknown
 ) {
   const list = members || [];
   if (list.length === 0) return [] as (T & { program: string; points: number })[];
@@ -25,9 +27,12 @@ async function withProgram<T extends { id: string; stamps: number }>(
       row as { program?: string; points?: number },
     ])
   );
+  // The shop decides the card type; a member's own program only breaks the tie
+  // for a shop that still offers both. A member who joined on the other card
+  // must not keep showing it after the shop switches.
   return list.map((m) => ({
     ...m,
-    program: byId.get(m.id)?.program === "points" ? "points" : "stamps",
+    program: resolveProgram(shopMode, byId.get(m.id)?.program),
     points: Number(byId.get(m.id)?.points ?? 0) || 0,
   }));
 }
@@ -52,7 +57,7 @@ export async function GET(request: Request) {
   const admin = createAdminClient();
   const { data: shop } = await admin
     .from("shops")
-    .select("reward_target, reward_label")
+    .select("reward_target, reward_label, loyalty_mode")
     .eq("id", session.shopId)
     .single();
 
@@ -68,7 +73,7 @@ export async function GET(request: Request) {
       .limit(1);
 
     return NextResponse.json({
-      members: await withProgram(admin, members),
+      members: await withProgram(admin, members, shop?.loyalty_mode),
       rewardTarget,
       rewardLabel,
     });
@@ -83,7 +88,7 @@ export async function GET(request: Request) {
       .limit(500);
 
     return NextResponse.json({
-      members: await withProgram(admin, members),
+      members: await withProgram(admin, members, shop?.loyalty_mode),
       rewardTarget,
       rewardLabel,
     });
@@ -105,7 +110,7 @@ export async function GET(request: Request) {
   const { data: members } = await query.limit(8);
 
   return NextResponse.json({
-    members: await withProgram(admin, members),
+    members: await withProgram(admin, members, shop?.loyalty_mode),
     rewardTarget,
     rewardLabel,
   });

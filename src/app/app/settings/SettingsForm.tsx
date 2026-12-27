@@ -82,6 +82,8 @@ const copy = {
       `${from} becomes ${to} ${unit}`,
     modeSwitchCancel: "Cancel",
     modeSwitchConfirm: "Switch and save",
+    modeSwitchDone: (count: number) =>
+      `${count} members moved to the new card type, and the ladder was converted with them.`,
     pointsTarget: "Points for a reward",
     pointsTargetHint: "How many points a member needs before the reward is theirs.",
     locationSection: "Shop location",
@@ -191,6 +193,8 @@ const copy = {
       `${from} تبقى ${to} ${unit}`,
     modeSwitchCancel: "إلغاء",
     modeSwitchConfirm: "غيّر واحفظ",
+    modeSwitchDone: (count: number) =>
+      `${count} عميل اتنقلوا لنوع الكارت الجديد، واللادر اتحوّل معاهم.`,
     pointsTarget: "كام نقطة للمكافأة",
     pointsTargetHint: "عدد النقاط اللي الزبون محتاجها قبل ما المكافأة تبقى ليه.",
     locationSection: "مكان المحل",
@@ -596,10 +600,14 @@ export function SettingsForm({
       return;
     }
 
-    // The card type belongs to the shop, so changing it moves every member.
-    // Show the numbers first; nothing is saved until the owner says yes.
-    if (mode !== savedMode && !confirmed) {
-      setSaving(true);
+    // The card type belongs to the shop, so a switch moves every member and the
+    // ladder with them. It happens inside this one save: the owner is shown the
+    // numbers after it lands, not asked to confirm a second time, because a
+    // second step left the form looking saved while nothing had been written.
+    const switchingMode = mode !== savedMode;
+    let switchPreview: { affected: number; sample: { from: number; to: number }[] } | null =
+      null;
+    if (switchingMode) {
       try {
         const res = await fetch(
           `/api/owner/mode-preview?shop=${encodeURIComponent(shop.id)}&mode=${mode}`
@@ -609,53 +617,23 @@ export function SettingsForm({
           sample?: { from: number; to: number }[];
         };
         if (res.ok) {
-          setModeConfirm({
-            to: mode,
+          switchPreview = {
             affected: Number(data.affected ?? 0),
             sample: Array.isArray(data.sample) ? data.sample : [],
-          });
-          return;
+          };
         }
       } catch {
-        // No preview, no switch: members are not moved blind.
-      } finally {
-        setSaving(false);
+        // The numbers are a courtesy; the save below still converts.
       }
-      setShopMsg({ ok: false, text: t.saveError });
-      return;
     }
 
-    // The ladder is in the shop's unit, so a switch moves its rungs with the
-    // members: a rung that was 3 of 8 stamps becomes 3/8 of the points target,
-    // never "3 points" on a 500-point card.
-    const switchingMode = mode !== savedMode;
-    const rungScale = (() => {
-      if (!switchingMode) return 1;
-      const stamps = Math.max(2, Number(rewardTarget) || 8);
-      const points = Math.max(1, Number(pointsTarget) || 500);
-      return mode === "points" ? points / stamps : stamps / points;
-    })();
-    if (switchingMode) {
-      setTiers((prev) =>
-        prev.map((tier) => {
-          const at = Number(tier.at);
-          if (!Number.isFinite(at) || at <= 0) return tier;
-          return { ...tier, at: String(Math.max(1, Math.round(at * rungScale))) };
-        })
-      );
-    }
+    // The ladder is converted on the server, from the rungs this shop actually
+    // stores, so the preview here and the saved ladder can never disagree.
 
     // A row with a count and no text is still the owner's intent: keep it and
     // let the card show the reward name on that rung.
     const cleanTiers = tiers
-      .map((tier) => {
-        const at = Number(tier.at);
-        const scaled =
-          switchingMode && Number.isFinite(at) && at > 0
-            ? Math.max(1, Math.round(at * rungScale))
-            : at;
-        return { at: scaled, label: tier.label.trim() };
-      })
+      .map((tier) => ({ at: Number(tier.at), label: tier.label.trim() }))
       .filter((tier) => Number.isFinite(tier.at) && tier.at > 0)
       .sort((a, b) => a.at - b.at);
 
@@ -707,7 +685,12 @@ export function SettingsForm({
       setStaffPin("");
       setMigrationPending(Boolean(data.migration_pending));
       setMissingColumns(Array.isArray(data.missing_columns) ? data.missing_columns : []);
-      setShopMsg({ ok: true, text: t.saved });
+      setShopMsg({
+        ok: true,
+        text: switchPreview
+          ? `${t.saved} ${t.modeSwitchDone(switchPreview.affected)}`
+          : t.saved,
+      });
       router.refresh();
     } catch {
       setShopMsg({ ok: false, text: t.saveError });
