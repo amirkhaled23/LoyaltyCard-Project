@@ -8,6 +8,14 @@ import { mapAuthError } from "@/lib/auth-errors";
 import { BrandColorPicker } from "@/components/BrandColorPicker";
 import { CardPreview } from "@/components/CardPreview";
 
+/** Any stored value as a trimmed string, never undefined and never a throw. */
+function text(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  return "";
+}
+
 interface ShopSettings {
   id: string;
   slug: string;
@@ -139,37 +147,54 @@ export function SettingsForm({
 }: {
   shop: ShopSettings;
   ownerEmail: string;
-  previewQrSvg: string;
+  previewQrSvg?: string | null;
 }) {
   const router = useRouter();
   const { lang } = useLanguage();
-  const t = copy[lang];
+  const t = copy[lang] ?? copy.en;
 
   // Shop fields
-  const [name, setName] = useState(shop.name);
-  const [slug, setSlug] = useState(shop.slug);
-  const [brandColor, setBrandColor] = useState(shop.brand_color);
-  const [logoUrl, setLogoUrl] = useState(shop.logo_url || "");
-  const [rewardTarget, setRewardTarget] = useState(shop.reward_target);
-  const [rewardLabel, setRewardLabel] = useState(shop.reward_label);
-  const [shopAddress, setShopAddress] = useState(shop.location_message || "");
+  const [name, setName] = useState(text(shop.name));
+  const [slug, setSlug] = useState(text(shop.slug));
+  const [brandColor, setBrandColor] = useState(text(shop.brand_color) || "#A8532A");
+  const [logoUrl, setLogoUrl] = useState(text(shop.logo_url));
+  const [rewardTarget, setRewardTarget] = useState(
+    Number.isFinite(Number(shop.reward_target)) && Number(shop.reward_target) >= 2
+      ? Number(shop.reward_target)
+      : 8
+  );
+  const [rewardLabel, setRewardLabel] = useState(text(shop.reward_label));
+  const [shopAddress, setShopAddress] = useState(text(shop.location_message));
   const [stampValue, setStampValue] = useState(
     shop.stamp_value_egp === null || shop.stamp_value_egp === undefined
       ? ""
       : String(shop.stamp_value_egp)
   );
   const [tiers, setTiers] = useState<{ at: string; label: string }[]>(() => {
-    const raw = Array.isArray(shop.reward_tiers) ? shop.reward_tiers : [];
-    const rows = raw
-      .filter(
-        (tier): tier is { at: number; label: string } =>
-          Boolean(tier) &&
-          typeof tier === "object" &&
-          Number.isFinite(Number((tier as { at?: unknown }).at)) &&
-          typeof (tier as { label?: unknown }).label === "string"
-      )
-      .map((tier) => ({ at: String(tier.at), label: tier.label }))
-      .slice(0, 3);
+    // Whatever is stored - objects, [stamps, label] pairs, strings, nulls -
+    // becomes three editable rows. A shape we cannot read becomes an empty row.
+    const raw: unknown = shop.reward_tiers;
+    const list = Array.isArray(raw) ? raw : [];
+    const rows: { at: string; label: string }[] = [];
+    for (const item of list) {
+      if (rows.length >= 3) break;
+      if (Array.isArray(item)) {
+        const at = Number(item[0]);
+        const label = text(item[1]);
+        if (Number.isFinite(at) && at > 0 && label) {
+          rows.push({ at: String(at), label });
+        }
+        continue;
+      }
+      if (item && typeof item === "object") {
+        const record = item as { at?: unknown; label?: unknown; stamps?: unknown; reward?: unknown };
+        const at = Number(record.at ?? record.stamps);
+        const label = text(record.label ?? record.reward);
+        if (Number.isFinite(at) && at > 0 && label) {
+          rows.push({ at: String(at), label });
+        }
+      }
+    }
     while (rows.length < 3) rows.push({ at: "", label: "" });
     return rows;
   });

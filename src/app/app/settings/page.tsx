@@ -37,6 +37,15 @@ export default async function SettingsPage() {
     .limit(1)
     .maybeSingle();
 
+  // The preview QR is decoration: if drawing it ever fails, the settings page
+  // still has to open.
+  let previewQrSvg: string | null = null;
+  try {
+    previewQrSvg = qrSvgFor(buildJoinUrl(getSiteUrl(), String(shop.slug || "")));
+  } catch (err) {
+    console.error("[settings] preview QR failed:", err);
+  }
+
   return (
     <main className="min-h-dvh bg-[#FBF8F4] px-5 py-6 md:px-8 max-w-3xl mx-auto space-y-6">
       <AppSubHeader titleEn="Settings" titleAr="الإعدادات" />
@@ -44,7 +53,7 @@ export default async function SettingsPage() {
       <SettingsQuickLinks slug={shop.slug} />
 
       <SettingsForm
-        previewQrSvg={qrSvgFor(buildJoinUrl(getSiteUrl(), shop.slug))}
+        previewQrSvg={previewQrSvg}
         shop={{
           ...shop,
           reward_tiers: extras?.reward_tiers ?? null,

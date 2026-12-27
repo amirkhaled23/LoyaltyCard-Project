@@ -229,7 +229,15 @@ export async function PATCH(request: Request) {
       reward_target: parsed.data.reward_target,
       reward_label: parsed.data.reward_label,
     };
+    // Saving the shop must never wait on Passlet. Each pass is re-synced best
+    // effort inside a fixed budget; whatever is left picks the new branding up
+    // on that member's next stamp or redeem.
+    const deadline = Date.now() + 8_000;
     for (const m of members) {
+      if (Date.now() > deadline) {
+        console.warn("[Passlet] Shop update sync budget spent, rest skipped");
+        break;
+      }
       try {
         await syncPass(m, shopInfo);
       } catch (err) {
