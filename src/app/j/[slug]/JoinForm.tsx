@@ -31,6 +31,7 @@ const copy: Record<
     submitBrowser: string;
     openInBrowser: string;
     successWallet: string;
+    consent: string;
     cardTypeLabel: string;
     stampsCard: string;
     pointsCard: string;
@@ -52,6 +53,7 @@ const copy: Record<
     openInBrowser: "Open the card in the browser",
     successWallet:
       "Done. Your card is in your wallet, and the staff will stamp it on every visit.",
+    consent: "By joining, this shop keeps your name, number and visits. Details in",
     cardTypeLabel: "Which card do you want?",
     stampsCard: "Stamp card",
     pointsCard: "Points card",
@@ -72,6 +74,7 @@ const copy: Record<
     submitBrowser: "افتح الكارت",
     openInBrowser: "افتح الكارت في المتصفح",
     successWallet: "تمام. كارتك بقى في محفظتك، والموظف هيدوس ستامب كل زيارة.",
+    consent: "بالتسجيل، المحل ده بيحتفظ باسمك ورقمك وزياراتك. التفاصيل في",
     cardTypeLabel: "عايز أنهي كارت؟",
     stampsCard: "كارت الستامبس",
     pointsCard: "كارت النقاط",
@@ -266,6 +269,17 @@ export function JoinForm({
       >
         {loading ? t.loading : walletEnabled ? t.submitWallet : t.submitBrowser}
       </button>
+
+      <p className="text-[11.5px] leading-relaxed text-[#8C8780] text-center">
+        {t.consent}{" "}
+        <a href="/privacy" className="underline underline-offset-2">
+          {lang === "ar" ? "الخصوصية" : "Privacy"}
+        </a>
+        {" · "}
+        <a href="/terms" className="underline underline-offset-2">
+          {lang === "ar" ? "الشروط" : "Terms"}
+        </a>
+      </p>
 
       {walletEnabled && (
         <button
