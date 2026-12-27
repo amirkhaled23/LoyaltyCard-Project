@@ -1003,26 +1003,33 @@ export function SettingsForm({
               </div>
             ))}
           </div>
-          <div className="pt-2 space-y-2">
-            <span className="block text-[13px] font-medium">{t.stampShape}</span>
-            <p className="text-[12px] text-[#57534E]">{t.stampShapeHint}</p>
+          {/* One compact control, the same weight as a ladder row: the current
+              shape, and the grid only while it is open. */}
+          <div className="pt-2">
             <button
               type="button"
               onClick={() => setShapeOpen((open) => !open)}
               aria-expanded={shapeOpen}
-              className="h-[44px] px-3 rounded-[12px] border flex items-center gap-2"
-              style={{
-                borderColor: shapeOpen ? brandColor : "#EAE4DC",
-                backgroundColor: "#FBF8F4",
-              }}
+              aria-label={t.stampShape}
+              className="w-full h-[44px] px-3.5 rounded-[12px] border bg-[#FBF8F4] flex items-center justify-between gap-2"
+              style={{ borderColor: shapeOpen ? brandColor : "#EAE4DC" }}
             >
-              <RewardIcon id={stampShape} size={18} color={brandColor} />
-              <span className="text-[13px] font-semibold text-[#1C1917]">
-                {(REWARD_ICONS.find((icon) => icon.id === stampShape)?.label ?? "Shape")}
+              <span className="flex items-center gap-2 min-w-0">
+                <RewardIcon id={stampShape} size={18} color={brandColor} />
+                <span className="text-[14px] text-[#1C1917] truncate">
+                  {(() => {
+                    const icon = REWARD_ICONS.find((item) => item.id === stampShape);
+                    if (!icon) return t.stampShape;
+                    return lang === "ar" ? icon.labelAr : icon.label;
+                  })()}
+                </span>
+              </span>
+              <span className="text-[11px] text-[#A8A29E]" aria-hidden="true">
+                {shapeOpen ? "▲" : "▼"}
               </span>
             </button>
             {shapeOpen && (
-              <div className="grid grid-cols-7 gap-1.5 rounded-[12px] border border-[#EAE4DC] bg-white p-2">
+              <div className="mt-2 grid grid-cols-7 gap-1.5 rounded-[12px] border border-[#EAE4DC] bg-white p-2">
                 {REWARD_ICONS.map((icon) => {
                   const active = stampShape === icon.id;
                   return (
