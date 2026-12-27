@@ -170,6 +170,7 @@ export function CustomerCard({
   shopAddress,
   shopHours,
   rewardTiers,
+  stampShape,
   qrPulse = false,
   flourish = false,
   onToggleLang,

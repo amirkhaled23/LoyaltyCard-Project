@@ -126,6 +126,7 @@ export function StampGrid({
   size = "card",
   lightBg = false,
   textOn,
+  shape,
 }: StampGridProps) {
   const cell = size === "card" ? 46 : 38;
   const gap = size === "card" ? 10 : 8;
