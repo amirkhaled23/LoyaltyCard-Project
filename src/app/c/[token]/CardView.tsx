@@ -10,8 +10,9 @@ import {
 import { Celebration } from "@/components/Celebration";
 import { useLanguage, type Language } from "@/lib/i18n";
 import {
-  cardLine,
   cardMessageState,
+  toastLine,
+  type CardMessageState,
 } from "@/lib/card-messages";
 
 interface CardState {
@@ -195,6 +196,12 @@ export function CardView({
     toastTimer.current = setTimeout(() => setToast(null), ms);
   }
 
+  // The banner the customer sees right after being stamped is the one place
+  // with Egyptian Arabic: a different line each time, in the shop's voice.
+  // Errors and the offline notice stay plain and in the card's own language.
+  const banner = (state: CardMessageState, left: number) =>
+    toastLine(state, left, Math.random() * 1000);
+
   // Opening a card that is already at goal: one short flourish per session.
   useEffect(() => {
     if (initialState.stamps < initialState.reward_target) return;
@@ -248,18 +255,16 @@ export function CardView({
           const wasReady = prevStamps.current >= state.reward_target;
           if (next.stamps > prevStamps.current) {
             showToast(
-              cardLine(
+              banner(
                 cardMessageState(next.stamps, next.reward_target),
-                Math.max(0, next.reward_target - next.stamps),
-                langRef.current,
-                Math.random() * 1000
+                Math.max(0, next.reward_target - next.stamps)
               ),
               "ok",
               4000
             );
           } else if (next.stamps < prevStamps.current) {
             showToast(
-              cardLine("used", 0, langRef.current, Math.random() * 1000),
+              banner("used", 0),
               "redeem",
               2500
             );
