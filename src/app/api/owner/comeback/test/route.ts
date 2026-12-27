@@ -17,8 +17,8 @@ const bodySchema = z.object({
   days: z.coerce.number().int().min(1).max(365).optional(),
 });
 
-const DEFAULT_LINE = (name: string, shop: string) =>
-  `${name}، وحشتنا في ${shop}. تعالى كمّل كارتك.`;
+const DEFAULT_LINE = (name: string, days: number) =>
+  `${name}، بقالك ${days} يوم مجيتش. وحشتنا والله، عدّي علينا`;
 
 function render(
   template: string,
@@ -166,7 +166,7 @@ export async function POST(request: Request) {
   const template =
     (parsed.data.message || "").trim() ||
     (shop.comeback_message || "").trim() ||
-    DEFAULT_LINE(member.name || "", shop.name || "");
+    DEFAULT_LINE(member.name || "", days);
   const message = render(template, {
     name: member.name || "",
     shop: shop.name || "",

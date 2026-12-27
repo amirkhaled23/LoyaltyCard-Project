@@ -2,11 +2,7 @@
 
 import { hexWithAlpha, textOnBrand } from "@/lib/color";
 import { GiftIcon, StampGrid } from "@/components/StampGrid";
-import {
-  cardLine,
-  cardMessageState,
-  stampsAr,
-} from "@/lib/card-messages";
+import { cardLine, cardMessageState } from "@/lib/card-messages";
 import type { Language } from "@/lib/i18n";
 import { clampStamps } from "@/lib/stamps";
 

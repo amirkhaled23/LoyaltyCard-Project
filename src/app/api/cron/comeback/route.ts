@@ -12,8 +12,8 @@ const COOLDOWN_MS = 45 * DAY_MS;
 const MAX_PER_SHOP = 60;
 const BUDGET_MS = 40_000;
 
-const DEFAULT_LINE = (name: string, shop: string) =>
-  `${name}، وحشتنا في ${shop}. تعالى كمّل كارتك.`;
+const DEFAULT_LINE = (name: string, days: number) =>
+  `${name}، بقالك ${days} يوم مجيتش. وحشتنا والله، عدّي علينا`;
 
 function render(template: string, vars: { name: string; shop: string; days: number }) {
   return template
@@ -88,7 +88,7 @@ export async function GET(request: Request) {
     for (const member of due) {
       if (Date.now() - started > BUDGET_MS) break;
       const template =
-        (shop.comeback_message || "").trim() || DEFAULT_LINE(member.name || "", shop.name || "");
+        (shop.comeback_message || "").trim() || DEFAULT_LINE(member.name || "", days);
       const message = render(template, {
         name: member.name || "",
         shop: shop.name || "",
@@ -120,6 +120,5 @@ export async function GET(request: Request) {
     shops: (shops || []).length,
     nudged,
     failed,
-    cutoff: new Date(now - 21 * DAY_MS).toISOString(),
   });
 }
