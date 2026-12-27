@@ -543,10 +543,87 @@ export function SettingsForm({
   const [deleting, setDeleting] = useState(false);
   const [deleteErr, setDeleteErr] = useState<string | null>(null);
 
+  // The logo is cropped to a square before it is saved, so every surface - the
+  // card, the join page, the staff screen, the printed QR - shows the same
+  // square instead of each one guessing how to fit a rectangle.
+  const [cropSrc, setCropSrc] = useState<string | null>(null);
+  const [cropZoom, setCropZoom] = useState(1);
+  const [cropOffset, setCropOffset] = useState({ x: 0, y: 0 });
+  const [cropBusy, setCropBusy] = useState(false);
+  const cropImgRef = useRef<HTMLImageElement | null>(null);
+  const cropDragRef = useRef<{ x: number; y: number } | null>(null);
+  const CROP_SIZE = 260;
+
+  /** Displayed size and top-left of the image inside the crop square. */
+  function cropGeometry() {
+    const img = cropImgRef.current;
+    if (!img || !img.naturalWidth || !img.naturalHeight) return null;
+    const base = CROP_SIZE / Math.min(img.naturalWidth, img.naturalHeight);
+    const scale = base * cropZoom;
+    const w = img.naturalWidth * scale;
+    const h = img.naturalHeight * scale;
+    return { scale, w, h, left: (CROP_SIZE - w) / 2 + cropOffset.x, top: (CROP_SIZE - h) / 2 + cropOffset.y };
+  }
+
+  async function uploadLogoBlob(blob: Blob, filename: string) {
+    const fd = new FormData();
+    fd.append("file", new File([blob], filename, { type: blob.type }));
+    const res = await fetch("/api/owner/logo", { method: "POST", body: fd });
+    const data = (await res.json()) as { url?: string; error?: string };
+    if (!res.ok || !data.url) throw new Error(data.error || "upload_failed");
+    return data.url;
+  }
+
+  async function saveCroppedLogo() {
+    const img = cropImgRef.current;
+    const geo = cropGeometry();
+    if (!img || !geo) return;
+    setCropBusy(true);
+    setLogoError(null);
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("no_canvas");
+      const sx = (CROP_SIZE / 2 - geo.left) / geo.scale;
+      const sy = (CROP_SIZE / 2 - geo.top) / geo.scale;
+      const side = CROP_SIZE / geo.scale;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, sx, sy, side, side, 0, 0, 512, 512);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), "image/png")
+      );
+      if (!blob) throw new Error("no_blob");
+      const url = await uploadLogoBlob(blob, "logo-square.png");
+      setLogoUrl(url);
+      setCropSrc(null);
+    } catch {
+      setLogoError(t.saveError);
+    } finally {
+      setCropBusy(false);
+    }
+  }
+
+  function closeCrop() {
+    if (cropSrc) URL.revokeObjectURL(cropSrc);
+    setCropSrc(null);
+    setCropZoom(1);
+    setCropOffset({ x: 0, y: 0 });
+  }
+
   async function handleLogoFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     setLogoError(null);
+    // A vector has no pixels to crop: it goes straight up. Everything else is
+    // cropped to a square first.
+    if (file.type !== "image/svg+xml") {
+      setCropZoom(1);
+      setCropOffset({ x: 0, y: 0 });
+      setCropSrc(URL.createObjectURL(file));
+      return;
+    }
     setUploadingLogo(true);
     try {
       const fd = new FormData();
@@ -784,6 +861,144 @@ export function SettingsForm({
 
   return (
     <div className="space-y-6">
+      {cropSrc && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-6"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full sm:max-w-[420px] bg-white rounded-t-[22px] sm:rounded-[22px] p-5 space-y-4">
+            <div className="space-y-1">
+              <h3 className="font-display text-[17px] font-bold text-[#1C1917]">
+                {lang === "ar" ? "ظبط اللوجو" : "Frame your logo"}
+              </h3>
+              <p className="text-[12.5px] text-[#57534E]">
+                {lang === "ar"
+                  ? "اسحب الصورة وظبط التكبير. المربع ده هو اللي هيتحفظ وهيبان في كل حتة."
+                  : "Drag to position and zoom. This square is what gets saved and shown everywhere."}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-4">
+              <div
+                className="relative overflow-hidden rounded-[14px] bg-[#FBF8F4] border border-[#EAE4DC] touch-none select-none shrink-0"
+                style={{ width: CROP_SIZE, height: CROP_SIZE }}
+                onPointerDown={(e) => {
+                  cropDragRef.current = { x: e.clientX - cropOffset.x, y: e.clientY - cropOffset.y };
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                }}
+                onPointerMove={(e) => {
+                  const drag = cropDragRef.current;
+                  if (!drag) return;
+                  setCropOffset({ x: e.clientX - drag.x, y: e.clientY - drag.y });
+                }}
+                onPointerUp={() => {
+                  cropDragRef.current = null;
+                }}
+                onPointerCancel={() => {
+                  cropDragRef.current = null;
+                }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  ref={cropImgRef}
+                  src={cropSrc}
+                  alt=""
+                  draggable={false}
+                  onLoad={() => setCropOffset({ x: 0, y: 0 })}
+                  style={(() => {
+                    const img = cropImgRef.current;
+                    if (!img || !img.naturalWidth) return { width: CROP_SIZE, height: CROP_SIZE, objectFit: "cover" as const };
+                    const base = CROP_SIZE / Math.min(img.naturalWidth, img.naturalHeight);
+                    const scale = base * cropZoom;
+                    const w = img.naturalWidth * scale;
+                    const h = img.naturalHeight * scale;
+                    return {
+                      position: "absolute" as const,
+                      width: w,
+                      height: h,
+                      left: (CROP_SIZE - w) / 2 + cropOffset.x,
+                      top: (CROP_SIZE - h) / 2 + cropOffset.y,
+                      maxWidth: "none",
+                    };
+                  })()}
+                />
+              </div>
+
+              {/* How it will look at the top of the card. */}
+              <div className="flex-1 space-y-2">
+                <div className="rounded-[14px] p-2.5 flex items-center gap-2" style={{ backgroundColor: brandColor }}>
+                  <div className="relative w-9 h-9 rounded-[9px] overflow-hidden bg-white/20 shrink-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={cropSrc}
+                      alt=""
+                      style={(() => {
+                        const img = cropImgRef.current;
+                        if (!img || !img.naturalWidth) return { width: 36, height: 36, objectFit: "cover" as const };
+                        const base = 36 / Math.min(img.naturalWidth, img.naturalHeight);
+                        const scale = base * cropZoom;
+                        const w = img.naturalWidth * scale;
+                        const h = img.naturalHeight * scale;
+                        return {
+                          position: "absolute" as const,
+                          width: w,
+                          height: h,
+                          left: (36 - w) / 2 + cropOffset.x * (36 / CROP_SIZE),
+                          top: (36 - h) / 2 + cropOffset.y * (36 / CROP_SIZE),
+                          maxWidth: "none",
+                        };
+                      })()}
+                    />
+                  </div>
+                  <span className="text-[12px] font-semibold text-white truncate">
+                    {name || (lang === "ar" ? "اسم المحل" : "Shop name")}
+                  </span>
+                </div>
+                <p className="text-[11.5px] text-[#57534E]">
+                  {lang === "ar" ? "شكلها على الكارت" : "On the card"}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-[12px] font-medium text-[#57534E]">
+                {lang === "ar" ? "تكبير" : "Zoom"}
+              </label>
+              <input
+                type="range"
+                min={1}
+                max={3}
+                step={0.01}
+                value={cropZoom}
+                onChange={(e) => setCropZoom(Number(e.target.value))}
+                className="w-full accent-[#A8532A]"
+              />
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={closeCrop}
+                className="flex-1 h-11 rounded-[12px] border border-[#EAE4DC] bg-white text-[14px] font-semibold text-[#57534E]"
+              >
+                {lang === "ar" ? "إلغاء" : "Cancel"}
+              </button>
+              <button
+                type="button"
+                disabled={cropBusy}
+                onClick={() => void saveCroppedLogo()}
+                className="flex-1 h-11 rounded-[12px] text-white text-[14px] font-semibold disabled:opacity-60"
+                style={{ backgroundColor: brandColor }}
+              >
+                {cropBusy
+                  ? lang === "ar" ? "بنحفظ…" : "Saving…"
+                  : lang === "ar" ? "استخدم الصورة" : "Use this"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] items-start [&>*]:min-w-0">
       {/* Shop Details */}
       <form
