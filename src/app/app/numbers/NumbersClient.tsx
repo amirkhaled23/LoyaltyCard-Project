@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 
-export interface NumberMember {
-  id: string;
+/** One line in a stat's detail list: who, their number, and when it happened. */
+export interface NumberRow {
+  key: string;
   name: string;
-  phone: string;
+  phone: string | null;
   stamps: number;
+  when: string | null;
 }
 
 export interface RangeStat {
@@ -16,7 +18,27 @@ export interface RangeStat {
   prev: number;
 }
 
-type TabKey = "visits" | "new" | "one" | "lapsed";
+type TabKey = "visits" | "redeem" | "new" | "one" | "lapsed";
+
+/** Egyptian numbers come in as 2010… or 010…; show the one people dial. */
+function formatPhone(phone: string | null | undefined): string {
+  const raw = (phone || "").replace(/[^\d]/g, "");
+  if (!raw) return "";
+  if (raw.startsWith("20") && raw.length === 12) return `0${raw.slice(2)}`;
+  if (raw.startsWith("0020")) return `0${raw.slice(4)}`;
+  return raw;
+}
+
+function formatWhen(iso: string, ar: boolean): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat(ar ? "ar-EG-u-nu-latn" : "en-GB", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
 
 export function NumbersClient({
   rangeDays,
@@ -33,7 +55,7 @@ export function NumbersClient({
   redeems: RangeStat;
   newMembers: RangeStat;
   oneAwayCount: number;
-  lists: Record<TabKey, NumberMember[]>;
+  lists: Record<TabKey, NumberRow[]>;
 }) {
   const { lang } = useLanguage();
   const [activeTab, setActiveTab] = useState<TabKey>("visits");
@@ -41,36 +63,42 @@ export function NumbersClient({
   const ar = lang === "ar";
 
   const cards: {
-    key: TabKey | "redeem";
+    key: TabKey;
     count: number;
     label: string;
+    hint: string;
     stat?: RangeStat;
   }[] = [
     {
       key: "visits",
       count: visits.count,
       label: ar ? "زيارات (أختام)" : "Visits (stamps)",
+      hint: ar ? "كل ختم في الفترة" : "Every stamp in the range",
       stat: visits,
     },
     {
       key: "redeem",
       count: redeems.count,
       label: ar ? "مكافآت اتصرفت" : "Rewards redeemed",
+      hint: ar ? "مين صرف مكافأته وامتى" : "Who redeemed, and when",
       stat: redeems,
     },
     {
       key: "new",
       count: newMembers.count,
       label: ar ? "أعضاء جدد" : "New members",
+      hint: ar ? "مين انضم في الفترة" : "Who joined in the range",
       stat: newMembers,
     },
     {
       key: "one",
       count: oneAwayCount,
       label: ar ? "فاضلهم ختم واحد" : "1 stamp from reward",
+      hint: ar ? "قرّبوا من المكافأة" : "Closest to a reward",
     },
   ];
 
+  const activeCard = cards.find((c) => c.key === activeTab);
   const current = lists[activeTab];
 
   return (
@@ -96,18 +124,17 @@ export function NumbersClient({
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {cards.map((c) => {
-          const selectable = c.key !== "redeem";
+          const selected = activeTab === c.key;
           return (
             <button
               key={c.key}
               type="button"
-              onClick={() => selectable && setActiveTab(c.key as TabKey)}
-              className={`text-start bg-white rounded-[18px] p-4 border transition-colors ${
-                selectable ? "cursor-pointer" : "cursor-default"
-              } ${
-                activeTab === c.key
+              aria-pressed={selected}
+              onClick={() => setActiveTab(c.key)}
+              className={`text-start bg-white rounded-[18px] p-4 border cursor-pointer transition-colors ${
+                selected
                   ? "border-[#A8532A] ring-1 ring-[#A8532A]"
-                  : "border-[#EAE4DC]"
+                  : "border-[#EAE4DC] hover:border-[#A8532A]/40"
               }`}
             >
               <p className="font-display text-[26px] font-bold tabular-nums text-[#1C1917]">
@@ -128,24 +155,53 @@ export function NumbersClient({
         })}
       </div>
 
-      <div className="bg-white rounded-[20px] border border-[#EAE4DC] divide-y divide-[#EAE4DC] overflow-hidden">
+      <div className="bg-white rounded-[20px] border border-[#EAE4DC] overflow-hidden">
+        <div className="px-4 py-3 border-b border-[#EAE4DC] flex items-baseline justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[14px] font-semibold text-[#1C1917]">
+              {activeCard?.label}
+            </p>
+            <p className="text-[12px] text-[#57534E]">{activeCard?.hint}</p>
+          </div>
+          <span className="shrink-0 text-[12px] text-[#57534E] tabular-nums">
+            {ar ? `آخر ${rangeDays} يوم` : `last ${rangeDays} days`}
+          </span>
+        </div>
+
         {current.length === 0 ? (
           <p className="p-5 text-[15px] text-[#57534E]">
-            {ar ? "مفيش أعضاء في القائمة دي." : "No members in this list."}
+            {ar ? "مفيش حاجة في القائمة دي في الفترة." : "Nothing in this list for the range."}
           </p>
         ) : (
-          current.map((m) => (
-            <div key={m.id} className="p-4 flex items-center justify-between">
-              <span className="text-[15px] font-medium text-[#1C1917]">
-                {m.name}
-              </span>
-              <span className="text-[13px] text-[#57534E] tabular-nums" dir="ltr">
-                {m.phone.startsWith("20") && m.phone.length === 12
-                  ? `0${m.phone.slice(2)}`
-                  : m.phone}
-              </span>
-            </div>
-          ))
+          <div className="divide-y divide-[#EAE4DC]">
+            {current.map((row) => {
+              const phone = formatPhone(row.phone);
+              const name = row.name.trim();
+              return (
+                <div
+                  key={row.key}
+                  className="px-4 py-3 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-[15px] font-medium text-[#1C1917] truncate">
+                      {name || (ar ? "بدون اسم" : "No name")}
+                    </p>
+                    {row.when && (
+                      <p className="text-[12px] text-[#A8A29E] tabular-nums">
+                        {formatWhen(row.when, ar)}
+                      </p>
+                    )}
+                  </div>
+                  <span
+                    dir="ltr"
+                    className="shrink-0 text-[13px] text-[#57534E] tabular-nums"
+                  >
+                    {phone || (ar ? "بدون رقم" : "No number")}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
         )}
       </div>
     </div>

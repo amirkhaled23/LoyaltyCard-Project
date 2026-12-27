@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AppSubHeader } from "@/components/AppSubHeader";
-import { NumbersClient, type NumberMember } from "./NumbersClient";
+import { NumbersClient, type NumberRow } from "./NumbersClient";
 
 export const dynamic = "force-dynamic";
 
@@ -85,40 +85,54 @@ export default async function NumbersPage({
   };
 
   const byId = new Map(all.map((m) => [m.id, m]));
-  const visitedIds = Array.from(
-    new Set(
-      rows
-        .filter((e) => e.kind === "stamp" && inWindow(e.created_at, currentStart, now))
-        .map((e) => e.member_id)
-    )
+
+  // Every list is one row per thing that happened, with when it happened, so a
+  // card that says "12 visits" opens the twelve visits rather than a deduped
+  // crowd of names.
+  const eventList = (kind: string): NumberRow[] =>
+    rows
+      .filter((e) => e.kind === kind && inWindow(e.created_at, currentStart, now))
+      .map((e, index) => {
+        const m = byId.get(e.member_id);
+        return {
+          key: `${kind}-${index}`,
+          name: m?.name || "",
+          phone: m?.phone || null,
+          stamps: m?.stamps ?? 0,
+          when: e.created_at,
+        };
+      })
+      .slice(0, 80);
+
+  const memberList = (
+    predicate: (m: (typeof all)[number]) => boolean,
+    prefix: string
+  ): NumberRow[] =>
+    all
+      .filter(predicate)
+      .map((m) => ({
+        key: `${prefix}-${m.id}`,
+        name: m.name || "",
+        phone: m.phone || null,
+        stamps: m.stamps,
+        when: prefix === "new" ? m.created_at : null,
+      }))
+      .slice(0, 80);
+
+  const visitList = eventList("stamp");
+  const redeemList = eventList("redeem");
+  const newList = memberList(
+    (m) => (m.created_at ? inWindow(m.created_at, currentStart, now) : false),
+    "new"
   );
-
-  const toMember = (id: string): NumberMember | null => {
-    const m = byId.get(id);
-    if (!m) return null;
-    return { id: m.id, name: m.name, phone: m.phone, stamps: m.stamps };
-  };
-
-  const visitList = visitedIds
-    .map(toMember)
-    .filter((m): m is NumberMember => Boolean(m))
-    .slice(0, 60);
-
-  const newList: NumberMember[] = all
-    .filter((m) => (m.created_at ? inWindow(m.created_at, currentStart, now) : false))
-    .map((m) => ({ id: m.id, name: m.name, phone: m.phone, stamps: m.stamps }))
-    .slice(0, 60);
-
-  const oneAway: NumberMember[] = all
-    .filter((m) => m.stamps === shop.reward_target - 1)
-    .map((m) => ({ id: m.id, name: m.name, phone: m.phone, stamps: m.stamps }));
-
-  const lapsed: NumberMember[] = all
-    .filter((m) => {
-      const ref = m.last_visit_at ?? m.created_at;
-      return ref ? now - new Date(ref).getTime() > TWENTY_ONE_DAYS_MS : false;
-    })
-    .map((m) => ({ id: m.id, name: m.name, phone: m.phone, stamps: m.stamps }));
+  const oneAway = memberList(
+    (m) => m.stamps === shop.reward_target - 1,
+    "one"
+  );
+  const lapsed = memberList((m) => {
+    const ref = m.last_visit_at ?? m.created_at;
+    return ref ? now - new Date(ref).getTime() > TWENTY_ONE_DAYS_MS : false;
+  }, "lapsed");
 
   return (
     <main className="min-h-dvh bg-[#FBF8F4] px-5 py-6 md:px-8 max-w-4xl mx-auto space-y-6">
@@ -132,6 +146,7 @@ export default async function NumbersPage({
         oneAwayCount={oneAway.length}
         lists={{
           visits: visitList,
+          redeem: redeemList,
           new: newList,
           one: oneAway,
           lapsed,
