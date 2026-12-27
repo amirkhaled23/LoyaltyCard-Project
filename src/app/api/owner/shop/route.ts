@@ -207,13 +207,16 @@ export async function PATCH(request: Request) {
     parsed.data.loyalty_mode === "points" || parsed.data.loyalty_mode === "stamps"
       ? parsed.data.loyalty_mode
       : previousMode;
+  // The targets this save is about to store, not the ones it replaces: the
+  // ladder and the members convert into the card the shop will have after this
+  // request, otherwise a rung can land above its own target.
   const stampsTarget = Math.max(
     2,
-    Number(before?.reward_target ?? parsed.data.reward_target) || 8
+    Number(parsed.data.reward_target ?? before?.reward_target) || 8
   );
   const pointsTargetStored = Math.max(
     1,
-    Number(pointsBefore?.points_target ?? parsed.data.points_target) || 500
+    Number(parsed.data.points_target ?? pointsBefore?.points_target) || 500
   );
 
   const updates: Record<string, unknown> = {

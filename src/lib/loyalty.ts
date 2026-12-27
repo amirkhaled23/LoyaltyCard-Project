@@ -87,7 +87,8 @@ export function convertRungs(
   const ratio = to / from;
   const scaled = rungs.map((rung) => ({
     ...rung,
-    at: Math.max(1, Math.round(rung.at * ratio)),
+    // A rung can never cost more than the whole card.
+    at: Math.min(to, Math.max(1, Math.round(rung.at * ratio))),
   }));
   const floor = toMode === "points" ? Math.max(1, Math.round(to * 0.05)) : 2;
   const ordered = scaled.every((rung, i) => i === 0 || rung.at > scaled[i - 1].at);
