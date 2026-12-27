@@ -180,9 +180,16 @@ export async function PATCH(request: Request) {
     .eq("owner_id", user.id);
 
   // The ladder and the money line need two columns that this shop's database
-  // may not have yet (42703 = undefined column). Everything else still saves.
+  // may not have yet. PostgREST reports a missing column as 42703 when it comes
+  // from the database and as PGRST204 when the schema cache has not seen it.
+  // Everything else still saves.
   let migrationPending = false;
-  if (error && error.code === "42703") {
+  const missingRewardColumns =
+    error !== null &&
+    (error.code === "42703" ||
+      error.code === "PGRST204" ||
+      /column .*(does not exist|schema cache)/i.test(error.message || ""));
+  if (error && missingRewardColumns) {
     delete updates.reward_tiers;
     delete updates.stamp_value_egp;
     migrationPending = true;
