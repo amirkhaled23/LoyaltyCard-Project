@@ -197,6 +197,11 @@ export async function POST(request: Request) {
     ok: result.ok,
     status: result.status,
     error: result.errorCode || null,
+    // Which token the send used. Not the secret: just whether the deployment
+    // actually has the notifications token at all.
+    token_source: process.env.PASSLET_NOTIFICATIONS_TOKEN
+      ? "dedicated"
+      : "shared",
     member: { name: member.name, phone_last4: member.phone_last4 },
     days_away: daysAway,
     message,
