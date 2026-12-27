@@ -81,7 +81,9 @@ const copy = {
     settings: "الإعدادات",
     staffPage: "صفحة الموظف",
     trialChip: (days: number) =>
-      days === 1 ? "تجربة — فاضل يوم واحد" : `تجربة — فاضل ${days} أيام`,
+      days === 1
+        ? "تجربة — فاضل يوم واحد · اختار باقة"
+        : `تجربة — فاضل ${days} أيام · اختار باقة`,
     activeChip: (date: string) => `مدفوع لحد ${date}`,
     expiredChip: "الاشتراك انتهى — جدّد الآن",
     totalMembers: "الأعضاء",
