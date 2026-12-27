@@ -117,6 +117,37 @@ export function PayClient({
     initialInvoice?.method === "vodafone_cash" ? "vodafone_cash" : "instapay";
 
   const [planId, setPlanId] = useState<"monthly" | "yearly">(defaultPlanId);
+  // The transfer reference the owner types after paying. It goes on the invoice
+  // so the person confirming the payment can match it to the transfer.
+  const [reference, setReference] = useState(initialInvoice?.reference ?? "");
+  const [refSaved, setRefSaved] = useState(false);
+  const [refError, setRefError] = useState<string | null>(null);
+  const [refBusy, setRefBusy] = useState(false);
+
+  async function saveReference() {
+    if (!initialInvoice || reference.trim().length < 3) {
+      setRefError(lang === "ar" ? "اكتب رقم العملية" : "Type the transfer reference");
+      return;
+    }
+    setRefBusy(true);
+    setRefError(null);
+    try {
+      const res = await fetch("/api/owner/invoices", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: initialInvoice.id, reference: reference.trim() }),
+      });
+      if (!res.ok) {
+        setRefError(lang === "ar" ? "ما اتسجلش، جرب تاني" : "Could not save, try again");
+        return;
+      }
+      setRefSaved(true);
+    } catch {
+      setRefError(lang === "ar" ? "ما اتسجلش، جرب تاني" : "Could not save, try again");
+    } finally {
+      setRefBusy(false);
+    }
+  }
   const [method, setMethod] = useState<"instapay" | "vodafone_cash">(defaultMethod);
   const [invoice, setInvoice] = useState<InvoiceRecord | null>(initialInvoice);
   const [invoices, setInvoices] = useState<InvoiceRecord[]>(initialInvoices);
@@ -321,6 +352,46 @@ export function PayClient({
                 {invoice?.amount_egp ?? activePlan.priceEgp} {t.egp}
               </span>
             </div>
+
+            {initialInvoice && initialInvoice.status !== "paid" && (
+              <div className="pt-3 border-t border-[#EAE4DC] space-y-2">
+                <label className="block text-[13px] font-semibold text-[#1C1917]">
+                  {lang === "ar" ? "بعد ما تحوّل، اكتب رقم العملية" : "After you transfer, type the reference"}
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={reference}
+                    onChange={(e) => {
+                      setReference(e.target.value);
+                      setRefSaved(false);
+                    }}
+                    placeholder={lang === "ar" ? "مثال: 784512" : "e.g. 784512"}
+                    className="flex-1 min-w-0 h-10 px-3 rounded-[10px] border border-[#EAE4DC] bg-white text-[14px]"
+                  />
+                  <button
+                    type="button"
+                    disabled={refBusy}
+                    onClick={() => void saveReference()}
+                    className="h-10 px-4 rounded-[10px] bg-[#1C1917] text-white text-[13px] font-semibold disabled:opacity-60"
+                  >
+                    {refBusy
+                      ? lang === "ar" ? "بنحفظ…" : "Saving…"
+                      : lang === "ar" ? "احفظ" : "Save"}
+                  </button>
+                </div>
+                {refSaved && (
+                  <p className="text-[12.5px] font-medium text-emerald-700">
+                    {lang === "ar"
+                      ? "اتسجل. هنأكد التحويل ونفعّل الاشتراك."
+                      : "Saved. We will confirm the transfer and activate the subscription."}
+                  </p>
+                )}
+                {refError && (
+                  <p className="text-[12.5px] font-medium text-[#C0362C]">{refError}</p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Transfer Instructions */}
