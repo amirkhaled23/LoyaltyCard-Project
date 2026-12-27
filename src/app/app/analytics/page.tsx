@@ -92,7 +92,7 @@ export default async function AnalyticsPage({
   });
 
   return (
-    <main className="min-h-dvh bg-[#FBF8F4] px-5 py-6 md:px-8 max-w-4xl mx-auto space-y-6">
+    <main className="min-h-dvh bg-[#F7F6F4] px-5 py-8 md:px-8 max-w-[980px] mx-auto space-y-6">
       <AppSubHeader titleEn="Insights" titleAr="تحليلات" />
       <AnalyticsClient summary={summary} joinKey={joinKey} today={today} />
     </main>

@@ -5,83 +5,93 @@ import { useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 import { SHOP_TZ, shiftKey, type Summary } from "@/lib/analytics";
 
+const ACCENT = "#A8532A";
+const HAIRLINE = "#EAE6E0";
+
 const copy = {
   en: {
-    range: "Period",
+    period: "Period",
     today: "Today",
     yesterday: "Yesterday",
-    last7: "Last 7 days",
-    last30: "Last 30 days",
-    all: "Since you joined",
+    last7: "7 days",
+    last30: "30 days",
+    all: "All time",
     from: "From",
     to: "To",
-    customers: "customers",
-    visits: "visits",
-    day: "day",
-    days: "days",
+    customers: "Customers",
+    visits: "Visits",
+    average: "Visits per customer",
     chartDay: "Customers a day",
     chartWeek: "Customers a week",
     repeat: "Came more than once",
     fourPlus: "Came 4+ times",
-    completed: "Completed a card",
-    rewards: "Took a reward",
-    average: "Visits per customer",
+    completed: "Cards completed",
+    rewards: "Rewards taken",
     newMembers: "New customers",
     onFile: "Customers on file",
-    listTitle: "Customers in this period",
-    listEmpty: "No visits in this period.",
+    tableTitle: "Customers in this period",
+    name: "Customer",
+    phone: "Mobile",
+    visitsCol: "Visits",
+    type: "Type",
     back: "came back",
     first: "first visit",
-    backCount: (n: number) => `${n} of them had been before`,
+    tableEmpty: "No visits in this period.",
     recentTitle: "Latest visits",
     recentEmpty: "No visits in this period.",
+    time: "When",
     note: "Counted from your own visit log. A customer who comes twice in one day counts once that day.",
     capped: "Your history is long, so the oldest visits were not read for this page.",
-    todayWord: "Today",
     onlyOnce: "only once",
     people: "customers",
-    rangeWords: (from: string, to: string, days: number) =>
-      `${from} → ${to} · ${days} ${days === 1 ? "day" : "days"}`,
   },
   ar: {
-    range: "المدة",
+    period: "المدة",
     today: "النهاردة",
     yesterday: "امبارح",
-    last7: "آخر ٧ أيام",
-    last30: "آخر ٣٠ يوم",
-    all: "من أول ما اشتركت",
+    last7: "٧ أيام",
+    last30: "٣٠ يوم",
+    all: "من الأول",
     from: "من",
     to: "لحد",
-    customers: "عميل",
-    visits: "زيارة",
-    day: "يوم",
-    days: "يوم",
+    customers: "عملاء",
+    visits: "زيارات",
+    average: "زيارات للعميل",
     chartDay: "العملاء في اليوم",
     chartWeek: "العملاء في الأسبوع",
     repeat: "زاروا أكتر من مرة",
-    fourPlus: "زاروا ٤ مرات أو أكتر",
+    fourPlus: "زاروا ٤+ مرات",
     completed: "كمّلوا الكارت",
     rewards: "خدوا مكافأة",
-    average: "متوسط الزيارات للعميل",
-    newMembers: "عملاء جدد",
+    newMembers: "عملاء جداد",
     onFile: "عملاء عندك",
-    listTitle: "عملاء المدة دي",
-    listEmpty: "مفيش زيارات في المدة دي.",
+    tableTitle: "عملاء المدة دي",
+    name: "العميل",
+    phone: "الموبايل",
+    visitsCol: "زيارات",
+    type: "النوع",
     back: "رجع تاني",
     first: "أول زيارة",
-    backCount: (n: number) => `${n} منهم كانوا جايين قبل كده`,
+    tableEmpty: "مفيش زيارات في المدة دي.",
     recentTitle: "آخر الزيارات",
     recentEmpty: "مفيش زيارات في المدة دي.",
+    time: "الوقت",
     note: "محسوبة من سجل الزيارات بتاعك. العميل اللي بيجي مرتين في يوم بيتحسب مرة واحدة.",
-    capped: "تاريخك طويل، فالمكالمات القديمة خالص ماتقريتش للصفحة دي.",
-    todayWord: "النهاردة",
+    capped: "تاريخك طويل، فالزيارات القديم خالص ماتقريتش للصفحة دي.",
     onlyOnce: "مرة واحدة بس",
     people: "عميل",
-    rangeWords: (from: string, to: string, days: number) => `${from} → ${to} · ${days} يوم`,
   },
 };
 
 const AR_LOCALE = "ar-EG-u-nu-latn";
+
+function daysWord(count: number, lang: "en" | "ar"): string {
+  if (lang === "en") return count === 1 ? "day" : "days";
+  if (count === 1) return "يوم واحد";
+  if (count === 2) return "يومين";
+  if (count <= 10) return `${count} أيام`;
+  return `${count} يوم`;
+}
 
 function dateLabel(key: string, lang: "en" | "ar"): string {
   const date = new Date(`${key}T12:00:00Z`);
@@ -114,14 +124,6 @@ function whenLabel(iso: string, lang: "en" | "ar"): string {
   }).format(date);
 }
 
-function daysWord(count: number, lang: "en" | "ar"): string {
-  if (lang === "en") return count === 1 ? "day" : "days";
-  if (count === 1) return "يوم واحد";
-  if (count === 2) return "يومين";
-  if (count <= 10) return `${count} أيام`;
-  return `${count} يوم`;
-}
-
 function phoneLabel(phone: string | null): string {
   const raw = (phone || "").replace(/[^\d]/g, "");
   if (!raw) return "";
@@ -129,14 +131,62 @@ function phoneLabel(phone: string | null): string {
   return raw;
 }
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Card({
+  children,
+  className = "",
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <div className="rounded-[16px] bg-white border border-[#EAE4DC] p-4">
-      <p className="text-[12px] text-[#57534E] leading-snug">{label}</p>
-      <p className="font-display text-[26px] font-semibold text-[#1C1917] tabular-nums leading-tight mt-1">
+    <section
+      className={`bg-white rounded-[16px] border ${className}`}
+      style={{ borderColor: HAIRLINE }}
+    >
+      {children}
+    </section>
+  );
+}
+
+function Figure({
+  label,
+  value,
+  hint,
+  accent = false,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  accent?: boolean;
+}) {
+  return (
+    <div className="px-5 py-4">
+      <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#8C8780]">
+        {label}
+      </p>
+      <p
+        className="mt-2 font-display text-[30px] font-semibold leading-none tabular-nums"
+        style={{ color: accent ? ACCENT : "#1C1917" }}
+      >
         {value}
       </p>
-      {hint && <p className="text-[11px] text-[#78716C] mt-0.5">{hint}</p>}
+      {hint && <p className="mt-1.5 text-[11px] text-[#8C8780]">{hint}</p>}
+    </div>
+  );
+}
+
+function StatTile({ label, value }: { label: string; value: string }) {
+  return (
+    <div
+      className="bg-white rounded-[14px] border px-4 py-3.5"
+      style={{ borderColor: HAIRLINE }}
+    >
+      <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#8C8780]">
+        {label}
+      </p>
+      <p className="mt-1.5 font-display text-[22px] font-semibold leading-none tabular-nums text-[#1C1917]">
+        {value}
+      </p>
     </div>
   );
 }
@@ -171,38 +221,37 @@ export function AnalyticsClient({
 
   const max = Math.max(1, ...summary.series.map((point) => point.customers));
   const repeatTotal = summary.buckets.twice + summary.buckets.fourPlus;
-  const rangeText = `${dateLabel(summary.from, lang)} → ${dateLabel(summary.to, lang)} · ${daysWord(summary.days, lang)}`;
+  const rangeText = `${dateLabel(summary.from, lang)} – ${dateLabel(summary.to, lang)} · ${daysWord(summary.days, lang)}`;
+  const dense = summary.series.length > 14;
 
   return (
-    <div className="space-y-5">
-      {/* The period, picked by the owner: quick presets, then any two dates. */}
-      <div className="rounded-[18px] bg-white border border-[#EAE4DC] p-4 space-y-3">
-        <p className="text-[12px] text-[#57534E]">{t.range}</p>
-        <div className="flex flex-wrap gap-2">
-          {presets.map((preset) => {
-            const active = activePreset?.key === preset.key;
-            return (
-              <button
-                key={preset.key}
-                type="button"
-                disabled={busy}
-                onClick={() => go(preset.from, preset.to)}
-                aria-pressed={active}
-                className={`min-h-[38px] px-3.5 rounded-[11px] border text-[13px] font-semibold transition-colors disabled:opacity-60 ${
-                  active
-                    ? "text-white border-transparent"
-                    : "bg-[#FBF8F4] text-[#1C1917] border-[#EAE4DC]"
-                }`}
-                style={active ? { backgroundColor: "#A8532A" } : undefined}
-              >
-                {preset.label}
-              </button>
-            );
-          })}
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <label className="block">
-            <span className="block text-[11px] text-[#57534E] mb-1">{t.from}</span>
+    <div className="space-y-6">
+      {/* Period: presets on the left, exact dates on the right. */}
+      <Card className="px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {presets.map((preset) => {
+              const active = activePreset?.key === preset.key;
+              return (
+                <button
+                  key={preset.key}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => go(preset.from, preset.to)}
+                  aria-pressed={active}
+                  className={`h-[34px] px-3 rounded-[9px] text-[13px] font-medium transition-colors disabled:opacity-60 ${
+                    active
+                      ? "text-[#1C1917]"
+                      : "text-[#6B665F] hover:text-[#1C1917] hover:bg-[#F6F4F1]"
+                  }`}
+                  style={active ? { backgroundColor: "#F3EFEA" } : undefined}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex items-center gap-2">
             <input
               type="date"
               dir="ltr"
@@ -211,14 +260,13 @@ export function AnalyticsClient({
               max={today}
               disabled={busy}
               onChange={(e) => {
-                const value = e.target.value;
-                if (value) go(value, summary.to);
+                if (e.target.value) go(e.target.value, summary.to);
               }}
-              className="w-full h-[42px] px-3 rounded-[11px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px] tabular-nums"
+              aria-label={t.from}
+              className="h-[34px] px-2.5 rounded-[9px] border bg-white text-[13px] tabular-nums text-[#1C1917]"
+              style={{ borderColor: HAIRLINE }}
             />
-          </label>
-          <label className="block">
-            <span className="block text-[11px] text-[#57534E] mb-1">{t.to}</span>
+            <span className="text-[#B4AFA8]">–</span>
             <input
               type="date"
               dir="ltr"
@@ -227,154 +275,167 @@ export function AnalyticsClient({
               max={today}
               disabled={busy}
               onChange={(e) => {
-                const value = e.target.value;
-                if (value) go(summary.from, value);
+                if (e.target.value) go(summary.from, e.target.value);
               }}
-              className="w-full h-[42px] px-3 rounded-[11px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px] tabular-nums"
+              aria-label={t.to}
+              className="h-[34px] px-2.5 rounded-[9px] border bg-white text-[13px] tabular-nums text-[#1C1917]"
+              style={{ borderColor: HAIRLINE }}
             />
-          </label>
+          </div>
         </div>
-        <p className="text-[11px] text-[#78716C]">{rangeText}</p>
-      </div>
+        <p className="mt-3 text-[11px] text-[#8C8780]">{rangeText}</p>
+      </Card>
 
-      {/* The headline for the chosen period. */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-[18px] p-4 text-white" style={{ backgroundColor: "#A8532A" }}>
-          <p className="text-[12px] opacity-80">{t.customers}</p>
-          <p className="font-display text-[38px] font-semibold tabular-nums leading-none mt-1">
-            {summary.customers}
-          </p>
-          <p className="text-[12px] opacity-80 mt-1">
-            {summary.visits} {t.visits}
-          </p>
+      {/* The three figures that answer the question, in one quiet row. */}
+      <Card className="grid grid-cols-3 divide-x" >
+        <div style={{ borderColor: HAIRLINE }}>
+          <Figure label={t.customers} value={String(summary.customers)} accent />
         </div>
-        <div className="rounded-[18px] p-4 bg-white border border-[#EAE4DC]">
-          <p className="text-[12px] text-[#57534E]">{t.average}</p>
-          <p className="font-display text-[38px] font-semibold tabular-nums leading-none mt-1 text-[#1C1917]">
-            {summary.averageVisits.toFixed(1)}
-          </p>
-          <p className="text-[12px] text-[#57534E] mt-1">
-            {daysWord(summary.days, lang)}
-          </p>
+        <div className="border-x" style={{ borderColor: HAIRLINE }}>
+          <Figure label={t.visits} value={String(summary.visits)} />
         </div>
-      </div>
+        <div>
+          <Figure
+            label={t.average}
+            value={summary.averageVisits.toFixed(1)}
+            hint={daysWord(summary.days, lang)}
+          />
+        </div>
+      </Card>
 
-      {/* One chart, following the same period. */}
-      <div className="rounded-[18px] bg-white border border-[#EAE4DC] p-4">
+      {/* One chart, inside its card, bars capped. */}
+      <Card className="px-5 py-4">
         <p className="text-[13px] font-semibold text-[#1C1917]">
           {summary.granularity === "day" ? t.chartDay : t.chartWeek}
         </p>
         {summary.series.length === 0 ? (
-          <p className="mt-3 text-[13px] text-[#57534E]">{t.listEmpty}</p>
+          <p className="mt-4 text-[13px] text-[#8C8780]">{t.tableEmpty}</p>
         ) : (
-          <div className="mt-4 flex items-end justify-between gap-1.5 h-[132px] overflow-hidden">
-            {summary.series.map((point) => {
-              const height = Math.round((point.customers / max) * 96);
-              return (
-                <div
-                  key={point.key}
-                  className="flex-1 min-w-0 flex flex-col items-center justify-end gap-1"
-                  title={`${dateLabel(point.key, lang)}: ${point.customers}`}
-                >
-                  {summary.series.length <= 14 && (
-                    <span className="text-[11px] font-semibold tabular-nums text-[#1C1917]">
-                      {point.customers}
-                    </span>
-                  )}
+          <div className="mt-5">
+            <div className="flex items-end justify-start gap-2 h-[148px]">
+              {summary.series.map((point) => {
+                const height = Math.round((point.customers / max) * 104);
+                return (
                   <div
-                    className="w-full max-w-[64px] rounded-t-[5px]"
-                    style={{
-                      height: Math.max(point.customers > 0 ? 5 : 2, height),
-                      backgroundColor: point.customers > 0 ? "#A8532A" : "#EAE4DC",
-                    }}
-                  />
-                  {summary.series.length <= 14 && (
-                    <span className="text-[10px] text-[#57534E] truncate w-full text-center">
-                      {summary.granularity === "day"
-                        ? weekdayLabel(point.key, lang)
-                        : dateLabel(point.key, lang)}
+                    key={point.key}
+                    className="flex-1 min-w-0 max-w-[64px] flex flex-col items-center justify-end gap-1.5"
+                    title={`${dateLabel(point.key, lang)}: ${point.customers}`}
+                  >
+                    <span className="text-[11px] tabular-nums text-[#6B665F]">
+                      {point.customers > 0 || !dense ? point.customers : ""}
                     </span>
-                  )}
+                    <div
+                      className="w-full max-w-[38px] rounded-t-[4px]"
+                      style={{
+                        height: Math.max(point.customers > 0 ? 4 : 1, height),
+                        backgroundColor: point.customers > 0 ? ACCENT : "#E7E3DD",
+                      }}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-0 flex gap-2" style={{ borderTop: `1px solid ${HAIRLINE}` }}>
+              {summary.series.map((point) => (
+                <div key={point.key} className="flex-1 min-w-0 max-w-[64px] pt-1.5 text-center">
+                  <span className="text-[10px] text-[#8C8780] truncate block">
+                    {summary.granularity === "day"
+                      ? weekdayLabel(point.key, lang)
+                      : dateLabel(point.key, lang)}
+                  </span>
                 </div>
-              );
-            })}
+              ))}
+            </div>
           </div>
         )}
+      </Card>
+
+      {/* Six numbers, three across, so the grid stays even. */}
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+        <StatTile label={t.repeat} value={String(repeatTotal)} />
+        <StatTile label={t.fourPlus} value={String(summary.buckets.fourPlus)} />
+        <StatTile label={t.completed} value={String(summary.completedCards)} />
+        <StatTile label={t.rewards} value={String(summary.rewardsTaken)} />
+        <StatTile label={t.newMembers} value={String(summary.newMembers)} />
+        <StatTile label={t.onFile} value={String(summary.totalMembers)} />
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Stat label={t.repeat} value={String(repeatTotal)} hint={`${t.onlyOnce}: ${summary.buckets.once}`} />
-        <Stat label={t.fourPlus} value={String(summary.buckets.fourPlus)} />
-        <Stat label={t.completed} value={String(summary.completedCards)} />
-        <Stat
-          label={t.rewards}
-          value={String(summary.rewardsTaken)}
-          hint={`${summary.rewardsMembers} ${t.people}`}
-        />
-        <Stat label={t.newMembers} value={String(summary.newMembers)} />
-        <Stat label={t.onFile} value={String(summary.totalMembers)} />
-      </div>
-
-      <div className="rounded-[18px] bg-white border border-[#EAE4DC] overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#EAE4DC] flex items-baseline justify-between gap-2">
-          <p className="text-[13px] font-semibold text-[#1C1917]">{t.listTitle}</p>
+      {/* Customers, as a table with aligned columns. */}
+      <Card className="overflow-hidden">
+        <div className="px-5 py-3.5 flex items-baseline justify-between gap-3">
+          <p className="text-[13px] font-semibold text-[#1C1917]">{t.tableTitle}</p>
           {summary.rangeCustomers.length > 0 && (
-            <span className="text-[11px] text-[#57534E]">{t.backCount(summary.cameBackCount)}</span>
+            <span className="text-[11px] text-[#8C8780]">
+              {summary.cameBackCount} {t.back}
+            </span>
           )}
         </div>
         {summary.rangeCustomers.length === 0 ? (
-          <p className="px-4 py-5 text-[13px] text-[#57534E]">{t.listEmpty}</p>
+          <p className="px-5 pb-5 text-[13px] text-[#8C8780]">{t.tableEmpty}</p>
         ) : (
-          <ul className="divide-y divide-[#EAE4DC]">
-            {summary.rangeCustomers.slice(0, 40).map((customer) => (
-              <li key={customer.id} className="px-4 py-2.5 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[15px] font-medium text-[#1C1917] truncate">{customer.name}</p>
-                  <p className="text-[12px] text-[#57534E] tabular-nums" dir="ltr">
+          <table className="w-full text-[13px] border-t" style={{ borderColor: HAIRLINE }}>
+            <thead>
+              <tr className="text-[11px] uppercase tracking-[0.06em] text-[#8C8780]">
+                <th className="px-5 py-2 font-medium text-start">{t.name}</th>
+                <th className="px-3 py-2 font-medium text-start">{t.phone}</th>
+                <th className="px-3 py-2 font-medium text-end">{t.visitsCol}</th>
+                <th className="px-5 py-2 font-medium text-end">{t.type}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {summary.rangeCustomers.slice(0, 40).map((customer) => (
+                <tr key={customer.id} className="border-t" style={{ borderColor: "#F1EEE9" }}>
+                  <td className="px-5 py-2.5 text-[#1C1917] font-medium truncate max-w-[220px]">
+                    {customer.name}
+                  </td>
+                  <td className="px-3 py-2.5 text-[#6B665F] tabular-nums" dir="ltr">
                     {phoneLabel(customer.phone)}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${
-                      customer.cameBack
-                        ? "bg-[#A8532A]/10 text-[#8A4522]"
-                        : "bg-[#FBF8F4] text-[#57534E]"
-                    }`}
-                  >
-                    {customer.cameBack ? t.back : t.first}
-                  </span>
-                  <span className="px-2.5 py-1 rounded-[10px] text-[12px] font-semibold tabular-nums bg-[#FBF8F4] text-[#1C1917]">
+                  </td>
+                  <td className="px-3 py-2.5 text-end tabular-nums text-[#1C1917]">
                     {customer.visits}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
+                  </td>
+                  <td className="px-5 py-2.5 text-end">
+                    <span className="text-[11px] text-[#8C8780]">
+                      {customer.cameBack ? t.back : t.first}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
-      </div>
+      </Card>
 
-      <div className="rounded-[18px] bg-white border border-[#EAE4DC] overflow-hidden">
-        <p className="px-4 py-3 border-b border-[#EAE4DC] text-[13px] font-semibold text-[#1C1917]">
-          {t.recentTitle}
-        </p>
+      {/* Latest visits, same shape as the table above. */}
+      <Card className="overflow-hidden">
+        <p className="px-5 py-3.5 text-[13px] font-semibold text-[#1C1917]">{t.recentTitle}</p>
         {summary.recent.length === 0 ? (
-          <p className="px-4 py-5 text-[13px] text-[#57534E]">{t.recentEmpty}</p>
+          <p className="px-5 pb-5 text-[13px] text-[#8C8780]">{t.recentEmpty}</p>
         ) : (
-          <ul className="divide-y divide-[#EAE4DC]">
-            {summary.recent.map((visit) => (
-              <li key={visit.key} className="px-4 py-2 flex items-center justify-between gap-3">
-                <span className="text-[14px] text-[#1C1917] truncate">{visit.name}</span>
-                <span className="text-[12px] text-[#57534E] tabular-nums shrink-0">
-                  {whenLabel(visit.when, lang)}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <table className="w-full text-[13px] border-t" style={{ borderColor: HAIRLINE }}>
+            <thead>
+              <tr className="text-[11px] uppercase tracking-[0.06em] text-[#8C8780]">
+                <th className="px-5 py-2 font-medium text-start">{t.name}</th>
+                <th className="px-5 py-2 font-medium text-end">{t.time}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {summary.recent.map((visit) => (
+                <tr key={visit.key} className="border-t" style={{ borderColor: "#F1EEE9" }}>
+                  <td className="px-5 py-2.5 text-[#1C1917] truncate max-w-[260px]">
+                    {visit.name}
+                  </td>
+                  <td className="px-5 py-2.5 text-end tabular-nums text-[#6B665F]">
+                    {whenLabel(visit.when, lang)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
-      </div>
+      </Card>
 
-      <p className="text-[11px] text-[#78716C] leading-relaxed">
+      <p className="text-[11px] leading-relaxed text-[#8C8780]">
         {t.note}
         {summary.capped ? ` ${t.capped}` : ""}
       </p>
