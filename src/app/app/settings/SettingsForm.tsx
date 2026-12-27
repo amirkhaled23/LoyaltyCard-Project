@@ -135,9 +135,11 @@ const copy = {
 export function SettingsForm({
   shop,
   ownerEmail,
+  previewQrSvg,
 }: {
   shop: ShopSettings;
   ownerEmail: string;
+  previewQrSvg: string;
 }) {
   const router = useRouter();
   const { lang } = useLanguage();
@@ -600,6 +602,7 @@ export function SettingsForm({
 
       <div className="hidden lg:block lg:sticky lg:top-6">
         <CardPreview
+          qrSvg={previewQrSvg}
           shopName={name}
           logoUrl={logoUrl || null}
           brandColor={brandColor}

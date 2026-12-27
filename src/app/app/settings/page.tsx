@@ -3,6 +3,9 @@ import { createClient } from "@/lib/supabase/server";
 import { AppSubHeader } from "@/components/AppSubHeader";
 import { SettingsForm } from "./SettingsForm";
 import { SettingsQuickLinks } from "./SettingsQuickLinks";
+import { getSiteUrl } from "@/lib/env";
+import { buildJoinUrl } from "@/lib/links";
+import { qrSvgFor } from "@/lib/qr-svg";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +44,7 @@ export default async function SettingsPage() {
       <SettingsQuickLinks slug={shop.slug} />
 
       <SettingsForm
+        previewQrSvg={qrSvgFor(buildJoinUrl(getSiteUrl(), shop.slug))}
         shop={{
           ...shop,
           reward_tiers: extras?.reward_tiers ?? null,

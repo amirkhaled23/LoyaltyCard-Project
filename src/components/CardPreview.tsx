@@ -12,6 +12,7 @@ import { useLanguage } from "@/lib/i18n";
  * customer sees, so the preview cannot drift from the real card.
  */
 export function CardPreview({
+  qrSvg,
   shopName,
   logoUrl,
   brandColor,
@@ -21,6 +22,7 @@ export function CardPreview({
   stampValueEgp,
   stamps = 3,
 }: {
+  qrSvg?: string | null;
   shopName: string;
   logoUrl: string | null;
   brandColor: string;
@@ -52,6 +54,7 @@ export function CardPreview({
           rewardLabel={rewardLabel.trim() || (lang === "ar" ? "قهوة مجانية" : "Free coffee")}
           rewardTiers={rewardTiers}
           stampValueEgp={stampValueEgp}
+          qrSvg={qrSvg}
         />
       </div>
       <p className="mt-2 text-center text-[11px] text-[#57534E]">

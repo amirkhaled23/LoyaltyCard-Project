@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import QRCode from "qrcode";
+import { qrSvgFor } from "@/lib/qr-svg";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getSiteUrl, getMissingEnvVars } from "@/lib/env";
 import { assertCleanUrl } from "@/lib/links";
@@ -121,15 +121,10 @@ export default async function CardPage({
   const cardUrl = `${getSiteUrl()}/c/${token}`;
   // A BOM or a stray space here would be encoded straight into the QR.
   assertCleanUrl(cardUrl);
-  const qrSvg = await QRCode.toString(cardUrl, {
-    type: "svg",
+  const qrSvg = qrSvgFor(cardUrl, {
     margin: 0,
-    width: 220,
-    errorCorrectionLevel: "M",
-    color: {
-      dark: "#1C1917",
-      light: "#FFFFFF",
-    },
+    dark: "#1C1917",
+    light: "#FFFFFF",
   });
 
   return (
