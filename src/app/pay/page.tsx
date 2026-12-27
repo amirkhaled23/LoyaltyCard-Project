@@ -6,6 +6,7 @@ import {
   type InvoiceRecord,
 } from "@/lib/billing";
 import { PayClient } from "./PayClient";
+import { paymobConfig } from "@/lib/paymob";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +52,7 @@ export default async function PayPage() {
       initialInvoice={initialInvoice}
       invoices={(invoices as InvoiceRecord[]) ?? []}
       paymentConfig={getPaymentEnvConfig()}
+      cardEnabled={paymobConfig().configured}
     />
   );
 }

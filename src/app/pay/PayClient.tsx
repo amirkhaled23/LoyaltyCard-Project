@@ -15,6 +15,8 @@ interface PayClientProps {
     instapay: string | null;
     vodafoneCash: string | null;
   };
+  /** True when Paymob's keys are set: card is the headline, transfer is backup. */
+  cardEnabled: boolean;
 }
 
 const copy = {
@@ -106,6 +108,7 @@ export function PayClient({
   initialInvoice,
   invoices: initialInvoices,
   paymentConfig,
+  cardEnabled,
 }: PayClientProps) {
   const { lang } = useLanguage();
   const t = copy[lang];
@@ -117,6 +120,43 @@ export function PayClient({
     initialInvoice?.method === "vodafone_cash" ? "vodafone_cash" : "instapay";
 
   const [planId, setPlanId] = useState<"monthly" | "yearly">(defaultPlanId);
+  const [cardBusy, setCardBusy] = useState(false);
+  const [cardError, setCardError] = useState<string | null>(null);
+
+  // The card rail: one intention, then the Unified Checkout. The invoice is
+  // marked paid by Paymob's callback, never by this page.
+  async function payByCard() {
+    setCardBusy(true);
+    setCardError(null);
+    try {
+      const res = await fetch("/api/owner/paymob/intention", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planId }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        checkout_url?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.checkout_url) {
+        setCardError(
+          lang === "ar"
+            ? "الدفع بالكارت مش متاح دلوقتي، جرّب التحويل."
+            : "Card payment is not available right now, use the transfer below."
+        );
+        return;
+      }
+      window.location.href = data.checkout_url;
+    } catch {
+      setCardError(
+        lang === "ar"
+          ? "الدفع بالكارت مش متاح دلوقتي، جرّب التحويل."
+          : "Card payment is not available right now, use the transfer below."
+      );
+    } finally {
+      setCardBusy(false);
+    }
+  }
   // The transfer reference the owner types after paying. It goes on the invoice
   // so the person confirming the payment can match it to the transfer.
   const [reference, setReference] = useState(initialInvoice?.reference ?? "");
@@ -393,6 +433,33 @@ export function PayClient({
               </div>
             )}
           </div>
+
+          {/* Card first: it is the way most owners will pay. The transfer rail
+              below stays as the backup, not the headline. */}
+          {cardEnabled && (
+            <div className="space-y-2">
+              <button
+                type="button"
+                disabled={cardBusy}
+                onClick={() => void payByCard()}
+                className="w-full h-12 rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[15px] font-semibold disabled:opacity-60"
+              >
+                {cardBusy
+                  ? lang === "ar" ? "بنفتح الدفع…" : "Opening checkout…"
+                  : lang === "ar"
+                  ? "ادفع بالكارت"
+                  : "Pay by card"}
+              </button>
+              {cardError && (
+                <p className="text-[12.5px] font-medium text-[#C0362C]">{cardError}</p>
+              )}
+              <p className="text-center text-[12px] text-[#57534E]">
+                {lang === "ar"
+                  ? "أو حوّل على إنستاباي / فودافون كاش تحت."
+                  : "Or transfer with InstaPay / Vodafone Cash below."}
+              </p>
+            </div>
+          )}
 
           {/* Transfer Instructions */}
           <div className="p-4 rounded-[16px] bg-white border border-[#EAE4DC] space-y-2 text-[14px]">
