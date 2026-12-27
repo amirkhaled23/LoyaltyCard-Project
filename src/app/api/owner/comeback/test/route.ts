@@ -263,6 +263,7 @@ export async function POST(request: Request) {
     ).slice(-4),
     passlet_message: result.message || null,
     member: { name: member.name, phone_last4: member.phone_last4 },
+    member_id: member.id,
     days_away: daysAway,
     message,
     pass_id_tail: String(member.passlet_pass_id).slice(-6),
