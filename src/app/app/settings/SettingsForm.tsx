@@ -33,6 +33,7 @@ interface ShopSettings {
   comeback_enabled?: boolean | null;
   comeback_days?: number | string | null;
   comeback_message?: string | null;
+  passlet_template_id?: string | null;
 }
 
 const copy = {
@@ -81,6 +82,10 @@ const copy = {
     comebackNotFound: "No member matched that.",
     comebackNoPass: "That member has no wallet pass yet.",
     comebackScope: "Passlet refused the send. The token is missing the notifications permission.",
+    templateSection: "Wallet template for this shop",
+    templateHint:
+      "Only needed for a shop with its own lock-screen location. Paste the Passlet template id this shop should issue from. Leave blank to use the shared template.",
+    templateLabel: "Passlet template id",
     migrationPending:
       "Saved. The reward ladder and stamp value need a one-time database update before they can show on cards.",
     shopAddress: "Shop address",
@@ -164,6 +169,10 @@ const copy = {
     comebackNotFound: "مفيش عضو بالبيانات دي.",
     comebackNoPass: "العضو ده معندوش كارت محفظة لسه.",
     comebackScope: "باسلت رفضت الإرسال. التوكن ناقصه صلاحية الإشعارات.",
+    templateSection: "قالب المحفظة بتاع المحل",
+    templateHint:
+      "محتاجه بس لو المحل له مكان خاص يظهر على شاشة القفل. الزق رقم القالب من باسلت اللي المحل يصدر منه. سيبه فاضي لاستخدام القالب المشترك.",
+    templateLabel: "رقم القالب في باسلت",
     migrationPending:
       "اتحفظ. سلم المكافآت وقيمة الختم محتاجين تحديث قاعدة البيانات مرة واحدة قبل ما يظهروا على الكروت.",
     shopAddress: "عنوان المحل",
@@ -252,6 +261,9 @@ export function SettingsForm({
   );
   const [comebackMessage, setComebackMessage] = useState(
     shop.comeback_message ? String(shop.comeback_message) : ""
+  );
+  const [templateId, setTemplateId] = useState(
+    shop.passlet_template_id ? String(shop.passlet_template_id) : ""
   );
   const [testQuery, setTestQuery] = useState("");
   const [testBusy, setTestBusy] = useState(false);
@@ -550,6 +562,7 @@ export function SettingsForm({
             stampValue.trim() !== "" && Number.isFinite(cleanValue) && cleanValue > 0
               ? cleanValue
               : null,
+          passlet_template_id: templateId.trim(),
           comeback_enabled: comebackEnabled,
           comeback_days: comebackDays.trim() === "" ? 21 : Number(comebackDays),
           comeback_message: comebackMessage.trim(),
@@ -867,6 +880,26 @@ export function SettingsForm({
               value={radiusMeters}
               onChange={(e) => setRadiusMeters(e.target.value)}
               className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
+            />
+          </div>
+        </div>
+
+        <div className="pt-1 space-y-2">
+          <label className="block text-[14px] font-medium">
+            {t.templateSection}
+          </label>
+          <p className="text-[12px] text-[#57534E]">{t.templateHint}</p>
+          <div>
+            <label className="block text-[12px] text-[#57534E] mb-1">
+              {t.templateLabel}
+            </label>
+            <input
+              type="text"
+              dir="ltr"
+              value={templateId}
+              onChange={(e) => setTemplateId(e.target.value)}
+              placeholder="tpl_..."
+              className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13px]"
             />
           </div>
         </div>

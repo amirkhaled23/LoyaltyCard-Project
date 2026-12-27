@@ -152,6 +152,7 @@ const updateShopSchema = z.object({
   comeback_enabled: z.boolean().optional(),
   comeback_days: z.coerce.number().int().min(7).max(120).optional(),
   comeback_message: z.string().trim().max(300).optional().or(z.literal("")),
+  passlet_template_id: z.string().trim().max(80).optional().or(z.literal("")),
 });
 
 export async function PATCH(request: Request) {
@@ -220,6 +221,9 @@ export async function PATCH(request: Request) {
   if (parsed.data.comeback_message !== undefined) {
     updates.comeback_message = parsed.data.comeback_message.trim() || null;
   }
+  if (parsed.data.passlet_template_id !== undefined) {
+    updates.passlet_template_id = parsed.data.passlet_template_id.trim() || null;
+  }
 
   let { error } = await supabase
     .from("shops")
@@ -252,6 +256,7 @@ export async function PATCH(request: Request) {
       delete updates.comeback_enabled;
       delete updates.comeback_days;
       delete updates.comeback_message;
+      delete updates.passlet_template_id;
     }
     ({ error } = await supabase
       .from("shops")

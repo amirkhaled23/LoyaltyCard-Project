@@ -54,6 +54,14 @@ export default async function SettingsPage() {
     .limit(1)
     .maybeSingle();
 
+  const { data: templateExtras } = await supabase
+    .from("shops")
+    .select("passlet_template_id")
+    .eq("owner_id", viewer.id)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
   // The preview QR is decoration: if drawing it ever fails, the settings page
   // still has to open.
   let previewQrSvg: string | null = null;
@@ -81,6 +89,7 @@ export default async function SettingsPage() {
           comeback_enabled: comebackExtras?.comeback_enabled ?? null,
           comeback_days: comebackExtras?.comeback_days ?? null,
           comeback_message: comebackExtras?.comeback_message ?? null,
+          passlet_template_id: templateExtras?.passlet_template_id ?? null,
         }}
         ownerEmail={viewer.email || ""}
       />

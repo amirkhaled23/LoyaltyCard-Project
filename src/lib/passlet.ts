@@ -18,6 +18,8 @@ export interface PassletMember {
 export interface PassletShop {
   id: string;
   name: string;
+  /** Its own Passlet template, when the shop has one. */
+  template_id?: string | null;
   slug?: string;
   brand_color?: string;
   logo_url?: string | null;
@@ -78,6 +80,28 @@ function getPassletConfig(): { token: string; templateId: string } {
     );
   }
   return { token, templateId };
+}
+
+/**
+ * The template this shop issues from. A shop's own template lets its passes
+ * carry their own location; without one we fall back to the shared template.
+ * Never throws: a database without the column simply has no per-shop template.
+ */
+export async function shopTemplateId(shopId: string): Promise<string | null> {
+  try {
+    const admin = createAdminClient();
+    const { data, error } = await admin
+      .from("shops")
+      .select("passlet_template_id")
+      .eq("id", shopId)
+      .maybeSingle();
+    if (error) return null;
+    const value = (data as { passlet_template_id?: string | null } | null)
+      ?.passlet_template_id;
+    return value && String(value).trim() ? String(value).trim() : null;
+  } catch {
+    return null;
+  }
 }
 
 function formatMonthYear(isoDate: string): string {
@@ -322,7 +346,9 @@ async function createPass(
   member: PassletMember,
   shop: PassletShop
 ): Promise<PassletPass> {
-  const { token, templateId } = getPassletConfig();
+  const { token, templateId: sharedTemplateId } = getPassletConfig();
+  const templateId =
+    shop.template_id || (await shopTemplateId(shop.id)) || sharedTemplateId;
   const variables = passVariables(member, shop);
 
   const created = await passletFetch<PassletPass>("/v1/passes", {
