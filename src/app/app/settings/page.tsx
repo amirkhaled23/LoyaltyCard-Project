@@ -29,7 +29,7 @@ export default async function SettingsPage() {
   // migration. Read them on their own so a database without them still loads.
   const { data: extras } = await supabase
     .from("shops")
-    .select("reward_tiers, stamp_value_egp")
+    .select("reward_tiers, stamp_value_egp, card_messages")
     .eq("owner_id", viewer.id)
     .order("created_at", { ascending: true })
     .limit(1)
@@ -56,6 +56,7 @@ export default async function SettingsPage() {
           ...shop,
           reward_tiers: extras?.reward_tiers ?? null,
           stamp_value_egp: extras?.stamp_value_egp ?? null,
+          card_messages: extras?.card_messages ?? null,
         }}
         ownerEmail={viewer.email || ""}
       />

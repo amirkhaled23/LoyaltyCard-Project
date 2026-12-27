@@ -9,7 +9,11 @@ import {
 } from "@/components/CustomerCard";
 import { Celebration } from "@/components/Celebration";
 import { useLanguage, type Language } from "@/lib/i18n";
-import { cardMessage, cardMessageState } from "@/lib/card-messages";
+import {
+  cardLineFor,
+  cardMessageState,
+  type ShopCardMessages,
+} from "@/lib/card-messages";
 
 interface CardState {
   shop_name: string;
@@ -153,6 +157,7 @@ export function CardView({
   shopAddress,
   shopHours,
   rewardTiers,
+  cardMessages,
   stampValueEgp,
   wallet,
 }: {
@@ -163,6 +168,7 @@ export function CardView({
   shopAddress: string;
   shopHours: string;
   rewardTiers: RewardTier[];
+  cardMessages: ShopCardMessages;
   stampValueEgp: number | null;
   wallet: { configured: boolean; appleUrl: string | null; googleUrl: string | null };
 }) {
@@ -245,16 +251,30 @@ export function CardView({
           const wasReady = prevStamps.current >= state.reward_target;
           if (next.stamps > prevStamps.current) {
             showToast(
-              cardMessage(
+              cardLineFor(
                 cardMessageState(next.stamps, next.reward_target),
                 Math.max(0, next.reward_target - next.stamps),
-                Math.random() * 1000
+                Math.random() * 1000,
+                cardMessages,
+                langRef.current,
+                next.reward_label
               ),
               "ok",
               4000
             );
           } else if (next.stamps < prevStamps.current) {
-            showToast(cardMessage("used", 0, Math.random() * 1000), "redeem", 2500);
+            showToast(
+              cardLineFor(
+                "used",
+                0,
+                Math.random() * 1000,
+                cardMessages,
+                langRef.current,
+                state.reward_label
+              ),
+              "redeem",
+              2500
+            );
             // Once per redemption: balloons over the card for ~2 seconds.
             setCelebrate(true);
             if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
@@ -353,6 +373,7 @@ export function CardView({
           shopAddress={shopAddress}
           shopHours={shopHours}
           rewardTiers={rewardTiers}
+          cardMessages={cardMessages}
           stampValueEgp={stampValueEgp}
           qrPulse={qrPulse}
           flourish={flourish}

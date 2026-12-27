@@ -5,6 +5,7 @@ import {
   formatMemberSince,
   type RewardTier,
 } from "@/components/CustomerCard";
+import type { ShopCardMessages } from "@/lib/card-messages";
 import { useLanguage } from "@/lib/i18n";
 
 /**
@@ -19,6 +20,7 @@ export function CardPreview({
   rewardTarget,
   rewardLabel,
   rewardTiers,
+  cardMessages,
   stampValueEgp,
   stamps = 3,
 }: {
@@ -29,6 +31,7 @@ export function CardPreview({
   rewardTarget: number;
   rewardLabel: string;
   rewardTiers?: RewardTier[];
+  cardMessages?: ShopCardMessages;
   stampValueEgp?: number | null;
   stamps?: number;
 }) {
@@ -53,6 +56,7 @@ export function CardPreview({
           rewardTarget={target}
           rewardLabel={rewardLabel.trim() || (lang === "ar" ? "قهوة مجانية" : "Free coffee")}
           rewardTiers={rewardTiers}
+          cardMessages={cardMessages}
           stampValueEgp={stampValueEgp}
           qrSvg={qrSvg}
         />

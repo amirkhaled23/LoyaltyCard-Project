@@ -2,7 +2,12 @@
 
 import { hexWithAlpha, textOnBrand } from "@/lib/color";
 import { GiftIcon, StampGrid } from "@/components/StampGrid";
-import { cardMessage, cardMessageState, stampsAr } from "@/lib/card-messages";
+import {
+  cardLineFor,
+  cardMessageState,
+  stampsAr,
+  type ShopCardMessages,
+} from "@/lib/card-messages";
 import type { Language } from "@/lib/i18n";
 import { clampStamps } from "@/lib/stamps";
 
@@ -107,6 +112,8 @@ export interface CustomerCardProps {
   shopHours?: string;
   /** Rungs of the reward ladder. Fewer than two means no ladder at all. */
   rewardTiers?: RewardTier[];
+  /** Lines the shop wrote for itself, if any. */
+  cardMessages?: ShopCardMessages;
   /** Pounds one stamp is worth. Absent or zero means no money line. */
   stampValueEgp?: number | null;
   qrPulse?: boolean;
@@ -138,6 +145,7 @@ export function CustomerCard({
   shopAddress,
   shopHours,
   rewardTiers,
+  cardMessages,
   stampValueEgp,
   qrPulse = false,
   flourish = false,
@@ -317,11 +325,14 @@ export function CustomerCard({
             }}
           >
             {rewardReady && <GiftIcon size={16} color={on} filled />}
-            <span dir="rtl" style={{ unicodeBidi: "isolate" }}>
-              {cardMessage(
+            <span dir="auto" style={{ unicodeBidi: "isolate" }}>
+              {cardLineFor(
                 cardMessageState(shown, rewardTarget),
                 remaining,
-                shown * 7 + rewardTarget
+                shown * 7 + rewardTarget,
+                cardMessages,
+                lang,
+                rewardName
               )}
             </span>
           </p>

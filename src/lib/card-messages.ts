@@ -95,3 +95,77 @@ export function cardMessage(
   const index = Math.abs(Math.floor(seed)) % pool.length;
   return pool[index](Math.max(0, left));
 }
+
+/** The three fields a shop can write itself. */
+export interface ShopCardMessages {
+  collecting: string[];
+  ready: string[];
+  used: string[];
+}
+
+const EMPTY: ShopCardMessages = { collecting: [], ready: [], used: [] };
+
+function asLines(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((line): line is string => typeof line === "string")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .slice(0, 12);
+}
+
+/** Whatever the shop stored, in a shape the card can always render. */
+export function parseCardMessages(raw: unknown): ShopCardMessages {
+  if (!raw || typeof raw !== "object") return EMPTY;
+  const obj = raw as Record<string, unknown>;
+  return {
+    collecting: asLines(obj.collecting),
+    ready: asLines(obj.ready),
+    used: asLines(obj.used),
+  };
+}
+
+/** "3 stamps" / "3 أختام", for the {stamps} placeholder. */
+export function stampsWord(n: number, lang: "en" | "ar"): string {
+  if (lang === "ar") return stampsAr(n);
+  return n === 1 ? "1 stamp" : `${n} stamps`;
+}
+
+/**
+ * Fill a shop-written line. {reward} is wrapped in a first-strong isolate so a
+ * Latin reward name inside an Arabic sentence keeps its own direction.
+ */
+export function renderCardTemplate(
+  template: string,
+  ctx: { count: number; stamps: string; reward: string }
+): string {
+  return template
+    .replace(/\{count\}/g, String(ctx.count))
+    .replace(/\{stamps\}/g, ctx.stamps)
+    .replace(/\{reward\}/g, `\u2068${ctx.reward}\u2069`);
+}
+
+/**
+ * The line to show: the shop's own if it wrote one, otherwise the built-in
+ * pool. Same seed either way, so it never changes under the customer's eyes.
+ */
+export function cardLineFor(
+  state: CardMessageState,
+  left: number,
+  seed: number,
+  custom: ShopCardMessages | undefined,
+  lang: "en" | "ar",
+  reward: string
+): string {
+  const poolState: CardMessageState = state === "oneLeft" ? "collecting" : state;
+  const customLines = custom?.[poolState] ?? [];
+  if (customLines.length > 0) {
+    const index = Math.abs(Math.floor(seed)) % customLines.length;
+    return renderCardTemplate(customLines[index], {
+      count: left,
+      stamps: stampsWord(left, lang),
+      reward,
+    });
+  }
+  return cardMessage(state, left, seed);
+}
