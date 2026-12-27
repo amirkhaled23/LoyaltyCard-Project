@@ -42,8 +42,12 @@ function parseTiers(raw: unknown): { at: number; label: string }[] {
     const at = Number((entry as { at?: unknown }).at);
     const label = (entry as { label?: unknown }).label;
     if (!Number.isFinite(at) || at <= 0 || at > 999) continue;
-    if (typeof label !== "string" || !label.trim()) continue;
-    rows.push({ at: Math.round(at), label: label.trim().slice(0, 60) });
+    // A count with no text is still a rung: the card shows the shop's reward
+    // name for it rather than dropping the row the owner just typed.
+    rows.push({
+      at: Math.round(at),
+      label: typeof label === "string" ? label.trim().slice(0, 60) : "",
+    });
   }
   return rows.sort((a, b) => a.at - b.at).slice(0, 6);
 }

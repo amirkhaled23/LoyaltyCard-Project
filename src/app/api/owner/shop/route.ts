@@ -116,7 +116,7 @@ const updateShopSchema = z.object({
     .array(
       z.object({
         at: z.coerce.number().int().min(1).max(999),
-        label: z.string().trim().min(1).max(60),
+        label: z.string().trim().max(60),
       })
     )
     .max(6)

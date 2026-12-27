@@ -181,10 +181,11 @@ export function CustomerCard({
   const rewardReady = shown >= rewardTarget;
 
   const tiers = (rewardTiers || [])
-    .filter((tier) => Number.isFinite(tier.at) && tier.at > 0 && tier.label.trim())
+    .filter((tier) => Number.isFinite(tier.at) && tier.at > 0)
     .slice()
     .sort((a, b) => a.at - b.at);
-  const ladder = tiers.length >= 2 ? tiers : [];
+  // One rung is a ladder too; a row with no count is the only thing ignored.
+  const ladder = tiers;
   const nextTier = ladder.find((tier) => tier.at > shown);
 
   const rate = typeof stampValueEgp === "number" ? stampValueEgp : 0;
@@ -454,7 +455,7 @@ export function CustomerCard({
                     style={{ fontSize: 12.5, fontWeight: reached || isNext ? 600 : 500 }}
                   >
                     <span dir="auto" style={{ unicodeBidi: "isolate" }}>
-                      {withFigureRuns(tier.label)}
+                      {withFigureRuns(tier.label.trim() || rewardName)}
                     </span>
                   </span>
                   <span

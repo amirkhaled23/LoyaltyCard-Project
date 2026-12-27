@@ -308,9 +308,11 @@ export function SettingsForm({
       return;
     }
 
+    // A row with a count and no text is still the owner's intent: keep it and
+    // let the card show the reward name on that rung.
     const cleanTiers = tiers
       .map((tier) => ({ at: Number(tier.at), label: tier.label.trim() }))
-      .filter((tier) => Number.isFinite(tier.at) && tier.at > 0 && tier.label)
+      .filter((tier) => Number.isFinite(tier.at) && tier.at > 0)
       .sort((a, b) => a.at - b.at);
     const cleanValue = Number(stampValue);
 
@@ -707,7 +709,7 @@ export function SettingsForm({
           rewardLabel={rewardLabel}
           rewardTiers={tiers
             .map((tier) => ({ at: Number(tier.at), label: tier.label.trim() }))
-            .filter((tier) => Number.isFinite(tier.at) && tier.at > 0 && tier.label)}
+            .filter((tier) => Number.isFinite(tier.at) && tier.at > 0)}
           stampValueEgp={Number(stampValue) > 0 ? Number(stampValue) : null}
           cardMessages={{
             collecting: linesOf(msgCollecting),
