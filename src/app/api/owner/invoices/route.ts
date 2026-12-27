@@ -85,3 +85,52 @@ export async function POST(request: Request) {
 
   return NextResponse.json({ invoice });
 }
+
+const referenceSchema = z.object({
+  id: z.string().uuid(),
+  reference: z.string().trim().min(3).max(80),
+});
+
+/**
+ * The owner says they have paid: the transfer reference goes on the invoice and
+ * the invoice waits for the shop to be marked paid. Nothing here charges or
+ * activates anything - that is the admin action.
+ */
+export async function PATCH(request: Request) {
+  const shop = await getOwnerShop();
+  if (!shop) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid body" }, { status: 400 });
+  }
+
+  const parsed = referenceSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid body" }, { status: 400 });
+  }
+
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("invoices")
+    .update({ reference: parsed.data.reference, status: "sent" })
+    .eq("id", parsed.data.id)
+    .eq("shop_id", shop.id)
+    .in("status", ["draft", "sent"])
+    .select("id, reference, status")
+    .maybeSingle();
+
+  if (error) {
+    console.error("[Billing] Reference save error:", error);
+    return NextResponse.json({ error: "Failed to save" }, { status: 500 });
+  }
+  if (!data) {
+    return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
+  }
+
+  return NextResponse.json({ invoice: data });
+}
