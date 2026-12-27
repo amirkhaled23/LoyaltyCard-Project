@@ -92,6 +92,8 @@ const toastCollecting: Line[] = [
   (left) => `فاضل ${stampsArBanner(left)}، الهدية مستنياك مش هتطير`,
   (left) => `${stampsArBanner(left)} وكله يبقى تمام`,
   (left) => `فاضل ${stampsArBanner(left)}، انت قربت خلاص`,
+  (left) => `فاضل ${stampsArBanner(left)} وتخش التاريخ`,
+  (left) => `فاضل ${stampsArBanner(left)} وتاخد اللي انت عايزه`,
 ];
 
 const toastReady: Line[] = [
@@ -108,6 +110,7 @@ const toastReady: Line[] = [
   () => "الهدية على النار، متتأخرش",
   () => "جبتها! تعالى استلم",
   () => "مبروك يا بطل، تعالى خد حقتك",
+  () => "الهدية مستنياك، متتأخرش عليها",
 ];
 
 const toastUsed: Line[] = [
@@ -124,6 +127,7 @@ const toastUsed: Line[] = [
   () => "اتفضلت، الجولة الجاية عليك",
   () => "خلصت اللفة، يلا من أول",
   () => "خدت الهدية، ارجع جمع تاني",
+  () => "رجعنا للصفر، ولسه الدنيا بخير",
 ];
 
 // One stamp left is the same collecting voice: the lines carry the count, and
