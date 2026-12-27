@@ -51,6 +51,7 @@ const copy = {
     members: "Members",
     messages: "Messages",
     numbers: "Numbers",
+    insights: "Insights",
     billing: "Billing",
     printQr: "Print QR",
     settings: "Settings",
@@ -73,6 +74,7 @@ const copy = {
     members: "الأعضاء",
     messages: "الرسائل",
     numbers: "الأرقام",
+    insights: "تحليلات",
     billing: "الاشتراك",
     printQr: "اطبع الكود",
     settings: "الإعدادات",
@@ -159,6 +161,12 @@ export function DashboardClient({
             className="h-10 px-3.5 inline-flex items-center rounded-[12px] text-[#57534E] hover:text-[#1C1917] hover:bg-white transition-colors"
           >
             {t.numbers}
+          </Link>
+          <Link
+            href="/app/analytics"
+            className="h-10 px-3.5 inline-flex items-center rounded-[12px] text-[#57534E] hover:text-[#1C1917] hover:bg-white transition-colors"
+          >
+            {t.insights}
           </Link>
           <Link
             href="/app/billing"
