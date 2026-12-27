@@ -1288,8 +1288,9 @@ export function SettingsForm({
               </div>
             ))}
           </div>
-          {/* One compact control, the same weight as a ladder row: the current
-              shape, and the grid only while it is open. */}
+          {/* A stamp card has circles to draw in; a points card has none, so the
+              control only exists in stamps mode. */}
+          {mode === "stamps" && (
           <div className="pt-2">
             <button
               type="button"
@@ -1345,6 +1346,7 @@ export function SettingsForm({
               </div>
             )}
           </div>
+          )}
           {migrationPending && (
             <p className="text-[12px] font-medium text-amber-700" role="status">
               {t.migrationPending}{" "}
