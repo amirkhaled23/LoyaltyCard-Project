@@ -10,9 +10,8 @@ import {
 import { Celebration } from "@/components/Celebration";
 import { useLanguage, type Language } from "@/lib/i18n";
 import {
-  cardLineFor,
+  cardLine,
   cardMessageState,
-  type ShopCardMessages,
 } from "@/lib/card-messages";
 
 interface CardState {
@@ -157,7 +156,6 @@ export function CardView({
   shopAddress,
   shopHours,
   rewardTiers,
-  cardMessages,
   stampValueEgp,
   wallet,
 }: {
@@ -168,7 +166,6 @@ export function CardView({
   shopAddress: string;
   shopHours: string;
   rewardTiers: RewardTier[];
-  cardMessages: ShopCardMessages;
   stampValueEgp: number | null;
   wallet: { configured: boolean; appleUrl: string | null; googleUrl: string | null };
 }) {
@@ -251,27 +248,17 @@ export function CardView({
           const wasReady = prevStamps.current >= state.reward_target;
           if (next.stamps > prevStamps.current) {
             showToast(
-              cardLineFor(
+              cardLine(
                 cardMessageState(next.stamps, next.reward_target),
                 Math.max(0, next.reward_target - next.stamps),
-                Math.random() * 1000,
-                cardMessages,
-                langRef.current,
-                next.reward_label
+                langRef.current
               ),
               "ok",
               4000
             );
           } else if (next.stamps < prevStamps.current) {
             showToast(
-              cardLineFor(
-                "used",
-                0,
-                Math.random() * 1000,
-                cardMessages,
-                langRef.current,
-                state.reward_label
-              ),
+              cardLine("used", 0, langRef.current),
               "redeem",
               2500
             );
@@ -373,7 +360,6 @@ export function CardView({
           shopAddress={shopAddress}
           shopHours={shopHours}
           rewardTiers={rewardTiers}
-          cardMessages={cardMessages}
           stampValueEgp={stampValueEgp}
           qrPulse={qrPulse}
           flourish={flourish}

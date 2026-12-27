@@ -122,13 +122,6 @@ const updateShopSchema = z.object({
     .max(6)
     .optional(),
   stamp_value_egp: z.number().min(0).max(100000).nullable().optional(),
-  card_messages: z
-    .object({
-      collecting: z.array(z.string().trim().max(200)).max(12),
-      ready: z.array(z.string().trim().max(200)).max(12),
-      used: z.array(z.string().trim().max(200)).max(12),
-    })
-    .optional(),
 });
 
 export async function PATCH(request: Request) {
@@ -179,9 +172,6 @@ export async function PATCH(request: Request) {
   if (parsed.data.stamp_value_egp !== undefined) {
     updates.stamp_value_egp = parsed.data.stamp_value_egp;
   }
-  if (parsed.data.card_messages !== undefined) {
-    updates.card_messages = parsed.data.card_messages;
-  }
 
   let { error } = await supabase
     .from("shops")
@@ -202,7 +192,6 @@ export async function PATCH(request: Request) {
   if (error && missingRewardColumns) {
     delete updates.reward_tiers;
     delete updates.stamp_value_egp;
-    delete updates.card_messages;
     migrationPending = true;
     ({ error } = await supabase
       .from("shops")

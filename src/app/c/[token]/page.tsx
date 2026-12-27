@@ -5,7 +5,6 @@ import { qrSvgFor } from "@/lib/qr-svg";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getSiteUrl, getMissingEnvVars } from "@/lib/env";
 import { assertCleanUrl } from "@/lib/links";
-import { parseCardMessages } from "@/lib/card-messages";
 import { isPassletConfigured } from "@/lib/passlet";
 import { SetupScreen } from "@/components/SetupScreen";
 import { CardView } from "./CardView";
@@ -30,7 +29,6 @@ type ShopRow = {
   location_message?: string | null;
   reward_tiers?: unknown;
   stamp_value_egp?: number | string | null;
-  card_messages?: unknown;
 };
 
 /** Reward ladder rows a shop defined. Anything malformed is simply dropped. */
@@ -117,7 +115,6 @@ export default async function CardPage({
   const shopAddress = (shopRow.address || shopRow.location_message || "").trim();
   const rewardTiers = parseTiers(shopRow.reward_tiers);
   const stampValueEgp = parseRate(shopRow.stamp_value_egp);
-  const cardMessages = parseCardMessages(shopRow.card_messages);
 
   // The add-to-wallet button points at /api/wallet/<token>, which resolves the
   // member's pass and redirects to it. Looking the hosted link up here instead
@@ -143,7 +140,6 @@ export default async function CardPage({
       shopAddress={shopAddress}
       shopHours={(shopRow.hours || "").trim()}
       rewardTiers={rewardTiers}
-      cardMessages={cardMessages}
       stampValueEgp={stampValueEgp}
       wallet={{
         configured: passletConfigured,

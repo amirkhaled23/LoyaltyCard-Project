@@ -36,14 +36,6 @@ export default async function SettingsPage() {
     .limit(1)
     .maybeSingle();
 
-  const { data: messageExtras } = await supabase
-    .from("shops")
-    .select("card_messages")
-    .eq("owner_id", viewer.id)
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-
   // The preview QR is decoration: if drawing it ever fails, the settings page
   // still has to open.
   let previewQrSvg: string | null = null;
@@ -65,7 +57,6 @@ export default async function SettingsPage() {
           ...shop,
           reward_tiers: rewardExtras?.reward_tiers ?? null,
           stamp_value_egp: rewardExtras?.stamp_value_egp ?? null,
-          card_messages: messageExtras?.card_messages ?? null,
         }}
         ownerEmail={viewer.email || ""}
       />

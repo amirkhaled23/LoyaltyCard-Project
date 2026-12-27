@@ -27,7 +27,6 @@ interface ShopSettings {
   location_message?: string | null;
   reward_tiers?: unknown;
   stamp_value_egp?: number | string | null;
-  card_messages?: unknown;
 }
 
 const copy = {
@@ -49,14 +48,6 @@ const copy = {
     stampValue: "Value of one stamp (EGP)",
     stampValueHint:
       "Turns the member's stamps into pounds on the card, e.g. 6 stamps = EGP 30. Leave blank to hide the money line.",
-    msgSection: "Card messages",
-    msgHint:
-      "One message per line. If you write more than one, the card shows a different one each visit. Leave a field blank to use the built-in lines.",
-    msgCollecting: "Message while collecting",
-    msgReady: "Message when the reward is ready",
-    msgUsed: "Message after the reward is used",
-    msgPlaceholders:
-      "Placeholders: {count} the number left, {stamps} the number with its word, {reward} the reward name.",
     migrationPending:
       "Saved. The reward ladder and stamp value need a one-time database update before they can show on cards.",
     shopAddress: "Shop address",
@@ -113,14 +104,6 @@ const copy = {
     stampValue: "قيمة الختم بالجنيه",
     stampValueHint:
       "بتحوّل أختام الزبون لفلوس على الكارت، مثلاً 6 أختام = 30 ج.م. سيبه فاضي لو مش عايز السطر ده.",
-    msgSection: "رسايل الكارت",
-    msgHint:
-      "رسالة في كل سطر. لو كتبت أكتر من واحدة، الكارت هيعرض واحدة مختلفة كل زيارة. سيب الخانة فاضية لو عايز الرسايل الجاهزة.",
-    msgCollecting: "رسالة وانت بتجمع",
-    msgReady: "رسالة لما المكافأة تبقى جاهزة",
-    msgUsed: "رسالة بعد ما المكافأة تتصرف",
-    msgPlaceholders:
-      "المتغيرات: {count} الرقم الباقي، {stamps} الرقم مع كلمته، {reward} اسم المكافأة.",
     migrationPending:
       "اتحفظ. سلم المكافآت وقيمة الختم محتاجين تحديث قاعدة البيانات مرة واحدة قبل ما يظهروا على الكروت.",
     shopAddress: "عنوان المحل",
@@ -220,24 +203,6 @@ export function SettingsForm({
     return rows;
   });
   const [migrationPending, setMigrationPending] = useState(false);
-  const asText = (value: unknown) =>
-    Array.isArray(value)
-      ? value.filter((line) => typeof line === "string").join("\n")
-      : "";
-  const storedMessages = (shop.card_messages ?? {}) as Record<string, unknown>;
-  const [msgCollecting, setMsgCollecting] = useState(
-    asText(storedMessages.collecting)
-  );
-  const [msgReady, setMsgReady] = useState(asText(storedMessages.ready));
-  const [msgUsed, setMsgUsed] = useState(asText(storedMessages.used));
-
-  function linesOf(value: string): string[] {
-    return value
-      .split("\n")
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0)
-      .slice(0, 12);
-  }
   const [staffPin, setStaffPin] = useState("");
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [logoError, setLogoError] = useState<string | null>(null);
@@ -332,11 +297,6 @@ export function SettingsForm({
           location_message: shopAddress.trim(),
           staff_pin: staffPin.trim(),
           reward_tiers: cleanTiers,
-          card_messages: {
-            collecting: linesOf(msgCollecting),
-            ready: linesOf(msgReady),
-            used: linesOf(msgUsed),
-          },
           stamp_value_egp:
             stampValue.trim() !== "" && Number.isFinite(cleanValue) && cleanValue > 0
               ? cleanValue
@@ -575,33 +535,6 @@ export function SettingsForm({
           <p className="mt-1 text-[12px] text-[#57534E]">{t.stampValueHint}</p>
         </div>
 
-        <div className="pt-1 space-y-2">
-          <label className="block text-[14px] font-medium">
-            {t.msgSection}
-          </label>
-          <p className="text-[12px] text-[#57534E]">{t.msgHint}</p>
-          {[
-            { label: t.msgCollecting, value: msgCollecting, set: setMsgCollecting },
-            { label: t.msgReady, value: msgReady, set: setMsgReady },
-            { label: t.msgUsed, value: msgUsed, set: setMsgUsed },
-          ].map((field) => (
-            <div key={field.label}>
-              <label className="block text-[13px] font-medium mb-1">
-                {field.label}
-              </label>
-              <textarea
-                value={field.value}
-                onChange={(e) => field.set(e.target.value)}
-                rows={2}
-                className="w-full min-w-0 px-3.5 py-2.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px] leading-6 resize-y"
-              />
-            </div>
-          ))}
-          <p className="text-[12px] text-[#57534E]" dir="auto">
-            {t.msgPlaceholders}
-          </p>
-        </div>
-
         <div>
           <label className="block text-[14px] font-medium mb-1">
             {t.shopAddress}
@@ -711,11 +644,6 @@ export function SettingsForm({
             .map((tier) => ({ at: Number(tier.at), label: tier.label.trim() }))
             .filter((tier) => Number.isFinite(tier.at) && tier.at > 0)}
           stampValueEgp={Number(stampValue) > 0 ? Number(stampValue) : null}
-          cardMessages={{
-            collecting: linesOf(msgCollecting),
-            ready: linesOf(msgReady),
-            used: linesOf(msgUsed),
-          }}
         />
       </div>
       </div>
