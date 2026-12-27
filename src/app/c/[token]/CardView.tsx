@@ -10,6 +10,7 @@ import {
 import { Celebration } from "@/components/Celebration";
 import { useLanguage, type Language } from "@/lib/i18n";
 import {
+  cardLine,
   cardMessageState,
   toastLine,
   type CardMessageState,
@@ -123,6 +124,23 @@ function ShareGlyph() {
   );
 }
 
+/** Metres between two points on the earth, good enough for a shop radius. */
+function metresBetween(
+  aLat: number,
+  aLng: number,
+  bLat: number,
+  bLng: number
+): number {
+  const R = 6371000;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(bLat - aLat);
+  const dLng = toRad(bLng - aLng);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
 export function CardView({
   token,
   initialState,
@@ -134,8 +152,14 @@ export function CardView({
   stampValueEgp,
   wallet,
   build,
+  shopLat,
+  shopLng,
+  shopRadius,
 }: {
   token: string;
+  shopLat: number | null;
+  shopLng: number | null;
+  shopRadius: number;
   build: string | null;
   initialState: CardState;
   qrSvg: string;
@@ -182,6 +206,58 @@ export function CardView({
     lastBanner.current = text;
     return text;
   };
+
+  // The web card's half of the location feature: if the shop set a spot and the
+  // member is standing in it, the card says so. It never asks for location on
+  // its own - only after the member taps the strip once.
+  const [nearShop, setNearShop] = useState(false);
+  const [askNear, setAskNear] = useState(false);
+  const hasShopSpot = shopLat !== null && shopLng !== null;
+
+  const checkNear = () => {
+    if (!hasShopSpot || typeof navigator === "undefined" || !navigator.geolocation) {
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const metres = metresBetween(
+          pos.coords.latitude,
+          pos.coords.longitude,
+          shopLat as number,
+          shopLng as number
+        );
+        setNearShop(metres <= shopRadius);
+        setAskNear(false);
+      },
+      () => setAskNear(false),
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+    );
+  };
+
+  useEffect(() => {
+    if (!hasShopSpot || typeof navigator === "undefined") return;
+    if (!("geolocation" in navigator)) return;
+    let cancelled = false;
+    const perms = navigator.permissions;
+    if (perms?.query) {
+      perms
+        .query({ name: "geolocation" as PermissionName })
+        .then((status) => {
+          if (cancelled) return;
+          if (status.state === "granted") checkNear();
+          else if (status.state === "prompt") setAskNear(true);
+        })
+        .catch(() => {
+          if (!cancelled) setAskNear(true);
+        });
+    } else {
+      setAskNear(true);
+    }
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasShopSpot, shopLat, shopLng, shopRadius]);
 
   // Opening a card that is already at goal: one short flourish per session.
   useEffect(() => {
@@ -342,6 +418,31 @@ export function CardView({
       <Celebration active={celebrate} />
 
       <div className="w-full" style={{ maxWidth: 420 }}>
+        {hasShopSpot && (nearShop || askNear) && (
+          <div
+            className="mb-2.5 rounded-[14px] px-3.5 py-2.5 text-[13px] font-semibold flex items-center gap-2"
+            style={{ background: "#F1EAE1", color: "#1C1917" }}
+          >
+            <span aria-hidden="true">📍</span>
+            {nearShop ? (
+              <span>
+                You are near {state.shop_name} ·{" "}
+                {cardLine(
+                  cardMessageState(state.stamps, state.reward_target),
+                  Math.max(0, state.reward_target - state.stamps)
+                )}
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={checkNear}
+                className="underline underline-offset-2 text-left"
+              >
+                Tap to see if you are near the shop
+              </button>
+            )}
+          </div>
+        )}
         <CustomerCard
           lang={lang}
           shopName={state.shop_name}

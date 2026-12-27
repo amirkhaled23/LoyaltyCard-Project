@@ -27,6 +27,9 @@ interface ShopSettings {
   location_message?: string | null;
   reward_tiers?: unknown;
   stamp_value_egp?: number | string | null;
+  latitude?: number | string | null;
+  longitude?: number | string | null;
+  radius_meters?: number | string | null;
 }
 
 const copy = {
@@ -48,6 +51,15 @@ const copy = {
     stampValue: "Value of one stamp (EGP)",
     stampValueHint:
       "Turns the member's stamps into pounds on the card, e.g. 6 stamps = EGP 30. Leave blank to hide the money line.",
+    locationSection: "Shop location",
+    locationHint:
+      "Stand in the shop, tap the button, and the shop's spot is saved. Members standing that close see a reminder on their card.",
+    useMyLocation: "Use my current location",
+    locating: "Finding you...",
+    locationSaved: "Location saved",
+    locationFailed: "Could not read your location. Allow location access and try again.",
+    locationRadius: "How close counts as nearby (metres)",
+    locationNotSet: "No location saved yet.",
     migrationPending:
       "Saved. The reward ladder and stamp value need a one-time database update before they can show on cards.",
     shopAddress: "Shop address",
@@ -104,6 +116,15 @@ const copy = {
     stampValue: "قيمة الختم بالجنيه",
     stampValueHint:
       "بتحوّل أختام الزبون لفلوس على الكارت، مثلاً 6 أختام = 30 ج.م. سيبه فاضي لو مش عايز السطر ده.",
+    locationSection: "مكان المحل",
+    locationHint:
+      "اقف في المحل ودوس الزرار، ومكانه هيتحفظ. الزبون اللي يبقى قريب بالمسافة دي بيشوف تنبيه على كارت.",
+    useMyLocation: "استخدم مكاني الحالي",
+    locating: "بندور على مكانك...",
+    locationSaved: "المكان اتحفظ",
+    locationFailed: "مش عارفين نقرا مكانك. اسمح بالوصول للموقع وجرب تاني.",
+    locationRadius: "المسافة اللي تعتبر قريب (بالمتر)",
+    locationNotSet: "مفيش مكان محفوظ لسه.",
     migrationPending:
       "اتحفظ. سلم المكافآت وقيمة الختم محتاجين تحديث قاعدة البيانات مرة واحدة قبل ما يظهروا على الكروت.",
     shopAddress: "عنوان المحل",
@@ -169,6 +190,41 @@ export function SettingsForm({
   );
   const [rewardLabel, setRewardLabel] = useState(text(shop.reward_label));
   const [shopAddress, setShopAddress] = useState(text(shop.location_message));
+  const [latitude, setLatitude] = useState(
+    shop.latitude === null || shop.latitude === undefined ? "" : String(shop.latitude)
+  );
+  const [longitude, setLongitude] = useState(
+    shop.longitude === null || shop.longitude === undefined ? "" : String(shop.longitude)
+  );
+  const [radiusMeters, setRadiusMeters] = useState(
+    shop.radius_meters === null || shop.radius_meters === undefined
+      ? "200"
+      : String(shop.radius_meters)
+  );
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState(false);
+
+  // The owner stands in the shop and taps once: no numbers to type.
+  function useMyLocation() {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setLocationError(true);
+      return;
+    }
+    setLocating(true);
+    setLocationError(false);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLatitude(pos.coords.latitude.toFixed(6));
+        setLongitude(pos.coords.longitude.toFixed(6));
+        setLocating(false);
+      },
+      () => {
+        setLocationError(true);
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
+  }
   const [stampValue, setStampValue] = useState(
     shop.stamp_value_egp === null || shop.stamp_value_egp === undefined
       ? ""
@@ -301,6 +357,10 @@ export function SettingsForm({
             stampValue.trim() !== "" && Number.isFinite(cleanValue) && cleanValue > 0
               ? cleanValue
               : null,
+          latitude: latitude.trim() === "" ? null : Number(latitude),
+          longitude: longitude.trim() === "" ? null : Number(longitude),
+          radius_meters:
+            radiusMeters.trim() === "" ? 200 : Number(radiusMeters),
         }),
       });
       const data = (await res.json()) as {
@@ -546,6 +606,73 @@ export function SettingsForm({
             className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4]"
           />
           <p className="mt-1 text-[12px] text-[#57534E]">{t.shopAddressHint}</p>
+        </div>
+
+        <div className="pt-1 space-y-2">
+          <label className="block text-[14px] font-medium">
+            {t.locationSection}
+          </label>
+          <p className="text-[12px] text-[#57534E]">{t.locationHint}</p>
+          <button
+            type="button"
+            onClick={useMyLocation}
+            disabled={locating}
+            className="inline-flex items-center gap-2 h-[42px] px-4 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13px] font-semibold text-[#1C1917] hover:border-[#A8532A]/40 disabled:opacity-60"
+          >
+            <span aria-hidden="true">📍</span>
+            {locating ? t.locating : t.useMyLocation}
+          </button>
+          {locationError && (
+            <p className="text-[12px] font-medium text-[#C0362C]" role="alert">
+              {t.locationFailed}
+            </p>
+          )}
+          <p className="text-[12px] text-[#57534E]" dir="ltr">
+            {latitude && longitude
+              ? `${Number(latitude).toFixed(4)}, ${Number(longitude).toFixed(4)} · ${t.locationSaved}`
+              : t.locationNotSet}
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-[12px] text-[#57534E] mb-1">Lat</label>
+              <input
+                type="number"
+                step="0.000001"
+                dir="ltr"
+                value={latitude}
+                onChange={(e) => setLatitude(e.target.value)}
+                placeholder="30.044400"
+                className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="block text-[12px] text-[#57534E] mb-1">Lng</label>
+              <input
+                type="number"
+                step="0.000001"
+                dir="ltr"
+                value={longitude}
+                onChange={(e) => setLongitude(e.target.value)}
+                placeholder="31.235700"
+                className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-[12px] text-[#57534E] mb-1">
+              {t.locationRadius}
+            </label>
+            <input
+              type="number"
+              min={50}
+              max={20000}
+              step="50"
+              dir="ltr"
+              value={radiusMeters}
+              onChange={(e) => setRadiusMeters(e.target.value)}
+              className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
+            />
+          </div>
         </div>
 
         {/* Logo upload + live preview */}

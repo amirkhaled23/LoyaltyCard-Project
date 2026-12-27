@@ -122,6 +122,9 @@ const updateShopSchema = z.object({
     .max(6)
     .optional(),
   stamp_value_egp: z.number().min(0).max(100000).nullable().optional(),
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
+  radius_meters: z.coerce.number().int().min(50).max(20000).nullable().optional(),
 });
 
 export async function PATCH(request: Request) {
@@ -172,6 +175,15 @@ export async function PATCH(request: Request) {
   if (parsed.data.stamp_value_egp !== undefined) {
     updates.stamp_value_egp = parsed.data.stamp_value_egp;
   }
+  if (parsed.data.latitude !== undefined) {
+    updates.latitude = parsed.data.latitude;
+  }
+  if (parsed.data.longitude !== undefined) {
+    updates.longitude = parsed.data.longitude;
+  }
+  if (parsed.data.radius_meters !== undefined) {
+    updates.radius_meters = parsed.data.radius_meters;
+  }
 
   let { error } = await supabase
     .from("shops")
@@ -192,6 +204,9 @@ export async function PATCH(request: Request) {
   if (error && missingRewardColumns) {
     delete updates.reward_tiers;
     delete updates.stamp_value_egp;
+    delete updates.latitude;
+    delete updates.longitude;
+    delete updates.radius_meters;
     migrationPending = true;
     ({ error } = await supabase
       .from("shops")

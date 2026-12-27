@@ -29,7 +29,28 @@ type ShopRow = {
   location_message?: string | null;
   reward_tiers?: unknown;
   stamp_value_egp?: number | string | null;
+  latitude?: number | string | null;
+  longitude?: number | string | null;
+  radius_meters?: number | string | null;
 };
+
+/** A coordinate the card can trust, or null. Anything else is ignored. */
+function parseCoord(
+  raw: number | string | null | undefined,
+  min: number,
+  max: number
+): number | null {
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < min || value > max) return null;
+  return value;
+}
+
+/** How near counts as "at the shop", in metres. */
+function parseRadius(raw: number | string | null | undefined): number {
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 50 || value > 20000) return 200;
+  return Math.round(value);
+}
 
 /** Reward ladder rows a shop defined. Anything malformed is simply dropped. */
 function parseTiers(raw: unknown): { at: number; label: string }[] {
@@ -140,6 +161,9 @@ export default async function CardPage({
       shopAddress={shopAddress}
       shopHours={(shopRow.hours || "").trim()}
       rewardTiers={rewardTiers}
+      shopLat={parseCoord(shopRow.latitude, -90, 90)}
+      shopLng={parseCoord(shopRow.longitude, -180, 180)}
+      shopRadius={parseRadius(shopRow.radius_meters)}
       stampValueEgp={stampValueEgp}
       wallet={{
         configured: passletConfigured,

@@ -36,6 +36,16 @@ export default async function SettingsPage() {
     .limit(1)
     .maybeSingle();
 
+  // Its own query, for the same reason: a shop whose database has not run the
+  // location migration must still load its ladder and money line.
+  const { data: locationExtras } = await supabase
+    .from("shops")
+    .select("latitude, longitude, radius_meters")
+    .eq("owner_id", viewer.id)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
   // The preview QR is decoration: if drawing it ever fails, the settings page
   // still has to open.
   let previewQrSvg: string | null = null;
@@ -57,6 +67,9 @@ export default async function SettingsPage() {
           ...shop,
           reward_tiers: rewardExtras?.reward_tiers ?? null,
           stamp_value_egp: rewardExtras?.stamp_value_egp ?? null,
+          latitude: locationExtras?.latitude ?? null,
+          longitude: locationExtras?.longitude ?? null,
+          radius_meters: locationExtras?.radius_meters ?? null,
         }}
         ownerEmail={viewer.email || ""}
       />
