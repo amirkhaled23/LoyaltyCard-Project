@@ -348,7 +348,8 @@ export function CustomerCard({
               {cardLine(
                 cardMessageState(shown, rewardTarget),
                 remaining,
-                lang
+                lang,
+                shown * 7 + rewardTarget
               )}
             </span>
           </p>

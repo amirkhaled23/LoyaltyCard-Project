@@ -251,14 +251,15 @@ export function CardView({
               cardLine(
                 cardMessageState(next.stamps, next.reward_target),
                 Math.max(0, next.reward_target - next.stamps),
-                langRef.current
+                langRef.current,
+                Math.random() * 1000
               ),
               "ok",
               4000
             );
           } else if (next.stamps < prevStamps.current) {
             showToast(
-              cardLine("used", 0, langRef.current),
+              cardLine("used", 0, langRef.current, Math.random() * 1000),
               "redeem",
               2500
             );
