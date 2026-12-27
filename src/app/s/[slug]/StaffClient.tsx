@@ -50,7 +50,7 @@ const copy: Record<
     rewardLine: (label: string) => string;
     close: string;
     confirmRedeem: string;
-    confirmBody: (reward: string, name: string) => string;
+    confirmBody: (reward: string, name: string, spend: number, left: number) => string;
     yesRedeem: string;
     no: string;
     useReward: string;
@@ -105,8 +105,10 @@ const copy: Record<
     rewardLine: (label) => `Reward: ${label}`,
     close: "Close",
     confirmRedeem: "Confirm redemption",
-    confirmBody: (reward, name) =>
-      `Redeem “${reward}” for ${name}? The card resets to zero.`,
+    confirmBody: (reward, name, spend, left) =>
+      left > 0
+        ? `Redeem “${reward}” for ${name}? ${spend} come off the card and ${left} stay on it.`
+        : `Redeem “${reward}” for ${name}? The card resets to zero.`,
     yesRedeem: "Yes, redeem",
     no: "No",
     useReward: "Use reward",
@@ -160,8 +162,10 @@ const copy: Record<
     rewardLine: (label) => `المكافأة: ${label}`,
     close: "إغلاق",
     confirmRedeem: "تأكيد صرف المكافأة",
-    confirmBody: (reward, name) =>
-      `هتصرف «${reward}» لـ ${name} وهيرجع الكارت صفر. متأكد؟`,
+    confirmBody: (reward, name, spend, left) =>
+      left > 0
+        ? `هتصرف «${reward}» لـ ${name}؟ ${spend} هيتخصموا من الكارت و${left} هيفضلوا.`
+        : `هتصرف «${reward}» لـ ${name} وهيرجع الكارت صفر. متأكد؟`,
     yesRedeem: "أيوة، اصرف",
     no: "لأ",
     useReward: "استخدم المكافأة",
@@ -1271,7 +1275,12 @@ export function StaffClient({
                   {t.confirmRedeem}
                 </p>
                 <p className="text-[14px] text-[#57534E] leading-relaxed">
-                  {t.confirmBody(shop.rewardLabel, selected.name)}
+                  {t.confirmBody(
+                    shop.rewardLabel,
+                    selected.name,
+                    targetOf(selected),
+                    Math.max(0, countOf(selected) - targetOf(selected))
+                  )}
                 </p>
                 <div className="flex gap-3">
                   <button
