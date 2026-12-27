@@ -56,6 +56,26 @@ export interface RewardTier {
   label: string;
 }
 
+/**
+ * A figure inside an Arabic label ("خصم 25%", "كيس بن 250 جم") gets its own
+ * left-to-right run, otherwise the percent lands on the wrong side of the
+ * number once the line is laid out right to left.
+ */
+function withFigureRuns(text: string) {
+  return text
+    .split(/(\d+(?:[.,]\d+)?\s*%?)/g)
+    .filter((part) => part.length > 0)
+    .map((part, index) =>
+      /^\d/.test(part) ? (
+        <span key={index} dir="ltr" style={{ unicodeBidi: "isolate" }}>
+          {part}
+        </span>
+      ) : (
+        <span key={index}>{part}</span>
+      )
+    );
+}
+
 const copy = {
   en: {
     welcome: (name: string) => `Welcome, ${name}`,
@@ -434,7 +454,7 @@ export function CustomerCard({
                     style={{ fontSize: 12.5, fontWeight: reached || isNext ? 600 : 500 }}
                   >
                     <span dir="auto" style={{ unicodeBidi: "isolate" }}>
-                      {tier.label}
+                      {withFigureRuns(tier.label)}
                     </span>
                   </span>
                   <span
