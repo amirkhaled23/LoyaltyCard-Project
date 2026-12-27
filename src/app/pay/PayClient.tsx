@@ -476,6 +476,7 @@ export function PayClient({
 
           {/* Transfer Instructions - the backup rail. */}
           {showManual && (
+          <>
           <div className="p-4 rounded-[16px] bg-white border border-[#EAE4DC] space-y-2 text-[14px]">
             <p className="font-semibold text-[#1C1917]">
               {t.instructionsTitle}
@@ -508,6 +509,7 @@ export function PayClient({
               {t.whatsappMissing}
             </p>
           )}
+          </>
           )}
 
           <p className="text-center text-[12px] text-[#57534E]">
