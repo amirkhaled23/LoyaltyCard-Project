@@ -7,6 +7,12 @@ import { useLanguage } from "@/lib/i18n";
 import { mapAuthError } from "@/lib/auth-errors";
 import { BrandColorPicker } from "@/components/BrandColorPicker";
 import { CardPreview } from "@/components/CardPreview";
+import {
+  DEFAULT_REWARD_ICON,
+  REWARD_ICONS,
+  RewardIcon,
+  isRewardIcon,
+} from "@/lib/reward-icons";
 
 /** Any stored value as a trimmed string, never undefined and never a throw. */
 function text(value: unknown): string {
@@ -26,6 +32,7 @@ interface ShopSettings {
   reward_label: string;
   location_message?: string | null;
   reward_tiers?: unknown;
+  stamp_shape?: string | null;
   latitude?: number | string | null;
   longitude?: number | string | null;
   radius_meters?: number | string | null;
@@ -56,6 +63,9 @@ const copy = {
       "Two or more rewards show a ladder on the card, so the member always has a next step. Leave a row blank to skip it.",
     tierAt: "Stamps",
     tierPoints: "Points",
+    stampShape: "Stamp shape",
+    stampShapeHint:
+      "The shape drawn in every circle: on the card, in the ladder and on the staff screen.",
     tierLabel: "Reward",
     loyaltySection: "How members earn",
     loyaltyHint:
@@ -161,6 +171,9 @@ const copy = {
       "لو حطيت مكافأتين أو أكتر بيظهر سلم على الكارت، فالزبون دايمًا شايف الخطوة اللي بعدها. سيب السطر فاضي لو مش عايزه.",
     tierAt: "أختام",
     tierPoints: "نقاط",
+    stampShape: "شكل الختم",
+    stampShapeHint:
+      "الشكل اللي بيترسم في كل دايرة: على الكارت، في سلم المكافآت، وعلى شاشة الكاشير.",
     tierLabel: "المكافأة",
     loyaltySection: "العميل بيجمع إزاي",
     loyaltyHint:
@@ -467,6 +480,12 @@ export function SettingsForm({
       ? "500"
       : String(shop.points_target)
   );
+  // One shape for the whole shop, chosen once and used everywhere a stamp
+  // circle is drawn.
+  const [stampShape, setStampShape] = useState(() =>
+    isRewardIcon(shop.stamp_shape) ? String(shop.stamp_shape) : DEFAULT_REWARD_ICON
+  );
+  const [shapeOpen, setShapeOpen] = useState(false);
   const [tiers, setTiers] = useState<{ at: string; label: string }[]>(() => {
     // Whatever is stored - objects, [stamps, label] pairs, strings, nulls -
     // becomes three editable rows. A shape we cannot read becomes an empty row.
@@ -646,6 +665,7 @@ export function SettingsForm({
           location_message: shopAddress.trim(),
           staff_pin: staffPin.trim(),
           reward_tiers: cleanTiers,
+          stamp_shape: isRewardIcon(stampShape) ? stampShape : DEFAULT_REWARD_ICON,
           loyalty_mode: mode,
           egp_per_point:
             egpPerPoint.trim() === "" ? 10 : Number(egpPerPoint),
@@ -1268,6 +1288,7 @@ export function SettingsForm({
           rewardTiers={tiers
             .map((tier) => ({ at: Number(tier.at), label: tier.label.trim() }))
             .filter((tier) => Number.isFinite(tier.at) && tier.at > 0)}
+          stampShape={stampShape}
           program={mode}
           points={undefined}
         />
