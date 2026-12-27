@@ -748,7 +748,7 @@ export function SettingsForm({
         className="min-w-0 bg-white rounded-[22px] p-6 border border-[#EAE4DC] space-y-4 overflow-hidden"
       >
         <h2 className="font-display text-[17px] font-bold text-[#1C1917]">
-          {showPrograms ? t.programsHeading : showMessages ? t.messagesHeading : t.shopSection}
+          {showPrograms ? t.programsHeading : showMessages ? "" : t.shopSection}
         </h2>
 
         {showSettings && (<>

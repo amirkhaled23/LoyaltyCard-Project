@@ -194,7 +194,7 @@ export function Composer({ shopName }: { shopName: string }) {
       <div>
         <p className="text-[15px] font-semibold text-[#1C1917]">{t.title}</p>
         <p className="mt-1 text-[12px] leading-relaxed text-[#8C8780]">
-          {t.hint.replace("{shop}", shopName)}
+          {t.hint}
         </p>
       </div>
 
