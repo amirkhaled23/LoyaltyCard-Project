@@ -35,8 +35,9 @@ export function MembersClient({
 
   return (
     <div className="space-y-4">
-      <input
-        type="search"
+      <div className="flex items-center gap-2">
+        <input
+          type="search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder={
@@ -44,8 +45,15 @@ export function MembersClient({
             ? "ابحث بالاسم أو آخر ٤ أرقام"
             : "Search by name or last 4 digits"
         }
-        className="w-full h-[52px] px-4 rounded-[16px] bg-white border border-[#EAE4DC] text-[16px]"
-      />
+          className="flex-1 min-w-0 h-[52px] px-4 rounded-[16px] bg-white border border-[#EAE4DC] text-[16px]"
+        />
+        <a
+          href="/api/owner/members/export"
+          className="h-[52px] px-4 inline-flex items-center rounded-[16px] bg-white border border-[#EAE4DC] text-[13px] font-semibold text-[#1C1917] whitespace-nowrap"
+        >
+          {lang === "ar" ? "تصدير CSV" : "Export CSV"}
+        </a>
+      </div>
 
       {filtered.length === 0 ? (
         <div className="bg-white rounded-[20px] p-6 border border-[#EAE4DC]">
