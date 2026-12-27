@@ -71,6 +71,16 @@ const copy = {
     comebackMessage: "What it says",
     comebackMessageHint:
       "Optional. Leave blank for a built-in line. {name}, {shop} and {days} are filled in for you.",
+    comebackTest: "Send a test now",
+    comebackTestHint:
+      "Type a name, a phone number, or paste the member's card link. The message goes to that one pass right away, with the text above - saved or not.",
+    comebackTestPlaceholder: "Name, phone, or card link",
+    comebackSending: "Sending...",
+    comebackSent: "Sent",
+    comebackPick: "Which one?",
+    comebackNotFound: "No member matched that.",
+    comebackNoPass: "That member has no wallet pass yet.",
+    comebackScope: "Passlet refused the send. The token is missing the notifications permission.",
     migrationPending:
       "Saved. The reward ladder and stamp value need a one-time database update before they can show on cards.",
     shopAddress: "Shop address",
@@ -144,6 +154,16 @@ const copy = {
     comebackMessage: "بتقول ايه",
     comebackMessageHint:
       "اختياري. سيبه فاضي وهنكتب سطر جاهز. {name} و{shop} و{days} بيتحطوا لوحدهم.",
+    comebackTest: "ابعت تجربة دلوقتي",
+    comebackTestHint:
+      "اكتب اسم أو رقم موبايل أو الزق لينك الكارت. الرسالة بتروح للكارت ده على طول، بالنص اللي فوق - اتحفظ أو لأ.",
+    comebackTestPlaceholder: "اسم، رقم، أو لينك الكارت",
+    comebackSending: "بنبعت...",
+    comebackSent: "اتبعتت",
+    comebackPick: "أنهي واحد؟",
+    comebackNotFound: "مفيش عضو بالبيانات دي.",
+    comebackNoPass: "العضو ده معندوش كارت محفظة لسه.",
+    comebackScope: "باسلت رفضت الإرسال. التوكن ناقصه صلاحية الإشعارات.",
     migrationPending:
       "اتحفظ. سلم المكافآت وقيمة الختم محتاجين تحديث قاعدة البيانات مرة واحدة قبل ما يظهروا على الكروت.",
     shopAddress: "عنوان المحل",
@@ -233,6 +253,65 @@ export function SettingsForm({
   const [comebackMessage, setComebackMessage] = useState(
     shop.comeback_message ? String(shop.comeback_message) : ""
   );
+  const [testQuery, setTestQuery] = useState("");
+  const [testBusy, setTestBusy] = useState(false);
+  const [testResult, setTestResult] = useState<{
+    kind: "ok" | "error" | "multiple";
+    text?: string;
+    options?: { id: string; name: string | null; phone_last4: string | null }[];
+  } | null>(null);
+
+  async function sendTest(memberId?: string) {
+    const query = testQuery.trim();
+    if (!memberId && !query) return;
+    setTestBusy(true);
+    setTestResult(null);
+    try {
+      const res = await fetch("/api/owner/comeback/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query: memberId ? undefined : query,
+          member_id: memberId,
+          message: comebackMessage.trim(),
+          days: comebackDays.trim() === "" ? 21 : Number(comebackDays),
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        status?: number;
+        member?: { name: string | null };
+        message?: string;
+        multiple?: { id: string; name: string | null; phone_last4: string | null }[];
+      };
+      if (data.multiple) {
+        setTestResult({ kind: "multiple", options: data.multiple });
+        return;
+      }
+      if (data.ok) {
+        setTestResult({
+          kind: "ok",
+          text: `${t.comebackSent} · ${data.member?.name || ""} — "${data.message || ""}"`,
+        });
+        return;
+      }
+      const code = data.error || "";
+      const text =
+        code === "no_pass"
+          ? t.comebackNoPass
+          : code === "not_found"
+          ? t.comebackNotFound
+          : data.status === 403
+          ? t.comebackScope
+          : `${code || "failed"}${data.status ? ` (${data.status})` : ""}`;
+      setTestResult({ kind: "error", text });
+    } catch {
+      setTestResult({ kind: "error", text: "failed" });
+    } finally {
+      setTestBusy(false);
+    }
+  }
 
   // The owner stands in the shop and taps once: no numbers to type.
   function useMyLocation() {
@@ -748,6 +827,58 @@ export function SettingsForm({
               className="w-full min-w-0 px-3.5 py-2.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px] leading-6 resize-y"
             />
             <p className="mt-1 text-[12px] text-[#57534E]">{t.comebackMessageHint}</p>
+          </div>
+          <div className="pt-1 space-y-1.5">
+            <label className="block text-[12px] text-[#57534E]">
+              {t.comebackTestHint}
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                dir="auto"
+                value={testQuery}
+                onChange={(e) => setTestQuery(e.target.value)}
+                placeholder={t.comebackTestPlaceholder}
+                className="flex-1 min-w-0 h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4]"
+              />
+              <button
+                type="button"
+                onClick={() => void sendTest()}
+                disabled={testBusy || !testQuery.trim()}
+                className="h-[44px] px-4 rounded-[12px] bg-[#1C1917] text-white text-[13px] font-semibold disabled:opacity-50 shrink-0"
+              >
+                {testBusy ? t.comebackSending : t.comebackTest}
+              </button>
+            </div>
+            {testResult?.kind === "multiple" && (
+              <div className="space-y-1.5">
+                <p className="text-[12px] text-[#57534E]">{t.comebackPick}</p>
+                <div className="flex flex-wrap gap-2">
+                  {(testResult.options || []).map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      onClick={() => void sendTest(option.id)}
+                      className="h-9 px-3 rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-semibold"
+                    >
+                      {option.name || "—"}
+                      {option.phone_last4 ? ` · ${option.phone_last4}` : ""}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {testResult && testResult.kind !== "multiple" && (
+              <p
+                className={`text-[12px] font-medium ${
+                  testResult.kind === "ok" ? "text-[#1C1917]" : "text-[#C0362C]"
+                }`}
+                dir="auto"
+                role="status"
+              >
+                {testResult.text}
+              </p>
+            )}
           </div>
         </div>
 
