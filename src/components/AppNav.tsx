@@ -18,6 +18,9 @@ const SECTIONS = [
   { href: "/app/settings", en: "Settings", ar: "الإعدادات" },
   { href: "/app/staff", en: "Staff screen", ar: "شاشة الكاشير" },
   { href: "/app/qr", en: "Print QR", ar: "اطبع الكود" },
+  // The subscription lives beside the tools, not buried in Settings: an owner
+  // in a trial has to be able to find the way to pay.
+  { href: "/app/billing", en: "Plan", ar: "الباقة" },
 ] as const;
 
 export function AppNav() {

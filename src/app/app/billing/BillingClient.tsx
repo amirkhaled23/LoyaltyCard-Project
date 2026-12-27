@@ -24,6 +24,7 @@ const copy = {
     expiredDesc:
       "New member signups are paused until your subscription is renewed. Existing customer cards continue to work normally.",
     renewBtn: "Activate / Renew subscription",
+    choosePlanBtn: "Choose a plan",
     statusBadge: {
       trialing: "Free trial",
       active: "Active",
@@ -58,6 +59,7 @@ const copy = {
     expiredDesc:
       "تسجيل الأعضاء الجدد متوقف مؤقتًا لحد ما تجدّد الاشتراك. كروت الزباين الحاليين لسه شغالة بشكل طبيعي.",
     renewBtn: "تفعيل / تجديد الاشتراك",
+    choosePlanBtn: "اختار باقة",
     statusBadge: {
       trialing: "تجربة مجانية",
       active: "نشط",
@@ -157,7 +159,7 @@ export function BillingClient({
           href="/pay"
           className="h-11 px-5 rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[14px] font-semibold inline-flex items-center justify-center shrink-0 transition-colors"
         >
-          {t.renewBtn}
+          {subscription.status === "trialing" ? t.choosePlanBtn : t.renewBtn}
         </Link>
       </section>
 

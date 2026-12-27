@@ -56,7 +56,8 @@ const copy = {
     printQr: "Print QR",
     settings: "Settings",
     staffPage: "Staff Page",
-    trialChip: (days: number) => `Trial — ${days} day${days === 1 ? "" : "s"} left`,
+    trialChip: (days: number) =>
+      `Trial — ${days} day${days === 1 ? "" : "s"} left · Choose a plan`,
     activeChip: (date: string) => `Paid until ${date}`,
     expiredChip: "Trial / Plan expired — Renew",
     totalMembers: "Total Members",
@@ -137,7 +138,11 @@ export function DashboardClient({
             {shopName}
           </h1>
           <Link
-            href={subscription.isExpired ? "/pay" : "/app/billing"}
+            href={
+              subscription.isExpired || subscription.status === "trialing"
+                ? "/pay"
+                : "/app/billing"
+            }
             className={`px-3 py-1 rounded-full text-[12px] font-semibold border transition-opacity hover:opacity-85 ${subChipClass}`}
           >
             {subChipText}
