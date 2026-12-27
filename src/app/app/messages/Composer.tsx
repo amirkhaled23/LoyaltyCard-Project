@@ -29,6 +29,7 @@ const copy = {
     pickMember: "Pick the member",
     notFound: "No member matched that",
     noPasslet: "Wallet sending is not set up yet",
+    noPass: "That member has no wallet pass yet",
     capped: "This batch covered the first 200 members",
   },
   ar: {
@@ -56,6 +57,7 @@ const copy = {
     pickMember: "اختار العميل",
     notFound: "مفيش عميل بالبيانات دي",
     noPasslet: "إرسال المحفظة لسه مش متظبط",
+    noPass: "العميل ده معندوش كارت في المحفظة لسه",
     capped: "الدفعة دي غطت أول ٢٠٠ عميل",
   },
 };
@@ -159,7 +161,9 @@ export function Composer({ shopName }: { shopName: string }) {
               ? t.noPasslet
               : data.error === "not_found"
                 ? t.notFound
-                : data.error || t.emptyText,
+                : data.error === "no_pass"
+                  ? t.noPass
+                  : data.error || t.emptyText,
         });
         return;
       }

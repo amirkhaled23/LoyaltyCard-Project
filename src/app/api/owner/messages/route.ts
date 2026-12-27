@@ -140,6 +140,15 @@ export async function POST(request: Request) {
     if (targets.length === 0) {
       return NextResponse.json({ error: "not_found" }, { status: 404 });
     }
+    // A member without a wallet pass (a points card, or someone who never added
+    // one) cannot receive a lock-screen message. Say that instead of asking
+    // Passlet about a pass that does not exist.
+    if (!targets[0].passlet_pass_id) {
+      return NextResponse.json(
+        { error: "no_pass", member: { name: targets[0].name } },
+        { status: 409 }
+      );
+    }
     return send(shop, targets, parsed.data);
   }
 
