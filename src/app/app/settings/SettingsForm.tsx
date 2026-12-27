@@ -38,7 +38,9 @@ const copy = {
     shopSlugHint: "Lowercase letters, numbers, and dashes only (3–40 chars). Used in /j/ and /s/ links.",
     brandColor: "Brand color",
     rewardTarget: "Stamps for reward",
-    rewardLabel: "Reward label",
+    rewardLabel: "Reward name (large on the card)",
+    rewardLabelHint:
+      "The big line on the card: what the customer is working towards. Works for a coffee, a haircut or a gym session.",
     ladderSection: "Reward ladder",
     ladderHint:
       "Two or more rewards show a ladder on the card, so the member always has a next step. Leave a row blank to skip it.",
@@ -100,7 +102,9 @@ const copy = {
     shopSlugHint: "حروف إنجليزية صغيرة وأرقام وشرطة بس (3 إلى 40 حرف). بيظهر في روابط /j/ و /s/.",
     brandColor: "لون المحل",
     rewardTarget: "كام ستامب على المكافأة؟",
-    rewardLabel: "المكافأة إيه؟",
+    rewardLabel: "اسم المكافأة (اللي بيظهر كبير على الكارت)",
+    rewardLabelHint:
+      "السطر الكبير على الكارت: الزبون بيجمع عشانه. تنفع قهوة أو حلاقة أو حصة جيم.",
     ladderSection: "سلم المكافآت",
     ladderHint:
       "لو حطيت مكافأتين أو أكتر بيظهر سلم على الكارت، فالزبون دايمًا شايف الخطوة اللي بعدها. سيب السطر فاضي لو مش عايزه.",
@@ -512,6 +516,7 @@ export function SettingsForm({
             onChange={(e) => setRewardLabel(e.target.value)}
             className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4]"
           />
+          <p className="mt-1 text-[12px] text-[#57534E]">{t.rewardLabelHint}</p>
         </div>
 
         <div className="pt-1 space-y-2">

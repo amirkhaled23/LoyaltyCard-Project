@@ -25,11 +25,20 @@ export default async function SettingsPage() {
 
   if (!shop) redirect("/onboarding");
 
-  // The reward ladder and the stamp value live in columns added by a
-  // migration. Read them on their own so a database without them still loads.
-  const { data: extras } = await supabase
+  // These live in columns added by migrations, and each group is read on its
+  // own: one missing column must not take the others down with it, which is how
+  // a shop's ladder once loaded blank and then saved itself away.
+  const { data: rewardExtras } = await supabase
     .from("shops")
-    .select("reward_tiers, stamp_value_egp, card_messages")
+    .select("reward_tiers, stamp_value_egp")
+    .eq("owner_id", viewer.id)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  const { data: messageExtras } = await supabase
+    .from("shops")
+    .select("card_messages")
     .eq("owner_id", viewer.id)
     .order("created_at", { ascending: true })
     .limit(1)
@@ -54,9 +63,9 @@ export default async function SettingsPage() {
         previewQrSvg={previewQrSvg}
         shop={{
           ...shop,
-          reward_tiers: extras?.reward_tiers ?? null,
-          stamp_value_egp: extras?.stamp_value_egp ?? null,
-          card_messages: extras?.card_messages ?? null,
+          reward_tiers: rewardExtras?.reward_tiers ?? null,
+          stamp_value_egp: rewardExtras?.stamp_value_egp ?? null,
+          card_messages: messageExtras?.card_messages ?? null,
         }}
         ownerEmail={viewer.email || ""}
       />

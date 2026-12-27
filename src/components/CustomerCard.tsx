@@ -169,8 +169,9 @@ export function CustomerCard({
 
   const rate = typeof stampValueEgp === "number" ? stampValueEgp : 0;
   const money = rate > 0 && shown > 0 ? formatMoney(shown * rate, lang) : null;
-  const rewardName =
-    tiers.find((tier) => tier.at === rewardTarget)?.label || rewardLabel;
+  // The hero line is its own field (the shop's reward name). A ladder rung
+  // never writes over it, so the two can be edited without fighting.
+  const rewardName = rewardLabel;
 
   return (
     <section
