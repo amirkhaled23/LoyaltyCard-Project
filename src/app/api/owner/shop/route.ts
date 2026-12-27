@@ -97,6 +97,30 @@ export async function POST(request: Request) {
   return NextResponse.json({ shop });
 }
 
+/** PostgREST and Postgres both say a column is missing, in their own words. */
+function isMissingColumn(error: { code?: string; message?: string }): boolean {
+  return (
+    error.code === "42703" ||
+    error.code === "PGRST204" ||
+    /column .*(does not exist|schema cache)/i.test(error.message || "")
+  );
+}
+
+/** The column an error names, or null when it does not name one. */
+function missingColumnName(error: {
+  code?: string;
+  message?: string;
+}): string | null {
+  const message = error.message || "";
+  // PGRST204: Could not find the 'latitude' column of 'shops' in the schema cache
+  const quoted = message.match(/'([a-z_]+)' column/i);
+  if (quoted) return quoted[1];
+  // 42703: column "latitude" of relation "shops" does not exist
+  const named = message.match(/column ["']?([a-z_]+)["']?/i);
+  if (named) return named[1];
+  return null;
+}
+
 const updateShopSchema = z.object({
   id: z.string().uuid(),
   name: z.string().trim().min(2).max(80),
@@ -196,18 +220,24 @@ export async function PATCH(request: Request) {
   // from the database and as PGRST204 when the schema cache has not seen it.
   // Everything else still saves.
   let migrationPending = false;
-  const missingRewardColumns =
-    error !== null &&
-    (error.code === "42703" ||
-      error.code === "PGRST204" ||
-      /column .*(does not exist|schema cache)/i.test(error.message || ""));
-  if (error && missingRewardColumns) {
-    delete updates.reward_tiers;
-    delete updates.stamp_value_egp;
-    delete updates.latitude;
-    delete updates.longitude;
-    delete updates.radius_meters;
+  // A column this database has not been given yet must not take the rest of the
+  // save down with it. Drop only the column the error names, retry, and repeat:
+  // the ladder and the money line used to be dropped together, which meant a
+  // shop missing one new column silently lost its ladder too.
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    if (!error || !isMissingColumn(error)) break;
     migrationPending = true;
+    const column = missingColumnName(error);
+    if (column && column in updates) {
+      delete updates[column];
+    } else {
+      // The message did not name a column we sent: fall back to the known ones.
+      delete updates.reward_tiers;
+      delete updates.stamp_value_egp;
+      delete updates.latitude;
+      delete updates.longitude;
+      delete updates.radius_meters;
+    }
     ({ error } = await supabase
       .from("shops")
       .update(updates)
