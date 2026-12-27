@@ -40,7 +40,8 @@ const copy = {
     todayWord: "Today",
     onlyOnce: "only once",
     people: "customers",
-    rangeWords: (from: string, to: string, days: number) => `${from} → ${to} · ${days} ${days === 1 ? "day" : "days"}`,
+    rangeWords: (from: string, to: string, days: number) =>
+      `${from} → ${to} · ${days} ${days === 1 ? "day" : "days"}`,
   },
   ar: {
     range: "المدة",
@@ -113,6 +114,14 @@ function whenLabel(iso: string, lang: "en" | "ar"): string {
   }).format(date);
 }
 
+function daysWord(count: number, lang: "en" | "ar"): string {
+  if (lang === "en") return count === 1 ? "day" : "days";
+  if (count === 1) return "يوم واحد";
+  if (count === 2) return "يومين";
+  if (count <= 10) return `${count} أيام`;
+  return `${count} يوم`;
+}
+
 function phoneLabel(phone: string | null): string {
   const raw = (phone || "").replace(/[^\d]/g, "");
   if (!raw) return "";
@@ -162,7 +171,7 @@ export function AnalyticsClient({
 
   const max = Math.max(1, ...summary.series.map((point) => point.customers));
   const repeatTotal = summary.buckets.twice + summary.buckets.fourPlus;
-  const rangeText = t.rangeWords(dateLabel(summary.from, lang), dateLabel(summary.to, lang), summary.days);
+  const rangeText = `${dateLabel(summary.from, lang)} → ${dateLabel(summary.to, lang)} · ${daysWord(summary.days, lang)}`;
 
   return (
     <div className="space-y-5">
@@ -245,7 +254,7 @@ export function AnalyticsClient({
             {summary.averageVisits.toFixed(1)}
           </p>
           <p className="text-[12px] text-[#57534E] mt-1">
-            {summary.days} {summary.days === 1 ? t.day : t.days}
+            {daysWord(summary.days, lang)}
           </p>
         </div>
       </div>
