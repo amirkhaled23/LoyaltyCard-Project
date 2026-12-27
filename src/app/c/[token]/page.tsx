@@ -5,7 +5,7 @@ import { qrSvgFor } from "@/lib/qr-svg";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getSiteUrl, getMissingEnvVars } from "@/lib/env";
 import { assertCleanUrl } from "@/lib/links";
-import { parseProgram, parsePointsTarget } from "@/lib/loyalty";
+import { parseMode, parseProgram, parsePointsTarget } from "@/lib/loyalty";
 import { isPassletConfigured } from "@/lib/passlet";
 import { SetupScreen } from "@/components/SetupScreen";
 import { CardView } from "./CardView";
@@ -135,7 +135,12 @@ export default async function CardPage({
     .select("program, points")
     .eq("card_token", token)
     .maybeSingle();
-  const program = parseProgram(programRow?.program);
+  // The card type belongs to the shop: when the owner switches, every member
+  // switches with him. A shop still stored as "both" keeps each member's own
+  // choice as the tiebreak.
+  const shopMode = parseMode((shopRow as { loyalty_mode?: unknown }).loyalty_mode);
+  const program =
+    shopMode === "both" ? parseProgram(programRow?.program) : shopMode;
   const points = Number(programRow?.points ?? 0) || 0;
   const pointsTarget = parsePointsTarget(
     (shopRow as { points_target?: unknown }).points_target

@@ -8,6 +8,7 @@ import { recordVisit } from "@/lib/visits";
 import { clampStamps } from "@/lib/stamps";
 import { repairOverTarget } from "@/lib/stamps-server";
 import {
+  parseMode,
   parseProgram,
   parseEgpPerPoint,
   parsePointsTarget,
@@ -64,7 +65,20 @@ export async function POST(request: Request) {
     .eq("id", member.id)
     .maybeSingle();
 
-  if (parseProgram(memberExtras?.program) === "points") {
+  // What a tap earns follows the shop's mode, so a member who joined before a
+  // switch earns the same way everyone else does.
+  const { data: modeRow } = await admin
+    .from("shops")
+    .select("loyalty_mode")
+    .eq("id", session.shopId)
+    .maybeSingle();
+  const shopMode = parseMode(modeRow?.loyalty_mode);
+  const earnsPoints =
+    shopMode === "both"
+      ? parseProgram(memberExtras?.program) === "points"
+      : shopMode === "points";
+
+  if (earnsPoints) {
     const { data: loyalty } = await admin
       .from("shops")
       .select("loyalty_mode, egp_per_point, points_target")

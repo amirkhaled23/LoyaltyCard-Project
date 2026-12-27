@@ -16,8 +16,6 @@ const joinSchema = z.object({
   phone: z.string().trim().min(8, "رقم الموبايل مش مظبوط").max(30),
   /** Only read when the shop offers both cards and the member picks one. */
   program: z.enum(["stamps", "points"]).optional(),
-  /** Set when a member who already holds a card asks for the other type. */
-  switch: z.boolean().optional(),
 });
 
 /** The card an existing member already holds. Missing column means stamps. */
@@ -100,37 +98,6 @@ export async function POST(request: Request) {
 
   let member = existingMember;
   const existing = Boolean(existingMember);
-
-  // A member who already holds the other card can move to the one the shop
-  // offers now. Their stamps are left exactly as they are and points start at
-  // zero: nothing is converted, and the join page says so before it happens.
-  if (parsed.data.switch) {
-    if (!existingMember) {
-      return NextResponse.json({ error: "مفيش كارت بالرقم ده" }, { status: 404 });
-    }
-    if (mode === "stamps") {
-      return NextResponse.json(
-        { error: "المحل مش بيقدّم كارت نقاط" },
-        { status: 400 }
-      );
-    }
-    const { error: switchError } = await admin
-      .from("members")
-      .update({ program: "points", points: 0 })
-      .eq("id", existingMember.id)
-      .eq("shop_id", shop.id);
-    if (switchError) {
-      console.error("[points] switch failed:", switchError.message);
-      return NextResponse.json({ error: "حصلت مشكلة، جرّب تاني" }, { status: 500 });
-    }
-    return NextResponse.json({
-      cardPath: `/c/${existingMember.card_token}`,
-      saveUrl: null,
-      existing: true,
-      program: "points",
-      switched: true,
-    });
-  }
 
   if (!member) {
     const subscription = getShopSubscription(shop);

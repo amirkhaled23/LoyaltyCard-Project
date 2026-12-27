@@ -5,6 +5,8 @@ import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { createLoyaltyClass } from "@/lib/wallet";
 import { toWesternDigits } from "@/lib/phone";
 import { syncPass } from "@/lib/passlet";
+import { parseMode } from "@/lib/loyalty";
+import { planConversion } from "@/lib/loyalty-convert";
 
 const createShopSchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -179,6 +181,16 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "تأكد من صحة البيانات" }, { status: 400 });
   }
 
+  // Read the mode before it is overwritten: the conversion below needs to know
+  // which card the members hold now.
+  const { data: before } = await supabase
+    .from("shops")
+    .select("loyalty_mode")
+    .eq("id", parsed.data.id)
+    .eq("owner_id", user.id)
+    .maybeSingle();
+  const previousMode = parseMode(before?.loyalty_mode) === "points" ? "points" : "stamps";
+
   const updates: Record<string, unknown> = {
     name: parsed.data.name,
     brand_color: parsed.data.brand_color,
@@ -326,10 +338,62 @@ export async function PATCH(request: Request) {
     }
   }
 
+  // The card type belongs to the shop, so a switch moves every member with it.
+  // Their progress is converted by the shop's own ratio; nothing is dropped.
+  let converted = 0;
+  const nextMode =
+    parsed.data.loyalty_mode === "points" || parsed.data.loyalty_mode === "stamps"
+      ? parsed.data.loyalty_mode
+      : previousMode;
+  if (nextMode !== previousMode && !missingColumns.includes("loyalty_mode")) {
+    const { data: shopRow } = await supabase
+      .from("shops")
+      .select("reward_target")
+      .eq("id", parsed.data.id)
+      .eq("owner_id", user.id)
+      .maybeSingle();
+    const { data: loyalty } = await admin
+      .from("shops")
+      .select("points_target")
+      .eq("id", parsed.data.id)
+      .maybeSingle();
+    const { data: rows } = await admin
+      .from("members")
+      .select("id, stamps, points")
+      .eq("shop_id", parsed.data.id);
+
+    const plan = planConversion({
+      rows: (rows || []) as { id: string; stamps: number; points: number }[],
+      from: previousMode,
+      to: nextMode,
+      stampsTarget: Math.max(2, Number(shopRow?.reward_target ?? parsed.data.reward_target) || 8),
+      pointsTarget: Math.max(1, Number(loyalty?.points_target ?? 500) || 500),
+    });
+
+    for (const group of plan.groups) {
+      if (group.ids.length === 0) continue;
+      const payload =
+        nextMode === "points"
+          ? { program: "points", points: group.value }
+          : { program: "stamps", stamps: group.value };
+      const { error: convertError } = await admin
+        .from("members")
+        .update(payload)
+        .eq("shop_id", parsed.data.id)
+        .in("id", group.ids);
+      if (convertError) {
+        console.error("[mode] conversion group failed:", convertError.message);
+        continue;
+      }
+      converted += group.ids.length;
+    }
+  }
+
   return NextResponse.json({
     ok: true,
     migration_pending: migrationPending,
     missing_columns: missingColumns,
+    converted,
   });
 }
 

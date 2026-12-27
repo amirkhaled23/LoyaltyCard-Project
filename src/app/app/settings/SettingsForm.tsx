@@ -64,6 +64,13 @@ const copy = {
     modeBoth: "Both",
     egpPerPoint: "Pounds per point (EGP)",
     egpPerPointHint: "At 10, every 10 EGP spent earns 1 point.",
+    modeSwitchTitle: "Switching the card type",
+    modeSwitchHint: (count: number, toLabel: string) =>
+      `${count} members move to the ${toLabel} card. Their progress is converted by the same ratio the shop already uses, so nobody loses what they earned.`,
+    modeSwitchSample: (from: number, to: number, unit: string) =>
+      `${from} becomes ${to} ${unit}`,
+    modeSwitchCancel: "Cancel",
+    modeSwitchConfirm: "Switch and save",
     pointsTarget: "Points for a reward",
     pointsTargetHint: "How many points a member needs before the reward is theirs.",
     locationSection: "Shop location",
@@ -161,6 +168,13 @@ const copy = {
     modeBoth: "الاتنين",
     egpPerPoint: "كام جنيه للنقطة",
     egpPerPointHint: "لو ١٠، كل ١٠ جنيه تبقى نقطة.",
+    modeSwitchTitle: "تغيير نوع الكارت",
+    modeSwitchHint: (count: number, toLabel: string) =>
+      `${count} عميل هينقلوا لكارت ${toLabel}. تقدّمهم بيتحوّل بنفس النسبة اللي المحل شغّال بيها، فمحدش بيخسر اللي كسبه.`,
+    modeSwitchSample: (from: number, to: number, unit: string) =>
+      `${from} تبقى ${to} ${unit}`,
+    modeSwitchCancel: "إلغاء",
+    modeSwitchConfirm: "غيّر واحفظ",
     pointsTarget: "كام نقطة للمكافأة",
     pointsTargetHint: "عدد النقاط اللي الزبون محتاجها قبل ما المكافأة تبقى ليه.",
     locationSection: "مكان المحل",
@@ -432,6 +446,15 @@ export function SettingsForm({
   const [mode, setMode] = useState<"stamps" | "points">(() =>
     text(shop.loyalty_mode).trim().toLowerCase() === "points" ? "points" : "stamps"
   );
+  // What the shop is stored as right now, so a switch can be recognised.
+  const savedMode: "stamps" | "points" =
+    text(shop.loyalty_mode).trim().toLowerCase() === "points" ? "points" : "stamps";
+  // The switch, once the owner has seen how many members it moves.
+  const [modeConfirm, setModeConfirm] = useState<{
+    to: "stamps" | "points";
+    affected: number;
+    sample: { from: number; to: number }[];
+  } | null>(null);
   const [egpPerPoint, setEgpPerPoint] = useState(
     shop.egp_per_point === null || shop.egp_per_point === undefined
       ? "10"
@@ -527,7 +550,7 @@ export function SettingsForm({
     );
   }
 
-  async function handleSaveShop(e: React.FormEvent) {
+  async function handleSaveShop(e: React.FormEvent, confirmed = false) {
     e.preventDefault();
     setShopMsg(null);
     const cleanName = name.trim();
@@ -539,6 +562,35 @@ export function SettingsForm({
     }
     if (!/^[a-z0-9-]{3,40}$/.test(cleanSlug)) {
       setShopMsg({ ok: false, text: t.errSlugFormat });
+      return;
+    }
+
+    // The card type belongs to the shop, so changing it moves every member.
+    // Show the numbers first; nothing is saved until the owner says yes.
+    if (mode !== savedMode && !confirmed) {
+      setSaving(true);
+      try {
+        const res = await fetch(
+          `/api/owner/mode-preview?shop=${encodeURIComponent(shop.id)}&mode=${mode}`
+        );
+        const data = (await res.json().catch(() => ({}))) as {
+          affected?: number;
+          sample?: { from: number; to: number }[];
+        };
+        if (res.ok) {
+          setModeConfirm({
+            to: mode,
+            affected: Number(data.affected ?? 0),
+            sample: Array.isArray(data.sample) ? data.sample : [],
+          });
+          return;
+        }
+      } catch {
+        // No preview, no switch: members are not moved blind.
+      } finally {
+        setSaving(false);
+      }
+      setShopMsg({ ok: false, text: t.saveError });
       return;
     }
 
@@ -696,6 +748,67 @@ export function SettingsForm({
         <h2 className="font-display text-[17px] font-bold text-[#1C1917]">
           {showPrograms ? t.programsHeading : showMessages ? "" : t.shopSection}
         </h2>
+
+        {modeConfirm && (
+          <div className="rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] p-4 space-y-2">
+            <p className="text-[14px] font-semibold text-[#1C1917]">
+              {t.modeSwitchTitle}
+            </p>
+            <p className="text-[13px] leading-relaxed text-[#57534E]">
+              {t.modeSwitchHint(
+                modeConfirm.affected,
+                modeConfirm.to === "points"
+                  ? lang === "ar"
+                    ? "النقاط"
+                    : "points"
+                  : lang === "ar"
+                    ? "الأختام"
+                    : "stamps"
+              )}
+            </p>
+            {modeConfirm.sample.length > 0 && (
+              <p className="text-[12.5px] text-[#57534E]">
+                {modeConfirm.sample
+                  .map((row) =>
+                    t.modeSwitchSample(
+                      row.from,
+                      row.to,
+                      modeConfirm.to === "points"
+                        ? lang === "ar"
+                          ? "نقطة"
+                          : "points"
+                        : lang === "ar"
+                          ? "ختم"
+                          : "stamps"
+                    )
+                  )
+                  .join(" · ")}
+              </p>
+            )}
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setModeConfirm(null)}
+                className="h-10 px-3 rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-semibold text-[#57534E]"
+              >
+                {t.modeSwitchCancel}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setModeConfirm(null);
+                  void handleSaveShop(
+                    { preventDefault() {} } as React.FormEvent,
+                    true
+                  );
+                }}
+                className="h-10 px-3 rounded-[10px] bg-[#A8532A] text-white text-[13px] font-semibold"
+              >
+                {t.modeSwitchConfirm}
+              </button>
+            </div>
+          </div>
+        )}
 
         {showSettings && (<>
         <div>
