@@ -1006,6 +1006,56 @@ export function SettingsForm({
               </div>
             ))}
           </div>
+          <div className="pt-2 space-y-2">
+            <span className="block text-[13px] font-medium">{t.stampShape}</span>
+            <p className="text-[12px] text-[#57534E]">{t.stampShapeHint}</p>
+            <button
+              type="button"
+              onClick={() => setShapeOpen((open) => !open)}
+              aria-expanded={shapeOpen}
+              className="h-[44px] px-3 rounded-[12px] border flex items-center gap-2"
+              style={{
+                borderColor: shapeOpen ? brandColor : "#EAE4DC",
+                backgroundColor: "#FBF8F4",
+              }}
+            >
+              <RewardIcon id={stampShape} size={18} color={brandColor} />
+              <span className="text-[13px] font-semibold text-[#1C1917]">
+                {(REWARD_ICONS.find((icon) => icon.id === stampShape)?.label ?? "Shape")}
+              </span>
+            </button>
+            {shapeOpen && (
+              <div className="grid grid-cols-7 gap-1.5 rounded-[12px] border border-[#EAE4DC] bg-white p-2">
+                {REWARD_ICONS.map((icon) => {
+                  const active = stampShape === icon.id;
+                  return (
+                    <button
+                      key={icon.id}
+                      type="button"
+                      title={lang === "ar" ? icon.labelAr : icon.label}
+                      aria-label={lang === "ar" ? icon.labelAr : icon.label}
+                      aria-pressed={active}
+                      onClick={() => {
+                        setStampShape(icon.id);
+                        setShapeOpen(false);
+                      }}
+                      className="h-9 rounded-[8px] border flex items-center justify-center"
+                      style={{
+                        borderColor: active ? brandColor : "#EAE4DC",
+                        backgroundColor: active ? "#FBF8F4" : "#FFFFFF",
+                      }}
+                    >
+                      <RewardIcon
+                        id={icon.id}
+                        size={16}
+                        color={active ? brandColor : "#57534E"}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
           {migrationPending && (
             <p className="text-[12px] font-medium text-amber-700" role="status">
               {t.migrationPending}{" "}
