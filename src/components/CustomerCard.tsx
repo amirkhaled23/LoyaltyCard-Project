@@ -2,6 +2,7 @@
 
 import { hexWithAlpha, textOnBrand } from "@/lib/color";
 import { GiftIcon, StampGrid } from "@/components/StampGrid";
+import { RewardIcon } from "@/lib/reward-icons";
 import { cardLine, cardMessageState } from "@/lib/card-messages";
 import type { Language } from "@/lib/i18n";
 import { clampStamps } from "@/lib/stamps";
@@ -136,6 +137,8 @@ export interface CustomerCardProps {
   shopHours?: string;
   /** Rungs of the reward ladder. Fewer than two means no ladder at all. */
   rewardTiers?: RewardTier[];
+  /** The shape drawn in every stamp circle; the library's neutral one when unset. */
+  stampShape?: string;
   /** Lines the shop wrote for itself, if any. */
   qrPulse?: boolean;
   flourish?: boolean;
@@ -168,6 +171,7 @@ export function CustomerCard({
   shopAddress,
   shopHours,
   rewardTiers,
+  stampShape,
   qrPulse = false,
   flourish = false,
   onToggleLang,
@@ -393,6 +397,7 @@ export function CustomerCard({
               brandColor={brand}
               size="card"
               textOn={on}
+              shape={stampShape}
             />
           )}
         </div>
@@ -444,7 +449,7 @@ export function CustomerCard({
                       border: reached ? "none" : `1.5px solid ${hexWithAlpha(on, 0.55)}`,
                     }}
                   >
-                    {reached && (
+                    {reached ? (
                       <svg
                         width="9"
                         height="9"
@@ -458,6 +463,8 @@ export function CustomerCard({
                       >
                         <path d="m4 12.5 5.2 5.2L20 7" />
                       </svg>
+                    ) : (
+                      <RewardIcon id={stampShape} size={9} color={on} strokeWidth={2.2} />
                     )}
                   </span>
                   <span
