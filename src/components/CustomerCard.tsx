@@ -465,7 +465,7 @@ export function CustomerCard({
                     style={{ fontSize: 12.5, fontWeight: reached || isNext ? 600 : 500 }}
                   >
                     <span dir="auto" style={{ unicodeBidi: "isolate" }}>
-                      {withFigureRuns(tier.label.trim() || rewardName)}
+                      {tier.label.trim() ? withFigureRuns(tier.label.trim()) : ""}
                     </span>
                   </span>
                   <span

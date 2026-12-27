@@ -924,19 +924,24 @@ export function SettingsForm({
           label={t.brandColor}
         />
 
-        <div>
-          <label className="block text-[14px] font-medium mb-1">
-            {t.rewardTarget}
-          </label>
-          <input
-            type="number"
-            min={2}
-            max={20}
-            value={rewardTarget}
-            onChange={(e) => setRewardTarget(Number(e.target.value))}
-            className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
-          />
-        </div>
+        {/* A stamp card is counted in stamps, so this is the stamps target. On a
+            points shop the points target below is the one that counts, and a
+            second "stamps" field next to it only confuses. */}
+        {mode === "stamps" && (
+          <div>
+            <label className="block text-[14px] font-medium mb-1">
+              {t.rewardTarget}
+            </label>
+            <input
+              type="number"
+              min={2}
+              max={20}
+              value={rewardTarget}
+              onChange={(e) => setRewardTarget(Number(e.target.value))}
+              className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
+            />
+          </div>
+        )}
 
         <div>
           <label className="block text-[14px] font-medium mb-1">
