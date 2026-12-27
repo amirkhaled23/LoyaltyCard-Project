@@ -19,6 +19,7 @@ const copy = {
     totalCustomers: "Total customers",
     activeCards: "Active cards",
     scansToday: "Scans today",
+    visitsToday: "Visits today",
     rewardsRedeemed: "Rewards redeemed",
     vsPrevious: "vs previous",
     noChange: "no change",
@@ -54,6 +55,7 @@ const copy = {
     totalCustomers: "إجمالي العملاء",
     activeCards: "كروت شغّالة",
     scansToday: "مسح النهاردة",
+    visitsToday: "زيارات النهاردة",
     rewardsRedeemed: "مكافآت اتاخدت",
     vsPrevious: "عن اللي قبلها",
     noChange: "زي ما هو",
@@ -214,7 +216,10 @@ export function AnalyticsClient({
       hint: t.vsPrevious,
     },
     {
-      label: t.scansToday,
+      // A points shop has no scan: the staff type an amount and the member
+      // earns points. The number is a count of visits either way, so it is
+      // called what it is rather than what the stamp card used to call it.
+      label: summary.program === "points" ? t.visitsToday : t.scansToday,
       value: summary.todayVisits,
       delta: percent(summary.todayVisits, summary.yesterdayVisits),
       hint: lang === "ar" ? "عن امبارح" : "vs yesterday",
