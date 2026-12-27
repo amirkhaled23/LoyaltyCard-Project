@@ -197,11 +197,16 @@ export async function POST(request: Request) {
     ok: result.ok,
     status: result.status,
     error: result.errorCode || null,
-    // Which token the send used. Not the secret: just whether the deployment
-    // actually has the notifications token at all.
-    token_source: process.env.PASSLET_NOTIFICATIONS_TOKEN
-      ? "dedicated"
-      : "shared",
+    // Which token the send used, for diagnosis. Never the value: whether the
+    // deployment has it at all, and its last four characters so he can tell
+    // which key he pasted.
+    token_source: process.env.PASSLET_NOTIFICATIONS_TOKEN ? "dedicated" : "shared",
+    token_tail: (
+      process.env.PASSLET_NOTIFICATIONS_TOKEN ||
+      process.env.PASSLET_API_TOKEN ||
+      ""
+    ).slice(-4),
+    passlet_message: result.message || null,
     member: { name: member.name, phone_last4: member.phone_last4 },
     days_away: daysAway,
     message,

@@ -284,6 +284,9 @@ export function SettingsForm({
         member?: { name: string | null };
         message?: string;
         multiple?: { id: string; name: string | null; phone_last4: string | null }[];
+        token_source?: string;
+        token_tail?: string;
+        passlet_message?: string | null;
       };
       if (data.multiple) {
         setTestResult({ kind: "multiple", options: data.multiple });
@@ -297,14 +300,27 @@ export function SettingsForm({
         return;
       }
       const code = data.error || "";
+      // Say exactly what the server did: which token it used, and what Passlet
+      // said back. Without this a missing variable and a missing scope look
+      // identical from here.
+      const detail = [
+        data.token_source
+          ? `token: ${data.token_source}${data.token_tail ? ` …${data.token_tail}` : ""}`
+          : null,
+        data.status ? `HTTP ${data.status}` : null,
+        code || null,
+        data.passlet_message || null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
       const text =
         code === "no_pass"
           ? t.comebackNoPass
           : code === "not_found"
           ? t.comebackNotFound
           : data.status === 403
-          ? t.comebackScope
-          : `${code || "failed"}${data.status ? ` (${data.status})` : ""}`;
+          ? `${t.comebackScope} [${detail}]`
+          : `${code || "failed"}${data.status ? ` (${data.status})` : ""} [${detail}]`;
       setTestResult({ kind: "error", text });
     } catch {
       setTestResult({ kind: "error", text: "failed" });

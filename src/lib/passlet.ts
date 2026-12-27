@@ -177,7 +177,7 @@ export async function sendPassNotification(
   passId: string,
   message: string,
   idempotencyKey: string
-): Promise<{ ok: boolean; status: number; errorCode?: string }> {
+): Promise<{ ok: boolean; status: number; errorCode?: string; message?: string }> {
   if (!isPassletConfigured()) {
     return { ok: false, status: 0, errorCode: "PASSLET_NOT_CONFIGURED" };
   }
@@ -199,7 +199,12 @@ export async function sendPassNotification(
     return { ok: true, status: 200 };
   } catch (err) {
     if (err instanceof PassletError) {
-      return { ok: false, status: err.status, errorCode: err.errorCode };
+      return {
+        ok: false,
+        status: err.status,
+        errorCode: err.errorCode,
+        message: err.message,
+      };
     }
     return { ok: false, status: 0, errorCode: "NETWORK" };
   }
