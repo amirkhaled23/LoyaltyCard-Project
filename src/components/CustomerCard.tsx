@@ -201,9 +201,15 @@ export function CustomerCard({
   const ladder = tiers;
   const nextTier = ladder.find((tier) => tier.at > shown);
 
-  // The hero line is its own field (the shop's reward name). A ladder rung
-  // never writes over it, so the two can be edited without fighting.
-  const rewardName = rewardLabel;
+  // The hero line is the shop's reward name, except when the card is full: then
+  // it must name the reward the balance actually buys, which is the top rung of
+  // the ladder. Otherwise the card and the ladder tell the customer two
+  // different rewards at the counter.
+  const topRung = ladder.length > 0 ? ladder[ladder.length - 1] : null;
+  const rewardName =
+    shown >= rewardTarget && topRung && topRung.label
+      ? topRung.label
+      : rewardLabel;
 
   return (
     <section

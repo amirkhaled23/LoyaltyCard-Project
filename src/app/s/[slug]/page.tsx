@@ -38,6 +38,14 @@ export default async function StaffPage({
     .eq("id", shop.id)
     .maybeSingle();
 
+  // The ladder, on its own query for the same reason: a database without the
+  // column still opens the staff screen, with the reward name alone.
+  const { data: tiersRow } = await admin
+    .from("shops")
+    .select("reward_tiers")
+    .eq("id", shop.id)
+    .maybeSingle();
+
   // How this shop's members earn. Its own query: a database without the points
   // migration still opens the staff screen, on stamps.
   const { data: loyalty } = await admin
@@ -66,6 +74,9 @@ export default async function StaffPage({
         brandColor: shop.brand_color || "#A8532A",
         rewardTarget: shop.reward_target,
         rewardLabel: shop.reward_label,
+        rewardTiers: Array.isArray(tiersRow?.reward_tiers)
+          ? (tiersRow?.reward_tiers as { at: number; label: string }[])
+          : [],
         loyaltyMode: parseMode(loyalty?.loyalty_mode),
         stampShape: shapeRow?.stamp_shape ?? undefined,
         egpPerPoint: parseEgpPerPoint(loyalty?.egp_per_point),

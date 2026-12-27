@@ -200,6 +200,8 @@ interface ShopInfo {
   brandColor: string;
   rewardTarget: number;
   rewardLabel: string;
+  /** The ladder, so a full card names the reward the balance actually buys. */
+  rewardTiers?: { at: number; label: string }[];
   loyaltyMode: "stamps" | "points" | "both";
   /** The shop's chosen stamp shape, drawn in every circle. */
   stampShape?: string;
@@ -1178,7 +1180,25 @@ export function StaffClient({
                   {displayPhone(selected)}
                 </p>
                 <p className="text-[13px] text-[#57534E] mt-1">
-                  {t.rewardLine(shop.rewardLabel)}
+                  {t.rewardLine(
+                    (() => {
+                      const tiers = [...(shop.rewardTiers || [])].sort(
+                        (a, b) => a.at - b.at
+                      );
+                      const top = tiers.length > 0 ? tiers[tiers.length - 1] : null;
+                      const balance =
+                        shop.loyaltyMode === "points"
+                          ? Number(selected.points ?? 0)
+                          : Number(selected.stamps ?? 0);
+                      const goal =
+                        shop.loyaltyMode === "points"
+                          ? shop.pointsTarget
+                          : shop.rewardTarget;
+                      return balance >= goal && top && top.label
+                        ? top.label
+                        : shop.rewardLabel;
+                    })()
+                  )}
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
