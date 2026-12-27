@@ -192,6 +192,7 @@ export function CustomerCard({
 
   return (
     <section
+      dir={lang === "ar" ? "rtl" : "ltr"}
       style={{
         position: "relative",
         background: brand,

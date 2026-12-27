@@ -87,7 +87,10 @@ export default async function JoinPage({
   const walletEnabled = isWalletConfigured();
 
   return (
-    <main className="min-h-dvh flex items-center justify-center p-5 md:p-8 bg-[#FBF8F4]">
+    <main
+      dir={lang === "ar" ? "rtl" : "ltr"}
+      className="min-h-dvh flex items-center justify-center p-5 md:p-8 bg-[#FBF8F4]"
+    >
       <div className="w-full max-w-[400px]">
         <div className="flex justify-end mb-3">
           <LanguageToggle />
