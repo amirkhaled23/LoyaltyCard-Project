@@ -328,7 +328,7 @@ export function CustomerCard({
 
           {money && (
             <p
-              dir="ltr"
+              dir={lang === "ar" ? "rtl" : "ltr"}
               className="tabular-nums"
               style={{
                 marginTop: 4,
@@ -337,7 +337,9 @@ export function CustomerCard({
                 textAlign: "end",
               }}
             >
-              {money}
+              <span dir="auto" style={{ unicodeBidi: "isolate" }}>
+                {money}
+              </span>
             </p>
           )}
         </div>
@@ -419,7 +421,9 @@ export function CustomerCard({
                     className="flex-1 clamp-1"
                     style={{ fontSize: 12.5, fontWeight: reached || isNext ? 600 : 500 }}
                   >
-                    {tier.label}
+                    <span dir="auto" style={{ unicodeBidi: "isolate" }}>
+                      {tier.label}
+                    </span>
                   </span>
                   <span
                     dir={lang === "ar" ? "rtl" : "ltr"}
