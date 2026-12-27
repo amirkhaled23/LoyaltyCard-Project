@@ -1224,7 +1224,9 @@ export function SettingsForm({
           shopName={name}
           logoUrl={logoUrl || null}
           brandColor={brandColor}
-          rewardTarget={rewardTarget}
+          rewardTarget={
+            mode === "points" ? Number(pointsTarget) || 500 : rewardTarget
+          }
           rewardLabel={rewardLabel}
           rewardTiers={tiers
             .map((tier) => ({ at: Number(tier.at), label: tier.label.trim() }))
