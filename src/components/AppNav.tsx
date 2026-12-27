@@ -23,7 +23,7 @@ export function AppNav() {
 
   return (
     <nav className="sticky top-0 z-20 bg-[#FBF8F4]/95 backdrop-blur border-b border-[#EAE4DC]">
-      <div className="max-w-[980px] mx-auto px-4 md:px-8 flex items-center gap-1 overflow-x-auto">
+      <div className="max-w-[980px] mx-auto px-4 md:px-8 flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {SECTIONS.map((section) => {
           const active =
             pathname === section.href ||
