@@ -246,7 +246,7 @@ export function SettingsForm({
   ownerEmail: string;
   previewQrSvg?: string | null;
   /**
-   * Which blocks this page owns. The card and design live on Programs, the
+   * Which blocks this page owns. The card and its design live on Programs, the
    * come-back message lives on Messages, and everything you set once stays on
    * Settings. One form, so the save is identical wherever it is shown.
    */
@@ -774,8 +774,8 @@ export function SettingsForm({
           <p className="mt-1 text-[12px] text-[#57534E]">{t.shopSlugHint}</p>
         </div>
 
-        {showPrograms && (<>
         </>)}
+        {showPrograms && (<>
         <BrandColorPicker
           value={brandColor}
           onChange={setBrandColor}
@@ -940,8 +940,8 @@ export function SettingsForm({
           </div>
         )}
 
-        {showSettings && (<>
         </>)}
+        {showSettings && (<>
         <div>
           <label className="block text-[14px] font-medium mb-1">
             {t.shopAddress}
@@ -1022,8 +1022,8 @@ export function SettingsForm({
           </div>
         </div>
 
-        {showPrograms && (<>
         </>)}
+        {showPrograms && (<>
         <div className="pt-1 space-y-2">
           <label className="block text-[14px] font-medium">
             {t.templateSection}
@@ -1044,8 +1044,8 @@ export function SettingsForm({
           </div>
         </div>
 
-        {showMessages && (<>
         </>)}
+        {showMessages && (<>
         <div className="pt-1 space-y-2">
           <label className="block text-[14px] font-medium">
             {t.comebackSection}
@@ -1202,8 +1202,8 @@ export function SettingsForm({
           />
         </div>
 
-        {showSettings && (<>
         </>)}
+        {showSettings && (<>
         <div>
           <label className="block text-[14px] font-medium mb-1">
             {t.backupPin}
@@ -1266,6 +1266,7 @@ export function SettingsForm({
       </div>
       </div>
 
+      {showSettings && (<>
       {/* Owner Account */}
       <section className="bg-white rounded-[22px] p-6 border border-[#EAE4DC] space-y-6">
         <h2 className="font-display text-[17px] font-bold text-[#1C1917]">
@@ -1385,6 +1386,7 @@ export function SettingsForm({
           {deleting ? t.deleting : t.deleteBtn}
         </button>
       </form>
+      </>)}
     </div>
   );
 }
