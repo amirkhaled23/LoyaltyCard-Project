@@ -1,0 +1,246 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { sendPassNotification, isPassletConfigured } from "@/lib/passlet";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+// One request never fans out further than this: a shop with thousands of
+// members gets its first batch and a clear number, not a silent timeout.
+const MAX_RECIPIENTS = 200;
+
+const bodySchema = z.object({
+  segment: z.enum(["all", "lapsed", "near", "one"]),
+  text: z.string().trim().min(1).max(180),
+  member_id: z.string().uuid().optional(),
+  query: z.string().trim().max(200).optional(),
+  /** A broadcast has to be asked for twice. */
+  confirm: z.boolean().optional(),
+  dry_run: z.boolean().optional(),
+});
+
+interface Target {
+  id: string;
+  name: string | null;
+  phone_last4: string | null;
+  passlet_pass_id: string | null;
+  last_visit_at: string | null;
+  created_at: string | null;
+  stamps: number | null;
+}
+
+function render(template: string, vars: { name: string; shop: string }) {
+  return template
+    .replace(/\{name\}/g, vars.name)
+    .replace(/\{shop\}/g, vars.shop)
+    .trim();
+}
+
+/** A card link, a bare token, or something people typed. */
+function cardTokenFrom(query: string): string | null {
+  const trimmed = query.trim();
+  if (!trimmed) return null;
+  const slash = trimmed.lastIndexOf("/c/");
+  if (slash > -1) return trimmed.slice(slash + 3).split(/[?#\s]/)[0] || null;
+  if (/^[A-Za-z0-9_-]{8,}$/.test(trimmed) && !/^\d+$/.test(trimmed)) return trimmed;
+  return null;
+}
+
+export async function POST(request: Request) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "bad_request" }, { status: 400 });
+  }
+  const parsed = bodySchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "bad_request" }, { status: 400 });
+  }
+
+  const admin = createAdminClient();
+  const { data: shop } = await admin
+    .from("shops")
+    .select("id, name, reward_target, comeback_days")
+    .eq("owner_id", user.id)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (!shop) return NextResponse.json({ error: "no_shop" }, { status: 404 });
+
+  const fields =
+    "id, name, phone_last4, passlet_pass_id, last_visit_at, created_at, stamps";
+
+  // One named member, by id or by what the owner typed.
+  if (parsed.data.segment === "one") {
+    let targets: Target[] = [];
+    if (parsed.data.member_id) {
+      const { data } = await admin
+        .from("members")
+        .select(fields)
+        .eq("shop_id", shop.id)
+        .eq("id", parsed.data.member_id)
+        .limit(1);
+      targets = (data as Target[]) || [];
+    } else {
+      const query = (parsed.data.query || "").trim();
+      if (!query) return NextResponse.json({ error: "no_query" }, { status: 400 });
+      const token = cardTokenFrom(query);
+      if (token) {
+        const { data } = await admin
+          .from("members")
+          .select(fields)
+          .eq("shop_id", shop.id)
+          .eq("card_token", token)
+          .limit(1);
+        targets = (data as Target[]) || [];
+      }
+      if (targets.length === 0) {
+        const digits = query.replace(/\D/g, "");
+        if (digits.length >= 4) {
+          const { data } = await admin
+            .from("members")
+            .select(fields)
+            .eq("shop_id", shop.id)
+            .eq("phone_last4", digits.slice(-4))
+            .limit(6);
+          targets = (data as Target[]) || [];
+        }
+      }
+      if (targets.length === 0) {
+        const { data } = await admin
+          .from("members")
+          .select(fields)
+          .eq("shop_id", shop.id)
+          .ilike("name", `%${query}%`)
+          .limit(6);
+        targets = (data as Target[]) || [];
+      }
+      if (targets.length > 1) {
+        return NextResponse.json({
+          multiple: targets.map((t) => ({
+            id: t.id,
+            name: t.name,
+            phone_last4: t.phone_last4,
+          })),
+        });
+      }
+      if (targets.length === 0) {
+        return NextResponse.json({ error: "not_found" }, { status: 404 });
+      }
+    }
+    if (targets.length === 0) {
+      return NextResponse.json({ error: "not_found" }, { status: 404 });
+    }
+    return send(shop, targets, parsed.data);
+  }
+
+  const { data: rows } = await admin
+    .from("members")
+    .select(fields)
+    .eq("shop_id", shop.id)
+    .not("passlet_pass_id", "is", null);
+
+  const all = (rows as Target[]) || [];
+  let targets = all;
+  if (parsed.data.segment === "lapsed") {
+    const days = Number(shop.comeback_days) > 0 ? Number(shop.comeback_days) : 21;
+    const cutoff = Date.now() - days * DAY_MS;
+    targets = all.filter((m) => {
+      const reference = m.last_visit_at || m.created_at;
+      if (!reference) return false;
+      return new Date(reference).getTime() < cutoff;
+    });
+  } else if (parsed.data.segment === "near") {
+    const target = Number(shop.reward_target) || 0;
+    targets = all.filter((m) => target > 1 && Number(m.stamps ?? 0) === target - 1);
+  }
+
+  return send(shop, targets, parsed.data);
+}
+
+async function send(
+  shop: { id: string; name: string; reward_target: number },
+  targets: Target[],
+  input: {
+    segment: string;
+    text: string;
+    confirm?: boolean;
+    dry_run?: boolean;
+  }
+) {
+  const count = targets.length;
+
+  if (input.dry_run) {
+    return NextResponse.json({
+      count,
+      sample: targets.slice(0, 6).map((m) => ({
+        id: m.id,
+        name: m.name,
+        phone_last4: m.phone_last4,
+      })),
+    });
+  }
+
+  // A broadcast is never one tap: the caller has to say yes to a number first.
+  if (input.segment === "all" && !input.confirm) {
+    return NextResponse.json({ needs_confirm: true, count }, { status: 409 });
+  }
+  if (count === 0) return NextResponse.json({ count: 0, sent: 0, failed: 0, results: [] });
+  if (!isPassletConfigured()) {
+    return NextResponse.json({ error: "passlet_not_configured" }, { status: 503 });
+  }
+
+  const runId = Date.now();
+  const results: {
+    id: string;
+    name: string | null;
+    status: string;
+    error: string | null;
+  }[] = [];
+  let sent = 0;
+  let failed = 0;
+
+  for (const member of targets.slice(0, MAX_RECIPIENTS)) {
+    const message = render(input.text, {
+      name: member.name || "",
+      shop: shop.name || "",
+    });
+    const result = await sendPassNotification(
+      String(member.passlet_pass_id),
+      message,
+      `msg-${shop.id}-${member.id}-${runId}`
+    );
+    if (result.ok) {
+      sent += 1;
+      results.push({ id: member.id, name: member.name, status: "sent", error: null });
+    } else {
+      failed += 1;
+      results.push({
+        id: member.id,
+        name: member.name,
+        status: "failed",
+        error:
+          result.errorCode ||
+          result.message ||
+          (result.status ? `HTTP_${result.status}` : null),
+      });
+    }
+  }
+
+  return NextResponse.json({
+    count,
+    sent,
+    failed,
+    capped: count > MAX_RECIPIENTS,
+    results: results.slice(0, 60),
+  });
+}

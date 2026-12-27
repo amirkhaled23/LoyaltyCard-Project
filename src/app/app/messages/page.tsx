@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { AppSubHeader } from "@/components/AppSubHeader";
 import { MessagesClient } from "./MessagesClient";
+import { Composer } from "./Composer";
 import { SettingsForm } from "../settings/SettingsForm";
 import { loadShopSettings } from "@/lib/shop-settings";
 
@@ -26,6 +27,10 @@ export default async function MessagesPage() {
   return (
     <main className="min-h-dvh px-5 py-6 md:px-8 max-w-[980px] mx-auto space-y-6">
       <AppSubHeader titleEn="Messages" titleAr="الرسائل" />
+
+      {/* Write and send first: the page that sends leads with the act of
+          sending, then keeps the roster below as the record. */}
+      <Composer shopName={shop.name} />
 
       {/* The come-back message lives here now: this is the page that sends. */}
       <SettingsForm

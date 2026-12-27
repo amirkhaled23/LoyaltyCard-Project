@@ -1,0 +1,311 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useLanguage } from "@/lib/i18n";
+
+const copy = {
+  en: {
+    title: "Write to your members",
+    hint: "Lands on their lock screen, through the card in their wallet. {name} and {shop} are filled in for you.",
+    placeholder: "Your coffee is waiting — 20% off today",
+    chars: (n: number, max: number) => `${n}/${max}`,
+    segment: "Who gets it",
+    all: "All members",
+    lapsed: "Away 21+ days",
+    near: "One stamp from a reward",
+    one: "One member",
+    onePlaceholder: "Name, phone, or card link",
+    reach: (n: number) => (n === 1 ? "Reaches 1 pass" : `Reaches ${n} passes`),
+    reachEmpty: "Nobody in this group right now",
+    send: "Send",
+    sending: "Sending…",
+    confirmTitle: (n: number) => `Send to all ${n} members?`,
+    confirmBody: "It goes out right away and cannot be unsent.",
+    confirmYes: "Yes, send to everyone",
+    cancel: "Cancel",
+    sent: (n: number) => `Sent to ${n}`,
+    failedLine: (n: number) => `${n} failed`,
+    emptyText: "Write the message first",
+    pickMember: "Pick the member",
+    notFound: "No member matched that",
+    noPasslet: "Wallet sending is not set up yet",
+    capped: "This batch covered the first 200 members",
+  },
+  ar: {
+    title: "ابعت لعملاءك",
+    hint: "الرسالة بتوصل على شاشة القفل، عن طريق الكارت في المحفظة. {name} و{shop} بيتحطوا لوحدهم.",
+    placeholder: "قهوتك مستنياك — خصم ٢٠٪ النهاردة",
+    chars: (n: number, max: number) => `${n}/${max}`,
+    segment: "مين هيوصله",
+    all: "كل العملاء",
+    lapsed: "غايبين ٢١ يوم أو أكتر",
+    near: "فاضلهم ختم للمكافأة",
+    one: "عميل واحد",
+    onePlaceholder: "اسم، رقم موبايل، أو لينك الكارت",
+    reach: (n: number) => (n === 1 ? "هيوصل لكارت واحد" : `هيوصل لـ ${n} كارت`),
+    reachEmpty: "مفيش حد في المجموعة دي دلوقتي",
+    send: "ابعت",
+    sending: "بنبعت…",
+    confirmTitle: (n: number) => `هتبعت لكل ${n} عميل؟`,
+    confirmBody: "الرسالة بتروح على طول ومش هينفع ترجعها.",
+    confirmYes: "أيوة، ابعت للكل",
+    cancel: "إلغاء",
+    sent: (n: number) => `اتبعتت لـ ${n}`,
+    failedLine: (n: number) => `${n} فشلوا`,
+    emptyText: "اكتب الرسالة الأول",
+    pickMember: "اختار العميل",
+    notFound: "مفيش عميل بالبيانات دي",
+    noPasslet: "إرسال المحفظة لسه مش متظبط",
+    capped: "الدفعة دي غطت أول ٢٠٠ عميل",
+  },
+};
+
+type Segment = "all" | "lapsed" | "near" | "one";
+const MAX_CHARS = 180;
+
+export function Composer({ shopName }: { shopName: string }) {
+  const { lang } = useLanguage();
+  const t = copy[lang];
+  const [text, setText] = useState("");
+  const [segment, setSegment] = useState<Segment>("all");
+  const [query, setQuery] = useState("");
+  const [count, setCount] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [result, setResult] = useState<{
+    ok: boolean;
+    sent?: number;
+    failed?: number;
+    message: string;
+  } | null>(null);
+
+  // How many passes this would reach, before anything is sent.
+  useEffect(() => {
+    let cancelled = false;
+    async function reach() {
+      if (segment === "one") {
+        setCount(null);
+        return;
+      }
+      try {
+        const res = await fetch("/api/owner/messages", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            segment,
+            text: text.trim() || "…",
+            dry_run: true,
+          }),
+        });
+        const data = (await res.json()) as { count?: number };
+        if (!cancelled) setCount(typeof data.count === "number" ? data.count : 0);
+      } catch {
+        if (!cancelled) setCount(null);
+      }
+    }
+    void reach();
+    return () => {
+      cancelled = true;
+    };
+  }, [segment, text]);
+
+  async function submit(confirmed: boolean) {
+    const body = text.trim();
+    if (!body) {
+      setResult({ ok: false, message: t.emptyText });
+      return;
+    }
+    if (segment === "one" && !query.trim()) {
+      setResult({ ok: false, message: t.pickMember });
+      return;
+    }
+    setBusy(true);
+    setResult(null);
+    try {
+      const res = await fetch("/api/owner/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          segment,
+          text: body,
+          query: segment === "one" ? query.trim() : undefined,
+          confirm: confirmed,
+        }),
+      });
+      const data = (await res.json()) as {
+        needs_confirm?: boolean;
+        count?: number;
+        sent?: number;
+        failed?: number;
+        error?: string;
+        multiple?: unknown[];
+        capped?: boolean;
+      };
+
+      if (res.status === 409 && data.needs_confirm) {
+        setConfirming(true);
+        setCount(data.count ?? null);
+        return;
+      }
+      if (data.multiple) {
+        setResult({ ok: false, message: t.notFound });
+        return;
+      }
+      if (!res.ok) {
+        setResult({
+          ok: false,
+          message:
+            data.error === "passlet_not_configured"
+              ? t.noPasslet
+              : data.error === "not_found"
+                ? t.notFound
+                : data.error || t.emptyText,
+        });
+        return;
+      }
+      const sentCount = data.sent ?? 0;
+      const failedCount = data.failed ?? 0;
+      setConfirming(false);
+      setResult({
+        ok: failedCount === 0,
+        sent: sentCount,
+        failed: failedCount,
+        message:
+          failedCount > 0
+            ? `${t.sent(sentCount)} · ${t.failedLine(failedCount)}`
+            : t.sent(sentCount),
+      });
+    } catch {
+      setResult({ ok: false, message: t.emptyText });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const segments: { key: Segment; label: string }[] = [
+    { key: "all", label: t.all },
+    { key: "lapsed", label: t.lapsed },
+    { key: "near", label: t.near },
+    { key: "one", label: t.one },
+  ];
+
+  return (
+    <section className="bg-white rounded-[16px] border border-[#EAE4DC] p-5 space-y-4">
+      <div>
+        <p className="text-[15px] font-semibold text-[#1C1917]">{t.title}</p>
+        <p className="mt-1 text-[12px] leading-relaxed text-[#8C8780]">
+          {t.hint.replace("{shop}", shopName)}
+        </p>
+      </div>
+
+      <div>
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value.slice(0, MAX_CHARS))}
+          rows={3}
+          placeholder={t.placeholder}
+          className="w-full px-3.5 py-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px] leading-relaxed resize-none focus:outline-2 focus:outline-[#A8532A]"
+        />
+        <p className="mt-1 text-[11px] text-[#8C8780] tabular-nums">
+          {t.chars(text.length, MAX_CHARS)}
+        </p>
+      </div>
+
+      <div>
+        <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#8C8780] mb-2">
+          {t.segment}
+        </p>
+        <div className="flex flex-wrap gap-1.5">
+          {segments.map((option) => {
+            const active = segment === option.key;
+            return (
+              <button
+                key={option.key}
+                type="button"
+                onClick={() => {
+                  setSegment(option.key);
+                  setResult(null);
+                  setConfirming(false);
+                }}
+                aria-pressed={active}
+                className={`h-[34px] px-3 rounded-[9px] text-[13px] font-medium transition-colors ${
+                  active
+                    ? "bg-[#F3EFEA] text-[#1C1917]"
+                    : "text-[#6B665F] hover:text-[#1C1917] hover:bg-[#F6F4F1]"
+                }`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {segment === "one" && (
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t.onePlaceholder}
+            className="mt-2 w-full h-[42px] px-3.5 rounded-[11px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px]"
+          />
+        )}
+
+        <p className="mt-2 text-[12px] text-[#6B665F]">
+          {segment === "one"
+            ? t.reach(1)
+            : count === null
+              ? ""
+              : count === 0
+                ? t.reachEmpty
+                : t.reach(count)}
+        </p>
+      </div>
+
+      {confirming ? (
+        <div className="rounded-[12px] border border-[#E6D3C4] bg-[#FBF1EA] p-3.5 space-y-2.5">
+          <p className="text-[14px] font-semibold text-[#1C1917]">
+            {t.confirmTitle(count ?? 0)}
+          </p>
+          <p className="text-[12px] text-[#6B665F]">{t.confirmBody}</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void submit(true)}
+              className="h-[40px] px-4 rounded-[10px] bg-[#A8532A] text-white text-[13px] font-semibold disabled:opacity-60"
+            >
+              {busy ? t.sending : t.confirmYes}
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirming(false)}
+              className="h-[40px] px-4 rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-semibold text-[#1C1917]"
+            >
+              {t.cancel}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          disabled={busy || !text.trim()}
+          onClick={() => void submit(false)}
+          className="h-[46px] px-5 rounded-[12px] bg-[#A8532A] text-white text-[14px] font-semibold disabled:opacity-50"
+        >
+          {busy ? t.sending : t.send}
+        </button>
+      )}
+
+      {result && (
+        <p
+          role="status"
+          className={`text-[13px] font-medium ${
+            result.ok ? "text-emerald-700" : "text-[#C0362C]"
+          }`}
+        >
+          {result.message}
+        </p>
+      )}
+    </section>
+  );
+}
