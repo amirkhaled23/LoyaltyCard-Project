@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/server";
 import { markInvoicePaid } from "@/lib/billing";
 import { hmacMatches, paymobConfig, transactionHmac } from "@/lib/paymob";
 
@@ -54,17 +53,7 @@ async function handle(request: Request) {
   const invoiceId =
     typeof obj.special_reference === "string" ? obj.special_reference : "";
 
-  const admin = createAdminClient();
-  let resolvedId = invoiceId;
-
-  if (!resolvedId && obj.order?.id) {
-    const { data } = await admin
-      .from("invoices")
-      .select("id")
-      .eq("paymob_order_id", String(obj.order.id))
-      .maybeSingle();
-    resolvedId = data?.id ?? "";
-  }
+  const resolvedId = invoiceId;
 
   if (!resolvedId) {
     console.error("[Paymob] Callback with no invoice to credit");
