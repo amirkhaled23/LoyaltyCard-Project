@@ -698,7 +698,7 @@ export function StaffClient({
       setQuery("");
       // Undo restores stamps; a points card has no undo yet, so it is not
       // offered rather than offered and wrong.
-      if (target.program !== "points") {
+      if (!onPointsCard(target)) {
         setUndoState({
           memberId: target.id,
           memberName: target.name,
@@ -973,15 +973,22 @@ export function StaffClient({
     );
   }
 
-  // One member can be on the stamp card or the points card; every count and
-  // target on this screen goes through these three so the two never mix.
+  // The card type belongs to the shop, so this screen follows the shop and not
+  // the member row: switching the shop switches what the counter sees. A shop
+  // still stored as "both" keeps each member's own card as the tiebreak.
+  const shopIsPoints = shop.loyaltyMode === "points";
+  function onPointsCard(m: CachedMember): boolean {
+    return shop.loyaltyMode === "both" ? m.program === "points" : shopIsPoints;
+  }
+  // Every count, target and reward-ready state on this screen goes through
+  // these three, so a points shop never shows stamps.
   function countOf(m: CachedMember): number {
-    return m.program === "points"
+    return onPointsCard(m)
       ? Math.max(0, Number(m.points ?? 0) || 0)
       : clampStamps(m.stamps, shop.rewardTarget);
   }
   function targetOf(m: CachedMember): number {
-    return m.program === "points" ? shop.pointsTarget : shop.rewardTarget;
+    return onPointsCard(m) ? shop.pointsTarget : shop.rewardTarget;
   }
   function readyOf(m: CachedMember): boolean {
     return countOf(m) >= targetOf(m);
@@ -1198,7 +1205,7 @@ export function StaffClient({
               </div>
             </div>
 
-            {selected.program === "points" ? (
+            {onPointsCard(selected) ? (
               countOf(selected) >= targetOf(selected) ? null : (
                 <div className="space-y-3">
                   <div className="rounded-[16px] bg-[#FBF8F4] border border-[#EAE4DC] p-4 space-y-2">
@@ -1275,7 +1282,7 @@ export function StaffClient({
                     {t.useReward}
                   </button>
                 </div>
-              ) : selected.program === "points" ? (
+              ) : onPointsCard(selected) ? (
                 <div className="space-y-2.5 pt-2">
                   <button
                     type="button"
