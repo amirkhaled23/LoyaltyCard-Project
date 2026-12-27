@@ -250,11 +250,46 @@ export async function PATCH(request: Request) {
     updates.points_target = parsed.data.points_target;
   }
 
-  let { error } = await supabase
+  // A filter that matches no row still answers "ok" from PostgREST, so a save
+  // can look successful and change nothing. Check the shop is this account's
+  // first, say so plainly when it is not, then write through the admin client
+  // and require the row back: the owner sees the truth either way.
+  const writer = createAdminClient();
+  const { data: owned, error: ownedError } = await writer
+    .from("shops")
+    .select("id, owner_id")
+    .eq("id", parsed.data.id)
+    .maybeSingle();
+
+  if (ownedError) {
+    console.error("[Stamp] Shop ownership check failed:", ownedError);
+    return NextResponse.json(
+      { error: "حصلت مشكلة", code: "lookup_failed" },
+      { status: 500 }
+    );
+  }
+  if (!owned) {
+    return NextResponse.json(
+      { error: "المحل ده مش موجود. اعمل تحديث للصفحة.", code: "shop_missing" },
+      { status: 404 }
+    );
+  }
+  if (owned.owner_id && owned.owner_id !== user.id) {
+    return NextResponse.json(
+      {
+        error:
+          "المحل ده مربوط بحساب تاني، فالإعدادات مش بتتحفظ. سجل الدخول بالحساب اللي عمل المحل.",
+        code: "not_owner",
+      },
+      { status: 403 }
+    );
+  }
+
+  let { data: savedRows, error } = await writer
     .from("shops")
     .update(updates)
     .eq("id", parsed.data.id)
-    .eq("owner_id", user.id);
+    .select("id");
 
   // The ladder and the money line need two columns that this shop's database
   // may not have yet. PostgREST reports a missing column as 42703 when it comes
@@ -291,11 +326,20 @@ export async function PATCH(request: Request) {
       delete updates.egp_per_point;
       delete updates.points_target;
     }
-    ({ error } = await supabase
+    ({ data: savedRows, error } = await writer
       .from("shops")
       .update(updates)
       .eq("id", parsed.data.id)
-      .eq("owner_id", user.id));
+      .select("id"));
+  }
+
+  // The row has to come back. Anything else is a save that did not happen, and
+  // the owner hears that instead of a green tick.
+  if (!error && (!savedRows || savedRows.length === 0)) {
+    return NextResponse.json(
+      { error: "الإعدادات ما اتسجلتش. جرب تاني.", code: "no_row" },
+      { status: 500 }
+    );
   }
 
   if (error) {

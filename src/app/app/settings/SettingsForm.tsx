@@ -132,6 +132,7 @@ const copy = {
     saving: "Saving...",
     saved: "Saved successfully",
     saveError: "Could not save changes",
+    sessionExpired: "Your session ended, so nothing saved. Sign in again and save.",
     slugTaken: "That shop code is already taken — choose another",
     errSlugFormat: "Shop code must be 3–40 lowercase letters, numbers, or dashes",
     errName: "Shop name must be at least 2 characters",
@@ -240,6 +241,7 @@ const copy = {
     saving: "جاري الحفظ...",
     saved: "تم الحفظ بنجاح",
     saveError: "حصلت مشكلة أثناء الحفظ",
+    sessionExpired: "الجلسة انتهت فمفيش حاجة اتسجلت. سجل الدخول تاني وجرب الحفظ.",
     slugTaken: "كود المحل ده مستخدم بالفعل — اختار كود تاني",
     errSlugFormat: "كود المحل لازم يكون من 3 إلى 40 حرف إنجليزي صغير أو رقم أو -",
     errName: "اسم المحل لازم يكون حرفين على الأقل",
@@ -686,7 +688,11 @@ export function SettingsForm({
       if (!res.ok) {
         setShopMsg({
           ok: false,
-          text: data.code === "slug_taken" ? t.slugTaken : data.error || t.saveError,
+          text: res.status === 401
+            ? t.sessionExpired
+            : data.code === "slug_taken"
+            ? t.slugTaken
+            : data.error || t.saveError,
         });
         return;
       }
