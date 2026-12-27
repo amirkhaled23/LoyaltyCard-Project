@@ -287,14 +287,12 @@ export function AnalyticsClient({
       </Card>
 
       {/* The three figures that answer the question, in one quiet row. */}
-      <Card className="grid grid-cols-3 divide-x" >
-        <div style={{ borderColor: HAIRLINE }}>
-          <Figure label={t.customers} value={String(summary.customers)} accent />
-        </div>
-        <div className="border-x" style={{ borderColor: HAIRLINE }}>
+      <Card className="grid grid-cols-3">
+        <Figure label={t.customers} value={String(summary.customers)} accent />
+        <div className="border-s" style={{ borderColor: HAIRLINE }}>
           <Figure label={t.visits} value={String(summary.visits)} />
         </div>
-        <div>
+        <div className="border-s" style={{ borderColor: HAIRLINE }}>
           <Figure
             label={t.average}
             value={summary.averageVisits.toFixed(1)}
