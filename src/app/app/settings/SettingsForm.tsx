@@ -100,7 +100,7 @@ const copy = {
       "Only needed for a shop with its own lock-screen location. Paste the Passlet template id this shop should issue from. Leave blank to use the shared template.",
     templateLabel: "Passlet template id",
     migrationPending:
-      "Saved. Points, the reward ladder and the stamp value need a one-time database update before they can show on cards.",
+      "Saved, except these settings need a one-time database update before they can show on cards:",
     shopAddress: "Shop address",
     shopAddressHint:
       "Shown on the customer card with a directions button. Leave blank to hide it.",
@@ -197,7 +197,7 @@ const copy = {
       "محتاجه بس لو المحل له مكان خاص يظهر على شاشة القفل. الزق رقم القالب من باسلت اللي المحل يصدر منه. سيبه فاضي لاستخدام القالب المشترك.",
     templateLabel: "رقم القالب في باسلت",
     migrationPending:
-      "اتحفظ. النقاط وسلم المكافآت وقيمة الختم محتاجين تحديث قاعدة البيانات مرة واحدة قبل ما يظهروا على الكروت.",
+      "اتحفظ، ما عدا الإعدادات دي محتاجة تحديث قاعدة البيانات مرة واحدة قبل ما تظهر على الكروت:",
     shopAddress: "عنوان المحل",
     shopAddressHint:
       "بيظهر على كارت الزبون مع زرار الاتجاهات. سيبه فاضي لو مش عايزه.",
@@ -501,6 +501,7 @@ export function SettingsForm({
     return rows;
   });
   const [migrationPending, setMigrationPending] = useState(false);
+  const [missingColumns, setMissingColumns] = useState<string[]>([]);
   const [staffPin, setStaffPin] = useState("");
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [logoError, setLogoError] = useState<string | null>(null);
@@ -618,6 +619,7 @@ export function SettingsForm({
         code?: string;
         error?: string;
         migration_pending?: boolean;
+        missing_columns?: string[];
       };
       if (!res.ok) {
         setShopMsg({
@@ -628,6 +630,7 @@ export function SettingsForm({
       }
       setStaffPin("");
       setMigrationPending(Boolean(data.migration_pending));
+      setMissingColumns(Array.isArray(data.missing_columns) ? data.missing_columns : []);
       setShopMsg({ ok: true, text: t.saved });
       router.refresh();
     } catch {
@@ -824,7 +827,10 @@ export function SettingsForm({
           </div>
           {migrationPending && (
             <p className="text-[12px] font-medium text-amber-700" role="status">
-              {t.migrationPending}
+              {t.migrationPending}{" "}
+              <code className="font-mono text-[11px]" dir="ltr">
+                {missingColumns.filter((c) => c !== "unknown").join(", ") || "—"}
+              </code>
             </p>
           )}
         </div>

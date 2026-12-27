@@ -248,6 +248,9 @@ export async function PATCH(request: Request) {
   // from the database and as PGRST204 when the schema cache has not seen it.
   // Everything else still saves.
   let migrationPending = false;
+  // Which columns this database does not have, so the owner is told what is
+  // actually missing instead of a blanket warning.
+  const missingColumns: string[] = [];
   // A column this database has not been given yet must not take the rest of the
   // save down with it. Drop only the column the error names, retry, and repeat:
   // the ladder and the money line used to be dropped together, which meant a
@@ -257,8 +260,10 @@ export async function PATCH(request: Request) {
     migrationPending = true;
     const column = missingColumnName(error);
     if (column && column in updates) {
+      missingColumns.push(column);
       delete updates[column];
     } else {
+      missingColumns.push("unknown");
       // The message did not name a column we sent: fall back to the known ones.
       delete updates.reward_tiers;
       delete updates.stamp_value_egp;
@@ -326,7 +331,11 @@ export async function PATCH(request: Request) {
     }
   }
 
-  return NextResponse.json({ ok: true, migration_pending: migrationPending });
+  return NextResponse.json({
+    ok: true,
+    migration_pending: migrationPending,
+    missing_columns: missingColumns,
+  });
 }
 
 const deleteShopSchema = z.object({

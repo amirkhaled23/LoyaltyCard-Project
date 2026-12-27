@@ -282,7 +282,7 @@ export function AnalyticsClient({
                     </span>
                   )}
                   <div
-                    className="w-full rounded-t-[5px]"
+                    className="w-full max-w-[64px] rounded-t-[5px]"
                     style={{
                       height: Math.max(point.customers > 0 ? 5 : 2, height),
                       backgroundColor: point.customers > 0 ? "#A8532A" : "#EAE4DC",
