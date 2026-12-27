@@ -27,13 +27,18 @@ const LanguageContext = createContext<LanguageContextValue>({
 
 const STORAGE_KEY = "stamp_lang";
 export const LANG_COOKIE = "stamp_lang";
+/** Customer pages keep their own choice: the shop's dashboard language must not
+ *  decide what a customer sees when they scan the QR. */
+export const CARD_LANG_COOKIE = "stamp_card_lang";
 
 export function LanguageProvider({
   children,
   initialLang = "en",
+  cookieName = LANG_COOKIE,
 }: {
   children: ReactNode;
   initialLang?: Language;
+  cookieName?: string;
 }) {
   // English is the default. Arabic only after someone picks it, and the choice
   // is stored in a cookie so the server renders the same language first paint.
@@ -47,8 +52,8 @@ export function LanguageProvider({
     } catch {
       // ignore storage errors
     }
-    document.cookie = `${LANG_COOKIE}=${lang}; path=/; max-age=31536000; samesite=lax`;
-  }, [lang]);
+    document.cookie = `${cookieName}=${lang}; path=/; max-age=31536000; samesite=lax`;
+  }, [lang, cookieName]);
 
   const setLang = (next: Language) => setLangState(next);
   const toggleLang = () => setLangState((prev) => (prev === "en" ? "ar" : "en"));

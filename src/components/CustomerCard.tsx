@@ -356,7 +356,7 @@ export function CustomerCard({
           >
             {rewardReady && <GiftIcon size={16} color={on} filled />}
             <span dir="auto" style={{ unicodeBidi: "isolate" }}>
-              {cardLine(cardMessageState(shown, rewardTarget), remaining, unit)}
+              {cardLine(cardMessageState(shown, rewardTarget), remaining, unit, lang)}
             </span>
           </p>
 

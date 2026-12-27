@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { getSiteUrl, getMissingEnvVars } from "@/lib/env";
 import { assertCleanUrl } from "@/lib/links";
 import { parseMode, parseProgram, parsePointsTarget } from "@/lib/loyalty";
+import { CARD_LANG_COOKIE, LanguageProvider, type Language } from "@/lib/i18n";
 import { isPassletConfigured } from "@/lib/passlet";
 import { SetupScreen } from "@/components/SetupScreen";
 import { CardView } from "./CardView";
@@ -14,7 +15,9 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const cookieStore = await cookies();
-  const lang = cookieStore.get("stamp_lang")?.value === "ar" ? "ar" : "en";
+  // The customer's own choice, not the shop owner's dashboard language: a card
+  // opened from a QR starts in English unless this visitor picked Arabic here.
+  const lang = cookieStore.get(CARD_LANG_COOKIE)?.value === "ar" ? "ar" : "en";
   return {
     title: lang === "ar" ? "كارتك — ستامب" : "Your card — Stamp",
     robots: {
@@ -88,6 +91,11 @@ export default async function CardPage({
   params: Promise<{ token: string }>;
   searchParams: Promise<{ wallet?: string }>;
 }) {
+  // A card opens in English unless this visitor chose Arabic on a card before.
+  const cardCookieStore = await cookies();
+  const cardLang: Language =
+    cardCookieStore.get(CARD_LANG_COOKIE)?.value === "ar" ? "ar" : "en";
+
   const missing = getMissingEnvVars();
   if (missing.length > 0) {
     return <SetupScreen missing={missing} />;
@@ -181,6 +189,7 @@ export default async function CardPage({
         : null;
 
   return (
+    <LanguageProvider initialLang={cardLang} cookieName={CARD_LANG_COOKIE}>
     <CardView
       token={token}
       walletNotice={walletNotice}
@@ -201,5 +210,6 @@ export default async function CardPage({
       points={points}
       pointsTarget={pointsTarget}
     />
+    </LanguageProvider>
   );
 }

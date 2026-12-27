@@ -34,15 +34,31 @@ export function cardMessageState(
   return "collecting";
 }
 
+/** "فاضل ٤ أختام" / "فاضل نقطتين", in the card's own language. */
+function moreUnitsAr(n: number, unit: "stamps" | "points"): string {
+  if (unit === "stamps") return `فاضل ${stampsAr(n)}`;
+  if (n === 1) return "فاضل نقطة واحدة";
+  if (n === 2) return "فاضل نقطتين";
+  if (n >= 3 && n <= 10) return `فاضل ${arNum(n)} نقط`;
+  return `فاضل ${arNum(n)} نقطة`;
+}
+
 /**
- * The one line under the reward name. English, always: the card never speaks
- * Arabic here. `left` is how many stamps are still missing.
+ * The one line under the reward name, in the card's language. `left` is how
+ * many stamps or points are still missing. Never a mix: an Arabic card gets an
+ * Arabic line here, an English card an English one.
  */
 export function cardLine(
   state: CardMessageState,
   left: number,
-  unit: "stamps" | "points" = "stamps"
+  unit: "stamps" | "points" = "stamps",
+  lang: "en" | "ar" = "en"
 ): string {
+  if (lang === "ar") {
+    if (state === "ready") return "مكافأتك جاهزة";
+    if (state === "used") return "استخدمت المكافأة، ابدأ من جديد";
+    return moreUnitsAr(Math.max(0, left), unit);
+  }
   if (state === "ready") return "Your reward is ready";
   if (state === "used") return "Reward used, start again";
   return moreUnitsEn(Math.max(0, left), unit);
