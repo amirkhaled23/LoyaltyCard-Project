@@ -80,7 +80,9 @@ function getPassletConfig(): { token: string; templateId: string } {
 }
 
 function formatMonthYear(isoDate: string): string {
-  return new Intl.DateTimeFormat("ar-EG", {
+  // English so the whole pass reads in one language, whatever the shop's own
+  // Arabic reward name is.
+  return new Intl.DateTimeFormat("en-GB", {
     month: "long",
     year: "numeric",
   }).format(new Date(isoDate));
@@ -107,12 +109,13 @@ export function passVariables(
   return {
     shopName: String(shop.name),
     memberName: String(member.name),
-    stampLine: `${member.stamps} من ${shop.reward_target}`,
+    // Numeric, so the pass reads the same in English and Arabic.
+    stampLine: `${member.stamps} / ${shop.reward_target}`,
     // Under the card's REWARD label this is the reward itself, not the
     // progress: stampLine already says how many stamps are left.
     rewardLine: String(shop.reward_label),
     cardUrl: `${siteUrl}/c/${member.card_token}`,
-    memberSince: `عضو من ${formatMonthYear(member.created_at)}`,
+    memberSince: `Member since ${formatMonthYear(member.created_at)}`,
     brandColor,
     logoUrl,
   };
