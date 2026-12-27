@@ -45,7 +45,7 @@ export default async function NumbersPage({
 
   const { data: members } = await supabase
     .from("members")
-    .select("id, name, phone, stamps, last_visit_at, created_at")
+    .select("id, name, phone, stamps, last_visit_at, created_at, comeback_nudged_at")
     .eq("shop_id", shop.id);
 
   const { data: events } = await supabase
@@ -127,6 +127,16 @@ export default async function NumbersPage({
     (m) => m.stamps === shop.reward_target - 1,
     "one"
   );
+  // Nudged, then walked back in: the only number that says the come-back
+  // message worked.
+  const cameBack = all.filter((m) => {
+    if (!m.comeback_nudged_at || !m.last_visit_at) return false;
+    return new Date(m.last_visit_at).getTime() > new Date(m.comeback_nudged_at).getTime();
+  });
+  const cameBackList = memberList(
+    (m) => cameBack.some((c) => c.id === m.id),
+    "back"
+  );
   const lapsed = memberList((m) => {
     const ref = m.last_visit_at ?? m.created_at;
     return ref ? now - new Date(ref).getTime() > TWENTY_ONE_DAYS_MS : false;
@@ -142,12 +152,14 @@ export default async function NumbersPage({
         redeems={redeems}
         newMembers={newMembers}
         oneAwayCount={oneAway.length}
+        cameBackCount={cameBack.length}
         lists={{
           visits: visitList,
           redeem: redeemList,
           new: newList,
           one: oneAway,
           lapsed,
+          back: cameBackList,
         }}
       />
     </main>

@@ -18,7 +18,7 @@ export interface RangeStat {
   prev: number;
 }
 
-type TabKey = "visits" | "redeem" | "new" | "one" | "lapsed";
+type TabKey = "visits" | "redeem" | "new" | "one" | "lapsed" | "back";
 
 /** Egyptian numbers come in as 2010… or 010…; show the one people dial. */
 function formatPhone(phone: string | null | undefined): string {
@@ -47,6 +47,7 @@ export function NumbersClient({
   redeems,
   newMembers,
   oneAwayCount,
+  cameBackCount,
   lists,
 }: {
   rangeDays: number;
@@ -55,6 +56,7 @@ export function NumbersClient({
   redeems: RangeStat;
   newMembers: RangeStat;
   oneAwayCount: number;
+  cameBackCount: number;
   lists: Record<TabKey, NumberRow[]>;
 }) {
   const { lang } = useLanguage();
@@ -96,6 +98,12 @@ export function NumbersClient({
       label: ar ? "فاضلهم ختم واحد" : "1 stamp from reward",
       hint: ar ? "قرّبوا من المكافأة" : "Closest to a reward",
     },
+    {
+      key: "back",
+      count: cameBackCount,
+      label: ar ? "رجعوا بعد رسالة" : "Came back",
+      hint: ar ? "وصلهم تنبيه ورجعوا تاني" : "Nudged, then came back",
+    },
   ];
 
   const activeCard = cards.find((c) => c.key === activeTab);
@@ -122,7 +130,7 @@ export function NumbersClient({
         ))}
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         {cards.map((c) => {
           const selected = activeTab === c.key;
           return (

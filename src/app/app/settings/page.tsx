@@ -46,6 +46,14 @@ export default async function SettingsPage() {
     .limit(1)
     .maybeSingle();
 
+  const { data: comebackExtras } = await supabase
+    .from("shops")
+    .select("comeback_enabled, comeback_days, comeback_message")
+    .eq("owner_id", viewer.id)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
   // The preview QR is decoration: if drawing it ever fails, the settings page
   // still has to open.
   let previewQrSvg: string | null = null;
@@ -70,6 +78,9 @@ export default async function SettingsPage() {
           latitude: locationExtras?.latitude ?? null,
           longitude: locationExtras?.longitude ?? null,
           radius_meters: locationExtras?.radius_meters ?? null,
+          comeback_enabled: comebackExtras?.comeback_enabled ?? null,
+          comeback_days: comebackExtras?.comeback_days ?? null,
+          comeback_message: comebackExtras?.comeback_message ?? null,
         }}
         ownerEmail={viewer.email || ""}
       />

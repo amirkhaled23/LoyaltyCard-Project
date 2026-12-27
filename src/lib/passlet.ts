@@ -168,6 +168,41 @@ async function passletFetch<T>(
   return (await res.json()) as T;
 }
 
+/**
+ * Push a message to a member's pass: Apple shows it on the lock screen and keeps
+ * it on the back of the pass, Google shows it as a notification. Never throws -
+ * a nudge that fails must not take a cron run down with it.
+ */
+export async function sendPassNotification(
+  passId: string,
+  message: string,
+  idempotencyKey: string
+): Promise<{ ok: boolean; status: number; errorCode?: string }> {
+  if (!isPassletConfigured()) {
+    return { ok: false, status: 0, errorCode: "PASSLET_NOT_CONFIGURED" };
+  }
+  const { token } = getPassletConfig();
+  try {
+    await passletFetch<{ id: string; status: string }>(
+      `/v1/passes/${encodeURIComponent(passId)}/notifications`,
+      {
+        token,
+        method: "POST",
+        body: JSON.stringify({
+          body: message.slice(0, 1000),
+          idempotencyKey,
+        }),
+      }
+    );
+    return { ok: true, status: 200 };
+  } catch (err) {
+    if (err instanceof PassletError) {
+      return { ok: false, status: err.status, errorCode: err.errorCode };
+    }
+    return { ok: false, status: 0, errorCode: "NETWORK" };
+  }
+}
+
 export function isPassletConfigured(): boolean {
   return Boolean(process.env.PASSLET_API_TOKEN && process.env.PASSLET_TEMPLATE_ID);
 }

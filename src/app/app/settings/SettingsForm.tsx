@@ -30,6 +30,9 @@ interface ShopSettings {
   latitude?: number | string | null;
   longitude?: number | string | null;
   radius_meters?: number | string | null;
+  comeback_enabled?: boolean | null;
+  comeback_days?: number | string | null;
+  comeback_message?: string | null;
 }
 
 const copy = {
@@ -60,6 +63,14 @@ const copy = {
     locationFailed: "Could not read your location. Allow location access and try again.",
     locationRadius: "How close counts as nearby (metres)",
     locationNotSet: "No location saved yet.",
+    comebackSection: "Come-back message",
+    comebackHint:
+      "Once a day we send a wallet message to members who have not been in for a while. They see it on their phone without opening anything.",
+    comebackToggle: "Send it",
+    comebackDays: "After how many days away",
+    comebackMessage: "What it says",
+    comebackMessageHint:
+      "Optional. Leave blank for a built-in line. {name}, {shop} and {days} are filled in for you.",
     migrationPending:
       "Saved. The reward ladder and stamp value need a one-time database update before they can show on cards.",
     shopAddress: "Shop address",
@@ -125,6 +136,14 @@ const copy = {
     locationFailed: "مش عارفين نقرا مكانك. اسمح بالوصول للموقع وجرب تاني.",
     locationRadius: "المسافة اللي تعتبر قريب (بالمتر)",
     locationNotSet: "مفيش مكان محفوظ لسه.",
+    comebackSection: "رسالة الرجوع",
+    comebackHint:
+      "مرة كل يوم بنبعت رسالة على المحفظة للزباين اللي بقالهم فترة مجوش. بيشوفوها على الموبايل من غير ما يفتحوا حاجة.",
+    comebackToggle: "ابعتها",
+    comebackDays: "بعد كام يوم غياب",
+    comebackMessage: "بتقول ايه",
+    comebackMessageHint:
+      "اختياري. سيبه فاضي وهنكتب سطر جاهز. {name} و{shop} و{days} بيتحطوا لوحدهم.",
     migrationPending:
       "اتحفظ. سلم المكافآت وقيمة الختم محتاجين تحديث قاعدة البيانات مرة واحدة قبل ما يظهروا على الكروت.",
     shopAddress: "عنوان المحل",
@@ -203,6 +222,17 @@ export function SettingsForm({
   );
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState(false);
+  const [comebackEnabled, setComebackEnabled] = useState(
+    Boolean(shop.comeback_enabled)
+  );
+  const [comebackDays, setComebackDays] = useState(
+    shop.comeback_days === null || shop.comeback_days === undefined
+      ? "21"
+      : String(shop.comeback_days)
+  );
+  const [comebackMessage, setComebackMessage] = useState(
+    shop.comeback_message ? String(shop.comeback_message) : ""
+  );
 
   // The owner stands in the shop and taps once: no numbers to type.
   function useMyLocation() {
@@ -357,6 +387,9 @@ export function SettingsForm({
             stampValue.trim() !== "" && Number.isFinite(cleanValue) && cleanValue > 0
               ? cleanValue
               : null,
+          comeback_enabled: comebackEnabled,
+          comeback_days: comebackDays.trim() === "" ? 21 : Number(comebackDays),
+          comeback_message: comebackMessage.trim(),
           latitude: latitude.trim() === "" ? null : Number(latitude),
           longitude: longitude.trim() === "" ? null : Number(longitude),
           radius_meters:
@@ -672,6 +705,49 @@ export function SettingsForm({
               onChange={(e) => setRadiusMeters(e.target.value)}
               className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
             />
+          </div>
+        </div>
+
+        <div className="pt-1 space-y-2">
+          <label className="block text-[14px] font-medium">
+            {t.comebackSection}
+          </label>
+          <p className="text-[12px] text-[#57534E]">{t.comebackHint}</p>
+          <label className="inline-flex items-center gap-2.5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={comebackEnabled}
+              onChange={(e) => setComebackEnabled(e.target.checked)}
+              className="w-[18px] h-[18px] accent-[#A8532A]"
+            />
+            <span className="text-[13px] font-semibold">{t.comebackToggle}</span>
+          </label>
+          <div>
+            <label className="block text-[12px] text-[#57534E] mb-1">
+              {t.comebackDays}
+            </label>
+            <input
+              type="number"
+              min={7}
+              max={120}
+              dir="ltr"
+              value={comebackDays}
+              onChange={(e) => setComebackDays(e.target.value)}
+              className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
+            />
+          </div>
+          <div>
+            <label className="block text-[12px] text-[#57534E] mb-1">
+              {t.comebackMessage}
+            </label>
+            <textarea
+              value={comebackMessage}
+              onChange={(e) => setComebackMessage(e.target.value)}
+              rows={2}
+              dir="auto"
+              className="w-full min-w-0 px-3.5 py-2.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px] leading-6 resize-y"
+            />
+            <p className="mt-1 text-[12px] text-[#57534E]">{t.comebackMessageHint}</p>
           </div>
         </div>
 

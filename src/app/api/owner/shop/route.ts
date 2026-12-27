@@ -149,6 +149,9 @@ const updateShopSchema = z.object({
   latitude: z.number().min(-90).max(90).nullable().optional(),
   longitude: z.number().min(-180).max(180).nullable().optional(),
   radius_meters: z.coerce.number().int().min(50).max(20000).nullable().optional(),
+  comeback_enabled: z.boolean().optional(),
+  comeback_days: z.coerce.number().int().min(7).max(120).optional(),
+  comeback_message: z.string().trim().max(300).optional().or(z.literal("")),
 });
 
 export async function PATCH(request: Request) {
@@ -208,6 +211,15 @@ export async function PATCH(request: Request) {
   if (parsed.data.radius_meters !== undefined) {
     updates.radius_meters = parsed.data.radius_meters;
   }
+  if (parsed.data.comeback_enabled !== undefined) {
+    updates.comeback_enabled = parsed.data.comeback_enabled;
+  }
+  if (parsed.data.comeback_days !== undefined) {
+    updates.comeback_days = parsed.data.comeback_days;
+  }
+  if (parsed.data.comeback_message !== undefined) {
+    updates.comeback_message = parsed.data.comeback_message.trim() || null;
+  }
 
   let { error } = await supabase
     .from("shops")
@@ -237,6 +249,9 @@ export async function PATCH(request: Request) {
       delete updates.latitude;
       delete updates.longitude;
       delete updates.radius_meters;
+      delete updates.comeback_enabled;
+      delete updates.comeback_days;
+      delete updates.comeback_message;
     }
     ({ error } = await supabase
       .from("shops")

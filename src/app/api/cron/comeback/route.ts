@@ -1,0 +1,125 @@
+import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/server";
+import { sendPassNotification, isPassletConfigured } from "@/lib/passlet";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Do not nudge the same member twice inside this window. */
+const COOLDOWN_MS = 45 * DAY_MS;
+/** A run has a fixed budget: every nudge is a network round trip. */
+const MAX_PER_SHOP = 60;
+const BUDGET_MS = 40_000;
+
+const DEFAULT_LINE = (name: string, shop: string) =>
+  `${name}, ${shop} misses you. Come in and pick up where you left off.`;
+
+function render(template: string, vars: { name: string; shop: string; days: number }) {
+  return template
+    .replace(/\{name\}/g, vars.name)
+    .replace(/\{shop\}/g, vars.shop)
+    .replace(/\{days\}/g, String(vars.days))
+    .trim();
+}
+
+/**
+ * The daily come-back run. Vercel calls this on the schedule in vercel.json and
+ * sends the CRON_SECRET as a bearer token. It nudges members of every shop that
+ * switched the feature on, once each, and never more than one run at a time.
+ */
+export async function GET(request: Request) {
+  const secret = process.env.CRON_SECRET;
+  if (secret) {
+    const header = request.headers.get("authorization") || "";
+    if (header !== `Bearer ${secret}`) {
+      return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    }
+  }
+
+  if (!isPassletConfigured()) {
+    return NextResponse.json({
+      ok: false,
+      reason: "passlet_not_configured",
+      nudged: 0,
+    });
+  }
+
+  const admin = createAdminClient();
+  const started = Date.now();
+
+  const { data: shops, error: shopError } = await admin
+    .from("shops")
+    .select("id, name, comeback_enabled, comeback_days, comeback_message")
+    .eq("comeback_enabled", true);
+
+  if (shopError) {
+    // The column only exists after the migration; a missing one means nobody
+    // has switched the feature on yet.
+    return NextResponse.json({ ok: true, nudged: 0, shops: 0 });
+  }
+
+  let nudged = 0;
+  let failed = 0;
+  const now = Date.now();
+
+  for (const shop of shops || []) {
+    if (Date.now() - started > BUDGET_MS) break;
+    const days = Number(shop.comeback_days) > 0 ? Number(shop.comeback_days) : 21;
+    const cutoff = new Date(now - days * DAY_MS).toISOString();
+    const cooldown = new Date(now - COOLDOWN_MS).toISOString();
+
+    const { data: members } = await admin
+      .from("members")
+      .select("id, name, passlet_pass_id, last_visit_at, created_at, comeback_nudged_at")
+      .eq("shop_id", shop.id)
+      .not("passlet_pass_id", "is", null)
+      .limit(MAX_PER_SHOP);
+
+    const due = (members || []).filter((m) => {
+      const last = m.last_visit_at || m.created_at;
+      if (!last || new Date(last).getTime() > now - days * DAY_MS) return false;
+      if (m.comeback_nudged_at && new Date(m.comeback_nudged_at).toISOString() > cooldown) {
+        return false;
+      }
+      return true;
+    });
+
+    for (const member of due) {
+      if (Date.now() - started > BUDGET_MS) break;
+      const template =
+        (shop.comeback_message || "").trim() || DEFAULT_LINE(member.name || "", shop.name || "");
+      const message = render(template, {
+        name: member.name || "",
+        shop: shop.name || "",
+        days,
+      });
+      const result = await sendPassNotification(
+        String(member.passlet_pass_id),
+        message,
+        `comeback-${member.id}-${new Date(now).toISOString().slice(0, 10)}`
+      );
+      if (result.ok) {
+        nudged += 1;
+        await admin
+          .from("members")
+          .update({ comeback_nudged_at: new Date().toISOString() })
+          .eq("id", member.id);
+      } else {
+        failed += 1;
+        // A missing scope or a refused pass is worth seeing once, not sixty times.
+        if (failed === 1) {
+          console.error("[comeback] first failure:", result.status, result.errorCode);
+        }
+      }
+    }
+  }
+
+  return NextResponse.json({
+    ok: true,
+    shops: (shops || []).length,
+    nudged,
+    failed,
+    cutoff: new Date(now - 21 * DAY_MS).toISOString(),
+  });
+}
