@@ -6,22 +6,22 @@ import { useLanguage } from "@/lib/i18n";
 import { SHOP_TZ, shiftKey, type Summary } from "@/lib/analytics";
 
 const ACCENT = "#A8532A";
-const HAIRLINE = "#EAE6E0";
+const HAIRLINE = "#E9E5DF";
+const MUTED = "#8A857E";
 
 const copy = {
   en: {
-    period: "Period",
     today: "Today",
     yesterday: "Yesterday",
     last7: "7 days",
     last30: "30 days",
     all: "All time",
-    from: "From",
-    to: "To",
     customers: "Customers",
     visits: "Visits",
-    average: "Visits per customer",
-    chartDay: "Customers a day",
+    perCustomer: "per customer",
+    vsPrevious: "vs previous period",
+    newPeriod: "first period with visits",
+    chart: "Customers a day",
     chartWeek: "Customers a week",
     repeat: "Came more than once",
     fourPlus: "Came 4+ times",
@@ -31,7 +31,7 @@ const copy = {
     onFile: "Customers on file",
     oneAway: "One stamp from a reward",
     lapsed: "Away 21+ days",
-    afterNudge: "Came back after a message",
+    afterNudge: "Back after a message",
     tableTitle: "Customers in this period",
     name: "Customer",
     phone: "Mobile",
@@ -39,28 +39,24 @@ const copy = {
     type: "Type",
     back: "came back",
     first: "first visit",
-    tableEmpty: "No visits in this period.",
+    empty: "No visits in this period.",
     recentTitle: "Latest visits",
-    recentEmpty: "No visits in this period.",
     time: "When",
     note: "Counted from your own visit log. A customer who comes twice in one day counts once that day.",
     capped: "Your history is long, so the oldest visits were not read for this page.",
-    onlyOnce: "only once",
-    people: "customers",
   },
   ar: {
-    period: "المدة",
     today: "النهاردة",
     yesterday: "امبارح",
     last7: "٧ أيام",
     last30: "٣٠ يوم",
     all: "من الأول",
-    from: "من",
-    to: "لحد",
-    customers: "عملاء",
-    visits: "زيارات",
-    average: "زيارات للعميل",
-    chartDay: "العملاء في اليوم",
+    customers: "عميل",
+    visits: "زيارة",
+    perCustomer: "لكل عميل",
+    vsPrevious: "عن الفترة اللي قبلها",
+    newPeriod: "أول فترة فيها زيارات",
+    chart: "العملاء في اليوم",
     chartWeek: "العملاء في الأسبوع",
     repeat: "زاروا أكتر من مرة",
     fourPlus: "زاروا ٤+ مرات",
@@ -68,24 +64,21 @@ const copy = {
     rewards: "خدوا مكافأة",
     newMembers: "عملاء جداد",
     onFile: "عملاء عندك",
-    oneAway: "فاضلهم ختم للمكافأة",
-    lapsed: "غايبين ٢١ يوم أو أكتر",
+    oneAway: "فاضلهم ختم",
+    lapsed: "غايبين ٢١+ يوم",
     afterNudge: "رجعوا بعد رسالة",
-    tableTitle: "عملاء المدة دي",
+    tableTitle: "عملاء الفترة دي",
     name: "العميل",
     phone: "الموبايل",
     visitsCol: "زيارات",
     type: "النوع",
     back: "رجع تاني",
     first: "أول زيارة",
-    tableEmpty: "مفيش زيارات في المدة دي.",
+    empty: "مفيش زيارات في الفترة دي.",
     recentTitle: "آخر الزيارات",
-    recentEmpty: "مفيش زيارات في المدة دي.",
     time: "الوقت",
     note: "محسوبة من سجل الزيارات بتاعك. العميل اللي بيجي مرتين في يوم بيتحسب مرة واحدة.",
     capped: "تاريخك طويل، فالزيارات القديم خالص ماتقريتش للصفحة دي.",
-    onlyOnce: "مرة واحدة بس",
-    people: "عميل",
   },
 };
 
@@ -146,7 +139,7 @@ function Card({
 }) {
   return (
     <section
-      className={`bg-white rounded-[16px] border ${className}`}
+      className={`bg-white rounded-[14px] border ${className}`}
       style={{ borderColor: HAIRLINE }}
     >
       {children}
@@ -154,46 +147,15 @@ function Card({
   );
 }
 
-function Figure({
-  label,
-  value,
-  hint,
-  accent = false,
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-  accent?: boolean;
-}) {
+/** One size for every small label on the page, one size for every figure. */
+function Label({ children }: { children: React.ReactNode }) {
   return (
-    <div className="px-5 py-4">
-      <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#8C8780]">
-        {label}
-      </p>
-      <p
-        className="mt-2 font-display text-[30px] font-semibold leading-none tabular-nums"
-        style={{ color: accent ? ACCENT : "#1C1917" }}
-      >
-        {value}
-      </p>
-      {hint && <p className="mt-1.5 text-[11px] text-[#8C8780]">{hint}</p>}
-    </div>
-  );
-}
-
-function StatTile({ label, value }: { label: string; value: string }) {
-  return (
-    <div
-      className="bg-white rounded-[14px] border px-4 py-3.5"
-      style={{ borderColor: HAIRLINE }}
+    <p
+      className="text-[11px] font-medium uppercase tracking-[0.08em]"
+      style={{ color: MUTED }}
     >
-      <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#8C8780]">
-        {label}
-      </p>
-      <p className="mt-1.5 font-display text-[22px] font-semibold leading-none tabular-nums text-[#1C1917]">
-        {value}
-      </p>
-    </div>
+      {children}
+    </p>
   );
 }
 
@@ -216,7 +178,7 @@ export function AnalyticsClient({
     router.push(`/app/analytics?from=${from}&to=${to}`);
   }
 
-  const presets: { key: string; label: string; from: string; to: string }[] = [
+  const presets = [
     { key: "today", label: t.today, from: today, to: today },
     { key: "yesterday", label: t.yesterday, from: shiftKey(today, -1), to: shiftKey(today, -1) },
     { key: "week", label: t.last7, from: shiftKey(today, -6), to: today },
@@ -225,186 +187,267 @@ export function AnalyticsClient({
   ];
   const activePreset = presets.find((p) => p.from === summary.from && p.to === summary.to);
 
+  const prev = summary.previous;
+  const delta =
+    prev.customers > 0
+      ? Math.round(((summary.customers - prev.customers) / prev.customers) * 100)
+      : null;
   const max = Math.max(1, ...summary.series.map((point) => point.customers));
+  const dense = summary.series.length > 14;
   const repeatTotal = summary.buckets.twice + summary.buckets.fourPlus;
   const rangeText = `${dateLabel(summary.from, lang)} – ${dateLabel(summary.to, lang)} · ${daysWord(summary.days, lang)}`;
-  const dense = summary.series.length > 14;
+
+  const tiles = [
+    { label: t.repeat, value: String(repeatTotal) },
+    { label: t.fourPlus, value: String(summary.buckets.fourPlus) },
+    { label: t.completed, value: String(summary.completedCards) },
+    { label: t.rewards, value: String(summary.rewardsTaken) },
+    { label: t.oneAway, value: String(summary.oneAway) },
+    { label: t.lapsed, value: String(summary.lapsed) },
+    { label: t.afterNudge, value: String(summary.cameBackAfterNudge) },
+    { label: t.newMembers, value: String(summary.newMembers) },
+    { label: t.onFile, value: String(summary.totalMembers) },
+  ];
 
   return (
-    <div className="space-y-6">
-      {/* Period: presets on the left, exact dates on the right. */}
-      <Card className="px-5 py-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {presets.map((preset) => {
-              const active = activePreset?.key === preset.key;
-              return (
-                <button
-                  key={preset.key}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => go(preset.from, preset.to)}
-                  aria-pressed={active}
-                  className={`h-[34px] px-3 rounded-[9px] text-[13px] font-medium transition-colors disabled:opacity-60 ${
-                    active
-                      ? "text-[#1C1917]"
-                      : "text-[#6B665F] hover:text-[#1C1917] hover:bg-[#F6F4F1]"
-                  }`}
-                  style={active ? { backgroundColor: "#F3EFEA" } : undefined}
-                >
-                  {preset.label}
-                </button>
-              );
-            })}
-          </div>
-          <div className="flex items-center gap-2">
-            <input
-              type="date"
-              dir="ltr"
-              value={summary.from}
-              min={joinKey}
-              max={today}
-              disabled={busy}
-              onChange={(e) => {
-                if (e.target.value) go(e.target.value, summary.to);
-              }}
-              aria-label={t.from}
-              className="h-[34px] px-2.5 rounded-[9px] border bg-white text-[13px] tabular-nums text-[#1C1917]"
-              style={{ borderColor: HAIRLINE }}
-            />
-            <span className="text-[#B4AFA8]">–</span>
-            <input
-              type="date"
-              dir="ltr"
-              value={summary.to}
-              min={joinKey}
-              max={today}
-              disabled={busy}
-              onChange={(e) => {
-                if (e.target.value) go(summary.from, e.target.value);
-              }}
-              aria-label={t.to}
-              className="h-[34px] px-2.5 rounded-[9px] border bg-white text-[13px] tabular-nums text-[#1C1917]"
-              style={{ borderColor: HAIRLINE }}
-            />
-          </div>
+    <div className="space-y-4">
+      {/* Period: one line, presets and the exact dates together. */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1">
+          {presets.map((preset) => {
+            const active = activePreset?.key === preset.key;
+            return (
+              <button
+                key={preset.key}
+                type="button"
+                disabled={busy}
+                onClick={() => go(preset.from, preset.to)}
+                aria-pressed={active}
+                className={`h-[32px] px-2.5 rounded-[8px] text-[12.5px] font-medium transition-colors disabled:opacity-60 ${
+                  active
+                    ? "bg-[#F0EBE5] text-[#1C1917]"
+                    : "text-[#6B665F] hover:text-[#1C1917] hover:bg-[#F5F2EE]"
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
         </div>
-        <p className="mt-3 text-[11px] text-[#8C8780]">{rangeText}</p>
-      </Card>
-
-      {/* The three figures that answer the question, in one quiet row. */}
-      <Card className="grid grid-cols-3">
-        <Figure label={t.customers} value={String(summary.customers)} accent />
-        <div className="border-s" style={{ borderColor: HAIRLINE }}>
-          <Figure label={t.visits} value={String(summary.visits)} />
-        </div>
-        <div className="border-s" style={{ borderColor: HAIRLINE }}>
-          <Figure
-            label={t.average}
-            value={summary.averageVisits.toFixed(1)}
-            hint={daysWord(summary.days, lang)}
+        <div className="flex items-center gap-1.5">
+          <input
+            type="date"
+            dir="ltr"
+            value={summary.from}
+            min={joinKey}
+            max={today}
+            disabled={busy}
+            onChange={(e) => {
+              if (e.target.value) go(e.target.value, summary.to);
+            }}
+            aria-label="from"
+            className="h-[32px] px-2 rounded-[8px] border bg-white text-[12.5px] tabular-nums text-[#1C1917]"
+            style={{ borderColor: HAIRLINE }}
+          />
+          <span style={{ color: MUTED }}>–</span>
+          <input
+            type="date"
+            dir="ltr"
+            value={summary.to}
+            min={joinKey}
+            max={today}
+            disabled={busy}
+            onChange={(e) => {
+              if (e.target.value) go(summary.from, e.target.value);
+            }}
+            aria-label="to"
+            className="h-[32px] px-2 rounded-[8px] border bg-white text-[12.5px] tabular-nums text-[#1C1917]"
+            style={{ borderColor: HAIRLINE }}
           />
         </div>
-      </Card>
-
-      {/* One chart, inside its card, bars capped. */}
-      <Card className="px-5 py-4">
-        <p className="text-[13px] font-semibold text-[#1C1917]">
-          {summary.granularity === "day" ? t.chartDay : t.chartWeek}
-        </p>
-        {summary.series.length === 0 ? (
-          <p className="mt-4 text-[13px] text-[#8C8780]">{t.tableEmpty}</p>
-        ) : (
-          <div className="mt-5">
-            <div className="flex items-end justify-start gap-2 h-[148px]">
-              {summary.series.map((point) => {
-                const height = Math.round((point.customers / max) * 104);
-                return (
-                  <div
-                    key={point.key}
-                    className="flex-1 min-w-0 max-w-[64px] flex flex-col items-center justify-end gap-1.5"
-                    title={`${dateLabel(point.key, lang)}: ${point.customers}`}
-                  >
-                    <span className="text-[11px] tabular-nums text-[#6B665F]">
-                      {point.customers > 0 || !dense ? point.customers : ""}
-                    </span>
-                    <div
-                      className="w-full max-w-[38px] rounded-t-[4px]"
-                      style={{
-                        height: Math.max(point.customers > 0 ? 4 : 1, height),
-                        backgroundColor: point.customers > 0 ? ACCENT : "#E7E3DD",
-                      }}
-                    />
-                  </div>
-                );
-              })}
-            </div>
-            <div className="mt-0 flex gap-2" style={{ borderTop: `1px solid ${HAIRLINE}` }}>
-              {summary.series.map((point) => (
-                <div key={point.key} className="flex-1 min-w-0 max-w-[64px] pt-1.5 text-center">
-                  <span className="text-[10px] text-[#8C8780] truncate block">
-                    {summary.granularity === "day"
-                      ? weekdayLabel(point.key, lang)
-                      : dateLabel(point.key, lang)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </Card>
-
-      {/* Six numbers, three across, so the grid stays even. */}
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-        <StatTile label={t.repeat} value={String(repeatTotal)} />
-        <StatTile label={t.fourPlus} value={String(summary.buckets.fourPlus)} />
-        <StatTile label={t.completed} value={String(summary.completedCards)} />
-        <StatTile label={t.rewards} value={String(summary.rewardsTaken)} />
-        <StatTile label={t.newMembers} value={String(summary.newMembers)} />
-        <StatTile label={t.onFile} value={String(summary.totalMembers)} />
-        <StatTile label={t.oneAway} value={String(summary.oneAway)} />
-        <StatTile label={t.lapsed} value={String(summary.lapsed)} />
-        <StatTile label={t.afterNudge} value={String(summary.cameBackAfterNudge)} />
       </div>
 
-      {/* Customers, as a table with aligned columns. */}
+      {/* The page's focal card: one big number, its change, and the chart
+          filling the rest of the same card. */}
+      <Card className="grid grid-cols-1 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+        <div className="p-5 flex flex-col justify-between gap-4">
+          <div>
+            <Label>{t.customers}</Label>
+            <div className="flex items-end gap-2.5 mt-2">
+              <p
+                className="font-display font-semibold leading-none tabular-nums"
+                style={{ fontSize: 56, color: "#1C1917" }}
+              >
+                {summary.customers}
+              </p>
+              {delta !== null && (
+                <span
+                  className="mb-1.5 text-[12.5px] font-semibold tabular-nums"
+                  style={{ color: delta >= 0 ? "#1F7A4D" : "#B4342A" }}
+                >
+                  {delta >= 0 ? "+" : ""}
+                  {delta}%
+                </span>
+              )}
+            </div>
+            <p className="mt-1.5 text-[12px]" style={{ color: MUTED }}>
+              {delta === null
+                ? t.newPeriod
+                : `${t.vsPrevious} · ${prev.customers}`}
+            </p>
+          </div>
+          <div className="flex items-end gap-6">
+            <div>
+              <Label>{t.visits}</Label>
+              <p className="mt-1 text-[15px] font-semibold tabular-nums text-[#1C1917]">
+                {summary.visits}
+              </p>
+            </div>
+            <div>
+              <Label>{t.perCustomer}</Label>
+              <p className="mt-1 text-[15px] font-semibold tabular-nums text-[#1C1917]">
+                {summary.averageVisits.toFixed(1)}
+              </p>
+            </div>
+            <div>
+              <Label>{t.time}</Label>
+              <p className="mt-1 text-[15px] font-semibold text-[#1C1917]">
+                {daysWord(summary.days, lang)}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-5 border-t lg:border-t-0 lg:border-s" style={{ borderColor: HAIRLINE }}>
+          <div className="flex items-baseline justify-between">
+            <Label>{summary.granularity === "day" ? t.chart : t.chartWeek}</Label>
+            <span className="text-[11px]" style={{ color: MUTED }}>
+              {rangeText}
+            </span>
+          </div>
+          {summary.series.length === 0 ? (
+            <p className="mt-6 text-[13px]" style={{ color: MUTED }}>
+              {t.empty}
+            </p>
+          ) : (
+            <div className="mt-4">
+              <div className="relative flex items-end gap-1 h-[168px]" style={{ borderBottom: `1px solid ${HAIRLINE}` }}>
+                <div
+                  className="absolute inset-x-0 top-0 h-px"
+                  style={{ backgroundColor: "#F4F1ED" }}
+                  aria-hidden="true"
+                />
+                {summary.series.map((point) => {
+                  const height = Math.round((point.customers / max) * 148);
+                  return (
+                    <div
+                      key={point.key}
+                      className="relative flex-1 min-w-[6px] flex items-end justify-center h-full"
+                      title={`${dateLabel(point.key, lang)}: ${point.customers}`}
+                    >
+                      <div
+                        className="w-full rounded-t-[3px]"
+                        style={{
+                          height: Math.max(point.customers > 0 ? 4 : 1, height),
+                          backgroundColor: point.customers > 0 ? ACCENT : "#EBE7E1",
+                        }}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="mt-1.5 flex gap-1">
+                {summary.series.map((point, index) => {
+                  const show = !dense || index % Math.ceil(summary.series.length / 8) === 0;
+                  return (
+                    <div key={point.key} className="flex-1 min-w-[6px] text-center">
+                      {show && (
+                        <span className="text-[10px]" style={{ color: MUTED }}>
+                          {summary.granularity === "day"
+                            ? weekdayLabel(point.key, lang)
+                            : dateLabel(point.key, lang)}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </Card>
+
+      {/* Nine numbers, same card, same rhythm, one size each. */}
+      <Card className="grid grid-cols-3 lg:grid-cols-9">
+        {tiles.map((tile, index) => (
+          <div
+            key={tile.label}
+            className="px-4 py-3.5"
+            style={{
+              borderInlineStart: index % 3 === 0 ? "none" : `1px solid #F2EFEA`,
+              borderTop: index >= 3 ? `1px solid #F2EFEA` : "none",
+            }}
+          >
+            <Label>{tile.label}</Label>
+            <p className="mt-1.5 text-[19px] font-semibold leading-none tabular-nums text-[#1C1917]">
+              {tile.value}
+            </p>
+          </div>
+        ))}
+      </Card>
+
+      {/* Customers, as a table: header row, striped body, numbers right. */}
       <Card className="overflow-hidden">
-        <div className="px-5 py-3.5 flex items-baseline justify-between gap-3">
+        <div className="px-5 py-3 flex items-baseline justify-between gap-3">
           <p className="text-[13px] font-semibold text-[#1C1917]">{t.tableTitle}</p>
           {summary.rangeCustomers.length > 0 && (
-            <span className="text-[11px] text-[#8C8780]">
+            <span className="text-[11px]" style={{ color: MUTED }}>
               {summary.cameBackCount} {t.back}
             </span>
           )}
         </div>
         {summary.rangeCustomers.length === 0 ? (
-          <p className="px-5 pb-5 text-[13px] text-[#8C8780]">{t.tableEmpty}</p>
+          <p className="px-5 pb-5 text-[13px]" style={{ color: MUTED }}>
+            {t.empty}
+          </p>
         ) : (
           <table className="w-full text-[13px] border-t" style={{ borderColor: HAIRLINE }}>
             <thead>
-              <tr className="text-[11px] uppercase tracking-[0.06em] text-[#8C8780]">
-                <th className="px-5 py-2 font-medium text-start">{t.name}</th>
-                <th className="px-3 py-2 font-medium text-start">{t.phone}</th>
-                <th className="px-3 py-2 font-medium text-end">{t.visitsCol}</th>
-                <th className="px-5 py-2 font-medium text-end">{t.type}</th>
+              <tr style={{ backgroundColor: "#FAF8F6" }}>
+                <th className="px-5 py-2 text-start text-[11px] font-medium uppercase tracking-[0.06em]" style={{ color: MUTED }}>
+                  {t.name}
+                </th>
+                <th className="px-3 py-2 text-start text-[11px] font-medium uppercase tracking-[0.06em]" style={{ color: MUTED }}>
+                  {t.phone}
+                </th>
+                <th className="px-3 py-2 text-end text-[11px] font-medium uppercase tracking-[0.06em]" style={{ color: MUTED }}>
+                  {t.visitsCol}
+                </th>
+                <th className="px-5 py-2 text-end text-[11px] font-medium uppercase tracking-[0.06em]" style={{ color: MUTED }}>
+                  {t.type}
+                </th>
               </tr>
             </thead>
             <tbody>
-              {summary.rangeCustomers.slice(0, 40).map((customer) => (
-                <tr key={customer.id} className="border-t" style={{ borderColor: "#F1EEE9" }}>
-                  <td className="px-5 py-2.5 text-[#1C1917] font-medium truncate max-w-[220px]">
+              {summary.rangeCustomers.slice(0, 40).map((customer, index) => (
+                <tr
+                  key={customer.id}
+                  style={{
+                    borderTop: `1px solid #F4F1ED`,
+                    backgroundColor: index % 2 === 1 ? "#FCFBFA" : "#FFFFFF",
+                  }}
+                >
+                  <td className="px-5 py-2.5 font-medium text-[#1C1917] truncate max-w-[240px]">
                     {customer.name}
                   </td>
-                  <td className="px-3 py-2.5 text-[#6B665F] tabular-nums" dir="ltr">
+                  <td className="px-3 py-2.5 tabular-nums" style={{ color: "#6B665F" }} dir="ltr">
                     {phoneLabel(customer.phone)}
                   </td>
-                  <td className="px-3 py-2.5 text-end tabular-nums text-[#1C1917]">
+                  <td className="px-3 py-2.5 text-end tabular-nums font-semibold text-[#1C1917]">
                     {customer.visits}
                   </td>
-                  <td className="px-5 py-2.5 text-end">
-                    <span className="text-[11px] text-[#8C8780]">
-                      {customer.cameBack ? t.back : t.first}
-                    </span>
+                  <td className="px-5 py-2.5 text-end text-[11px]" style={{ color: MUTED }}>
+                    {customer.cameBack ? t.back : t.first}
                   </td>
                 </tr>
               ))}
@@ -413,26 +456,26 @@ export function AnalyticsClient({
         )}
       </Card>
 
-      {/* Latest visits, same shape as the table above. */}
+      {/* Latest visits, same table rhythm. */}
       <Card className="overflow-hidden">
-        <p className="px-5 py-3.5 text-[13px] font-semibold text-[#1C1917]">{t.recentTitle}</p>
+        <p className="px-5 py-3 text-[13px] font-semibold text-[#1C1917]">{t.recentTitle}</p>
         {summary.recent.length === 0 ? (
-          <p className="px-5 pb-5 text-[13px] text-[#8C8780]">{t.recentEmpty}</p>
+          <p className="px-5 pb-5 text-[13px]" style={{ color: MUTED }}>
+            {t.empty}
+          </p>
         ) : (
           <table className="w-full text-[13px] border-t" style={{ borderColor: HAIRLINE }}>
-            <thead>
-              <tr className="text-[11px] uppercase tracking-[0.06em] text-[#8C8780]">
-                <th className="px-5 py-2 font-medium text-start">{t.name}</th>
-                <th className="px-5 py-2 font-medium text-end">{t.time}</th>
-              </tr>
-            </thead>
             <tbody>
-              {summary.recent.map((visit) => (
-                <tr key={visit.key} className="border-t" style={{ borderColor: "#F1EEE9" }}>
-                  <td className="px-5 py-2.5 text-[#1C1917] truncate max-w-[260px]">
-                    {visit.name}
-                  </td>
-                  <td className="px-5 py-2.5 text-end tabular-nums text-[#6B665F]">
+              {summary.recent.map((visit, index) => (
+                <tr
+                  key={visit.key}
+                  style={{
+                    borderTop: index === 0 ? "none" : `1px solid #F4F1ED`,
+                    backgroundColor: index % 2 === 1 ? "#FCFBFA" : "#FFFFFF",
+                  }}
+                >
+                  <td className="px-5 py-2 text-[#1C1917] truncate max-w-[280px]">{visit.name}</td>
+                  <td className="px-5 py-2 text-end tabular-nums" style={{ color: "#6B665F" }}>
                     {whenLabel(visit.when, lang)}
                   </td>
                 </tr>
@@ -442,7 +485,7 @@ export function AnalyticsClient({
         )}
       </Card>
 
-      <p className="text-[11px] leading-relaxed text-[#8C8780]">
+      <p className="text-[11px] leading-relaxed" style={{ color: MUTED }}>
         {t.note}
         {summary.capped ? ` ${t.capped}` : ""}
       </p>

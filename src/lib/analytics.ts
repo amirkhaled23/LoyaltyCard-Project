@@ -92,6 +92,8 @@ export interface Summary {
   series: SeriesPoint[];
   customers: number;
   visits: number;
+  /** The window of the same length immediately before this one. */
+  previous: { from: string; to: string; customers: number; visits: number };
   buckets: { once: number; twice: number; fourPlus: number };
   completedCards: number;
   rewardsTaken: number;
@@ -267,6 +269,20 @@ export function summarise(input: {
     return new Date(m.last_visit_at).getTime() > new Date(nudged).getTime();
   }).length;
 
+  // The window of the same length just before this one, so the page can say
+  // whether the period is up or down instead of showing a number in a vacuum.
+  const spanDays = keys.length;
+  const prevTo = shiftKey(from, -1);
+  const prevFrom = shiftKey(prevTo, -(spanDays - 1));
+  const prevCustomers = new Set<string>();
+  let prevVisits = 0;
+  for (const event of stampEvents) {
+    const key = dayKey(event.created_at);
+    if (key < prevFrom || key > prevTo) continue;
+    prevVisits += 1;
+    prevCustomers.add(event.member_id);
+  }
+
   return {
     from,
     to,
@@ -275,6 +291,12 @@ export function summarise(input: {
     series,
     customers: rangeCustomers.length,
     visits: rangeVisits,
+    previous: {
+      from: prevFrom,
+      to: prevTo,
+      customers: prevCustomers.size,
+      visits: prevVisits,
+    },
     buckets: { once, twice, fourPlus },
     completedCards,
     rewardsTaken,
