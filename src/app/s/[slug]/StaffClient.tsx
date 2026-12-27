@@ -5,6 +5,7 @@ import jsQR from "jsqr";
 import { StampGrid } from "@/components/StampGrid";
 import { LanguageToggle, useLanguage, type Language } from "@/lib/i18n";
 import { Celebration } from "@/components/Celebration";
+import { clampStamps } from "@/lib/stamps";
 import {
   addToOutbox,
   getMembersCache,
@@ -56,15 +57,13 @@ const copy: Record<
     photoCard: string;
     namePlaceholder: string;
     save: string;
-    stampedFor: (name: string) => string;
     undoIn: (sec: number) => string;
     redeemedFor: (name: string) => string;
     stampSaved: (n: number, target: number) => string;
     stampFailed: string;
+    cardFull: string;
     done: (n: number, target: number) => string;
     netDropped: (n: number, target: number) => string;
-    undoStampFailed: string;
-    stampUndone: (n: number, target: number) => string;
     redeemFailed: string;
     rewardNotReady: string;
     undoRedeemFailed: string;
@@ -106,15 +105,13 @@ const copy: Record<
     photoCard: "Take a photo of the card",
     namePlaceholder: "Name",
     save: "Save",
-    stampedFor: (name) => `Stamped ${name}`,
     undoIn: (sec) => `Undo (${sec})`,
     redeemedFor: (name) => `Redeemed a reward for ${name}`,
     stampSaved: (n, target) => `Saved — ${n} of ${target}. It counts when the connection returns`,
     stampFailed: "Couldn't record the stamp — try again",
+    cardFull: "Card is full — redeem the reward first",
     done: (n, target) => `Done — ${n} of ${target}`,
     netDropped: (n, target) => `Connection dropped — ${n} of ${target} will count when it returns`,
-    undoStampFailed: "Couldn't undo the stamp",
-    stampUndone: (n, target) => `Stamp undone — ${n} of ${target}`,
     redeemFailed: "Couldn't redeem the reward — try again",
     rewardNotReady: "This card has no reward ready",
     undoRedeemFailed: "Couldn't undo the redemption",
@@ -155,15 +152,13 @@ const copy: Record<
     photoCard: "صوّر الكارت بالكاميرا",
     namePlaceholder: "اسمك",
     save: "حفظ",
-    stampedFor: (name) => `ختم لـ ${name}`,
     undoIn: (sec) => `تراجع (${sec})`,
     redeemedFor: (name) => `صرفت مكافأة ${name}`,
     stampSaved: (n, target) => `اتحفظ — ${n} من ${target} وهيتحسب لما النت يرجع`,
     stampFailed: "مقدرناش نسجّل الستامب — جرّب تاني",
+    cardFull: "الكارت كامل — اصرف المكافأة الأول",
     done: (n, target) => `تم — ${n} من ${target}`,
     netDropped: (n, target) => `النت قطع — ${n} من ${target} هيتحسب لما يرجع`,
-    undoStampFailed: "مقدرناش نرجّع الستامب",
-    stampUndone: (n, target) => `رجّعنا الستامب — ${n} من ${target}`,
     redeemFailed: "مقدرناش نصرف المكافأة — جرّب تاني",
     rewardNotReady: "المكافأة مش جاهزة على الكارت ده",
     undoRedeemFailed: "مقدرناش نرجّع المكافأة",
@@ -207,12 +202,6 @@ export function StaffClient({
   const [redeemConfirm, setRedeemConfirm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [goalBurst, setGoalBurst] = useState(false);
-  const [stampUndo, setStampUndo] = useState<{
-    memberId: string;
-    memberName: string;
-    key: string;
-    secondsLeft: number;
-  } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [toastTone, setToastTone] = useState<"ok" | "error">("ok");
   const [undoState, setUndoState] = useState<{
@@ -390,21 +379,6 @@ export function StaffClient({
     );
   }
 
-  // Countdown for the 5-second undo window after a stamp
-  useEffect(() => {
-    if (!stampUndo) return;
-    if (stampUndo.secondsLeft <= 0) {
-      setStampUndo(null);
-      return;
-    }
-    const id = setTimeout(() => {
-      setStampUndo((prev) =>
-        prev ? { ...prev, secondsLeft: prev.secondsLeft - 1 } : prev
-      );
-    }, 1000);
-    return () => clearTimeout(id);
-  }, [stampUndo]);
-
   // Countdown for the 30-second undo window after a redemption
   useEffect(() => {
     if (!undoState) return;
@@ -503,7 +477,7 @@ export function StaffClient({
     }
 
     try {
-      let res = await fetch("/api/staff/stamp", {
+      const res = await fetch("/api/staff/stamp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -520,38 +494,26 @@ export function StaffClient({
       type StampResult = {
         stamps: number;
         reward_target: number;
-        needs_confirm: boolean;
+        applied: boolean;
       };
-      let data = (await res.json()) as StampResult;
+      const data = (await res.json()) as StampResult;
 
-      // A second stamp inside the 60-second guard used to stop the counter and
-      // ask a question. It now goes through straight away and stays undoable
-      // for five seconds, which is faster at a busy counter.
-      if (data.needs_confirm) {
-        res = await fetch("/api/staff/stamp", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            memberId: target.id,
-            idempotencyKey: `${uuid}:confirm`,
-          }),
-        });
-        if (!res.ok) {
-          rollback(t.stampFailed);
-          return;
-        }
-        data = (await res.json()) as StampResult;
+      // One tap is one stamp: no confirmation step and no undo window. If the
+      // server did not actually add it, say so instead of showing a count that
+      // only exists on this screen.
+      if (data.applied === false) {
+        setMembers((prev) =>
+          prev.map((m) =>
+            m.id === target.id ? { ...m, stamps: data.stamps } : m
+          )
+        );
+        showToast(t.cardFull, "error");
+        return;
       }
 
       setMembers((prev) =>
         prev.map((m) => (m.id === target.id ? { ...m, stamps: data.stamps } : m))
       );
-      setStampUndo({
-        memberId: target.id,
-        memberName: target.name,
-        key: uuid,
-        secondsLeft: 5,
-      });
       if (data.stamps >= data.reward_target && before < data.reward_target) {
         // The real moment: this stamp completed the card.
         setGoalBurst(true);
@@ -576,34 +538,6 @@ export function StaffClient({
       );
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function handleStampUndo() {
-    if (!stampUndo) return;
-    const state = stampUndo;
-    setStampUndo(null);
-    try {
-      const res = await fetch("/api/staff/stamp/undo", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          memberId: state.memberId,
-          idempotencyKey: state.key,
-        }),
-      });
-      const data = (await res.json()) as { stamps?: number; error?: string };
-      if (!res.ok || typeof data.stamps !== "number") {
-        showToast(lang === "en" ? t.undoStampFailed : data.error || t.undoStampFailed, "error");
-        return;
-      }
-      const restored = data.stamps;
-      setMembers((prev) =>
-        prev.map((m) => (m.id === state.memberId ? { ...m, stamps: restored } : m))
-      );
-      showToast(t.stampUndone(restored, shop.rewardTarget));
-    } catch {
-      showToast(t.network, "error");
     }
   }
 
@@ -1066,7 +1000,7 @@ export function StaffClient({
                       </span>
                     )}
                     <span className="px-3 py-1 rounded-[12px] text-[12px] font-semibold tabular-nums bg-[#FBF8F4] text-[#1C1917]">
-                      {t.of(m.stamps, shop.rewardTarget)}
+                      {t.of(clampStamps(m.stamps, shop.rewardTarget), shop.rewardTarget)}
                     </span>
                   </div>
                 </button>
@@ -1102,7 +1036,7 @@ export function StaffClient({
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <span className="text-[15px] font-semibold tabular-nums text-[#57534E]">
-                  {t.of(selected.stamps, shop.rewardTarget)}
+                  {t.of(clampStamps(selected.stamps, shop.rewardTarget), shop.rewardTarget)}
                 </span>
                 <button
                   type="button"
@@ -1127,7 +1061,7 @@ export function StaffClient({
             </div>
 
             <StampGrid
-              stamps={selected.stamps}
+              stamps={clampStamps(selected.stamps, shop.rewardTarget)}
               target={shop.rewardTarget}
               brandColor={shop.brandColor}
               size="sheet"
@@ -1172,14 +1106,6 @@ export function StaffClient({
                     style={{ backgroundColor: shop.brandColor }}
                   >
                     {t.useReward}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handleStamp()}
-                    className="w-full h-[56px] rounded-[16px] border border-[#EAE4DC] text-[17px] font-semibold text-[#1C1917] disabled:opacity-60"
-                  >
-                    {t.addStamp}
                   </button>
                 </div>
               ) : (
@@ -1288,22 +1214,6 @@ export function StaffClient({
       )}
 
       <Celebration active={goalBurst} />
-
-      {/* 5-second undo after a stamp */}
-      {stampUndo && (
-        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-32px)] max-w-sm bg-white border border-[#EAE4DC] rounded-[16px] px-4 py-3 flex items-center justify-between gap-3 shadow-lg">
-          <span className="text-[13px] text-[#1C1917]">
-            {t.stampedFor(stampUndo.memberName)}
-          </span>
-          <button
-            type="button"
-            onClick={() => void handleStampUndo()}
-            className="h-9 px-3 rounded-[10px] bg-[#1C1917] text-white text-[13px] font-semibold shrink-0"
-          >
-            {t.undoIn(stampUndo.secondsLeft)}
-          </button>
-        </div>
-      )}
 
       {/* 30-second undo after a redemption */}
       {undoState && (

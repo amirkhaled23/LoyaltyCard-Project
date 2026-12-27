@@ -5,6 +5,7 @@ import { getStaffSession } from "@/lib/staff-session";
 import { patchLoyaltyObjectInBackground } from "@/lib/wallet";
 import { syncPass } from "@/lib/passlet";
 import { recordVisit } from "@/lib/visits";
+import { repairOverTarget } from "@/lib/stamps-server";
 
 const redeemSchema = z.object({
   memberId: z.string().uuid(),
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
   const { data: member } = await admin
     .from("members")
     .select(
-      "id, shop_id, name, card_token, created_at, passlet_pass_id, passlet_revision, shops!inner(id, name, slug, brand_color, logo_url, reward_target, reward_label)"
+      "id, shop_id, name, stamps, card_token, created_at, passlet_pass_id, passlet_revision, shops!inner(id, name, slug, brand_color, logo_url, reward_target, reward_label)"
     )
     .eq("id", parsed.data.memberId)
     .eq("shop_id", session.shopId)
@@ -42,6 +43,16 @@ export async function POST(request: Request) {
   if (!member) {
     return NextResponse.json({ error: "الزبون ده مش موجود" }, { status: 404 });
   }
+
+  // A card that ran past its target is pulled back first, so a redeem takes a
+  // full card to zero instead of leaving the overshoot behind.
+  const shopRow = Array.isArray(member.shops) ? member.shops[0] : member.shops;
+  await repairOverTarget({
+    memberId: member.id,
+    shopId: member.shop_id,
+    stamps: member.stamps,
+    target: shopRow.reward_target,
+  });
 
   const { data, error } = await admin.rpc("redeem_reward", {
     p_member_id: parsed.data.memberId,

@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/server";
 import { sanitizeUrl } from "@/lib/links";
+import { clampStamps } from "@/lib/stamps";
 
 const PASSLET_BASE_URL = "https://api.passlet.io";
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -110,7 +111,7 @@ export function passVariables(
     shopName: String(shop.name),
     memberName: String(member.name),
     // Numeric, so the pass reads the same in English and Arabic.
-    stampLine: `${member.stamps} / ${shop.reward_target}`,
+    stampLine: `${clampStamps(member.stamps, shop.reward_target)} / ${shop.reward_target}`,
     // Under the card's REWARD label this is the reward itself, not the
     // progress: stampLine already says how many stamps are left.
     rewardLine: String(shop.reward_label),

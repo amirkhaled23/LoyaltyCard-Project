@@ -3,6 +3,7 @@
 import { hexWithAlpha, textOnBrand } from "@/lib/color";
 import { GiftIcon, StampGrid } from "@/components/StampGrid";
 import type { Language } from "@/lib/i18n";
+import { clampStamps } from "@/lib/stamps";
 
 export const MONTHS: Record<Language, string[]> = {
   en: [
@@ -146,15 +147,17 @@ export function CustomerCard({
   const brand = brandColor || "#A8532A";
   const on = textOnBrand(brand);
   const hairline = hexWithAlpha(on, 0.16);
-  const remaining = Math.max(0, rewardTarget - stamps);
-  const rewardReady = stamps >= rewardTarget;
+  // A card never shows a count past its own target, whatever the row says.
+  const shown = clampStamps(stamps, rewardTarget);
+  const remaining = Math.max(0, rewardTarget - shown);
+  const rewardReady = shown >= rewardTarget;
 
   const tiers = (rewardTiers || [])
     .filter((tier) => Number.isFinite(tier.at) && tier.at > 0 && tier.label.trim())
     .slice()
     .sort((a, b) => a.at - b.at);
   const ladder = tiers.length >= 2 ? tiers : [];
-  const nextTier = ladder.find((tier) => tier.at > stamps);
+  const nextTier = ladder.find((tier) => tier.at > shown);
 
   const rate = typeof stampValueEgp === "number" ? stampValueEgp : 0;
   const money = rate > 0 && stamps > 0 ? formatMoney(stamps * rate, lang) : null;
@@ -276,7 +279,7 @@ export function CustomerCard({
               fontWeight: 700,
             }}
           >
-            {stamps} / {rewardTarget}
+            {shown} / {rewardTarget}
           </span>
         </div>
 
@@ -316,7 +319,7 @@ export function CustomerCard({
 
         <div style={{ marginTop: 13 }}>
           <StampGrid
-            stamps={stamps}
+            stamps={shown}
             target={rewardTarget}
             brandColor={brand}
             size="card"
@@ -347,7 +350,7 @@ export function CustomerCard({
           </p>
           <div style={{ marginTop: 7, display: "grid", gap: 1 }}>
             {ladder.map((tier) => {
-              const reached = stamps >= tier.at;
+              const reached = shown >= tier.at;
               const isNext = nextTier?.at === tier.at;
               return (
                 <div

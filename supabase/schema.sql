@@ -118,7 +118,6 @@ declare
   v_shop_id uuid;
   v_stamps int;
   v_target int;
-  v_last_stamp timestamptz;
   v_inserted uuid;
 begin
   select m.shop_id, m.stamps, s.reward_target
@@ -138,17 +137,10 @@ begin
     return;
   end if;
 
-  -- Check 60-second double-stamp guard (unless staff explicitly confirmed with ':confirm' suffix)
-  if right(p_key, 8) <> ':confirm' then
-    select max(e.created_at)
-      into v_last_stamp
-    from public.stamp_events e
-    where e.member_id = p_member_id and e.kind = 'stamp';
-
-    if v_last_stamp is not null and v_last_stamp > now() - interval '60 seconds' then
-      return query select v_stamps, v_target, (v_stamps >= v_target), false, true;
-      return;
-    end if;
+  -- A full card takes no more stamps: the reward is redeemed instead.
+  if v_stamps >= v_target then
+    return query select v_stamps, v_target, true, false, false;
+    return;
   end if;
 
   insert into public.stamp_events (shop_id, member_id, kind, delta, idempotency_key, staff_label)
