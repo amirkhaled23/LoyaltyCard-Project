@@ -45,7 +45,7 @@ export function formatMemberSince(value: string | Date, lang: Language): string 
   return `${MONTHS[lang][date.getMonth()]} ${date.getFullYear()}`;
 }
 
-/** One rung of the shop's reward ladder. `at` is a stamp count. */
+/** One rung of the shop's reward ladder. `at` is a count in the shop's unit. */
 export interface RewardTier {
   at: number;
   label: string;
@@ -136,6 +136,8 @@ export interface CustomerCardProps {
   shopHours?: string;
   /** Rungs of the reward ladder. Fewer than two means no ladder at all. */
   rewardTiers?: RewardTier[];
+  /** The shape drawn in every stamp circle: the shop picks one for all of them. */
+  stampShape?: string;
   /** Lines the shop wrote for itself, if any. */
   qrPulse?: boolean;
   flourish?: boolean;
@@ -393,6 +395,7 @@ export function CustomerCard({
               brandColor={brand}
               size="card"
               textOn={on}
+              shape={stampShape}
             />
           )}
         </div>
@@ -437,14 +440,14 @@ export function CustomerCard({
                   <span
                     className="shrink-0 inline-flex items-center justify-center"
                     style={{
-                      width: 14,
-                      height: 14,
+                      width: 18,
+                      height: 18,
                       borderRadius: 999,
                       background: reached ? on : "transparent",
-                      border: reached ? "none" : `1.5px solid ${hexWithAlpha(on, 0.55)}`,
+                      border: reached ? "none" : `1.3px solid ${hexWithAlpha(on, 0.55)}`,
                     }}
                   >
-                    {reached && (
+                    {reached ? (
                       <svg
                         width="9"
                         height="9"
@@ -458,6 +461,8 @@ export function CustomerCard({
                       >
                         <path d="m4 12.5 5.2 5.2L20 7" />
                       </svg>
+                    ) : (
+                      <RewardIcon id={stampShape} size={10} color={on} strokeWidth={2} />
                     )}
                   </span>
                   <span

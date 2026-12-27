@@ -1,4 +1,5 @@
 import { hexWithAlpha } from "@/lib/color";
+import { RewardIcon } from "@/lib/reward-icons";
 
 interface StampGridProps {
   stamps: number;
@@ -9,6 +10,8 @@ interface StampGridProps {
   /** Text colour sitting on the card surface. Defaults to white. */
   textOn?: string;
   businessType?: string;
+  /** The shop's chosen shape, drawn in every filled circle. */
+  shape?: string;
 }
 
 /** 4 columns, 5 at a goal of 10, 6 at 12, 3 at 6 (and 5 for a goal of 5). */
@@ -169,7 +172,7 @@ export function StampGrid({
               isReward ? (
                 <GiftIcon size={icon} color={filledIcon} filled />
               ) : (
-                <CupIcon size={icon} color={filledIcon} />
+                <RewardIcon id={shape} size={icon} color={filledIcon} strokeWidth={2.2} />
               )
             ) : isReward ? (
               <GiftIcon

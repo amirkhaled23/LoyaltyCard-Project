@@ -59,6 +59,7 @@ export default async function StaffPage({
         rewardTarget: shop.reward_target,
         rewardLabel: shop.reward_label,
         loyaltyMode: parseMode(loyalty?.loyalty_mode),
+        stampShape: shapeRow?.stamp_shape ?? undefined,
         egpPerPoint: parseEgpPerPoint(loyalty?.egp_per_point),
         pointsTarget: parsePointsTarget(loyalty?.points_target),
       }}

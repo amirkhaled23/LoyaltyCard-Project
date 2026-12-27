@@ -201,6 +201,8 @@ interface ShopInfo {
   rewardTarget: number;
   rewardLabel: string;
   loyaltyMode: "stamps" | "points" | "both";
+  /** The shop's chosen stamp shape, drawn in every circle. */
+  stampShape?: string;
   egpPerPoint: number;
   pointsTarget: number;
 }
@@ -1239,6 +1241,7 @@ export function StaffClient({
                 brandColor={shop.brandColor}
                 size="sheet"
                 lightBg
+                shape={shop.stampShape}
               />
             )}
 
