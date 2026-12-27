@@ -42,6 +42,8 @@ interface ShopSettings {
 const copy = {
   en: {
     shopSection: "Shop details",
+    programsHeading: "The card",
+    messagesHeading: "Come-back message",
     shopName: "Shop name",
     shopSlug: "Shop code (slug)",
     shopSlugHint: "Lowercase letters, numbers, and dashes only (3–40 chars). Used in /j/ and /s/ links.",
@@ -139,6 +141,8 @@ const copy = {
   },
   ar: {
     shopSection: "بيانات المحل",
+    programsHeading: "الكارت",
+    messagesHeading: "رسالة الرجوع",
     shopName: "اسم المحل",
     shopSlug: "كود المحل (slug)",
     shopSlugHint: "حروف إنجليزية صغيرة وأرقام وشرطة بس (3 إلى 40 حرف). بيظهر في روابط /j/ و /s/.",
@@ -744,7 +748,7 @@ export function SettingsForm({
         className="min-w-0 bg-white rounded-[22px] p-6 border border-[#EAE4DC] space-y-4 overflow-hidden"
       >
         <h2 className="font-display text-[17px] font-bold text-[#1C1917]">
-          {t.shopSection}
+          {showPrograms ? t.programsHeading : showMessages ? t.messagesHeading : t.shopSection}
         </h2>
 
         {showSettings && (<>
@@ -1263,7 +1267,7 @@ export function SettingsForm({
             mode === "points" ? null : Number(stampValue) > 0 ? Number(stampValue) : null
           }
           program={mode}
-          points={Number(pointsTarget) || 500}
+          points={undefined}
         />
       </div>
       </div>
