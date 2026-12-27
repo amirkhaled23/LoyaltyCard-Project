@@ -6,6 +6,7 @@ import { patchLoyaltyObjectInBackground } from "@/lib/wallet";
 import { syncPass } from "@/lib/passlet";
 import { recordVisit } from "@/lib/visits";
 import { repairOverTarget } from "@/lib/stamps-server";
+import { parseProgram, parsePointsTarget } from "@/lib/loyalty";
 
 const redeemSchema = z.object({
   memberId: z.string().uuid(),
@@ -47,6 +48,59 @@ export async function POST(request: Request) {
   // A card that ran past its target is pulled back first, so a redeem takes a
   // full card to zero instead of leaving the overshoot behind.
   const shopRow = Array.isArray(member.shops) ? member.shops[0] : member.shops;
+
+  // A points card spends its points down by one reward instead of resetting a
+  // stamp grid. Read on its own: no points migration, stamp redeem as before.
+  const { data: redeemExtras } = await admin
+    .from("members")
+    .select("program, points")
+    .eq("id", member.id)
+    .maybeSingle();
+
+  if (parseProgram(redeemExtras?.program) === "points") {
+    const { data: loyalty } = await admin
+      .from("shops")
+      .select("points_target")
+      .eq("id", session.shopId)
+      .maybeSingle();
+    const pointsTarget = parsePointsTarget(loyalty?.points_target);
+    const current = Math.max(0, Number(redeemExtras?.points ?? 0) || 0);
+
+    if (current < pointsTarget) {
+      return NextResponse.json(
+        { error: "المكافأة مش جاهزة على الكارت ده", applied: false },
+        { status: 400 }
+      );
+    }
+
+    const next = current - pointsTarget;
+    const { error: pointsError } = await admin
+      .from("members")
+      .update({ points: next })
+      .eq("id", member.id)
+      .eq("shop_id", session.shopId);
+
+    if (pointsError) {
+      console.error("[points] redeem failed:", pointsError.message);
+      return NextResponse.json({ error: "حصلت مشكلة، جرّب تاني" }, { status: 500 });
+    }
+
+    await recordVisit({
+      shopId: session.shopId,
+      memberId: member.id,
+      kind: "redeem",
+      staffLabel: "staff",
+    });
+
+    return NextResponse.json({
+      stamps: 0,
+      points: next,
+      points_target: pointsTarget,
+      applied: true,
+      reward_target: shopRow.reward_target,
+    });
+  }
+
   await repairOverTarget({
     memberId: member.id,
     shopId: member.shop_id,

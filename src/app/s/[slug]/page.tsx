@@ -3,6 +3,7 @@ import { createAdminClient, createClient, getViewer } from "@/lib/supabase/serve
 import { getStaffSession } from "@/lib/staff-session";
 import { getMissingEnvVars } from "@/lib/env";
 import { SetupScreen } from "@/components/SetupScreen";
+import { parseMode, parseEgpPerPoint, parsePointsTarget } from "@/lib/loyalty";
 import { StaffClient } from "./StaffClient";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +30,14 @@ export default async function StaffPage({
     notFound();
   }
 
+  // How this shop's members earn. Its own query: a database without the points
+  // migration still opens the staff screen, on stamps.
+  const { data: loyalty } = await admin
+    .from("shops")
+    .select("loyalty_mode, egp_per_point, points_target")
+    .eq("id", shop.id)
+    .maybeSingle();
+
   const session = await getStaffSession();
   let authenticated = session?.shopId === shop.id;
 
@@ -49,6 +58,9 @@ export default async function StaffPage({
         brandColor: shop.brand_color || "#A8532A",
         rewardTarget: shop.reward_target,
         rewardLabel: shop.reward_label,
+        loyaltyMode: parseMode(loyalty?.loyalty_mode),
+        egpPerPoint: parseEgpPerPoint(loyalty?.egp_per_point),
+        pointsTarget: parsePointsTarget(loyalty?.points_target),
       }}
       initialAuthenticated={authenticated}
     />

@@ -8,6 +8,12 @@ interface JoinFormProps {
   slug: string;
   brandColor: string;
   walletEnabled: boolean;
+  /** stamps, points, or both - and when both, the member picks below. */
+  mode: "stamps" | "points" | "both";
+  egpPerPoint: number;
+  pointsTarget: number;
+  stampsTarget: number;
+  rewardLabel: string;
 }
 
 const copy: Record<
@@ -25,6 +31,11 @@ const copy: Record<
     submitBrowser: string;
     openInBrowser: string;
     successWallet: string;
+    cardTypeLabel: string;
+    stampsCard: string;
+    pointsCard: string;
+    stampsCardHint: (n: number, label: string) => string;
+    pointsCardHint: (rate: number, target: number, label: string) => string;
   }
 > = {
   en: {
@@ -41,6 +52,12 @@ const copy: Record<
     openInBrowser: "Open the card in the browser",
     successWallet:
       "Done. Your card is in your wallet, and the staff will stamp it on every visit.",
+    cardTypeLabel: "Which card do you want?",
+    stampsCard: "Stamp card",
+    pointsCard: "Points card",
+    stampsCardHint: (n, label) => `${n} visits and ${label} is yours.`,
+    pointsCardHint: (rate, target, label) =>
+      `1 point for every ${rate} EGP. ${target} points and ${label} is yours.`,
   },
   ar: {
     nameLabel: "اسمك",
@@ -55,15 +72,35 @@ const copy: Record<
     submitBrowser: "افتح الكارت",
     openInBrowser: "افتح الكارت في المتصفح",
     successWallet: "تمام. كارتك بقى في محفظتك، والموظف هيدوس ستامب كل زيارة.",
+    cardTypeLabel: "عايز أنهي كارت؟",
+    stampsCard: "كارت الستامبس",
+    pointsCard: "كارت النقاط",
+    stampsCardHint: (n, label) => `${n} زيارة و${label} يبقى ليك.`,
+    pointsCardHint: (rate, target, label) =>
+      `نقطة كل ${rate} جنيه. ${target} نقطة و${label} يبقى ليك.`,
   },
 };
 
-export function JoinForm({ slug, brandColor, walletEnabled }: JoinFormProps) {
+export function JoinForm({
+  slug,
+  brandColor,
+  walletEnabled,
+  mode,
+  egpPerPoint,
+  pointsTarget,
+  stampsTarget,
+  rewardLabel,
+}: JoinFormProps) {
   const router = useRouter();
   const { lang } = useLanguage();
   const t = copy[lang];
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  // Only used when the shop offers both cards.
+  const [picked, setPicked] = useState<"stamps" | "points">("stamps");
+  // handleSubmit's own argument is called mode too, so the card type is settled
+  // here once, outside it.
+  const cardProgram: "stamps" | "points" = mode === "both" ? picked : mode;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successCardPath, setSuccessCardPath] = useState<string | null>(null);
@@ -84,7 +121,12 @@ export function JoinForm({ slug, brandColor, walletEnabled }: JoinFormProps) {
       const res = await fetch("/api/join", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug, name: name.trim(), phone: phone.trim() }),
+        body: JSON.stringify({
+          slug,
+          name: name.trim(),
+          phone: phone.trim(),
+          program: cardProgram,
+        }),
       });
       const data = (await res.json()) as {
         cardPath?: string;
@@ -135,6 +177,42 @@ export function JoinForm({ slug, brandColor, walletEnabled }: JoinFormProps) {
       }}
       className="space-y-4"
     >
+      {mode === "both" && (
+        <div className="space-y-2">
+          <span className="block text-[14px] font-medium text-[#1C1917]">
+            {t.cardTypeLabel}
+          </span>
+          <div className="grid grid-cols-2 gap-2">
+            {(["stamps", "points"] as const).map((option) => {
+              const active = picked === option;
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => setPicked(option)}
+                  aria-pressed={active}
+                  className="text-right rounded-[16px] border p-3 transition-colors"
+                  style={{
+                    borderColor: active ? brandColor : "#EAE4DC",
+                    backgroundColor: active ? "#FBF8F4" : "#FFFFFF",
+                    boxShadow: active ? `inset 0 0 0 1px ${brandColor}` : undefined,
+                  }}
+                >
+                  <span className="block text-[15px] font-semibold text-[#1C1917]">
+                    {option === "stamps" ? t.stampsCard : t.pointsCard}
+                  </span>
+                  <span className="block text-[12px] leading-snug text-[#57534E] mt-1">
+                    {option === "stamps"
+                      ? t.stampsCardHint(stampsTarget, rewardLabel)
+                      : t.pointsCardHint(egpPerPoint, pointsTarget, rewardLabel)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div>
         <label
           htmlFor="join-name"

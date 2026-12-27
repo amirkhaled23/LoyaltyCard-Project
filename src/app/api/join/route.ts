@@ -8,12 +8,28 @@ import { isWalletConfigured } from "@/lib/env";
 import { syncPass } from "@/lib/passlet";
 import { getShopSubscription } from "@/lib/billing";
 import { recordVisit } from "@/lib/visits";
+import { parseMode, parseProgram, type Program } from "@/lib/loyalty";
 
 const joinSchema = z.object({
   slug: z.string().regex(/^[a-z0-9-]{3,40}$/),
   name: z.string().trim().min(1, "اكتب اسمك").max(80),
   phone: z.string().trim().min(8, "رقم الموبايل مش مظبوط").max(30),
+  /** Only read when the shop offers both cards and the member picks one. */
+  program: z.enum(["stamps", "points"]).optional(),
 });
+
+/** The card an existing member already holds. Missing column means stamps. */
+async function readProgram(
+  admin: ReturnType<typeof createAdminClient>,
+  memberId: string
+): Promise<Program> {
+  const { data } = await admin
+    .from("members")
+    .select("program")
+    .eq("id", memberId)
+    .maybeSingle();
+  return parseProgram(data?.program);
+}
 
 export async function POST(request: Request) {
   const ip = getClientIp(request);
@@ -61,6 +77,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "المحل ده مش موجود" }, { status: 404 });
   }
 
+  // The shop decides what it offers; when it offers both, the member picks.
+  // Its own query: a database without the points migration is a stamp shop.
+  const { data: modeRow } = await admin
+    .from("shops")
+    .select("loyalty_mode")
+    .eq("id", shop.id)
+    .maybeSingle();
+  const mode = parseMode(modeRow?.loyalty_mode);
+  const program: Program =
+    mode === "both" ? parseProgram(parsed.data.program) : mode;
+
   // Check if member already exists in this shop
   const { data: existingMember } = await admin
     .from("members")
@@ -102,17 +129,36 @@ export async function POST(request: Request) {
     }
     member = created;
 
+    // The card type is written after the insert so a member row that predates
+    // the points migration can still be created.
+    if (program === "points") {
+      const { error: programError } = await admin
+        .from("members")
+        .update({ program: "points" })
+        .eq("id", created.id);
+      if (programError) {
+        console.error("[points] program write failed:", programError.message);
+      }
+    }
+
     await recordVisit({ shopId: shop.id, memberId: created.id, kind: "join" });
 
-    try {
-      await syncPass(created, shop);
-    } catch (err) {
-      console.error("[Passlet] Join sync failed:", err);
+    // The wallet pass is a stamp card. A points member gets the web card, so no
+    // pass is issued that would show a stamp count they do not earn.
+    if (program !== "points") {
+      try {
+        await syncPass(created, shop);
+      } catch (err) {
+        console.error("[Passlet] Join sync failed:", err);
+      }
     }
   }
 
+  // An existing member keeps the card they already joined.
+  const heldProgram = existing ? await readProgram(admin, member.id) : program;
+
   let saveUrl: string | null = null;
-  if (isWalletConfigured()) {
+  if (heldProgram !== "points" && isWalletConfigured()) {
     try {
       saveUrl = await createSaveWalletUrl({
         memberId: member.id,
@@ -133,5 +179,6 @@ export async function POST(request: Request) {
     cardPath: `/c/${member.card_token}`,
     saveUrl,
     existing,
+    program: heldProgram,
   });
 }

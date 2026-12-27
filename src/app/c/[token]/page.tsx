@@ -5,6 +5,7 @@ import { qrSvgFor } from "@/lib/qr-svg";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getSiteUrl, getMissingEnvVars } from "@/lib/env";
 import { assertCleanUrl } from "@/lib/links";
+import { parseProgram, parsePointsTarget } from "@/lib/loyalty";
 import { isPassletConfigured } from "@/lib/passlet";
 import { SetupScreen } from "@/components/SetupScreen";
 import { CardView } from "./CardView";
@@ -133,6 +134,19 @@ export default async function CardPage({
     ? extraRow?.shops[0] ?? {}
     : extraRow?.shops ?? {};
 
+  // Which card this member joined, and their points. A separate query so a
+  // database without the points migration still opens every card.
+  const { data: programRow } = await admin
+    .from("members")
+    .select("program, points")
+    .eq("card_token", token)
+    .maybeSingle();
+  const program = parseProgram(programRow?.program);
+  const points = Number(programRow?.points ?? 0) || 0;
+  const pointsTarget = parsePointsTarget(
+    (shopRow as { points_target?: unknown }).points_target
+  );
+
   const shopAddress = (shopRow.address || shopRow.location_message || "").trim();
   const rewardTiers = parseTiers(shopRow.reward_tiers);
   const stampValueEgp = parseRate(shopRow.stamp_value_egp);
@@ -171,6 +185,9 @@ export default async function CardPage({
         googleUrl: null,
       }}
       build={process.env.VERCEL_GIT_COMMIT_SHA ?? null}
+      program={program}
+      points={points}
+      pointsTarget={pointsTarget}
     />
   );
 }

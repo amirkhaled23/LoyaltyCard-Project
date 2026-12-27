@@ -54,6 +54,15 @@ export default async function SettingsPage() {
     .limit(1)
     .maybeSingle();
 
+  // The loyalty programme columns, on their own for the same reason.
+  const { data: loyaltyExtras } = await supabase
+    .from("shops")
+    .select("loyalty_mode, egp_per_point, points_target")
+    .eq("owner_id", viewer.id)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
   const { data: templateExtras } = await supabase
     .from("shops")
     .select("passlet_template_id")
@@ -90,6 +99,9 @@ export default async function SettingsPage() {
           comeback_days: comebackExtras?.comeback_days ?? null,
           comeback_message: comebackExtras?.comeback_message ?? null,
           passlet_template_id: templateExtras?.passlet_template_id ?? null,
+          loyalty_mode: loyaltyExtras?.loyalty_mode ?? null,
+          egp_per_point: loyaltyExtras?.egp_per_point ?? null,
+          points_target: loyaltyExtras?.points_target ?? null,
         }}
         ownerEmail={viewer.email || ""}
       />

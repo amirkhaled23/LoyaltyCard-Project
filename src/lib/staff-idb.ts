@@ -5,6 +5,9 @@ export interface CachedMember {
   phone_last4: string;
   stamps: number;
   last_visit_at: string | null;
+  /** Which card this member joined. Older cached rows carry neither field. */
+  program?: string;
+  points?: number;
 }
 
 export interface OutboxItem {

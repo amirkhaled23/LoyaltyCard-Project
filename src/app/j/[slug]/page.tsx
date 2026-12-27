@@ -7,6 +7,7 @@ import { SetupScreen } from "@/components/SetupScreen";
 import { getShopSubscription } from "@/lib/billing";
 import { LanguageToggle, type Language } from "@/lib/i18n";
 import { JoinForm } from "./JoinForm";
+import { parseMode, parseEgpPerPoint, parsePointsTarget } from "@/lib/loyalty";
 
 export const dynamic = "force-dynamic";
 
@@ -74,6 +75,14 @@ export default async function JoinPage({
     notFound();
   }
 
+  // Which cards this shop offers. Its own query so a database without the
+  // points migration still opens the join page, on the stamp card.
+  const { data: loyalty } = await admin
+    .from("shops")
+    .select("loyalty_mode, egp_per_point, points_target")
+    .eq("slug", slug)
+    .maybeSingle();
+
   const isExpired = getShopSubscription(shop).isExpired;
   const walletEnabled = isWalletConfigured();
 
@@ -127,6 +136,11 @@ export default async function JoinPage({
             slug={shop.slug}
             brandColor={shop.brand_color || "#A8532A"}
             walletEnabled={walletEnabled}
+            mode={parseMode(loyalty?.loyalty_mode)}
+            egpPerPoint={parseEgpPerPoint(loyalty?.egp_per_point)}
+            pointsTarget={parsePointsTarget(loyalty?.points_target)}
+            stampsTarget={shop.reward_target}
+            rewardLabel={shop.reward_label}
           />
         </div>
       </div>

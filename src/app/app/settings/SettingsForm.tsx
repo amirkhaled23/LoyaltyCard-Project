@@ -34,6 +34,9 @@ interface ShopSettings {
   comeback_days?: number | string | null;
   comeback_message?: string | null;
   passlet_template_id?: string | null;
+  loyalty_mode?: string | null;
+  egp_per_point?: number | string | null;
+  points_target?: number | string | null;
 }
 
 const copy = {
@@ -52,6 +55,16 @@ const copy = {
       "Two or more rewards show a ladder on the card, so the member always has a next step. Leave a row blank to skip it.",
     tierAt: "Stamps",
     tierLabel: "Reward",
+    loyaltySection: "How members earn",
+    loyaltyHint:
+      "Stamps: one tap per visit. Points: the staff type what the customer spent, and it turns into points. Both: the shop has two cards, and each member picks one at sign-up.",
+    modeStamps: "Stamps",
+    modePoints: "Points",
+    modeBoth: "Both",
+    egpPerPoint: "Pounds per point (EGP)",
+    egpPerPointHint: "At 10, every 10 EGP spent earns 1 point.",
+    pointsTarget: "Points for a reward",
+    pointsTargetHint: "How many points a member needs before the reward is theirs.",
     stampValue: "Value of one stamp (EGP)",
     stampValueHint:
       "Turns the member's stamps into pounds on the card, e.g. 6 stamps = EGP 30. Leave blank to hide the money line.",
@@ -139,6 +152,16 @@ const copy = {
       "لو حطيت مكافأتين أو أكتر بيظهر سلم على الكارت، فالزبون دايمًا شايف الخطوة اللي بعدها. سيب السطر فاضي لو مش عايزه.",
     tierAt: "أختام",
     tierLabel: "المكافأة",
+    loyaltySection: "العميل بيجمع إزاي",
+    loyaltyHint:
+      "ستامبس: دوسة كل زيارة. نقاط: الموظف بيكتب المبلغ اللي الزبون دفعه ويتحول نقاط. الاتنين: المحل عنده كارتين، والزبون بيختار واحد وقت التسجيل.",
+    modeStamps: "ستامبس",
+    modePoints: "نقاط",
+    modeBoth: "الاتنين",
+    egpPerPoint: "كام جنيه للنقطة",
+    egpPerPointHint: "لو ١٠، كل ١٠ جنيه تبقى نقطة.",
+    pointsTarget: "كام نقطة للمكافأة",
+    pointsTargetHint: "عدد النقاط اللي الزبون محتاجها قبل ما المكافأة تبقى ليه.",
     stampValue: "قيمة الختم بالجنيه",
     stampValueHint:
       "بتحوّل أختام الزبون لفلوس على الكارت، مثلاً 6 أختام = 30 ج.م. سيبه فاضي لو مش عايز السطر ده.",
@@ -430,6 +453,20 @@ export function SettingsForm({
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
     );
   }
+  const [mode, setMode] = useState<"stamps" | "points" | "both">(() => {
+    const raw = text(shop.loyalty_mode).trim().toLowerCase();
+    return raw === "points" || raw === "both" ? raw : "stamps";
+  });
+  const [egpPerPoint, setEgpPerPoint] = useState(
+    shop.egp_per_point === null || shop.egp_per_point === undefined
+      ? "10"
+      : String(shop.egp_per_point)
+  );
+  const [pointsTarget, setPointsTarget] = useState(
+    shop.points_target === null || shop.points_target === undefined
+      ? "500"
+      : String(shop.points_target)
+  );
   const [stampValue, setStampValue] = useState(
     shop.stamp_value_egp === null || shop.stamp_value_egp === undefined
       ? ""
@@ -562,6 +599,11 @@ export function SettingsForm({
             stampValue.trim() !== "" && Number.isFinite(cleanValue) && cleanValue > 0
               ? cleanValue
               : null,
+          loyalty_mode: mode,
+          egp_per_point:
+            egpPerPoint.trim() === "" ? 10 : Number(egpPerPoint),
+          points_target:
+            pointsTarget.trim() === "" ? 500 : Number(pointsTarget),
           passlet_template_id: templateId.trim(),
           comeback_enabled: comebackEnabled,
           comeback_days: comebackDays.trim() === "" ? 21 : Number(comebackDays),
@@ -784,6 +826,80 @@ export function SettingsForm({
             <p className="text-[12px] font-medium text-amber-700" role="status">
               {t.migrationPending}
             </p>
+          )}
+        </div>
+
+        <div className="pt-1 space-y-2">
+          <label className="block text-[14px] font-medium">
+            {t.loyaltySection}
+          </label>
+          <p className="text-[12px] text-[#57534E]">{t.loyaltyHint}</p>
+          <div className="flex flex-wrap gap-2">
+            {(["stamps", "points", "both"] as const).map((option) => {
+              const active = mode === option;
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => setMode(option)}
+                  aria-pressed={active}
+                  className={`min-h-[44px] px-4 rounded-[12px] border text-[14px] font-semibold ${
+                    active
+                      ? "text-white"
+                      : "bg-white text-[#1C1917] border-[#EAE4DC]"
+                  }`}
+                  style={
+                    active
+                      ? { backgroundColor: brandColor, borderColor: brandColor }
+                      : undefined
+                  }
+                >
+                  {option === "stamps"
+                    ? t.modeStamps
+                    : option === "points"
+                      ? t.modePoints
+                      : t.modeBoth}
+                </button>
+              );
+            })}
+          </div>
+          {mode !== "stamps" && (
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <div>
+                <label className="block text-[13px] font-medium mb-1">
+                  {t.egpPerPoint}
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  step="1"
+                  dir="ltr"
+                  value={egpPerPoint}
+                  onChange={(e) => setEgpPerPoint(e.target.value)}
+                  className="w-full h-[46px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
+                />
+                <p className="mt-1 text-[12px] text-[#57534E]">
+                  {t.egpPerPointHint}
+                </p>
+              </div>
+              <div>
+                <label className="block text-[13px] font-medium mb-1">
+                  {t.pointsTarget}
+                </label>
+                <input
+                  type="number"
+                  min={10}
+                  step="10"
+                  dir="ltr"
+                  value={pointsTarget}
+                  onChange={(e) => setPointsTarget(e.target.value)}
+                  className="w-full h-[46px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
+                />
+                <p className="mt-1 text-[12px] text-[#57534E]">
+                  {t.pointsTargetHint}
+                </p>
+              </div>
+            </div>
           )}
         </div>
 

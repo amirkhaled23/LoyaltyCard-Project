@@ -6,6 +6,7 @@ import { StampGrid } from "@/components/StampGrid";
 import { LanguageToggle, useLanguage, type Language } from "@/lib/i18n";
 import { Celebration } from "@/components/Celebration";
 import { clampStamps } from "@/lib/stamps";
+import { pointsForAmount } from "@/lib/loyalty";
 import {
   addToOutbox,
   getMembersCache,
@@ -70,6 +71,13 @@ const copy: Record<
     rewardUndone: (n: number, target: number) => string;
     cameraFailed: string;
     goalToast: string;
+    amountLabel: string;
+    amountPlaceholder: string;
+    willEarn: (n: number) => string;
+    addPoints: string;
+    pointsSaved: (n: number, target: number) => string;
+    pointsOffline: string;
+    amountTooSmall: string;
   }
 > = {
   en: {
@@ -118,6 +126,13 @@ const copy: Record<
     rewardUndone: (n, target) => `Redemption undone — ${n} of ${target}`,
     cameraFailed: "The camera isn't working — type the last 4 digits.",
     goalToast: "Reward ready — hand it over when they ask",
+    amountLabel: "Amount spent (EGP)",
+    amountPlaceholder: "150",
+    willEarn: (n) => (n === 1 ? "Adds 1 point" : `Adds ${n} points`),
+    addPoints: "+ Add points",
+    pointsSaved: (n, target) => `Saved — ${n} of ${target} points`,
+    pointsOffline: "Points need a connection — reconnect and try again",
+    amountTooSmall: "That amount is less than one point",
   },
   ar: {
     dashboard: "لوحة التحكم",
@@ -165,6 +180,13 @@ const copy: Record<
     rewardUndone: (n, target) => `رجّعنا المكافأة — ${n} من ${target}`,
     cameraFailed: "الكاميرا مش شغالة — اكتب آخر ٤ أرقام.",
     goalToast: "مكافأة جاهزة — سلّمها للزبون",
+    amountLabel: "المبلغ المدفوع (بالجنيه)",
+    amountPlaceholder: "١٥٠",
+    willEarn: (n) => (n === 1 ? "هيتحسب نقطة واحدة" : `هيتحسب ${n} نقطة`),
+    addPoints: "+ ضيف نقاط",
+    pointsSaved: (n, target) => `اتحفظ — ${n} من ${target} نقطة`,
+    pointsOffline: "النقاط محتاجة نت — ارجع للنت وجرّب تاني",
+    amountTooSmall: "المبلغ ده أقل من نقطة واحدة",
   },
 };
 
@@ -175,6 +197,9 @@ interface ShopInfo {
   brandColor: string;
   rewardTarget: number;
   rewardLabel: string;
+  loyaltyMode: "stamps" | "points" | "both";
+  egpPerPoint: number;
+  pointsTarget: number;
 }
 
 export function StaffClient({
@@ -198,6 +223,8 @@ export function StaffClient({
     new Set()
   );
   const [selected, setSelected] = useState<CachedMember | null>(null);
+  // The amount the staff typed for a points card. Cleared for every new member.
+  const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const [redeemConfirm, setRedeemConfirm] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -537,6 +564,72 @@ export function StaffClient({
     }
   }
 
+  // Points come from the amount the staff types, so the field starts empty for
+  // every new member.
+  useEffect(() => {
+    setAmount("");
+  }, [selected?.id]);
+
+  async function handleAddPoints() {
+    if (!selected || busy) return;
+    const value = Number(amount);
+    if (pointsForAmount(value, shop.egpPerPoint) < 1) {
+      showToast(t.amountTooSmall, "error");
+      return;
+    }
+    // Stamps queue offline; points need the server to do the sum, so say so
+    // instead of showing a number that only exists on this phone.
+    if (!navigator.onLine) {
+      showToast(t.pointsOffline, "error");
+      return;
+    }
+    const target = selected;
+    const uuid = crypto.randomUUID();
+    setBusy(true);
+    try {
+      const res = await fetch("/api/staff/stamp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          memberId: target.id,
+          idempotencyKey: uuid,
+          amount: value,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        points?: number;
+        points_target?: number;
+        applied?: boolean;
+        error?: string;
+      };
+      if (!res.ok || typeof data.points !== "number") {
+        showToast(data.error || t.stampFailed, "error");
+        return;
+      }
+      const next = data.points;
+      const goal = data.points_target ?? shop.pointsTarget;
+      setMembers((prev) =>
+        prev.map((m) =>
+          m.id === target.id ? { ...m, program: "points", points: next } : m
+        )
+      );
+      setSelected(null);
+      setQuery("");
+      if (next >= goal && (Number(target.points ?? 0) || 0) < goal) {
+        setGoalBurst(true);
+        setTimeout(() => setGoalBurst(false), 2000);
+        showToast(t.goalToast);
+      } else {
+        showToast(t.pointsSaved(next, goal));
+      }
+      searchInputRef.current?.focus();
+    } catch {
+      showToast(t.network, "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function requestRedeem() {
     if (!selected || busy) return;
     setRedeemConfirm(true);
@@ -565,6 +658,8 @@ export function StaffClient({
       const data = (await res.json()) as {
         stamps: number;
         reward_target: number;
+        points?: number;
+        points_target?: number;
         applied?: boolean;
       };
       if (data.applied === false) {
@@ -572,17 +667,33 @@ export function StaffClient({
         return;
       }
       setMembers((prev) =>
-        prev.map((m) => (m.id === target.id ? { ...m, stamps: data.stamps } : m))
+        prev.map((m) =>
+          m.id === target.id
+            ? {
+                ...m,
+                stamps: data.stamps,
+                ...(typeof data.points === "number" ? { points: data.points } : {}),
+              }
+            : m
+        )
       );
       setSelected(null);
       setQuery("");
-      setUndoState({
-        memberId: target.id,
-        memberName: target.name,
-        key: uuid,
-        secondsLeft: 30,
-      });
-      showToast(t.done(data.stamps, data.reward_target));
+      // Undo restores stamps; a points card has no undo yet, so it is not
+      // offered rather than offered and wrong.
+      if (target.program !== "points") {
+        setUndoState({
+          memberId: target.id,
+          memberName: target.name,
+          key: uuid,
+          secondsLeft: 30,
+        });
+      }
+      showToast(
+        typeof data.points === "number"
+          ? t.done(data.points, data.points_target ?? shop.pointsTarget)
+          : t.done(data.stamps, data.reward_target)
+      );
       searchInputRef.current?.focus();
     } catch {
       showToast(t.network, "error");
@@ -845,9 +956,23 @@ export function StaffClient({
     );
   }
 
+  // One member can be on the stamp card or the points card; every count and
+  // target on this screen goes through these three so the two never mix.
+  function countOf(m: CachedMember): number {
+    return m.program === "points"
+      ? Math.max(0, Number(m.points ?? 0) || 0)
+      : clampStamps(m.stamps, shop.rewardTarget);
+  }
+  function targetOf(m: CachedMember): number {
+    return m.program === "points" ? shop.pointsTarget : shop.rewardTarget;
+  }
+  function readyOf(m: CachedMember): boolean {
+    return countOf(m) >= targetOf(m);
+  }
+
   const sortedMembers = [...members].sort((a, b) => {
-    const aReady = a.stamps >= shop.rewardTarget ? 1 : 0;
-    const bReady = b.stamps >= shop.rewardTarget ? 1 : 0;
+    const aReady = readyOf(a) ? 1 : 0;
+    const bReady = readyOf(b) ? 1 : 0;
     return bReady - aReady;
   });
 
@@ -964,7 +1089,7 @@ export function StaffClient({
             </div>
           ) : (
             sortedMembers.map((m) => {
-              const ready = m.stamps >= shop.rewardTarget;
+              const ready = readyOf(m);
               const isQueued = queuedMemberIds.has(m.id);
               return (
                 <button
@@ -996,7 +1121,7 @@ export function StaffClient({
                       </span>
                     )}
                     <span className="px-3 py-1 rounded-[12px] text-[12px] font-semibold tabular-nums bg-[#FBF8F4] text-[#1C1917]">
-                      {t.of(clampStamps(m.stamps, shop.rewardTarget), shop.rewardTarget)}
+                      {t.of(countOf(m), targetOf(m))}
                     </span>
                   </div>
                 </button>
@@ -1032,7 +1157,7 @@ export function StaffClient({
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <span className="text-[15px] font-semibold tabular-nums text-[#57534E]">
-                  {t.of(clampStamps(selected.stamps, shop.rewardTarget), shop.rewardTarget)}
+                  {t.of(countOf(selected), targetOf(selected))}
                 </span>
                 <button
                   type="button"
@@ -1056,13 +1181,42 @@ export function StaffClient({
               </div>
             </div>
 
-            <StampGrid
-              stamps={clampStamps(selected.stamps, shop.rewardTarget)}
-              target={shop.rewardTarget}
-              brandColor={shop.brandColor}
-              size="sheet"
-              lightBg
-            />
+            {selected.program === "points" ? (
+              countOf(selected) >= targetOf(selected) ? null : (
+                <div className="space-y-3">
+                  <div className="rounded-[16px] bg-[#FBF8F4] border border-[#EAE4DC] p-4 space-y-2">
+                    <label
+                      htmlFor="staff-amount"
+                      className="block text-[14px] font-medium text-[#1C1917]"
+                    >
+                      {t.amountLabel}
+                    </label>
+                    <input
+                      id="staff-amount"
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      dir="ltr"
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                      placeholder={t.amountPlaceholder}
+                      className="w-full h-[52px] px-4 rounded-[14px] border border-[#EAE4DC] bg-white text-[18px] tabular-nums focus:outline-2 focus:outline-[#A8532A]"
+                    />
+                    <p className="text-[13px] text-[#57534E]" role="status">
+                      {t.willEarn(pointsForAmount(Number(amount) || 0, shop.egpPerPoint))}
+                    </p>
+                  </div>
+                </div>
+              )
+            ) : (
+              <StampGrid
+                stamps={clampStamps(selected.stamps, shop.rewardTarget)}
+                target={shop.rewardTarget}
+                brandColor={shop.brandColor}
+                size="sheet"
+                lightBg
+              />
+            )}
 
             {redeemConfirm ? (
               <div className="space-y-3 pt-2">
@@ -1092,7 +1246,7 @@ export function StaffClient({
                 </div>
               </div>
             ) : (
-              selected.stamps >= shop.rewardTarget ? (
+              readyOf(selected) ? (
                 <div className="space-y-2.5 pt-2">
                   <button
                     type="button"
@@ -1102,6 +1256,21 @@ export function StaffClient({
                     style={{ backgroundColor: shop.brandColor }}
                   >
                     {t.useReward}
+                  </button>
+                </div>
+              ) : selected.program === "points" ? (
+                <div className="space-y-2.5 pt-2">
+                  <button
+                    type="button"
+                    disabled={
+                      busy ||
+                      pointsForAmount(Number(amount) || 0, shop.egpPerPoint) < 1
+                    }
+                    onClick={() => void handleAddPoints()}
+                    className="w-full h-[56px] rounded-[16px] text-white text-[17px] font-semibold disabled:opacity-60"
+                    style={{ backgroundColor: shop.brandColor }}
+                  >
+                    {t.addPoints}
                   </button>
                 </div>
               ) : (

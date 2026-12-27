@@ -126,6 +126,10 @@ export interface CustomerCardProps {
   memberName: string;
   memberSince: string;
   stamps: number;
+  /** Which card this member joined. Absent means a stamp card. */
+  program?: "stamps" | "points";
+  /** Points on a points card. Ignored on a stamp card. */
+  points?: number;
   rewardTarget: number;
   rewardLabel: string;
   qrSvg?: string | null;
@@ -159,6 +163,8 @@ export function CustomerCard({
   memberName,
   memberSince,
   stamps,
+  program = "stamps",
+  points = 0,
   rewardTarget,
   rewardLabel,
   qrSvg,
@@ -176,7 +182,11 @@ export function CustomerCard({
   const on = textOnBrand(brand);
   const hairline = hexWithAlpha(on, 0.16);
   // A card never shows a count past its own target, whatever the row says.
-  const shown = clampStamps(stamps, rewardTarget);
+  const isPoints = program === "points";
+  const shown = isPoints
+    ? Math.min(Math.max(0, Math.round(points)), rewardTarget)
+    : clampStamps(stamps, rewardTarget);
+  const unit: "stamps" | "points" = isPoints ? "points" : "stamps";
   const remaining = Math.max(0, rewardTarget - shown);
   const rewardReady = shown >= rewardTarget;
 
@@ -348,7 +358,7 @@ export function CustomerCard({
           >
             {rewardReady && <GiftIcon size={16} color={on} filled />}
             <span dir="auto" style={{ unicodeBidi: "isolate" }}>
-              {cardLine(cardMessageState(shown, rewardTarget), remaining)}
+              {cardLine(cardMessageState(shown, rewardTarget), remaining, unit)}
             </span>
           </p>
 
@@ -371,13 +381,42 @@ export function CustomerCard({
         </div>
 
         <div style={{ marginTop: 13 }}>
-          <StampGrid
-            stamps={shown}
-            target={rewardTarget}
-            brandColor={brand}
-            size="card"
-            textOn={on}
-          />
+          {isPoints ? (
+            // A points card has no cells to tick: the bar carries the same
+            // idea, and the numbers above carry the exact count.
+            <div
+              style={{
+                height: 12,
+                borderRadius: 999,
+                background: hexWithAlpha(on, 0.18),
+                overflow: "hidden",
+              }}
+              role="progressbar"
+              aria-valuenow={shown}
+              aria-valuemin={0}
+              aria-valuemax={rewardTarget}
+            >
+              <div
+                style={{
+                  height: "100%",
+                  width: `${Math.min(
+                    100,
+                    (shown / Math.max(1, rewardTarget)) * 100
+                  )}%`,
+                  borderRadius: 999,
+                  background: on,
+                }}
+              />
+            </div>
+          ) : (
+            <StampGrid
+              stamps={shown}
+              target={rewardTarget}
+              brandColor={brand}
+              size="card"
+              textOn={on}
+            />
+          )}
         </div>
       </div>
 

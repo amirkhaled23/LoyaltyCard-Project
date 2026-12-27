@@ -7,10 +7,18 @@ import { syncPass } from "@/lib/passlet";
 import { recordVisit } from "@/lib/visits";
 import { clampStamps } from "@/lib/stamps";
 import { repairOverTarget } from "@/lib/stamps-server";
+import {
+  parseProgram,
+  parseEgpPerPoint,
+  parsePointsTarget,
+  pointsForAmount,
+} from "@/lib/loyalty";
 
 const stampSchema = z.object({
   memberId: z.string().uuid(),
   idempotencyKey: z.string().min(8).max(120),
+  /** What the customer spent. Points cards only; stamp cards ignore it. */
+  amount: z.coerce.number().min(0).max(1000000).optional(),
 });
 
 export async function POST(request: Request) {
@@ -47,6 +55,68 @@ export async function POST(request: Request) {
 
   const shopRow = Array.isArray(member.shops) ? member.shops[0] : member.shops;
   const rewardTarget = shopRow.reward_target;
+
+  // Which card this member holds, and the shop's rate. Read on their own: a
+  // database without the points migration stamps exactly as before.
+  const { data: memberExtras } = await admin
+    .from("members")
+    .select("program, points")
+    .eq("id", member.id)
+    .maybeSingle();
+
+  if (parseProgram(memberExtras?.program) === "points") {
+    const { data: loyalty } = await admin
+      .from("shops")
+      .select("loyalty_mode, egp_per_point, points_target")
+      .eq("id", session.shopId)
+      .maybeSingle();
+    const egpPerPoint = parseEgpPerPoint(loyalty?.egp_per_point);
+    const pointsTarget = parsePointsTarget(loyalty?.points_target);
+    const current = Math.max(0, Number(memberExtras?.points ?? 0) || 0);
+    const earned = pointsForAmount(Number(parsed.data.amount ?? 0), egpPerPoint);
+
+    if (earned < 1) {
+      return NextResponse.json(
+        {
+          error: `المبلغ أقل من نقطة واحدة — النقطة بـ ${egpPerPoint} جنيه`,
+          applied: false,
+          points: current,
+          points_target: pointsTarget,
+        },
+        { status: 400 }
+      );
+    }
+
+    const next = current + earned;
+    const { error: pointsError } = await admin
+      .from("members")
+      .update({ points: next })
+      .eq("id", member.id)
+      .eq("shop_id", session.shopId);
+
+    if (pointsError) {
+      console.error("[points] update failed:", pointsError.message);
+      return NextResponse.json({ error: "حصلت مشكلة، جرّب تاني" }, { status: 500 });
+    }
+
+    await recordVisit({
+      shopId: session.shopId,
+      memberId: member.id,
+      kind: "stamp",
+      staffLabel: "staff",
+    });
+
+    // The wallet pass is a stamp card, so it is left untouched here rather than
+    // showing a stamp count that does not match the member's points card.
+    return NextResponse.json({
+      points: next,
+      points_target: pointsTarget,
+      awarded: earned,
+      reward_ready: next >= pointsTarget,
+      applied: true,
+      needs_confirm: false,
+    });
+  }
 
   // A full card takes no more stamps: the reward has to be redeemed first.
   // Rows that ran past their target before this cap existed are brought back to

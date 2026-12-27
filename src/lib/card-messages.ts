@@ -18,9 +18,10 @@ export function stampsAr(n: number): string {
   return `${n} ختم`;
 }
 
-/** "1 more stamp" / "4 more stamps" */
-function moreStampsEn(n: number): string {
-  return n === 1 ? "1 more stamp" : `${n} more stamps`;
+/** "1 more stamp" / "4 more stamps", or the same in points. */
+function moreUnitsEn(n: number, unit: "stamps" | "points"): string {
+  const word = unit === "points" ? "point" : "stamp";
+  return n === 1 ? `1 more ${word}` : `${n} more ${word}s`;
 }
 
 /** The state the card is in, from the count alone. */
@@ -37,10 +38,14 @@ export function cardMessageState(
  * The one line under the reward name. English, always: the card never speaks
  * Arabic here. `left` is how many stamps are still missing.
  */
-export function cardLine(state: CardMessageState, left: number): string {
+export function cardLine(
+  state: CardMessageState,
+  left: number,
+  unit: "stamps" | "points" = "stamps"
+): string {
   if (state === "ready") return "Your reward is ready";
   if (state === "used") return "Reward used, start again";
-  return moreStampsEn(Math.max(0, left));
+  return moreUnitsEn(Math.max(0, left), unit);
 }
 
 type Line = (left: number) => string;

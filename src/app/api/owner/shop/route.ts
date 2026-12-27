@@ -153,6 +153,9 @@ const updateShopSchema = z.object({
   comeback_days: z.coerce.number().int().min(7).max(120).optional(),
   comeback_message: z.string().trim().max(300).optional().or(z.literal("")),
   passlet_template_id: z.string().trim().max(80).optional().or(z.literal("")),
+  loyalty_mode: z.enum(["stamps", "points", "both"]).optional(),
+  egp_per_point: z.coerce.number().min(1).max(10000).optional(),
+  points_target: z.coerce.number().int().min(10).max(1000000).optional(),
 });
 
 export async function PATCH(request: Request) {
@@ -224,6 +227,15 @@ export async function PATCH(request: Request) {
   if (parsed.data.passlet_template_id !== undefined) {
     updates.passlet_template_id = parsed.data.passlet_template_id.trim() || null;
   }
+  if (parsed.data.loyalty_mode !== undefined) {
+    updates.loyalty_mode = parsed.data.loyalty_mode;
+  }
+  if (parsed.data.egp_per_point !== undefined) {
+    updates.egp_per_point = parsed.data.egp_per_point;
+  }
+  if (parsed.data.points_target !== undefined) {
+    updates.points_target = parsed.data.points_target;
+  }
 
   let { error } = await supabase
     .from("shops")
@@ -257,6 +269,9 @@ export async function PATCH(request: Request) {
       delete updates.comeback_days;
       delete updates.comeback_message;
       delete updates.passlet_template_id;
+      delete updates.loyalty_mode;
+      delete updates.egp_per_point;
+      delete updates.points_target;
     }
     ({ error } = await supabase
       .from("shops")
