@@ -17,6 +17,8 @@ interface PayClientProps {
   };
   /** True when Paymob's keys are set: card is the headline, transfer is backup. */
   cardEnabled: boolean;
+  /** The transfer rail only shows when it is switched on, or when card is off. */
+  manualRail: boolean;
 }
 
 const copy = {
@@ -109,9 +111,14 @@ export function PayClient({
   invoices: initialInvoices,
   paymentConfig,
   cardEnabled,
+  manualRail,
 }: PayClientProps) {
   const { lang } = useLanguage();
   const t = copy[lang];
+  // Card first. The transfer rail is hidden unless it is switched on, and it
+  // comes back automatically when card payment is not configured at all, so
+  // there is always a way to pay.
+  const showManual = manualRail || !cardEnabled;
 
   const paidPlans = PLANS.filter((p) => p.id === "monthly" || p.id === "yearly");
   const defaultPlanId: "monthly" | "yearly" =
@@ -300,7 +307,8 @@ export function PayClient({
             </div>
           </div>
 
-          {/* Method Selector */}
+          {/* Method Selector - only when the transfer rail is on. */}
+          {showManual && (
           <div className="space-y-2">
             <p className="text-[13px] font-semibold text-[#1C1917]">
               {t.paymentMethod}
@@ -332,6 +340,7 @@ export function PayClient({
               </button>
             </div>
           </div>
+          )}
 
           {error && (
             <p className="text-[13px] text-[#C0362C] font-medium" role="alert">
@@ -393,7 +402,7 @@ export function PayClient({
               </span>
             </div>
 
-            {initialInvoice && initialInvoice.status !== "paid" && (
+            {showManual && initialInvoice && initialInvoice.status !== "paid" && (
               <div className="pt-3 border-t border-[#EAE4DC] space-y-2">
                 <label className="block text-[13px] font-semibold text-[#1C1917]">
                   {lang === "ar" ? "بعد ما تحوّل، اكتب رقم العملية" : "After you transfer, type the reference"}
@@ -454,14 +463,19 @@ export function PayClient({
                 <p className="text-[12.5px] font-medium text-[#C0362C]">{cardError}</p>
               )}
               <p className="text-center text-[12px] text-[#57534E]">
-                {lang === "ar"
-                  ? "أو حوّل على إنستاباي / فودافون كاش تحت."
-                  : "Or transfer with InstaPay / Vodafone Cash below."}
+                {showManual
+                  ? lang === "ar"
+                    ? "أو حوّل على إنستاباي / فودافون كاش تحت."
+                    : "Or transfer with InstaPay / Vodafone Cash below."
+                  : lang === "ar"
+                  ? "لو الكارت ما مشيش، جرّب تاني بعد شوية — مش هيتخصم منك مرتين. ومحلك شغّال عادي لحد آخر يوم في التجربة."
+                  : "If the card does not go through, try again in a moment — you will not be charged twice. Your shop keeps working until the trial ends."}
               </p>
             </div>
           )}
 
-          {/* Transfer Instructions */}
+          {/* Transfer Instructions - the backup rail. */}
+          {showManual && (
           <div className="p-4 rounded-[16px] bg-white border border-[#EAE4DC] space-y-2 text-[14px]">
             <p className="font-semibold text-[#1C1917]">
               {t.instructionsTitle}
@@ -493,6 +507,7 @@ export function PayClient({
             <p className="text-[13px] text-amber-800 bg-amber-50 border border-amber-200 px-3.5 py-2.5 rounded-[12px]">
               {t.whatsappMissing}
             </p>
+          )}
           )}
 
           <p className="text-center text-[12px] text-[#57534E]">

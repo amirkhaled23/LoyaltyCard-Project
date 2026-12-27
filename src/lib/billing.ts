@@ -189,6 +189,15 @@ export function getPaymentEnvConfig() {
 }
 
 /**
+ * The transfer rail is a backup, not the headline. It is off unless someone
+ * turns it on with PAYMENT_MANUAL_RAIL=on, and the pay page shows it anyway if
+ * card payment is not configured, so there is never no way to pay at all.
+ */
+export function manualRailEnabled(): boolean {
+  return (process.env.PAYMENT_MANUAL_RAIL || "").trim().toLowerCase() === "on";
+}
+
+/**
  * Confirming money is one path, whatever took it: the admin typing a reference,
  * or Paymob calling back. The invoice is marked paid and the shop's paid period
  * is extended from the later of now and whatever time it already has left, so

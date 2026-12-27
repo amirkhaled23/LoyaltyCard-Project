@@ -3,6 +3,7 @@ import { createAdminClient, createClient } from "@/lib/supabase/server";
 import {
   getOrCreateOpenInvoice,
   getPaymentEnvConfig,
+  manualRailEnabled,
   type InvoiceRecord,
 } from "@/lib/billing";
 import { PayClient } from "./PayClient";
@@ -53,6 +54,7 @@ export default async function PayPage() {
       invoices={(invoices as InvoiceRecord[]) ?? []}
       paymentConfig={getPaymentEnvConfig()}
       cardEnabled={paymobConfig().configured}
+      manualRail={manualRailEnabled()}
     />
   );
 }
