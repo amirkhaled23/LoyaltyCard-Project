@@ -1,3 +1,4 @@
+import { logoRadius, parseLogoShape } from "@/lib/logo-shape";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import QRCode from "qrcode";
@@ -22,7 +23,7 @@ export default async function QrPrintPage() {
 
   const { data: shop } = await supabase
     .from("shops")
-    .select("id, name, slug, logo_url, brand_color")
+    .select("id, name, slug, logo_url, brand_color, logo_shape")
     .eq("owner_id", viewer.id)
     .order("created_at", { ascending: true })
     .limit(1)
@@ -85,12 +86,16 @@ export default async function QrPrintPage() {
               <img
                 src={shop.logo_url}
                 alt={shop.name}
-                className="w-11 h-11 rounded-full object-cover border border-[#EAE4DC]"
+                className="w-11 h-11 object-cover border border-[#EAE4DC]"
+                style={{ borderRadius: logoRadius(parseLogoShape(shop.logo_shape), 44) }}
               />
             ) : (
               <span
-                className="w-11 h-11 rounded-full inline-flex items-center justify-center text-[16px] font-semibold text-white"
-                style={{ backgroundColor: brand }}
+                className="w-11 h-11 inline-flex items-center justify-center text-[16px] font-semibold text-white"
+                style={{
+                  backgroundColor: brand,
+                  borderRadius: logoRadius(parseLogoShape(shop.logo_shape), 44),
+                }}
               >
                 {initial}
               </span>

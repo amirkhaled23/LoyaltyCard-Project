@@ -158,6 +158,10 @@ export default async function CardPage({
 
   const shopAddress = (shopRow.address || shopRow.location_message || "").trim();
   const rewardTiers = parseTiers(shopRow.reward_tiers);
+  const logoShape =
+    typeof (shopRow as { logo_shape?: unknown }).logo_shape === "string"
+      ? String((shopRow as { logo_shape?: unknown }).logo_shape)
+      : undefined;
   const stampShape =
     typeof (shopRow as { stamp_shape?: unknown }).stamp_shape === "string"
       ? String((shopRow as { stamp_shape?: unknown }).stamp_shape)
@@ -200,6 +204,7 @@ export default async function CardPage({
       shopHours={(shopRow.hours || "").trim()}
       rewardTiers={rewardTiers}
       stampShape={stampShape}
+      logoShape={logoShape}
       wallet={{
         configured: passletConfigured,
         appleUrl: null,

@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { isWalletConfigured, getMissingEnvVars, getSiteUrl } from "@/lib/env";
 import { SetupScreen } from "@/components/SetupScreen";
 import { getShopSubscription } from "@/lib/billing";
+import { logoRadius, parseLogoShape } from "@/lib/logo-shape";
 import { LanguageToggle, type Language } from "@/lib/i18n";
 import { JoinForm } from "./JoinForm";
 import { parseMode, parseEgpPerPoint, parsePointsTarget } from "@/lib/loyalty";
@@ -84,6 +85,14 @@ export default async function JoinPage({
     .maybeSingle();
 
   const isExpired = getShopSubscription(shop).isExpired;
+
+  // Its own query: a database without the column still opens the join page.
+  const { data: logoShapeRow } = await admin
+    .from("shops")
+    .select("logo_shape")
+    .eq("slug", slug)
+    .maybeSingle();
+  const logoShape = parseLogoShape(logoShapeRow?.logo_shape);
   const walletEnabled = isWalletConfigured();
 
   return (
@@ -103,7 +112,11 @@ export default async function JoinPage({
                 src={shop.logo_url}
                 alt={shop.name}
                 className="object-cover border border-[#EAE4DC]"
-                style={{ width: 56, height: 56, borderRadius: 16 }}
+                style={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: logoRadius(logoShape, 56),
+                }}
               />
             ) : (
               <div
@@ -111,7 +124,7 @@ export default async function JoinPage({
                 style={{
                   width: 56,
                   height: 56,
-                  borderRadius: 16,
+                  borderRadius: logoRadius(logoShape, 56),
                   backgroundColor: shop.brand_color || "#A8532A",
                   fontSize: 24,
                 }}

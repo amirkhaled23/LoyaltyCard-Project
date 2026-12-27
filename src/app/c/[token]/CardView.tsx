@@ -160,6 +160,7 @@ export function CardView({
   shopHours,
   rewardTiers,
   stampShape,
+  logoShape,
   wallet,
   walletNotice,
   build,
@@ -179,6 +180,7 @@ export function CardView({
   shopHours: string;
   rewardTiers: RewardTier[];
   stampShape?: string;
+  logoShape?: string;
   wallet: { configured: boolean; appleUrl: string | null; googleUrl: string | null };
   /** Which wallet the pass could not be added to, when the last try failed. */
   walletNotice?: "apple" | "google" | null;
@@ -388,6 +390,7 @@ export function CardView({
           lang={lang}
           shopName={state.shop_name}
           logoUrl={state.logo_url}
+          logoShape={logoShape}
           brandColor={state.brand_color}
           memberName={state.member_name}
           memberSince={formatMemberSince(state.created_at, lang)}

@@ -1,5 +1,6 @@
 "use client";
 
+import { logoRadius, parseLogoShape, type LogoShape } from "@/lib/logo-shape";
 import { hexWithAlpha, textOnBrand } from "@/lib/color";
 import { GiftIcon, StampGrid } from "@/components/StampGrid";
 import { RewardIcon } from "@/lib/reward-icons";
@@ -121,6 +122,8 @@ export interface CustomerCardProps {
   lang: Language;
   shopName: string;
   logoUrl: string | null;
+  /** The outline the owner chose for their logo. */
+  logoShape?: LogoShape | string | null;
   brandColor: string;
   memberName: string;
   memberSince: string;
@@ -158,6 +161,7 @@ export function CustomerCard({
   lang,
   shopName,
   logoUrl,
+  logoShape,
   brandColor,
   memberName,
   memberSince,
@@ -228,7 +232,7 @@ export function CustomerCard({
           style={{
             width: 38,
             height: 38,
-            borderRadius: 11,
+            borderRadius: logoRadius(parseLogoShape(logoShape), 38),
             background: hexWithAlpha(on, 0.16),
             border: `1px solid ${hexWithAlpha(on, 0.1)}`,
           }}

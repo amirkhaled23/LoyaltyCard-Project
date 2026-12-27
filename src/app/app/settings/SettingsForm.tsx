@@ -7,6 +7,7 @@ import { useLanguage } from "@/lib/i18n";
 import { mapAuthError } from "@/lib/auth-errors";
 import { BrandColorPicker } from "@/components/BrandColorPicker";
 import { CardPreview } from "@/components/CardPreview";
+import { logoRadius, parseLogoShape, type LogoShape } from "@/lib/logo-shape";
 import {
   DEFAULT_REWARD_ICON,
   REWARD_ICONS,
@@ -33,6 +34,7 @@ interface ShopSettings {
   location_message?: string | null;
   reward_tiers?: unknown;
   stamp_shape?: string | null;
+  logo_shape?: string | null;
   latitude?: number | string | null;
   longitude?: number | string | null;
   radius_meters?: number | string | null;
@@ -496,6 +498,11 @@ export function SettingsForm({
     isRewardIcon(shop.stamp_shape) ? String(shop.stamp_shape) : DEFAULT_REWARD_ICON
   );
   const [shapeOpen, setShapeOpen] = useState(false);
+  // The outline the owner picked for the logo, at the crop step. It travels
+  // with the logo to every surface.
+  const [logoShape, setLogoShape] = useState<LogoShape>(() =>
+    parseLogoShape(shop.logo_shape)
+  );
   const [tiers, setTiers] = useState<{ at: string; label: string }[]>(() => {
     // Whatever is stored - objects, [stamps, label] pairs, strings, nulls -
     // becomes three editable rows. A shape we cannot read becomes an empty row.
@@ -548,6 +555,7 @@ export function SettingsForm({
       egpPerPoint,
       pointsTarget,
       stampShape,
+      logoShape,
       shopAddress,
       staffPin,
       templateId,
@@ -762,6 +770,7 @@ export function SettingsForm({
           staff_pin: staffPin.trim(),
           reward_tiers: cleanTiers,
           stamp_shape: isRewardIcon(stampShape) ? stampShape : DEFAULT_REWARD_ICON,
+          logo_shape: logoShape,
           loyalty_mode: mode,
           egp_per_point:
             egpPerPoint.trim() === "" ? 10 : Number(egpPerPoint),
@@ -977,7 +986,10 @@ export function SettingsForm({
               {/* How it will look at the top of the card. */}
               <div className="flex-1 space-y-2">
                 <div className="rounded-[14px] p-2.5 flex items-center gap-2" style={{ backgroundColor: brandColor }}>
-                  <div className="relative w-9 h-9 rounded-[9px] overflow-hidden bg-white/20 shrink-0">
+                  <div
+                    className="relative w-9 h-9 overflow-hidden bg-white/20 shrink-0"
+                    style={{ borderRadius: logoRadius(logoShape, 36) }}
+                  >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={cropSrc}
@@ -1007,6 +1019,43 @@ export function SettingsForm({
                 <p className="text-[11.5px] text-[#57534E]">
                   {lang === "ar" ? "شكلها على الكارت" : "On the card"}
                 </p>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-[12px] font-medium text-[#57534E]">
+                {lang === "ar" ? "شكل اللوجو" : "Logo shape"}
+              </label>
+              <div className="flex gap-2">
+                {(["square", "rounded", "circle"] as const).map((option) => {
+                  const active = logoShape === option;
+                  const label =
+                    option === "square"
+                      ? lang === "ar" ? "مربع" : "Square"
+                      : option === "rounded"
+                      ? lang === "ar" ? "مربع بحواف" : "Rounded"
+                      : lang === "ar" ? "دايرة" : "Circle";
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      onClick={() => setLogoShape(option)}
+                      aria-pressed={active}
+                      className={`flex-1 h-9 rounded-[10px] border text-[12.5px] font-semibold ${
+                        active
+                          ? "text-white"
+                          : "bg-white text-[#1C1917] border-[#EAE4DC]"
+                      }`}
+                      style={
+                        active
+                          ? { backgroundColor: brandColor, borderColor: brandColor }
+                          : undefined
+                      }
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -1148,12 +1197,16 @@ export function SettingsForm({
               <img
                 src={logoUrl}
                 alt={name}
-                className="w-16 h-16 rounded-full object-cover border border-[#EAE4DC] shrink-0"
+                className="w-16 h-16 object-cover border border-[#EAE4DC] shrink-0"
+                style={{ borderRadius: logoRadius(logoShape, 64) }}
               />
             ) : (
               <div
-                className="w-16 h-16 rounded-full flex items-center justify-center text-white font-display font-bold text-[22px] shrink-0"
-                style={{ backgroundColor: brandColor || "#A8532A" }}
+                className="w-16 h-16 flex items-center justify-center text-white font-display font-bold text-[22px] shrink-0"
+                style={{
+                  backgroundColor: brandColor || "#A8532A",
+                  borderRadius: logoRadius(logoShape, 64),
+                }}
               >
                 {name.trim().slice(0, 1) || "S"}
               </div>
@@ -1607,6 +1660,7 @@ export function SettingsForm({
           qrSvg={previewQrSvg}
           shopName={name}
           logoUrl={logoUrl || null}
+          logoShape={logoShape}
           brandColor={brandColor}
           rewardTarget={
             mode === "points" ? Number(pointsTarget) || 500 : rewardTarget
