@@ -146,6 +146,7 @@ export default async function CardPage({
         appleUrl: null,
         googleUrl: null,
       }}
+      build={process.env.VERCEL_GIT_COMMIT_SHA ?? null}
     />
   );
 }

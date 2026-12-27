@@ -16,6 +16,7 @@ import {
 } from "@/lib/card-messages";
 
 interface CardState {
+  build?: string | null;
   shop_name: string;
   brand_color: string;
   logo_url: string | null;
@@ -25,21 +26,6 @@ interface CardState {
   reward_label: string;
   created_at: string;
 }
-
-const STAMP_MESSAGES: Record<Language, string[]> = {
-  en: [
-    "Nice to see you! A new stamp is on your card",
-    "One more stamp on the way to your reward",
-    "Stamp added — enjoy your visit",
-    "Every visit brings your reward closer",
-  ],
-  ar: [
-    "منورنا النهاردة! زاد لك ختم جديد",
-    "ختم جديد على الكارت، كمل كده",
-    "كل زيارة بتقرّبك من مكافأتك",
-    "تسلم! ختم جديد اتضاف",
-  ],
-};
 
 const copy = {
   en: {
@@ -63,12 +49,6 @@ const copy = {
     close: "Close",
     switchTo: "عربي",
     switchLabel: "Switch to Arabic",
-    stampToast: (stamps: number, target: number) =>
-      stamps >= target
-        ? "Your reward is ready!"
-        : target - stamps === 1
-        ? "Almost there — one stamp left"
-        : STAMP_MESSAGES.en[stamps % STAMP_MESSAGES.en.length],
   },
   ar: {
     welcome: (name: string) => `أهلاً ${name}`,
@@ -92,12 +72,6 @@ const copy = {
     close: "إغلاق",
     switchTo: "EN",
     switchLabel: "Switch to English",
-    stampToast: (stamps: number, target: number) =>
-      stamps >= target
-        ? "Your reward is ready!"
-        : target - stamps === 1
-        ? "One stamp to go"
-        : STAMP_MESSAGES.ar[stamps % STAMP_MESSAGES.ar.length],
   },
 };
 
@@ -159,8 +133,10 @@ export function CardView({
   rewardTiers,
   stampValueEgp,
   wallet,
+  build,
 }: {
   token: string;
+  build: string | null;
   initialState: CardState;
   qrSvg: string;
   memberCode: string;
@@ -231,7 +207,10 @@ export function CardView({
   // The service worker keeps the last known card so it still opens offline.
   useEffect(() => {
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+      navigator.serviceWorker
+          .register("/sw.js", { updateViaCache: "none" })
+          .then((reg) => reg.update())
+          .catch(() => {});
     }
   }, []);
 
@@ -257,6 +236,13 @@ export function CardView({
           loadedOnce.current = true;
           setOffline(false);
           const next = (await res.json()) as CardState;
+          // A card can sit open on a phone for days. When the site is rebuilt,
+          // the page reloads itself once and picks up the new bundle instead of
+          // showing last deploy's words forever.
+          if (build && next.build && next.build !== build) {
+            window.location.reload();
+            return;
+          }
           const wasReady = prevStamps.current >= state.reward_target;
           if (next.stamps > prevStamps.current) {
             showToast(

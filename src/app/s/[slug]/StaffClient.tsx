@@ -226,7 +226,7 @@ export function StaffClient({
   useEffect(() => {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker
-        .register("/sw.js", { scope: "/s/" })
+        .register("/sw.js", { scope: "/s/", updateViaCache: "none" })
         .catch(() => {});
     }
   }, []);

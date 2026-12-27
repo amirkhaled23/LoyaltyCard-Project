@@ -17,5 +17,10 @@ export async function GET(
     return NextResponse.json({ error: "الكارت ده مش موجود" }, { status: 404 });
   }
 
-  return NextResponse.json(data[0]);
+  return NextResponse.json({
+    ...data[0],
+    // The card compares this with the build it loaded and reloads itself when
+    // a newer deploy is live.
+    build: process.env.VERCEL_GIT_COMMIT_SHA ?? null,
+  });
 }

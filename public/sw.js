@@ -1,5 +1,5 @@
-const CACHE_NAME = "stamp-staff-v4";
-const CARD_CACHE = "stamp-cards-v1";
+const CACHE_NAME = "stamp-staff-v5";
+const CARD_CACHE = "stamp-cards-v2";
 const KEEP = [CACHE_NAME, CARD_CACHE];
 
 const OFFLINE_HTML = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>من غير نت — ستامب</title></head><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#FBF8F4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Tahoma,Arial,sans-serif;color:#1C1917;text-align:center;padding:24px"><div><p style="font-size:18px;font-weight:700;margin:0 0 8px">النت واقف دلوقتي</p><p style="font-size:14px;color:#57534E;margin:0">افتح الصفحة تاني أول ما النت يرجع، وكارتك هيفتح عادي.</p></div></body></html>`;
