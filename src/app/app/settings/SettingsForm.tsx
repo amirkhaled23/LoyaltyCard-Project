@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/i18n";
@@ -260,12 +260,22 @@ export function SettingsForm({
     text?: string;
     options?: { id: string; name: string | null; phone_last4: string | null }[];
   } | null>(null);
+  // A press must visibly produce a new result, so every send is stamped with
+  // its own time and id, then watched until Passlet settles.
+  const testRun = useRef(0);
+  const [delivery, setDelivery] = useState<{
+    apple?: { status: string; deviceCount: number | null } | null;
+    google?: { status: string } | null;
+    status?: string | null;
+  } | null>(null);
 
   async function sendTest(memberId?: string) {
     const query = testQuery.trim();
     if (!memberId && !query) return;
+    testRun.current += 1;
     setTestBusy(true);
     setTestResult(null);
+    setDelivery(null);
     try {
       const res = await fetch("/api/owner/comeback/test", {
         method: "POST",
@@ -287,16 +297,71 @@ export function SettingsForm({
         token_source?: string;
         token_tail?: string;
         passlet_message?: string | null;
+        notification_id?: string | null;
+        notification_status?: string | null;
+        member_id?: string;
+        apple?: { status: string; deviceCount: number | null } | null;
+        google?: { status: string } | null;
       };
       if (data.multiple) {
         setTestResult({ kind: "multiple", options: data.multiple });
         return;
       }
       if (data.ok) {
+        const at = new Date().toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        });
+        const tail = data.notification_id ? `#${data.notification_id.slice(-4)}` : "";
         setTestResult({
           kind: "ok",
-          text: `${t.comebackSent} · ${data.member?.name || ""} — "${data.message || ""}"`,
+          text: `${t.comebackSent} ${at} ${tail} · ${data.member?.name || ""} — "${data.message || ""}"`,
         });
+        setDelivery({
+          apple: data.apple || null,
+          google: data.google || null,
+          status: data.notification_status || null,
+        });
+        const run = testRun.current;
+        const nid = data.notification_id;
+        const mid = data.member_id;
+        if (nid && mid) {
+          for (let attempt = 0; attempt < 10; attempt += 1) {
+            await new Promise((resolve) => setTimeout(resolve, 4000));
+            if (testRun.current !== run) return;
+            try {
+              const watch = await fetch(
+                `/api/owner/comeback/test?notification_id=${encodeURIComponent(
+                  nid
+                )}&member_id=${encodeURIComponent(mid)}`
+              );
+              const watched = (await watch.json()) as {
+                notification?: {
+                  status?: string;
+                  apple?: { status: string; deviceCount: number | null } | null;
+                  google?: { status: string } | null;
+                } | null;
+              };
+              const n = watched.notification;
+              if (!n) continue;
+              setDelivery({
+                apple: n.apple || null,
+                google: n.google || null,
+                status: n.status || null,
+              });
+              if (
+                n.apple &&
+                n.apple.status !== "PENDING" &&
+                (!n.google || n.google.status !== "PENDING")
+              ) {
+                break;
+              }
+            } catch {
+              // keep watching
+            }
+          }
+        }
         return;
       }
       const code = data.error || "";
@@ -893,6 +958,18 @@ export function SettingsForm({
                 role="status"
               >
                 {testResult.text}
+              </p>
+            )}
+            {testResult?.kind === "ok" && delivery && (
+              <p className="text-[12px] text-[#57534E] tabular-nums" dir="ltr">
+                {delivery.status ? `${delivery.status} · ` : ""}
+                Apple {delivery.apple?.status || "—"}
+                {typeof delivery.apple?.deviceCount === "number"
+                  ? ` (${delivery.apple.deviceCount} device${
+                      delivery.apple.deviceCount === 1 ? "" : "s"
+                    })`
+                  : ""}
+                {" · "}Google {delivery.google?.status || "—"}
               </p>
             )}
           </div>
