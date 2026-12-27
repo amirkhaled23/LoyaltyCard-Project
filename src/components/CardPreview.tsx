@@ -21,6 +21,8 @@ export function CardPreview({
   rewardTiers,
   stampValueEgp,
   stamps = 3,
+  program = "stamps",
+  points,
 }: {
   qrSvg?: string | null;
   shopName: string;
@@ -31,10 +33,21 @@ export function CardPreview({
   rewardTiers?: RewardTier[];
   stampValueEgp?: number | null;
   stamps?: number;
+  /** Which card to preview. The preview follows the mode being edited. */
+  program?: "stamps" | "points";
+  points?: number;
 }) {
   const { lang } = useLanguage();
   const name = shopName.trim() || (lang === "ar" ? "محلك" : "Your shop");
-  const target = Math.max(2, Math.min(20, Number(rewardTarget) || 8));
+  const isPoints = program === "points";
+  const target = isPoints
+    ? Math.max(10, Math.min(1000000, Math.round(Number(rewardTarget) || 500)))
+    : Math.max(2, Math.min(20, Number(rewardTarget) || 8));
+  // A sample balance so the points shape has something to draw.
+  const samplePoints = Math.min(
+    Math.max(0, Math.round(Number(points ?? target * 0.4))),
+    target
+  );
 
   return (
     <div className="w-full max-w-[360px] mx-auto">
@@ -49,7 +62,9 @@ export function CardPreview({
           brandColor={brandColor}
           memberName={lang === "ar" ? "عميلة تجربة" : "Sample customer"}
           memberSince={formatMemberSince(new Date(), lang)}
-          stamps={Math.min(stamps, target)}
+          stamps={isPoints ? 0 : Math.min(stamps, target)}
+          program={isPoints ? "points" : "stamps"}
+          points={isPoints ? samplePoints : 0}
           rewardTarget={target}
           rewardLabel={rewardLabel.trim() || (lang === "ar" ? "قهوة مجانية" : "Free coffee")}
           rewardTiers={rewardTiers}

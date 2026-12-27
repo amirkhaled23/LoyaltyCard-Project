@@ -453,10 +453,11 @@ export function SettingsForm({
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
     );
   }
-  const [mode, setMode] = useState<"stamps" | "points" | "both">(() => {
-    const raw = text(shop.loyalty_mode).trim().toLowerCase();
-    return raw === "points" || raw === "both" ? raw : "stamps";
-  });
+  // Two shapes only. A shop that was ever stored as "both" opens on stamps, and
+  // keeps serving whichever card each member already joined.
+  const [mode, setMode] = useState<"stamps" | "points">(() =>
+    text(shop.loyalty_mode).trim().toLowerCase() === "points" ? "points" : "stamps"
+  );
   const [egpPerPoint, setEgpPerPoint] = useState(
     shop.egp_per_point === null || shop.egp_per_point === undefined
       ? "10"
@@ -841,7 +842,7 @@ export function SettingsForm({
           </label>
           <p className="text-[12px] text-[#57534E]">{t.loyaltyHint}</p>
           <div className="flex flex-wrap gap-2">
-            {(["stamps", "points", "both"] as const).map((option) => {
+            {(["stamps", "points"] as const).map((option) => {
               const active = mode === option;
               return (
                 <button
@@ -860,11 +861,7 @@ export function SettingsForm({
                       : undefined
                   }
                 >
-                  {option === "stamps"
-                    ? t.modeStamps
-                    : option === "points"
-                      ? t.modePoints
-                      : t.modeBoth}
+                  {option === "stamps" ? t.modeStamps : t.modePoints}
                 </button>
               );
             })}
@@ -909,22 +906,26 @@ export function SettingsForm({
           )}
         </div>
 
-        <div>
-          <label className="block text-[14px] font-medium mb-1">
-            {t.stampValue}
-          </label>
-          <input
-            type="number"
-            min={0}
-            step="0.5"
-            dir="ltr"
-            value={stampValue}
-            onChange={(e) => setStampValue(e.target.value)}
-            placeholder="0"
-            className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
-          />
-          <p className="mt-1 text-[12px] text-[#57534E]">{t.stampValueHint}</p>
-        </div>
+        {/* Stamps are counted in visits, so they need a pound value to become
+            money on the card. Points are already money, so this is hidden. */}
+        {mode === "stamps" && (
+          <div>
+            <label className="block text-[14px] font-medium mb-1">
+              {t.stampValue}
+            </label>
+            <input
+              type="number"
+              min={0}
+              step="0.5"
+              dir="ltr"
+              value={stampValue}
+              onChange={(e) => setStampValue(e.target.value)}
+              placeholder="0"
+              className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
+            />
+            <p className="mt-1 text-[12px] text-[#57534E]">{t.stampValueHint}</p>
+          </div>
+        )}
 
         <div>
           <label className="block text-[14px] font-medium mb-1">
@@ -1228,7 +1229,11 @@ export function SettingsForm({
           rewardTiers={tiers
             .map((tier) => ({ at: Number(tier.at), label: tier.label.trim() }))
             .filter((tier) => Number.isFinite(tier.at) && tier.at > 0)}
-          stampValueEgp={Number(stampValue) > 0 ? Number(stampValue) : null}
+          stampValueEgp={
+            mode === "points" ? null : Number(stampValue) > 0 ? Number(stampValue) : null
+          }
+          program={mode}
+          points={Number(pointsTarget) || 500}
         />
       </div>
       </div>
