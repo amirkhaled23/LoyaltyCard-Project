@@ -607,7 +607,7 @@ export function CardView({
             {walletNotice === "google" ? t.googleMissing : t.appleMissing}
           </p>
         )}
-        {wallet.configured && !wallet.googleUrl && (
+        {wallet.configured && !wallet.googleUrl && !walletNotice && (
           <p
             style={{
               marginTop: 4,
