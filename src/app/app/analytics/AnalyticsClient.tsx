@@ -24,7 +24,8 @@ const copy = {
     noChange: "no change",
     activity: "Live activity",
     noActivity: "Nothing yet in this period.",
-    earned: (n: number) => (n === 1 ? "earned a stamp" : "earned stamps"),
+    earnedStamp: "earned a stamp",
+    earnedPoints: "earned points",
     redeemed: "redeemed a reward",
     program: "Program",
     balance: "Average balance",
@@ -58,7 +59,8 @@ const copy = {
     noChange: "زي ما هو",
     activity: "آخر اللي حصل",
     noActivity: "مفيش حاجة في الفترة دي.",
-    earned: (n: number) => (n === 1 ? "خد ختم" : "خد أختام"),
+    earnedStamp: "خد ختم",
+    earnedPoints: "خد نقاط",
     redeemed: "خد مكافأة",
     program: "البرنامج",
     balance: "متوسط الرصيد",
@@ -145,13 +147,9 @@ function Card({
 
 /** The small percent beside a figure. Green up, red down, grey flat. */
 function Delta({ value, label }: { value: number | null; label: string }) {
-  if (value === null) {
-    return (
-      <span className="text-[11.5px]" style={{ color: MUTED }}>
-        {label}
-      </span>
-    );
-  }
+  // No previous figure means no percentage: an empty space reads better than a
+  // label where a number should be.
+  if (value === null) return null;
   return (
     <span
       className="text-[12px] font-semibold tabular-nums"
@@ -309,7 +307,11 @@ export function AnalyticsClient({
                     {item.name}
                     <span style={{ color: MUTED }}>
                       {" · "}
-                      {item.kind === "redeem" ? t.redeemed : t.earned(1)}
+                      {item.kind === "redeem"
+                    ? t.redeemed
+                    : summary.program === "points"
+                      ? t.earnedPoints
+                      : t.earnedStamp}
                     </span>
                   </span>
                   <span className="shrink-0 text-[11.5px] tabular-nums" style={{ color: MUTED }}>
