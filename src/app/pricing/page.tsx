@@ -93,8 +93,24 @@ export default function PricingPage() {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
                     setSelected(p.id);
+                    return;
                   }
+                  const step =
+                    e.key === "ArrowRight" || e.key === "ArrowDown"
+                      ? 1
+                      : e.key === "ArrowLeft" || e.key === "ArrowUp"
+                      ? -1
+                      : 0;
+                  if (!step) return;
+                  e.preventDefault();
+                  const index = PLANS.findIndex((plan) => plan.id === p.id);
+                  const next =
+                    PLANS[(index + step + PLANS.length) % PLANS.length];
+                  setSelected(next.id);
+                  const el = document.getElementById(`plan-${next.id}`);
+                  el?.focus();
                 }}
+                id={`plan-${p.id}`}
                 className={`relative cursor-pointer bg-white rounded-[22px] p-6 flex flex-col justify-between transition-all duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A8532A] ${
                   isSelected
                     ? "border-2 border-[#A8532A] shadow-[0_8px_24px_rgba(168,83,42,0.16)]"
@@ -112,13 +128,13 @@ export default function PricingPage() {
 
                 <div>
                   <div className="flex items-start justify-between gap-3 pe-8">
-                    <h2 className="font-display text-[20px] font-bold leading-tight">
+                    <h2 className="font-display text-[24px] font-bold leading-[1.15]">
                       {name}
                     </h2>
                     <div className="text-end shrink-0">
-                      <p className="font-display text-[22px] font-bold leading-none tabular-nums">
+                      <p className="font-display text-[17px] font-bold leading-none tabular-nums">
                         {p.priceEgp}{" "}
-                        <span className="text-[12px] font-semibold">{t.currency}</span>
+                        <span className="text-[11px] font-semibold">{t.currency}</span>
                       </p>
                       <p className="mt-1 text-[11px] font-medium text-[#57534E]">
                         {period}
