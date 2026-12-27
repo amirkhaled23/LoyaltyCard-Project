@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getViewer } from "@/lib/supabase/server";
 import { AppSubHeader } from "@/components/AppSubHeader";
 import { SettingsForm } from "./SettingsForm";
 import { SettingsQuickLinks } from "./SettingsQuickLinks";
@@ -11,16 +11,14 @@ export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const viewer = await getViewer(supabase);
 
-  if (!user) redirect("/login");
+  if (!viewer) redirect("/login");
 
   const { data: shop } = await supabase
     .from("shops")
     .select("id, slug, name, brand_color, logo_url, reward_target, reward_label, location_message")
-    .eq("owner_id", user.id)
+    .eq("owner_id", viewer.id)
     .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
@@ -32,7 +30,7 @@ export default async function SettingsPage() {
   const { data: extras } = await supabase
     .from("shops")
     .select("reward_tiers, stamp_value_egp")
-    .eq("owner_id", user.id)
+    .eq("owner_id", viewer.id)
     .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
@@ -59,7 +57,7 @@ export default async function SettingsPage() {
           reward_tiers: extras?.reward_tiers ?? null,
           stamp_value_egp: extras?.stamp_value_egp ?? null,
         }}
-        ownerEmail={user.email || ""}
+        ownerEmail={viewer.email || ""}
       />
     </main>
   );

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getViewer } from "@/lib/supabase/server";
 import { getSiteUrl } from "@/lib/env";
 import { buildJoinUrl, assertCleanUrl } from "@/lib/links";
 import { AppSubHeader } from "@/components/AppSubHeader";
@@ -11,16 +11,14 @@ export const dynamic = "force-dynamic";
 
 export default async function QrPrintPage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const viewer = await getViewer(supabase);
 
-  if (!user) redirect("/login");
+  if (!viewer) redirect("/login");
 
   const { data: shop } = await supabase
     .from("shops")
     .select("id, name, slug, logo_url")
-    .eq("owner_id", user.id)
+    .eq("owner_id", viewer.id)
     .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();

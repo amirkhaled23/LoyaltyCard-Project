@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getViewer } from "@/lib/supabase/server";
 import { getMissingEnvVars } from "@/lib/env";
 import { SetupScreen } from "@/components/SetupScreen";
 import { DashboardClient } from "@/components/DashboardClient";
@@ -14,11 +14,9 @@ export default async function DashboardPage() {
   }
 
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const viewer = await getViewer(supabase);
 
-  if (!user) {
+  if (!viewer) {
     redirect("/login");
   }
 
@@ -27,7 +25,7 @@ export default async function DashboardPage() {
     .select(
       "id, name, slug, reward_target, plan_id, subscription_status, trial_ends_at, paid_until, created_at"
     )
-    .eq("owner_id", user.id)
+    .eq("owner_id", viewer.id)
     .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();

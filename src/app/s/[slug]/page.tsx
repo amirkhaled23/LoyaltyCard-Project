@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { createAdminClient, createClient } from "@/lib/supabase/server";
+import { createAdminClient, createClient, getViewer } from "@/lib/supabase/server";
 import { getStaffSession } from "@/lib/staff-session";
 import { getMissingEnvVars } from "@/lib/env";
 import { SetupScreen } from "@/components/SetupScreen";
@@ -34,10 +34,8 @@ export default async function StaffPage({
 
   if (!authenticated) {
     const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (user?.id && user.id === shop.owner_id) {
+    const viewer = await getViewer(supabase);
+    if (viewer?.id && viewer.id === shop.owner_id) {
       authenticated = true;
     }
   }

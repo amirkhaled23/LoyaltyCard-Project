@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getViewer } from "@/lib/supabase/server";
 import { AppSubHeader } from "@/components/AppSubHeader";
 import { StampGrid } from "@/components/StampGrid";
 import { MemberEditor } from "./MemberEditor";
@@ -69,16 +69,14 @@ export default async function MemberDetailPage({
 }) {
   const { id } = await params;
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const viewer = await getViewer(supabase);
 
-  if (!user) redirect("/login");
+  if (!viewer) redirect("/login");
 
   const { data: shop } = await supabase
     .from("shops")
     .select("id, name, brand_color, reward_target, reward_label")
-    .eq("owner_id", user.id)
+    .eq("owner_id", viewer.id)
     .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
