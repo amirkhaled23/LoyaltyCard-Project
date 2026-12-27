@@ -277,19 +277,6 @@ export function SettingsForm({
   );
   const [rewardLabel, setRewardLabel] = useState(text(shop.reward_label));
   const [shopAddress, setShopAddress] = useState(text(shop.location_message));
-  const [latitude, setLatitude] = useState(
-    shop.latitude === null || shop.latitude === undefined ? "" : String(shop.latitude)
-  );
-  const [longitude, setLongitude] = useState(
-    shop.longitude === null || shop.longitude === undefined ? "" : String(shop.longitude)
-  );
-  const [radiusMeters, setRadiusMeters] = useState(
-    shop.radius_meters === null || shop.radius_meters === undefined
-      ? "200"
-      : String(shop.radius_meters)
-  );
-  const [locating, setLocating] = useState(false);
-  const [locationError, setLocationError] = useState(false);
   const [comebackEnabled, setComebackEnabled] = useState(
     Boolean(shop.comeback_enabled)
   );
@@ -446,28 +433,6 @@ export function SettingsForm({
     } finally {
       setTestBusy(false);
     }
-  }
-
-  // The owner stands in the shop and taps once: no numbers to type.
-  function useMyLocation() {
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setLocationError(true);
-      return;
-    }
-    setLocating(true);
-    setLocationError(false);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLatitude(pos.coords.latitude.toFixed(6));
-        setLongitude(pos.coords.longitude.toFixed(6));
-        setLocating(false);
-      },
-      () => {
-        setLocationError(true);
-        setLocating(false);
-      },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
-    );
   }
   // Two shapes only. A shop that was ever stored as "both" opens on stamps, and
   // keeps serving whichever card each member already joined.
@@ -626,10 +591,6 @@ export function SettingsForm({
           comeback_enabled: comebackEnabled,
           comeback_days: comebackDays.trim() === "" ? 21 : Number(comebackDays),
           comeback_message: comebackMessage.trim(),
-          latitude: latitude.trim() === "" ? null : Number(latitude),
-          longitude: longitude.trim() === "" ? null : Number(longitude),
-          radius_meters:
-            radiusMeters.trim() === "" ? 200 : Number(radiusMeters),
         }),
       });
       const data = (await res.json()) as {
@@ -961,75 +922,6 @@ export function SettingsForm({
           <p className="mt-1 text-[12px] text-[#57534E]">{t.shopAddressHint}</p>
         </div>
 
-        <div className="pt-1 space-y-2">
-          <label className="block text-[14px] font-medium">
-            {t.locationSection}
-          </label>
-          <p className="text-[12px] text-[#57534E]">{t.locationHint}</p>
-          <button
-            type="button"
-            onClick={useMyLocation}
-            disabled={locating}
-            className="inline-flex items-center gap-2 h-[42px] px-4 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13px] font-semibold text-[#1C1917] hover:border-[#A8532A]/40 disabled:opacity-60"
-          >
-            <span aria-hidden="true">📍</span>
-            {locating ? t.locating : t.useMyLocation}
-          </button>
-          {locationError && (
-            <p className="text-[12px] font-medium text-[#C0362C]" role="alert">
-              {t.locationFailed}
-            </p>
-          )}
-          <p className="text-[12px] text-[#57534E]" dir="ltr">
-            {latitude && longitude
-              ? `${Number(latitude).toFixed(4)}, ${Number(longitude).toFixed(4)} · ${t.locationSaved}`
-              : t.locationNotSet}
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-[12px] text-[#57534E] mb-1">Lat</label>
-              <input
-                type="number"
-                step="0.000001"
-                dir="ltr"
-                value={latitude}
-                onChange={(e) => setLatitude(e.target.value)}
-                placeholder="30.044400"
-                className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
-              />
-            </div>
-            <div>
-              <label className="block text-[12px] text-[#57534E] mb-1">Lng</label>
-              <input
-                type="number"
-                step="0.000001"
-                dir="ltr"
-                value={longitude}
-                onChange={(e) => setLongitude(e.target.value)}
-                placeholder="31.235700"
-                className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
-              />
-            </div>
-          </div>
-          <div>
-            <label className="block text-[12px] text-[#57534E] mb-1">
-              {t.locationRadius}
-            </label>
-            <input
-              type="number"
-              min={50}
-              max={20000}
-              step="50"
-              dir="ltr"
-              value={radiusMeters}
-              onChange={(e) => setRadiusMeters(e.target.value)}
-              className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
-            />
-          </div>
-        </div>
-
-        </>)}
-        {showPrograms && (<>
         <div className="pt-1 space-y-2">
           <label className="block text-[14px] font-medium">
             {t.templateSection}

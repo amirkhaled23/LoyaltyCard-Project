@@ -188,9 +188,6 @@ export default async function CardPage({
       shopAddress={shopAddress}
       shopHours={(shopRow.hours || "").trim()}
       rewardTiers={rewardTiers}
-      shopLat={parseCoord(shopRow.latitude, -90, 90)}
-      shopLng={parseCoord(shopRow.longitude, -180, 180)}
-      shopRadius={parseRadius(shopRow.radius_meters)}
       stampValueEgp={stampValueEgp}
       wallet={{
         configured: passletConfigured,
