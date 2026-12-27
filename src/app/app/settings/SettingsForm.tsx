@@ -26,7 +26,6 @@ interface ShopSettings {
   reward_label: string;
   location_message?: string | null;
   reward_tiers?: unknown;
-  stamp_value_egp?: number | string | null;
   latitude?: number | string | null;
   longitude?: number | string | null;
   radius_meters?: number | string | null;
@@ -67,9 +66,6 @@ const copy = {
     egpPerPointHint: "At 10, every 10 EGP spent earns 1 point.",
     pointsTarget: "Points for a reward",
     pointsTargetHint: "How many points a member needs before the reward is theirs.",
-    stampValue: "Value of one stamp (EGP)",
-    stampValueHint:
-      "Turns the member's stamps into pounds on the card, e.g. 6 stamps = EGP 30. Leave blank to hide the money line.",
     locationSection: "Shop location",
     locationHint:
       "Stand in the shop, tap the button, and the shop's spot is saved. Members standing that close see a reminder on their card.",
@@ -167,9 +163,6 @@ const copy = {
     egpPerPointHint: "لو ١٠، كل ١٠ جنيه تبقى نقطة.",
     pointsTarget: "كام نقطة للمكافأة",
     pointsTargetHint: "عدد النقاط اللي الزبون محتاجها قبل ما المكافأة تبقى ليه.",
-    stampValue: "قيمة الختم بالجنيه",
-    stampValueHint:
-      "بتحوّل أختام الزبون لفلوس على الكارت، مثلاً 6 أختام = 30 ج.م. سيبه فاضي لو مش عايز السطر ده.",
     locationSection: "مكان المحل",
     locationHint:
       "اقف في المحل ودوس الزرار، ومكانه هيتحفظ. الزبون اللي يبقى قريب بالمسافة دي بيشوف تنبيه على كارت.",
@@ -449,11 +442,6 @@ export function SettingsForm({
       ? "500"
       : String(shop.points_target)
   );
-  const [stampValue, setStampValue] = useState(
-    shop.stamp_value_egp === null || shop.stamp_value_egp === undefined
-      ? ""
-      : String(shop.stamp_value_egp)
-  );
   const [tiers, setTiers] = useState<{ at: string; label: string }[]>(() => {
     // Whatever is stored - objects, [stamps, label] pairs, strings, nulls -
     // becomes three editable rows. A shape we cannot read becomes an empty row.
@@ -560,7 +548,6 @@ export function SettingsForm({
       .map((tier) => ({ at: Number(tier.at), label: tier.label.trim() }))
       .filter((tier) => Number.isFinite(tier.at) && tier.at > 0)
       .sort((a, b) => a.at - b.at);
-    const cleanValue = Number(stampValue);
 
     setSaving(true);
     try {
@@ -578,10 +565,6 @@ export function SettingsForm({
           location_message: shopAddress.trim(),
           staff_pin: staffPin.trim(),
           reward_tiers: cleanTiers,
-          stamp_value_egp:
-            stampValue.trim() !== "" && Number.isFinite(cleanValue) && cleanValue > 0
-              ? cleanValue
-              : null,
           loyalty_mode: mode,
           egp_per_point:
             egpPerPoint.trim() === "" ? 10 : Number(egpPerPoint),
@@ -886,27 +869,6 @@ export function SettingsForm({
           )}
         </div>
 
-        {/* Stamps are counted in visits, so they need a pound value to become
-            money on the card. Points are already money, so this is hidden. */}
-        {mode === "stamps" && (
-          <div>
-            <label className="block text-[14px] font-medium mb-1">
-              {t.stampValue}
-            </label>
-            <input
-              type="number"
-              min={0}
-              step="0.5"
-              dir="ltr"
-              value={stampValue}
-              onChange={(e) => setStampValue(e.target.value)}
-              placeholder="0"
-              className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
-            />
-            <p className="mt-1 text-[12px] text-[#57534E]">{t.stampValueHint}</p>
-          </div>
-        )}
-
         </>)}
         {showSettings && (<>
         <div>
@@ -1159,9 +1121,6 @@ export function SettingsForm({
           rewardTiers={tiers
             .map((tier) => ({ at: Number(tier.at), label: tier.label.trim() }))
             .filter((tier) => Number.isFinite(tier.at) && tier.at > 0)}
-          stampValueEgp={
-            mode === "points" ? null : Number(stampValue) > 0 ? Number(stampValue) : null
-          }
           program={mode}
           points={undefined}
         />

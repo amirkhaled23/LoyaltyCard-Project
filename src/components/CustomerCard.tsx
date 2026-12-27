@@ -109,15 +109,6 @@ const copy = {
   },
 };
 
-/** "≈ EGP 30" / "≈ ٣٠ ج.م" — only ever shown when the shop set a rate. */
-function formatMoney(value: number, lang: Language): string {
-  const rounded = Math.round(value * 100) / 100;
-  const text = new Intl.NumberFormat("en-US", {
-    maximumFractionDigits: 2,
-  }).format(rounded);
-  return lang === "ar" ? `≈ ${text} ج.م` : `≈ EGP ${text}`;
-}
-
 export interface CustomerCardProps {
   lang: Language;
   shopName: string;
@@ -139,8 +130,6 @@ export interface CustomerCardProps {
   /** Rungs of the reward ladder. Fewer than two means no ladder at all. */
   rewardTiers?: RewardTier[];
   /** Lines the shop wrote for itself, if any. */
-  /** Pounds one stamp is worth. Absent or zero means no money line. */
-  stampValueEgp?: number | null;
   qrPulse?: boolean;
   flourish?: boolean;
   onToggleLang?: () => void;
@@ -172,7 +161,6 @@ export function CustomerCard({
   shopAddress,
   shopHours,
   rewardTiers,
-  stampValueEgp,
   qrPulse = false,
   flourish = false,
   onToggleLang,
@@ -198,8 +186,6 @@ export function CustomerCard({
   const ladder = tiers;
   const nextTier = ladder.find((tier) => tier.at > shown);
 
-  const rate = typeof stampValueEgp === "number" ? stampValueEgp : 0;
-  const money = rate > 0 && shown > 0 ? formatMoney(shown * rate, lang) : null;
   // The hero line is its own field (the shop's reward name). A ladder rung
   // never writes over it, so the two can be edited without fighting.
   const rewardName = rewardLabel;
@@ -362,22 +348,6 @@ export function CustomerCard({
             </span>
           </p>
 
-          {money && (
-            <p
-              dir={lang === "ar" ? "rtl" : "ltr"}
-              className="tabular-nums"
-              style={{
-                marginTop: 4,
-                fontSize: 13,
-                fontWeight: 700,
-                textAlign: "end",
-              }}
-            >
-              <span dir="auto" style={{ unicodeBidi: "isolate" }}>
-                {money}
-              </span>
-            </p>
-          )}
         </div>
 
         <div style={{ marginTop: 13 }}>

@@ -29,7 +29,6 @@ type ShopRow = {
   hours?: string | null;
   location_message?: string | null;
   reward_tiers?: unknown;
-  stamp_value_egp?: number | string | null;
   latitude?: number | string | null;
   longitude?: number | string | null;
   radius_meters?: number | string | null;
@@ -70,13 +69,6 @@ function parseTiers(raw: unknown): { at: number; label: string }[] {
     });
   }
   return rows.sort((a, b) => a.at - b.at).slice(0, 6);
-}
-
-/** A positive pounds-per-stamp rate, or null when the shop has not set one. */
-function parseRate(raw: unknown): number | null {
-  if (raw === null || raw === undefined || raw === "") return null;
-  const value = Number(raw);
-  return Number.isFinite(value) && value > 0 ? value : null;
 }
 
 /** Last 8 digits of the phone, grouped 4-4: the code staff can type in. */
@@ -151,7 +143,6 @@ export default async function CardPage({
 
   const shopAddress = (shopRow.address || shopRow.location_message || "").trim();
   const rewardTiers = parseTiers(shopRow.reward_tiers);
-  const stampValueEgp = parseRate(shopRow.stamp_value_egp);
 
   // The add-to-wallet button points at /api/wallet/<token>, which resolves the
   // member's pass and redirects to it. Looking the hosted link up here instead
@@ -188,7 +179,6 @@ export default async function CardPage({
       shopAddress={shopAddress}
       shopHours={(shopRow.hours || "").trim()}
       rewardTiers={rewardTiers}
-      stampValueEgp={stampValueEgp}
       wallet={{
         configured: passletConfigured,
         appleUrl: null,

@@ -27,7 +27,7 @@ export async function loadShopSettings(supabase: Client, ownerId: string) {
 
   const { data: rewardExtras } = await supabase
     .from("shops")
-    .select("reward_tiers, stamp_value_egp")
+    .select("reward_tiers")
     .eq("owner_id", ownerId)
     .order("created_at", { ascending: true })
     .limit(1)
@@ -78,7 +78,6 @@ export async function loadShopSettings(supabase: Client, ownerId: string) {
     shop: {
       ...shop,
       reward_tiers: rewardExtras?.reward_tiers ?? null,
-      stamp_value_egp: rewardExtras?.stamp_value_egp ?? null,
       latitude: locationExtras?.latitude ?? null,
       longitude: locationExtras?.longitude ?? null,
       radius_meters: locationExtras?.radius_meters ?? null,
