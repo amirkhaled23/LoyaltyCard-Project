@@ -38,6 +38,8 @@ const copy = {
     note: "Counted from your own visit log. A customer who comes twice in one day counts once that day.",
     capped: "Your history is long, so the oldest visits were not read for this page.",
     todayWord: "Today",
+    onlyOnce: "only once",
+    people: "customers",
     rangeWords: (from: string, to: string, days: number) => `${from} → ${to} · ${days} ${days === 1 ? "day" : "days"}`,
   },
   ar: {
@@ -72,6 +74,8 @@ const copy = {
     note: "محسوبة من سجل الزيارات بتاعك. العميل اللي بيجي مرتين في يوم بيتحسب مرة واحدة.",
     capped: "تاريخك طويل، فالمكالمات القديمة خالص ماتقريتش للصفحة دي.",
     todayWord: "النهاردة",
+    onlyOnce: "مرة واحدة بس",
+    people: "عميل",
     rangeWords: (from: string, to: string, days: number) => `${from} → ${to} · ${days} يوم`,
   },
 };
@@ -290,13 +294,13 @@ export function AnalyticsClient({
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Stat label={t.repeat} value={String(repeatTotal)} hint={`${summary.buckets.once} × 1`} />
+        <Stat label={t.repeat} value={String(repeatTotal)} hint={`${t.onlyOnce}: ${summary.buckets.once}`} />
         <Stat label={t.fourPlus} value={String(summary.buckets.fourPlus)} />
         <Stat label={t.completed} value={String(summary.completedCards)} />
         <Stat
           label={t.rewards}
           value={String(summary.rewardsTaken)}
-          hint={`${summary.rewardsMembers}`}
+          hint={`${summary.rewardsMembers} ${t.people}`}
         />
         <Stat label={t.newMembers} value={String(summary.newMembers)} />
         <Stat label={t.onFile} value={String(summary.totalMembers)} />
