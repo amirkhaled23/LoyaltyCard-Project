@@ -99,6 +99,9 @@ export interface Summary {
   averageVisits: number;
   newMembers: number;
   totalMembers: number;
+  oneAway: number;
+  lapsed: number;
+  cameBackAfterNudge: number;
   rangeCustomers: RangeCustomer[];
   cameBackCount: number;
   recent: RecentVisit[];
@@ -120,6 +123,8 @@ export function summarise(input: {
   from: string;
   to: string;
   capped?: boolean;
+  /** member id -> when the come-back message last went out, when it is known. */
+  nudgedAt?: Record<string, string | null>;
 }): Summary {
   const members = input.members || [];
   // Oldest first: the card-completion walk below depends on order.
@@ -242,6 +247,26 @@ export function summarise(input: {
       when: event.created_at,
     }));
 
+  // The three counters the Numbers page used to own, carried over so folding
+  // that page in loses nothing.
+  const nowMs = Date.now();
+  const twentyOneDays = 21 * 24 * 3600_000;
+  const oneAway = members.filter(
+    (m) => input.rewardTarget > 1 && Number(m.stamps ?? 0) === input.rewardTarget - 1
+  ).length;
+  const lapsed = members.filter((m) => {
+    const reference = m.last_visit_at || m.created_at;
+    if (!reference) return false;
+    const at = new Date(reference).getTime();
+    return Number.isFinite(at) && nowMs - at > twentyOneDays;
+  }).length;
+  const nudgedAt = input.nudgedAt || {};
+  const cameBackAfterNudge = members.filter((m) => {
+    const nudged = nudgedAt[m.id];
+    if (!nudged || !m.last_visit_at) return false;
+    return new Date(m.last_visit_at).getTime() > new Date(nudged).getTime();
+  }).length;
+
   return {
     from,
     to,
@@ -257,6 +282,9 @@ export function summarise(input: {
     averageVisits: rangeCustomers.length > 0 ? rangeVisits / rangeCustomers.length : 0,
     newMembers,
     totalMembers: members.length,
+    oneAway,
+    lapsed,
+    cameBackAfterNudge,
     rangeCustomers,
     cameBackCount: rangeCustomers.filter((c) => c.cameBack).length,
     recent,

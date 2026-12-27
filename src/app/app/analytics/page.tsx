@@ -82,6 +82,17 @@ export default async function AnalyticsPage({
     .order("created_at", { ascending: false })
     .limit(EVENT_CAP);
 
+  // Its own query: a shop whose database has no come-back column still opens
+  // the page, just without that one counter.
+  const { data: nudgeRows } = await supabase
+    .from("members")
+    .select("id, comeback_nudged_at")
+    .eq("shop_id", shop.id);
+  const nudgedAt: Record<string, string | null> = {};
+  for (const row of (nudgeRows as { id: string; comeback_nudged_at: string | null }[] | null) || []) {
+    nudgedAt[row.id] = row.comeback_nudged_at;
+  }
+
   const summary = summarise({
     members: (members as MemberRow[] | null) || [],
     events: (events as EventRow[] | null) || [],
@@ -89,6 +100,7 @@ export default async function AnalyticsPage({
     from,
     to,
     capped: (events?.length || 0) >= EVENT_CAP,
+    nudgedAt,
   });
 
   return (

@@ -29,6 +29,9 @@ const copy = {
     rewards: "Rewards taken",
     newMembers: "New customers",
     onFile: "Customers on file",
+    oneAway: "One stamp from a reward",
+    lapsed: "Away 21+ days",
+    afterNudge: "Came back after a message",
     tableTitle: "Customers in this period",
     name: "Customer",
     phone: "Mobile",
@@ -65,6 +68,9 @@ const copy = {
     rewards: "خدوا مكافأة",
     newMembers: "عملاء جداد",
     onFile: "عملاء عندك",
+    oneAway: "فاضلهم ختم للمكافأة",
+    lapsed: "غايبين ٢١ يوم أو أكتر",
+    afterNudge: "رجعوا بعد رسالة",
     tableTitle: "عملاء المدة دي",
     name: "العميل",
     phone: "الموبايل",
@@ -356,6 +362,9 @@ export function AnalyticsClient({
         <StatTile label={t.rewards} value={String(summary.rewardsTaken)} />
         <StatTile label={t.newMembers} value={String(summary.newMembers)} />
         <StatTile label={t.onFile} value={String(summary.totalMembers)} />
+        <StatTile label={t.oneAway} value={String(summary.oneAway)} />
+        <StatTile label={t.lapsed} value={String(summary.lapsed)} />
+        <StatTile label={t.afterNudge} value={String(summary.cameBackAfterNudge)} />
       </div>
 
       {/* Customers, as a table with aligned columns. */}
