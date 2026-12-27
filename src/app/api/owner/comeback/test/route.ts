@@ -18,7 +18,7 @@ const bodySchema = z.object({
 });
 
 const DEFAULT_LINE = (name: string, shop: string) =>
-  `${name}, ${shop} misses you. Come in and pick up where you left off.`;
+  `${name}، وحشتنا في ${shop}. تعالى كمّل كارتك.`;
 
 function render(
   template: string,

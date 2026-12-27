@@ -13,7 +13,7 @@ const MAX_PER_SHOP = 60;
 const BUDGET_MS = 40_000;
 
 const DEFAULT_LINE = (name: string, shop: string) =>
-  `${name}, ${shop} misses you. Come in and pick up where you left off.`;
+  `${name}، وحشتنا في ${shop}. تعالى كمّل كارتك.`;
 
 function render(template: string, vars: { name: string; shop: string; days: number }) {
   return template
