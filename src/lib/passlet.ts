@@ -194,7 +194,17 @@ export async function getPassNotification(
       { token, method: "GET" }
     );
   } catch {
-    return null;
+    // The single-notification route is not always available; the list is.
+    try {
+      const list = await passletFetch<{ items?: PassNotificationResult[] }>(
+        `/v1/passes/${encodeURIComponent(passId)}/notifications`,
+        { token, method: "GET" }
+      );
+      const match = (list.items || []).find((item) => item.id === notificationId);
+      return match || (list.items || [])[0] || null;
+    } catch {
+      return null;
+    }
   }
 }
 
