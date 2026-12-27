@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
-import { sendPassNotification, isPassletConfigured } from "@/lib/passlet";
+import {
+  sendPassNotification,
+  getPassNotification,
+  isPassletConfigured,
+} from "@/lib/passlet";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -179,13 +183,17 @@ export async function POST(request: Request) {
     `comeback-test-${member.id}-${Date.now()}`
   );
 
-  // A test send is also a real nudge: record it so a member who comes back
-  // after it counts in the Came back number.
-  if (result.ok) {
-    await admin
-      .from("members")
-      .update({ comeback_nudged_at: new Date().toISOString() })
-      .eq("id", member.id);
+  // A test is a test: it never touches the cooldown, so the owner can press it
+  // as often as he likes and the daily run still reaches this member normally.
+
+  // Ask Passlet what actually happened to it. Apple's deviceCount is the
+  // difference between "we sent it" and "a phone heard about it".
+  let delivery = result.notification || null;
+  if (result.ok && delivery?.id) {
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    delivery =
+      (await getPassNotification(String(member.passlet_pass_id), delivery.id)) ||
+      delivery;
   }
 
   const lastVisit = member.last_visit_at || member.created_at;
@@ -201,6 +209,10 @@ export async function POST(request: Request) {
     // deployment has it at all, and its last four characters so he can tell
     // which key he pasted.
     token_source: process.env.PASSLET_NOTIFICATIONS_TOKEN ? "dedicated" : "shared",
+    platforms: result.platforms || null,
+    notification_status: delivery?.status || null,
+    apple: delivery?.apple || null,
+    google: delivery?.google || null,
     token_tail: (
       process.env.PASSLET_NOTIFICATIONS_TOKEN ||
       process.env.PASSLET_API_TOKEN ||

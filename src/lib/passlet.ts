@@ -168,6 +168,36 @@ async function passletFetch<T>(
   return (await res.json()) as T;
 }
 
+export interface PassNotificationResult {
+  id: string;
+  status: string;
+  apple?: { status: string; error: string | null; deviceCount: number | null };
+  google?: { status: string; error: string | null };
+}
+
+/**
+ * What happened to one notification. Apple's deviceCount is the number that
+ * matters: 0 means the pass was updated but no phone is registered to hear
+ * about it, which is why nothing appears on a lock screen.
+ */
+export async function getPassNotification(
+  passId: string,
+  notificationId: string
+): Promise<PassNotificationResult | null> {
+  if (!isPassletConfigured()) return null;
+  const token = process.env.PASSLET_NOTIFICATIONS_TOKEN || getPassletConfig().token;
+  try {
+    return await passletFetch<PassNotificationResult>(
+      `/v1/passes/${encodeURIComponent(passId)}/notifications/${encodeURIComponent(
+        notificationId
+      )}`,
+      { token, method: "GET" }
+    );
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Push a message to a member's pass: Apple shows it on the lock screen and keeps
  * it on the back of the pass, Google shows it as a notification. Never throws -
@@ -176,8 +206,16 @@ async function passletFetch<T>(
 export async function sendPassNotification(
   passId: string,
   message: string,
-  idempotencyKey: string
-): Promise<{ ok: boolean; status: number; errorCode?: string; message?: string }> {
+  idempotencyKey: string,
+  platforms?: ("apple" | "google")[]
+): Promise<{
+  ok: boolean;
+  status: number;
+  errorCode?: string;
+  message?: string;
+  platforms?: ("apple" | "google")[];
+  notification?: PassNotificationResult;
+}> {
   if (!isPassletConfigured()) {
     return { ok: false, status: 0, errorCode: "PASSLET_NOT_CONFIGURED" };
   }
@@ -185,7 +223,7 @@ export async function sendPassNotification(
   // scope without touching the token that issues passes.
   const token = process.env.PASSLET_NOTIFICATIONS_TOKEN || getPassletConfig().token;
   try {
-    await passletFetch<{ id: string; status: string }>(
+    const created = await passletFetch<PassNotificationResult>(
       `/v1/passes/${encodeURIComponent(passId)}/notifications`,
       {
         token,
@@ -193,17 +231,38 @@ export async function sendPassNotification(
         body: JSON.stringify({
           body: message.slice(0, 1000),
           idempotencyKey,
+          ...(platforms ? { platforms } : {}),
         }),
       }
     );
-    return { ok: true, status: 200 };
+    return {
+      ok: true,
+      status: 200,
+      platforms: platforms || ["apple", "google"],
+      notification: created,
+    };
   } catch (err) {
     if (err instanceof PassletError) {
+      // Google allows three notifications per pass per day; Apple has no such
+      // limit. When Google says no, the Apple side can still go out.
+      if (
+        err.status === 429 &&
+        (!platforms || platforms.includes("google")) &&
+        (!platforms || platforms.includes("apple"))
+      ) {
+        return sendPassNotification(
+          passId,
+          message,
+          `${idempotencyKey}-apple`,
+          ["apple"]
+        );
+      }
       return {
         ok: false,
         status: err.status,
         errorCode: err.errorCode,
         message: err.message,
+        platforms: platforms || ["apple", "google"],
       };
     }
     return { ok: false, status: 0, errorCode: "NETWORK" };
