@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { AppSubHeader } from "@/components/AppSubHeader";
 import { MessagesClient } from "./MessagesClient";
+import { SettingsForm } from "../settings/SettingsForm";
+import { loadShopSettings } from "@/lib/shop-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -11,15 +13,9 @@ export default async function MessagesPage() {
 
   if (!viewer) redirect("/login");
 
-  const { data: shop } = await supabase
-    .from("shops")
-    .select("id, name, reward_target, reward_label")
-    .eq("owner_id", viewer.id)
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-
-  if (!shop) redirect("/onboarding");
+  const loaded = await loadShopSettings(supabase, viewer.id);
+  if (!loaded) redirect("/onboarding");
+  const shop = loaded.shop;
 
   const { data: members } = await supabase
     .from("members")
@@ -28,8 +24,16 @@ export default async function MessagesPage() {
     .order("last_visit_at", { ascending: false, nullsFirst: false });
 
   return (
-    <main className="min-h-dvh bg-[#FBF8F4] px-5 py-6 md:px-8 max-w-4xl mx-auto space-y-6">
-      <AppSubHeader titleEn="Messages" titleAr="رسائل الأعضاء" />
+    <main className="min-h-dvh px-5 py-6 md:px-8 max-w-[980px] mx-auto space-y-6">
+      <AppSubHeader titleEn="Messages" titleAr="الرسائل" />
+
+      {/* The come-back message lives here now: this is the page that sends. */}
+      <SettingsForm
+        section="messages"
+        shop={shop}
+        ownerEmail={viewer.email || ""}
+      />
+
       <MessagesClient
         members={members || []}
         shopName={shop.name}

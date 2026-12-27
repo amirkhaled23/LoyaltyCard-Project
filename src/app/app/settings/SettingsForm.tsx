@@ -240,14 +240,24 @@ export function SettingsForm({
   shop,
   ownerEmail,
   previewQrSvg,
+  section = "settings",
 }: {
   shop: ShopSettings;
   ownerEmail: string;
   previewQrSvg?: string | null;
+  /**
+   * Which blocks this page owns. The card and design live on Programs, the
+   * come-back message lives on Messages, and everything you set once stays on
+   * Settings. One form, so the save is identical wherever it is shown.
+   */
+  section?: "programs" | "settings" | "messages";
 }) {
   const router = useRouter();
   const { lang } = useLanguage();
   const t = copy[lang] ?? copy.en;
+  const showPrograms = section === "programs";
+  const showSettings = section === "settings";
+  const showMessages = section === "messages";
 
   // Shop fields
   const [name, setName] = useState(text(shop.name));
@@ -737,6 +747,7 @@ export function SettingsForm({
           {t.shopSection}
         </h2>
 
+        {showSettings && (<>
         <div>
           <label className="block text-[14px] font-medium mb-1">
             {t.shopName}
@@ -763,6 +774,8 @@ export function SettingsForm({
           <p className="mt-1 text-[12px] text-[#57534E]">{t.shopSlugHint}</p>
         </div>
 
+        {showPrograms && (<>
+        </>)}
         <BrandColorPicker
           value={brandColor}
           onChange={setBrandColor}
@@ -927,6 +940,8 @@ export function SettingsForm({
           </div>
         )}
 
+        {showSettings && (<>
+        </>)}
         <div>
           <label className="block text-[14px] font-medium mb-1">
             {t.shopAddress}
@@ -1007,6 +1022,8 @@ export function SettingsForm({
           </div>
         </div>
 
+        {showPrograms && (<>
+        </>)}
         <div className="pt-1 space-y-2">
           <label className="block text-[14px] font-medium">
             {t.templateSection}
@@ -1027,6 +1044,8 @@ export function SettingsForm({
           </div>
         </div>
 
+        {showMessages && (<>
+        </>)}
         <div className="pt-1 space-y-2">
           <label className="block text-[14px] font-medium">
             {t.comebackSection}
@@ -1183,6 +1202,8 @@ export function SettingsForm({
           />
         </div>
 
+        {showSettings && (<>
+        </>)}
         <div>
           <label className="block text-[14px] font-medium mb-1">
             {t.backupPin}
@@ -1198,6 +1219,7 @@ export function SettingsForm({
           />
         </div>
 
+        </>)}
         {shopMsg && (
           <p
             className={`text-[13px] font-medium ${
@@ -1218,7 +1240,11 @@ export function SettingsForm({
         </button>
       </form>
 
-      <div className="min-w-0 w-full lg:w-[340px] lg:sticky lg:top-6">
+      <div
+        className={`min-w-0 w-full lg:w-[340px] lg:sticky lg:top-6 ${
+          showPrograms ? "" : "hidden"
+        }`}
+      >
         <CardPreview
           qrSvg={previewQrSvg}
           shopName={name}
