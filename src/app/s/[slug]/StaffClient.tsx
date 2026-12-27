@@ -78,6 +78,7 @@ const copy: Record<
     pointsSaved: (n: number, target: number) => string;
     pointsOffline: string;
     amountTooSmall: string;
+    pointsAlready: string;
   }
 > = {
   en: {
@@ -133,6 +134,7 @@ const copy: Record<
     pointsSaved: (n, target) => `Saved — ${n} of ${target} points`,
     pointsOffline: "Points need a connection — reconnect and try again",
     amountTooSmall: "That amount is less than one point",
+    pointsAlready: "Already counted — nothing added twice",
   },
   ar: {
     dashboard: "لوحة التحكم",
@@ -187,6 +189,7 @@ const copy: Record<
     pointsSaved: (n, target) => `اتحفظ — ${n} من ${target} نقطة`,
     pointsOffline: "النقاط محتاجة نت — ارجع للنت وجرّب تاني",
     amountTooSmall: "المبلغ ده أقل من نقطة واحدة",
+    pointsAlready: "اتحسبت خلاص — مفيش حاجة اتضافت مرتين",
   },
 };
 
@@ -600,10 +603,24 @@ export function StaffClient({
         points?: number;
         points_target?: number;
         applied?: boolean;
+        duplicate?: boolean;
         error?: string;
       };
       if (!res.ok || typeof data.points !== "number") {
         showToast(data.error || t.stampFailed, "error");
+        return;
+      }
+      // The server has already awarded this exact tap: show the real balance
+      // and say so, instead of pretending it earned twice.
+      if (data.duplicate) {
+        setMembers((prev) =>
+          prev.map((m) =>
+            m.id === target.id ? { ...m, program: "points", points: data.points } : m
+          )
+        );
+        setSelected(null);
+        setQuery("");
+        showToast(t.pointsAlready);
         return;
       }
       const next = data.points;

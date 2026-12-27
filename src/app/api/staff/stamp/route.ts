@@ -87,15 +87,82 @@ export async function POST(request: Request) {
       );
     }
 
-    const next = current + earned;
-    const { error: pointsError } = await admin
-      .from("members")
-      .update({ points: next })
-      .eq("id", member.id)
-      .eq("shop_id", session.shopId);
+    // One key, one earn. The claim row is the same stamp_events row a stamp
+    // writes, and its unique key is what refuses the second write: a double tap
+    // or a retried request cannot award the same points twice.
+    const claimKey = `${parsed.data.idempotencyKey}:points`;
+    const { error: claimError } = await admin.from("stamp_events").insert({
+      shop_id: session.shopId,
+      member_id: member.id,
+      kind: "stamp",
+      delta: 1,
+      idempotency_key: claimKey,
+      staff_label: "staff",
+    });
 
-    if (pointsError) {
-      console.error("[points] update failed:", pointsError.message);
+    if (claimError && claimError.code !== "23505") {
+      console.error("[points] claim failed:", claimError.message);
+      return NextResponse.json({ error: "حصلت مشكلة، جرّب تاني" }, { status: 500 });
+    }
+
+    if (claimError) {
+      // This exact tap was already awarded. Report the real balance and change
+      // nothing, so a retry reads like the first request, not a second earn.
+      const { data: fresh } = await admin
+        .from("members")
+        .select("points")
+        .eq("id", member.id)
+        .maybeSingle();
+      const balance = Math.max(0, Number(fresh?.points ?? 0) || 0);
+      return NextResponse.json({
+        points: balance,
+        points_target: pointsTarget,
+        awarded: 0,
+        reward_ready: balance >= pointsTarget,
+        applied: false,
+        needs_confirm: false,
+        duplicate: true,
+      });
+    }
+
+    // Add the points on top of what the row holds right now, and only while it
+    // still holds the balance we read. A concurrent earn re-reads and retries
+    // instead of writing a number computed from a stale balance.
+    let base = current;
+    let next = current;
+    let saved = false;
+    for (let attempt = 0; attempt < 4 && !saved; attempt += 1) {
+      const guarded = admin
+        .from("members")
+        .update({ points: base + earned })
+        .eq("id", member.id)
+        .eq("shop_id", session.shopId);
+      const { data: updated, error: pointsError } = await (base > 0
+        ? guarded.eq("points", base)
+        : guarded.or("points.is.null,points.eq.0")
+      )
+        .select("points")
+        .maybeSingle();
+
+      if (!pointsError && updated) {
+        next = Math.max(0, Number(updated.points ?? 0) || 0);
+        saved = true;
+        break;
+      }
+      if (pointsError) {
+        console.error("[points] update failed:", pointsError.message);
+      }
+      const { data: fresh } = await admin
+        .from("members")
+        .select("points")
+        .eq("id", member.id)
+        .maybeSingle();
+      base = Math.max(0, Number(fresh?.points ?? 0) || 0);
+    }
+
+    if (!saved) {
+      // Nothing was awarded, so release the key: a retry may earn for real.
+      await admin.from("stamp_events").delete().eq("idempotency_key", claimKey);
       return NextResponse.json({ error: "حصلت مشكلة، جرّب تاني" }, { status: 500 });
     }
 
