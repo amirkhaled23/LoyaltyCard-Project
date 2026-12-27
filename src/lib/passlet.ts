@@ -181,7 +181,9 @@ export async function sendPassNotification(
   if (!isPassletConfigured()) {
     return { ok: false, status: 0, errorCode: "PASSLET_NOT_CONFIGURED" };
   }
-  const { token } = getPassletConfig();
+  // Notifications need their own scope. A separate token lets a shop add that
+  // scope without touching the token that issues passes.
+  const token = process.env.PASSLET_NOTIFICATIONS_TOKEN || getPassletConfig().token;
   try {
     await passletFetch<{ id: string; status: string }>(
       `/v1/passes/${encodeURIComponent(passId)}/notifications`,
