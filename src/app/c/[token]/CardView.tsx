@@ -30,9 +30,9 @@ const STAMP_MESSAGES: Record<Language, string[]> = {
   ],
   ar: [
     "منورنا النهاردة! زاد لك ختم جديد",
-    "أحلى قهوة ليك! كمل طريقك للمكافأة",
-    "ختم جديد اتضاف! نورت الكافيه",
-    "كل زيارة بتقربك من هديتك",
+    "ختم جديد على الكارت، كمل كده",
+    "كل زيارة بتقرّبك من مكافأتك",
+    "تسلم! ختم جديد اتضاف",
   ],
 };
 
@@ -76,22 +76,22 @@ const copy = {
     walletOff: "المحفظة لسه مش مفعّلة — كارتك في المتصفح شغال",
     browserCard: "كارتك في المتصفح شغال دايمًا، بالمحفظة أو من غيرها",
     googleUnavailable: "محفظة Google لسه مش متاحة للمحل ده",
-    homeScreen: "أضف الكارت للشاشة الرئيسية",
+    homeScreen: "ضيف الكارت على الشاشة الرئيسية",
     sheetTitle: "ضيف الكارت على شاشتك",
     sheetIos: "آيفون: دوس على زرار المشاركة، وبعدين «إضافة إلى الشاشة الرئيسية».",
     sheetAndroid:
       "أندرويد: دوس على النقط التلاتة، وبعدين «إضافة إلى الشاشة الرئيسية».",
     footer: "ستامب · بطاقة ولاء رقمية",
     offline: "النت واقف — ده آخر شكل محفوظ من كارتك",
-    redeemed: "اتسجلت مكافأتك — كارت جديد بدأ",
+    redeemed: "خدت مكافأتك، نبدأ من جديد",
     close: "إغلاق",
     switchTo: "EN",
     switchLabel: "Switch to English",
     stampToast: (stamps: number, target: number) =>
       stamps >= target
-        ? "مبروك! مكافأتك جاهزة"
+        ? "مبروك يا معلم، مكافأتك جاهزة"
         : target - stamps === 1
-        ? "هانت! فاضل ختم واحد على مكافأتك"
+        ? "ختم واحد بس وتقبض مكافأتك"
         : STAMP_MESSAGES.ar[stamps % STAMP_MESSAGES.ar.length],
   },
 };
@@ -244,12 +244,12 @@ export function CardView({
           const wasReady = prevStamps.current >= state.reward_target;
           if (next.stamps > prevStamps.current) {
             showToast(
-              copy[langRef.current].stampToast(next.stamps, next.reward_target),
+              copy.ar.stampToast(next.stamps, next.reward_target),
               "ok",
               4000
             );
           } else if (next.stamps < prevStamps.current) {
-            showToast(copy[langRef.current].redeemed, "redeem", 2500);
+            showToast(copy.ar.redeemed, "redeem", 2500);
             // Once per redemption: balloons over the card for ~2 seconds.
             setCelebrate(true);
             if (celebrateTimer.current) clearTimeout(celebrateTimer.current);

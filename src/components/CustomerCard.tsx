@@ -50,15 +50,43 @@ export interface RewardTier {
   label: string;
 }
 
+/**
+ * Egyptian Arabic counts stamps the way people actually say them: a single
+ * stamp, a pair ("ختمين"), three to ten ("أختام"), and a plain singular from
+ * eleven up. No machine-translated plurals.
+ */
+function stampsAr(n: number): string {
+  if (n === 1) return "ختم واحد";
+  if (n === 2) return "ختمين";
+  if (n >= 3 && n <= 10) return `${n} أختام`;
+  return `${n} ختم`;
+}
+
+/**
+ * The one line a customer reads after a stamp. It is Egyptian Arabic whatever
+ * the rest of the card is set to, because that is how the shop talks to its
+ * people. The shop's own reward name slots into a sentence that stays correct
+ * for any name, and the count follows how Egyptians count: one stamp, a pair,
+ * three to ten, then a plain singular.
+ */
+function progressLine(
+  stamps: number,
+  target: number,
+  reward: string
+): string {
+  const left = Math.max(0, target - stamps);
+  const name = reward.trim() || "مكافأتك";
+  if (stamps >= target) return `مبروك يا معلم، ${name} على حسابنا`;
+  if (left === 1) return `ختم واحد بس وتقبض ${name}`;
+  if (stamps === 0) return `لسه فاضل ${stampsAr(left)} وتقبض ${name}`;
+  return `فاضل ${stampsAr(left)} و${name} في السكة`;
+}
+
 const copy = {
   en: {
     welcome: (name: string) => `Welcome, ${name}`,
     memberSince: (when: string) => `Member since ${when}`,
     progress: "Your progress",
-    remainingTitle: (n: number) => (n === 1 ? "1 more stamp" : `${n} more stamps`),
-    remainingFor: (reward: string) => `for ${reward}`,
-    rewardReady: "Your reward is ready!",
-    rewardHint: "Tell the staff to redeem it",
     rewards: "Rewards",
     stampsUnit: (n: number) => (n === 1 ? "stamp" : "stamps"),
     showCode: "Show this code to staff",
@@ -66,16 +94,11 @@ const copy = {
     switchLabel: "Switch to Arabic",
   },
   ar: {
-    welcome: (name: string) => `أهلاً ${name}`,
-    memberSince: (when: string) => `عضو من ${when}`,
+    welcome: (name: string) => `أهلاً يا ${name}`,
+    memberSince: (when: string) => `معانا من ${when}`,
     progress: "تقدمك",
-    remainingTitle: (n: number) =>
-      n === 1 ? "باقي ختم واحد" : `باقي ${n} أختام`,
-    remainingFor: (reward: string) => `على ${reward}`,
-    rewardReady: "مبروك! مكافأتك جاهزة",
-    rewardHint: "قول للموظف يستخدمها",
     rewards: "المكافآت",
-    stampsUnit: (n: number) => (n === 1 ? "ختم" : "أختام"),
+    stampsUnit: (n: number) => stampsAr(n),
     showCode: "ورّي الكود للموظف",
     switchTo: "EN",
     switchLabel: "Switch to English",
@@ -160,7 +183,9 @@ export function CustomerCard({
   const nextTier = ladder.find((tier) => tier.at > shown);
 
   const rate = typeof stampValueEgp === "number" ? stampValueEgp : 0;
-  const money = rate > 0 && stamps > 0 ? formatMoney(stamps * rate, lang) : null;
+  const money = rate > 0 && shown > 0 ? formatMoney(shown * rate, lang) : null;
+  const rewardName =
+    tiers.find((tier) => tier.at === rewardTarget)?.label || rewardLabel;
 
   return (
     <section
@@ -289,33 +314,27 @@ export function CustomerCard({
             marginTop: 7,
             fontSize: 20,
             fontWeight: 700,
-            lineHeight: 1.3,
+            lineHeight: 1.45,
             display: "flex",
             alignItems: "center",
             gap: 7,
           }}
         >
           {rewardReady && <GiftIcon size={19} color={on} filled />}
-          {rewardReady ? t.rewardReady : t.remainingTitle(remaining)}
+          {progressLine(shown, rewardTarget, rewardName)}
         </p>
 
-        <div
-          className="flex items-baseline justify-between"
-          style={{ gap: 10, marginTop: 2 }}
-        >
-          <p style={{ fontSize: 13, fontWeight: 500, opacity: 0.8 }}>
-            {rewardReady ? rewardLabel : t.remainingFor(rewardLabel)}
-          </p>
-          {money && (
+        {money && (
+          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 2 }}>
             <p
               dir="ltr"
-              className="tabular-nums shrink-0"
+              className="tabular-nums"
               style={{ fontSize: 13, fontWeight: 700 }}
             >
               {money}
             </p>
-          )}
-        </div>
+          </div>
+        )}
 
         <div style={{ marginTop: 13 }}>
           <StampGrid
