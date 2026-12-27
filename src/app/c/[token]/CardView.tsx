@@ -159,7 +159,6 @@ export function CardView({
   shopAddress,
   shopHours,
   rewardTiers,
-  stampShape,
   wallet,
   walletNotice,
   build,
@@ -178,7 +177,6 @@ export function CardView({
   shopAddress: string;
   shopHours: string;
   rewardTiers: RewardTier[];
-  stampShape?: string;
   wallet: { configured: boolean; appleUrl: string | null; googleUrl: string | null };
   /** Which wallet the pass could not be added to, when the last try failed. */
   walletNotice?: "apple" | "google" | null;
@@ -401,7 +399,6 @@ export function CardView({
           shopAddress={shopAddress}
           shopHours={shopHours}
           rewardTiers={rewardTiers}
-          stampShape={stampShape}
           qrPulse={qrPulse}
           flourish={flourish}
           onToggleLang={toggleLang}

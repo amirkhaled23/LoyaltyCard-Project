@@ -53,9 +53,9 @@ function parseRadius(raw: number | string | null | undefined): number {
 }
 
 /** Reward ladder rows a shop defined. Anything malformed is simply dropped. */
-function parseTiers(raw: unknown): { at: number; label: string; icon?: string }[] {
+function parseTiers(raw: unknown): { at: number; label: string }[] {
   if (!Array.isArray(raw)) return [];
-  const rows: { at: number; label: string; icon?: string }[] = [];
+  const rows: { at: number; label: string }[] = [];
   for (const entry of raw) {
     if (!entry || typeof entry !== "object") continue;
     const at = Number((entry as { at?: unknown }).at);
@@ -63,11 +63,9 @@ function parseTiers(raw: unknown): { at: number; label: string; icon?: string }[
     if (!Number.isFinite(at) || at <= 0 || at > 999) continue;
     // A count with no text is still a rung: the card shows the shop's reward
     // name for it rather than dropping the row the owner just typed.
-    const icon = (entry as { icon?: unknown }).icon;
     rows.push({
       at: Math.round(at),
       label: typeof label === "string" ? label.trim().slice(0, 60) : "",
-      icon: typeof icon === "string" && /^[a-z]{3,16}$/.test(icon) ? icon : undefined,
     });
   }
   return rows.sort((a, b) => a.at - b.at).slice(0, 6);
@@ -150,10 +148,6 @@ export default async function CardPage({
 
   const shopAddress = (shopRow.address || shopRow.location_message || "").trim();
   const rewardTiers = parseTiers(shopRow.reward_tiers);
-  const stampShape =
-    typeof (shopRow as { stamp_shape?: unknown }).stamp_shape === "string"
-      ? String((shopRow as { stamp_shape?: unknown }).stamp_shape)
-      : undefined;
 
   // The add-to-wallet button points at /api/wallet/<token>, which resolves the
   // member's pass and redirects to it. Looking the hosted link up here instead
@@ -190,7 +184,6 @@ export default async function CardPage({
       shopAddress={shopAddress}
       shopHours={(shopRow.hours || "").trim()}
       rewardTiers={rewardTiers}
-      stampShape={stampShape}
       wallet={{
         configured: passletConfigured,
         appleUrl: null,

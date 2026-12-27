@@ -19,7 +19,6 @@ export function CardPreview({
   rewardTarget,
   rewardLabel,
   rewardTiers,
-  stampShape,
   stamps = 3,
   program = "stamps",
   points,
@@ -31,7 +30,6 @@ export function CardPreview({
   rewardTarget: number;
   rewardLabel: string;
   rewardTiers?: RewardTier[];
-  stampShape?: string;
   stamps?: number;
   /** Which card to preview. The preview follows the mode being edited. */
   program?: "stamps" | "points";
@@ -68,7 +66,6 @@ export function CardPreview({
           rewardTarget={target}
           rewardLabel={rewardLabel.trim() || (lang === "ar" ? "قهوة مجانية" : "Free coffee")}
           rewardTiers={rewardTiers}
-          stampShape={stampShape}
           qrSvg={qrSvg}
         />
       </div>

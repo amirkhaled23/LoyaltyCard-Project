@@ -7,12 +7,6 @@ import { useLanguage } from "@/lib/i18n";
 import { mapAuthError } from "@/lib/auth-errors";
 import { BrandColorPicker } from "@/components/BrandColorPicker";
 import { CardPreview } from "@/components/CardPreview";
-import {
-  DEFAULT_REWARD_ICON,
-  REWARD_ICONS,
-  RewardIcon,
-  isRewardIcon,
-} from "@/lib/reward-icons";
 
 /** Any stored value as a trimmed string, never undefined and never a throw. */
 function text(value: unknown): string {
@@ -32,7 +26,6 @@ interface ShopSettings {
   reward_label: string;
   location_message?: string | null;
   reward_tiers?: unknown;
-  stamp_shape?: string | null;
   latitude?: number | string | null;
   longitude?: number | string | null;
   radius_meters?: number | string | null;
@@ -63,9 +56,6 @@ const copy = {
       "Two or more rewards show a ladder on the card, so the member always has a next step. Leave a row blank to skip it.",
     tierAt: "Stamps",
     tierPoints: "Points",
-    stampShape: "Stamp shape",
-    stampShapeHint:
-      "The shape drawn in every circle: on the card, in the ladder and on the staff screen.",
     tierLabel: "Reward",
     loyaltySection: "How members earn",
     loyaltyHint:
@@ -171,9 +161,6 @@ const copy = {
       "لو حطيت مكافأتين أو أكتر بيظهر سلم على الكارت، فالزبون دايمًا شايف الخطوة اللي بعدها. سيب السطر فاضي لو مش عايزه.",
     tierAt: "أختام",
     tierPoints: "نقاط",
-    stampShape: "شكل الختم",
-    stampShapeHint:
-      "الشكل اللي بيترسم في كل دايرة: على الكارت، في سلم المكافآت، وعلى شاشة الكاشير.",
     tierLabel: "المكافأة",
     loyaltySection: "العميل بيجمع إزاي",
     loyaltyHint:
@@ -480,12 +467,6 @@ export function SettingsForm({
       ? "500"
       : String(shop.points_target)
   );
-  // One shape for the whole shop, chosen once and used everywhere a stamp
-  // circle is drawn.
-  const [stampShape, setStampShape] = useState(() =>
-    isRewardIcon(shop.stamp_shape) ? String(shop.stamp_shape) : DEFAULT_REWARD_ICON
-  );
-  const [shapeOpen, setShapeOpen] = useState(false);
   const [tiers, setTiers] = useState<{ at: string; label: string }[]>(() => {
     // Whatever is stored - objects, [stamps, label] pairs, strings, nulls -
     // becomes three editable rows. A shape we cannot read becomes an empty row.
@@ -665,7 +646,6 @@ export function SettingsForm({
           location_message: shopAddress.trim(),
           staff_pin: staffPin.trim(),
           reward_tiers: cleanTiers,
-          stamp_shape: isRewardIcon(stampShape) ? stampShape : DEFAULT_REWARD_ICON,
           loyalty_mode: mode,
           egp_per_point:
             egpPerPoint.trim() === "" ? 10 : Number(egpPerPoint),
@@ -860,17 +840,6 @@ export function SettingsForm({
         )}
 
         {showSettings && (<>
-        <div>
-          <label className="block text-[14px] font-medium mb-1">
-            {t.shopName}
-          </label>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4]"
-          />
-        </div>
 
         <div>
           <label className="block text-[14px] font-medium mb-1">
@@ -888,6 +857,67 @@ export function SettingsForm({
 
         </>)}
         {showPrograms && (<>
+        {/* Logo upload + live preview */}
+        <div className="space-y-2.5 pt-1">
+          <label className="block text-[14px] font-medium">{t.logoSection}</label>
+          <div className="flex items-center gap-4">
+            {logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={logoUrl}
+                alt={name}
+                className="w-16 h-16 rounded-full object-cover border border-[#EAE4DC] shrink-0"
+              />
+            ) : (
+              <div
+                className="w-16 h-16 rounded-full flex items-center justify-center text-white font-display font-bold text-[22px] shrink-0"
+                style={{ backgroundColor: brandColor || "#A8532A" }}
+              >
+                {name.trim().slice(0, 1) || "S"}
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <label className="inline-flex items-center justify-center h-9 px-4 rounded-[10px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13px] font-semibold text-[#1C1917] hover:border-[#A8532A]/40 cursor-pointer">
+                {uploadingLogo ? t.uploading : t.uploadLogo}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                  onChange={(e) => void handleLogoFile(e)}
+                  disabled={uploadingLogo}
+                  className="sr-only"
+                />
+              </label>
+              <p className="text-[12px] text-[#57534E]">{t.logoHint}</p>
+            </div>
+          </div>
+          {logoError && (
+            <p className="text-[12px] text-[#C0362C] font-medium" role="alert">
+              {logoError}
+            </p>
+          )}
+          <input
+            type="url"
+            dir="ltr"
+            value={logoUrl}
+            onChange={(e) => setLogoUrl(e.target.value)}
+            placeholder={t.logoUrlLabel}
+            className="w-full h-[44px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13px]"
+          />
+        </div>
+
+        <div>
+          <label className="block text-[14px] font-medium mb-1">
+            {t.shopName}
+          </label>
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4]"
+          />
+        </div>
+
         <BrandColorPicker
           value={brandColor}
           onChange={setBrandColor}
@@ -950,60 +980,6 @@ export function SettingsForm({
                 />
               </div>
             ))}
-          </div>
-          <div className="pt-2 space-y-2">
-            <span className="block text-[13px] font-medium">{t.stampShape}</span>
-            <p className="text-[12px] text-[#57534E]">{t.stampShapeHint}</p>
-            <button
-              type="button"
-              onClick={() => setShapeOpen((open) => !open)}
-              aria-expanded={shapeOpen}
-              className="h-[44px] px-3 rounded-[12px] border flex items-center gap-2"
-              style={{
-                borderColor: shapeOpen ? brandColor : "#EAE4DC",
-                backgroundColor: "#FBF8F4",
-              }}
-            >
-              <RewardIcon id={stampShape} size={18} color={brandColor} />
-              <span className="text-[13px] font-semibold text-[#1C1917]">
-                {(() => {
-                  const found = REWARD_ICONS.find((icon) => icon.id === stampShape);
-                  if (!found) return lang === "ar" ? "شكل" : "Shape";
-                  return lang === "ar" ? found.labelAr : found.label;
-                })()}
-              </span>
-            </button>
-            {shapeOpen && (
-              <div className="grid grid-cols-7 gap-1.5 rounded-[12px] border border-[#EAE4DC] bg-white p-2">
-                {REWARD_ICONS.map((icon) => {
-                  const active = stampShape === icon.id;
-                  return (
-                    <button
-                      key={icon.id}
-                      type="button"
-                      title={lang === "ar" ? icon.labelAr : icon.label}
-                      aria-label={lang === "ar" ? icon.labelAr : icon.label}
-                      aria-pressed={active}
-                      onClick={() => {
-                        setStampShape(icon.id);
-                        setShapeOpen(false);
-                      }}
-                      className="h-9 rounded-[8px] border flex items-center justify-center"
-                      style={{
-                        borderColor: active ? brandColor : "#EAE4DC",
-                        backgroundColor: active ? "#FBF8F4" : "#FFFFFF",
-                      }}
-                    >
-                      <RewardIcon
-                        id={icon.id}
-                        size={16}
-                        color={active ? brandColor : "#57534E"}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-            )}
           </div>
           {migrationPending && (
             <p className="text-[12px] font-medium text-amber-700" role="status">
@@ -1231,54 +1207,6 @@ export function SettingsForm({
           </div>
         </div>
 
-        {/* Logo upload + live preview */}
-        <div className="space-y-2.5 pt-1">
-          <label className="block text-[14px] font-medium">{t.logoSection}</label>
-          <div className="flex items-center gap-4">
-            {logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={logoUrl}
-                alt={name}
-                className="w-16 h-16 rounded-full object-cover border border-[#EAE4DC] shrink-0"
-              />
-            ) : (
-              <div
-                className="w-16 h-16 rounded-full flex items-center justify-center text-white font-display font-bold text-[22px] shrink-0"
-                style={{ backgroundColor: brandColor || "#A8532A" }}
-              >
-                {name.trim().slice(0, 1) || "S"}
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <label className="inline-flex items-center justify-center h-9 px-4 rounded-[10px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13px] font-semibold text-[#1C1917] hover:border-[#A8532A]/40 cursor-pointer">
-                {uploadingLogo ? t.uploading : t.uploadLogo}
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                  onChange={(e) => void handleLogoFile(e)}
-                  disabled={uploadingLogo}
-                  className="sr-only"
-                />
-              </label>
-              <p className="text-[12px] text-[#57534E]">{t.logoHint}</p>
-            </div>
-          </div>
-          {logoError && (
-            <p className="text-[12px] text-[#C0362C] font-medium" role="alert">
-              {logoError}
-            </p>
-          )}
-          <input
-            type="url"
-            dir="ltr"
-            value={logoUrl}
-            onChange={(e) => setLogoUrl(e.target.value)}
-            placeholder={t.logoUrlLabel}
-            className="w-full h-[44px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13px]"
-          />
-        </div>
 
         </>)}
         {showSettings && (<>
@@ -1335,7 +1263,6 @@ export function SettingsForm({
           rewardTiers={tiers
             .map((tier) => ({ at: Number(tier.at), label: tier.label.trim() }))
             .filter((tier) => Number.isFinite(tier.at) && tier.at > 0)}
-          stampShape={stampShape}
           program={mode}
           points={undefined}
         />
