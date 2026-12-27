@@ -142,6 +142,8 @@ const copy = {
     slugTaken: "That shop code is already taken — choose another",
     errSlugFormat: "Shop code must be 3–40 lowercase letters, numbers, or dashes",
     errName: "Shop name must be at least 2 characters",
+    errRewardLabel:
+      "The reward name is what the customer is working towards, it cannot be empty",
     accountSection: "Owner account",
     currentEmail: "Email address",
     updateEmail: "Update email",
@@ -713,6 +715,12 @@ export function SettingsForm({
     }
     if (!/^[a-z0-9-]{3,40}$/.test(cleanSlug)) {
       setShopMsg({ ok: false, text: t.errSlugFormat });
+      return;
+    }
+    // The one field with no check of its own: emptying it used to come back as
+    // a generic "check your data" with nothing said about this field.
+    if (rewardLabel.trim().length < 2) {
+      setShopMsg({ ok: false, text: t.errRewardLabel });
       return;
     }
 
