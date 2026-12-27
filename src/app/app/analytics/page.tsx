@@ -9,6 +9,7 @@ import {
   type EventRow,
   type MemberRow,
 } from "@/lib/analytics";
+import { parseMode, parsePointsTarget } from "@/lib/loyalty";
 import { AnalyticsClient } from "./AnalyticsClient";
 
 export const dynamic = "force-dynamic";
@@ -69,7 +70,7 @@ export default async function AnalyticsPage({
 
   const { data: members } = await supabase
     .from("members")
-    .select("id, name, phone, stamps, created_at, last_visit_at")
+    .select("id, name, phone, stamps, points, created_at, last_visit_at")
     .eq("shop_id", shop.id);
 
   // The same event log the Numbers page reads, so the two pages cannot tell
@@ -93,10 +94,21 @@ export default async function AnalyticsPage({
     nudgedAt[row.id] = row.comeback_nudged_at;
   }
 
+  // The shop's card type, on its own query so a database without the points
+  // migration still opens the page, on stamps.
+  const { data: loyalty } = await supabase
+    .from("shops")
+    .select("loyalty_mode, points_target")
+    .eq("id", shop.id)
+    .maybeSingle();
+
   const summary = summarise({
     members: (members as MemberRow[] | null) || [],
     events: (events as EventRow[] | null) || [],
     rewardTarget: shop.reward_target,
+    program: parseMode(loyalty?.loyalty_mode) === "points" ? "points" : "stamps",
+    pointsTarget: parsePointsTarget(loyalty?.points_target),
+    today,
     from,
     to,
     capped: (events?.length || 0) >= EVENT_CAP,

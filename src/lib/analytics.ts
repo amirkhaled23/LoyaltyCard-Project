@@ -18,6 +18,8 @@ export interface MemberRow {
   name: string | null;
   phone: string | null;
   stamps: number;
+  /** The member's points, on a points shop. */
+  points?: number | null;
   created_at: string | null;
   last_visit_at: string | null;
 }
@@ -93,7 +95,17 @@ export interface Summary {
   customers: number;
   visits: number;
   /** The window of the same length immediately before this one. */
-  previous: { from: string; to: string; customers: number; visits: number };
+  previous: { from: string; to: string; customers: number; visits: number; rewards: number };
+  /** Visits today and yesterday, whatever the range is. */
+  todayVisits: number;
+  yesterdayVisits: number;
+  /** The last few things that happened, newest first, with names. */
+  activity: { key: string; name: string; kind: "stamp" | "redeem"; when: string }[];
+  /** Which card this shop runs, and what its members hold. */
+  program: "stamps" | "points";
+  programTarget: number;
+  totalBalance: number;
+  averageBalance: number;
   buckets: { once: number; twice: number; fourPlus: number };
   completedCards: number;
   rewardsTaken: number;
@@ -122,6 +134,11 @@ export function summarise(input: {
   members: MemberRow[] | null;
   events: EventRow[] | null;
   rewardTarget: number;
+  /** The shop's card type and points target, when it runs points. */
+  program?: "stamps" | "points";
+  pointsTarget?: number;
+  /** Today in the shop's timezone, for the scans-today counter. */
+  today?: string;
   from: string;
   to: string;
   capped?: boolean;
@@ -269,6 +286,20 @@ export function summarise(input: {
     return new Date(m.last_visit_at).getTime() > new Date(nudged).getTime();
   }).length;
 
+  // Which card the shop runs, and what its members are holding on it. The card
+  // type belongs to the shop, so this is one number for the whole page.
+  const program: "stamps" | "points" = input.program === "points" ? "points" : "stamps";
+  const pointsTarget = Math.max(1, Number(input.pointsTarget ?? 500) || 500);
+  const programTarget =
+    program === "points" ? pointsTarget : Math.max(2, input.rewardTarget || 8);
+  const balanceOf = (m: MemberRow) =>
+    program === "points"
+      ? Math.max(0, Number(m.points ?? 0) || 0)
+      : Math.max(0, Number(m.stamps ?? 0) || 0);
+  const totalBalance = members.reduce((sum, m) => sum + balanceOf(m), 0);
+  const averageBalance =
+    members.length > 0 ? Math.round(totalBalance / members.length) : 0;
+
   // The window of the same length just before this one, so the page can say
   // whether the period is up or down instead of showing a number in a vacuum.
   const spanDays = keys.length;
@@ -276,11 +307,28 @@ export function summarise(input: {
   const prevFrom = shiftKey(prevTo, -(spanDays - 1));
   const prevCustomers = new Set<string>();
   let prevVisits = 0;
-  for (const event of stampEvents) {
+  let prevRewards = 0;
+  for (const event of events) {
     const key = dayKey(event.created_at);
     if (key < prevFrom || key > prevTo) continue;
+    if (event.kind === "redeem") {
+      prevRewards += 1;
+      continue;
+    }
+    if (event.kind !== "stamp") continue;
     prevVisits += 1;
     prevCustomers.add(event.member_id);
+  }
+
+  // Today and yesterday, so the counter reads the same whatever range is shown.
+  const todayKeyValue = input.today || todayKey();
+  const yesterdayKeyValue = shiftKey(todayKeyValue, -1);
+  let todayVisits = 0;
+  let yesterdayVisits = 0;
+  for (const event of stampEvents) {
+    const key = dayKey(event.created_at);
+    if (key === todayKeyValue) todayVisits += 1;
+    else if (key === yesterdayKeyValue) yesterdayVisits += 1;
   }
 
   return {
@@ -296,7 +344,24 @@ export function summarise(input: {
       to: prevTo,
       customers: prevCustomers.size,
       visits: prevVisits,
+      rewards: prevRewards,
     },
+    todayVisits,
+    yesterdayVisits,
+    activity: events
+      .filter((event) => event.kind === "stamp" || event.kind === "redeem")
+      .slice(-14)
+      .reverse()
+      .map((event, index) => ({
+        key: `${event.member_id}-${event.created_at}-${index}`,
+        name: nameById.get(event.member_id)?.name || "—",
+        kind: event.kind === "redeem" ? ("redeem" as const) : ("stamp" as const),
+        when: event.created_at,
+      })),
+    program,
+    programTarget,
+    totalBalance,
+    averageBalance,
     buckets: { once, twice, fourPlus },
     completedCards,
     rewardsTaken,
