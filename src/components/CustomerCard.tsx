@@ -99,7 +99,14 @@ const copy = {
     rewardFor: "على",
     rewardReady: "مبروك، مكافأتك جاهزة",
     rewards: "المكافآت",
-    stampsUnit: (n: number) => stampsAr(n),
+    // Only the unit word: the rung prints the count itself, so a full
+    // "4 أختام" here would show the number twice.
+    stampsUnit: (n: number) => {
+      if (n === 1) return "ختم";
+      if (n === 2) return "ختمين";
+      if (n >= 3 && n <= 10) return "أختام";
+      return "ختم";
+    },
     showCode: "ورّي الكود للموظف",
     switchTo: "EN",
     switchLabel: "Switch to English",
