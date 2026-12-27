@@ -250,7 +250,7 @@ export function JoinForm({
           dir="ltr"
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
-          className="w-full h-[52px] px-4 rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] text-[16px] text-[#1C1917] text-right tabular-nums focus:outline-2 focus:outline-[#A8532A]"
+          className="w-full h-[52px] px-4 rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] text-[16px] text-[#1C1917] tabular-nums focus:outline-2 focus:outline-[#A8532A]"
           placeholder="01012345678"
         />
       </div>
