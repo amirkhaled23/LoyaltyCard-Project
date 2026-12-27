@@ -115,7 +115,9 @@ export function passVariables(
     // progress: stampLine already says how many stamps are left.
     rewardLine: String(shop.reward_label),
     cardUrl: `${siteUrl}/c/${member.card_token}`,
-    memberSince: `Member since ${formatMonthYear(member.created_at)}`,
+    // The template already labels this line ("عضو منذ"), so the value is the
+    // date alone; otherwise the phrase appears twice.
+    memberSince: formatMonthYear(member.created_at),
     brandColor,
     logoUrl,
   };
