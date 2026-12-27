@@ -5,6 +5,7 @@ import {
   formatMemberSince,
   type RewardTier,
 } from "@/components/CustomerCard";
+import { useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 
 /**
@@ -38,14 +39,20 @@ export function CardPreview({
   points?: number;
 }) {
   const { lang } = useLanguage();
+  // Which moment of the card to show. A new member and a ready reward are the
+  // two states that decide whether the card works, and neither is reachable
+  // from the owner's own account without earning it.
+  const [stage, setStage] = useState<"new" | "almost" | "ready">("almost");
   const name = shopName.trim() || (lang === "ar" ? "محلك" : "Your shop");
   const isPoints = program === "points";
   const target = isPoints
     ? Math.max(10, Math.min(1000000, Math.round(Number(rewardTarget) || 500)))
     : Math.max(2, Math.min(20, Number(rewardTarget) || 8));
-  // A sample balance so the points shape has something to draw.
+  // The balance for the chosen moment: nothing yet, one short, or the reward.
+  const stageValue =
+    stage === "new" ? 0 : stage === "ready" ? target : Math.max(0, target - 1);
   const samplePoints = Math.min(
-    Math.max(0, Math.round(Number(points ?? target * 0.4))),
+    Math.max(0, Math.round(Number(points ?? stageValue))),
     target
   );
 
@@ -62,7 +69,7 @@ export function CardPreview({
           brandColor={brandColor}
           memberName={lang === "ar" ? "عميلة تجربة" : "Sample customer"}
           memberSince={formatMemberSince(new Date(), lang)}
-          stamps={isPoints ? 0 : Math.min(stamps, target)}
+          stamps={isPoints ? 0 : Math.min(stageValue, target)}
           program={isPoints ? "points" : "stamps"}
           points={isPoints ? samplePoints : 0}
           rewardTarget={target}
@@ -71,6 +78,31 @@ export function CardPreview({
           stampShape={stampShape}
           qrSvg={qrSvg}
         />
+      </div>
+      <div className="mt-3 flex items-center justify-center gap-1 p-1 rounded-[12px] bg-white border border-[#EAE4DC]">
+        {(["new", "almost", "ready"] as const).map((option) => {
+          const active = stage === option;
+          const label =
+            option === "new"
+              ? lang === "ar" ? "جديد" : "New"
+              : option === "almost"
+              ? lang === "ar" ? "قريب" : "Almost"
+              : lang === "ar" ? "جاهز" : "Ready";
+          return (
+            <button
+              key={option}
+              type="button"
+              onClick={() => setStage(option)}
+              aria-pressed={active}
+              className={`flex-1 h-8 rounded-[9px] text-[12px] font-semibold ${
+                active ? "text-white" : "text-[#57534E]"
+              }`}
+              style={active ? { backgroundColor: brandColor } : undefined}
+            >
+              {label}
+            </button>
+          );
+        })}
       </div>
       <p className="mt-2 text-center text-[11px] text-[#57534E]">
         {lang === "ar"
