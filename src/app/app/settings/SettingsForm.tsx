@@ -323,6 +323,9 @@ export function SettingsForm({
           google: data.google || null,
           status: data.notification_status || null,
         });
+        // The send is done: the button goes back to normal while the watch
+        // keeps running underneath.
+        setTestBusy(false);
         const run = testRun.current;
         const nid = data.notification_id;
         const mid = data.member_id;
