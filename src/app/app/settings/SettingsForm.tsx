@@ -100,7 +100,7 @@ const copy = {
       "Only needed for a shop with its own lock-screen location. Paste the Passlet template id this shop should issue from. Leave blank to use the shared template.",
     templateLabel: "Passlet template id",
     migrationPending:
-      "Saved. The reward ladder and stamp value need a one-time database update before they can show on cards.",
+      "Saved. Points, the reward ladder and the stamp value need a one-time database update before they can show on cards.",
     shopAddress: "Shop address",
     shopAddressHint:
       "Shown on the customer card with a directions button. Leave blank to hide it.",
@@ -197,7 +197,7 @@ const copy = {
       "محتاجه بس لو المحل له مكان خاص يظهر على شاشة القفل. الزق رقم القالب من باسلت اللي المحل يصدر منه. سيبه فاضي لاستخدام القالب المشترك.",
     templateLabel: "رقم القالب في باسلت",
     migrationPending:
-      "اتحفظ. سلم المكافآت وقيمة الختم محتاجين تحديث قاعدة البيانات مرة واحدة قبل ما يظهروا على الكروت.",
+      "اتحفظ. النقاط وسلم المكافآت وقيمة الختم محتاجين تحديث قاعدة البيانات مرة واحدة قبل ما يظهروا على الكروت.",
     shopAddress: "عنوان المحل",
     shopAddressHint:
       "بيظهر على كارت الزبون مع زرار الاتجاهات. سيبه فاضي لو مش عايزه.",
