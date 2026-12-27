@@ -577,7 +577,15 @@ export function SettingsForm({
     e.preventDefault();
     setShopMsg(null);
     const cleanName = name.trim();
-    const cleanSlug = slug.trim().toLowerCase();
+    // The shop code is typed by hand: fix what can be fixed instead of
+    // refusing the whole save over one stray space or capital.
+    const cleanSlug = slug
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^-|-$/g, "");
+    if (cleanSlug !== slug) setSlug(cleanSlug);
 
     if (cleanName.length < 2) {
       setShopMsg({ ok: false, text: t.errName });
