@@ -16,7 +16,7 @@ const createShopSchema = z.object({
   brand_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#A8532A"),
   logo_url: z.string().trim().url().optional().or(z.literal("")),
   reward_target: z.coerce.number().int().min(2).max(20).default(8),
-  reward_label: z.string().trim().min(2).max(80).default("قهوة مجانية"),
+  reward_label: z.string().trim().min(2).max(80).default("Your reward"),
   staff_pin: z.string().trim().min(4).max(12),
 });
 

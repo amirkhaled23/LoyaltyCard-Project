@@ -1,11 +1,13 @@
 /**
- * The small line on the customer's card, in the shop's own voice: Egyptian
- * Arabic, playful, and never the same sentence every visit. Each state has a
+ * The small line on the customer's card, in the shop's own voice. The built-in
+ * lines are plain, simple English: the count and nothing else. Each state has a
  * pool; one line is picked from it and stays put for that card, so a refresh or
  * a live update does not make the words flicker.
  *
- * The lines carry the count only. The reward name is the hero line above them,
- * so a Latin reward name never has to sit inside an Arabic sentence.
+ * A shop can replace any of these with its own text, in whatever language it
+ * writes. Nothing Arabic ships as a default.
+ *
+ * The lines carry the count only. The reward name is the hero line above them.
  */
 export type CardMessageState = "collecting" | "oneLeft" | "ready" | "used";
 
@@ -17,52 +19,57 @@ export function stampsAr(n: number): string {
   return `${n} ختم`;
 }
 
+/** "1 stamp" / "2 stamps" - the unit the default lines are built from. */
+function stampsEn(n: number): string {
+  return n === 1 ? "1 stamp" : `${n} stamps`;
+}
+
 const collecting = [
-  (left: number) => `فاضل ${stampsAr(left)} ومكافأتك في السكة`,
-  (left: number) => `فاضل ${stampsAr(left)} بس وتقبض`,
-  (left: number) => `اتحسبت، فاضل ${stampsAr(left)}`,
-  (left: number) => `خدت ختم، فاضل ${stampsAr(left)}`,
-  (left: number) => `قربت، فاضل ${stampsAr(left)}`,
-  (left: number) => `لسه فاضل ${stampsAr(left)} وتبقى تمام`,
-  (left: number) => `فاضل ${stampsAr(left)} ومكافأتك مستنياك`,
-  (left: number) => `كمل، فاضل ${stampsAr(left)}`,
-  (left: number) => `فاضل ${stampsAr(left)} على ما نوصلك`,
+  (left: number) => `${stampsEn(left)} to go`,
+  (left: number) => `${stampsEn(left)} left`,
+  (left: number) => `${stampsEn(left)} more to go`,
+  (left: number) => `Just ${stampsEn(left)} to go`,
+  (left: number) => `${stampsEn(left)} to go, keep going`,
+  (left: number) => `Only ${stampsEn(left)} left`,
+  (left: number) => `${stampsEn(left)} to go until your reward`,
+  (left: number) => `You are ${stampsEn(left)} away`,
+  (left: number) => `${stampsEn(left)} to go, almost there`,
 ];
 
 const oneLeft = [
-  () => "ختم واحد بس وتقبض",
-  () => "فاضل ختم واحد وهتاخدها",
-  () => "آخر ختم وتبقى جاهزة",
-  () => "قربت خلاص، ختم واحد",
-  () => "ختم واحد كمان وتاخد مكافأتك",
-  () => "هانت، ختم واحد بس",
-  () => "باقي ختم واحد وتبقى جاهز",
-  () => "خطوة واحدة وتاخدها",
-  () => "آخر ختم في الطريق",
+  () => "1 stamp to go",
+  () => "Just 1 stamp to go",
+  () => "1 stamp left",
+  () => "One more stamp to go",
+  () => "One stamp and it is yours",
+  () => "1 stamp away from your reward",
+  () => "Nearly there, 1 stamp to go",
+  () => "One last stamp",
+  () => "1 stamp left, almost there",
 ];
 
 const ready = [
-  () => "مبروك! مكافأتك جاهزة",
-  () => "مكافأتك جاهزة، قول للموظف",
-  () => "خلصت! مكافأتك مستنياك",
-  () => "مبروك يا معلم، خد مكافأتك",
-  () => "الختم الأخير جه، مكافأتك جاهزة",
-  () => "مبروك! كملت الكارت",
-  () => "مكافأتك جاهزة، ورّي الكود",
-  () => "مبروك! استلم مكافأتك",
-  () => "تمام! مكافأتك جاهزة",
+  () => "Your reward is ready",
+  () => "Your reward is ready, show this card",
+  () => "Reward unlocked",
+  () => "All stamps collected, reward ready",
+  () => "Your reward is waiting",
+  () => "Reward ready, ask at the counter",
+  () => "Your reward is ready to collect",
+  () => "You did it, reward ready",
+  () => "Reward ready for you",
 ];
 
 const used = [
-  () => "خدت مكافأتك، نبدأ من جديد",
-  () => "اتصرفت، كارت جديد على الطريق",
-  () => "مبروك عليك، نبدأ من جديد",
-  () => "مبروك، جاهزين للي بعده",
-  () => "خدت مكافأتك، كمل من أول وجديد",
-  () => "اتصرفت، يلا نبدأ من جديد",
-  () => "مبروك، كارت جديد بدأ",
-  () => "خلاص خدت مكافأتك، نبدأ من أول",
-  () => "خدت مكافأتك، يلا نكمل تاني",
+  () => "Reward used, start again",
+  () => "Reward used, a new card has started",
+  () => "Reward claimed, start again",
+  () => "Enjoy, your new card is ready",
+  () => "Reward used, collect again from zero",
+  () => "Done, start collecting again",
+  () => "New card started, collect again",
+  () => "Reward used, here we go again",
+  () => "Reward used, ready for the next one",
 ];
 
 const POOLS: Record<CardMessageState, ((left: number) => string)[]> = {
