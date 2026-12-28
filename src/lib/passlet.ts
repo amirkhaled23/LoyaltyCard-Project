@@ -1,3 +1,19 @@
+/**
+ * Apple Wallet passes are issued by Passlet, not signed here.
+ *
+ * There is no Apple Developer certificate, no WWDR intermediate and no .pkpass
+ * builder in this repo, and there is no pass-signing library in package.json.
+ * This module posts to https://api.passlet.io with PASSLET_API_TOKEN and a
+ * template id (the shared PASSLET_TEMPLATE_ID, or a shop's own
+ * passlet_template_id) and Passlet returns hosted pass links, including the
+ * "Add to Apple Wallet" one.
+ *
+ * So a pass is a real Apple Wallet pass and the button works, but only while
+ * that Passlet account and its template exist. Passlet holds the Apple
+ * certificate. The Apple Developer fee is therefore not the blocker for
+ * shipping wallet passes; the Passlet plan is. Without the token or a template,
+ * walletReadyForShop() returns false and the shop gets no wallet button.
+ */
 import { createAdminClient } from "@/lib/supabase/server";
 import { sanitizeUrl } from "@/lib/links";
 import { clampStamps } from "@/lib/stamps";

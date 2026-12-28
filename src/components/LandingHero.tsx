@@ -97,7 +97,7 @@ const copy = {
     secondary: "شوف إزاي بيشتغل",
     tabLabel: "كارت لـ",
     notifTitle: "المحفظة",
-    notifBody: (n: number, total: number) => `اتضاف ختم · ${n} من ${total}`,
+    notifBody: (n: number, total: number) => `أضاف ختم · ${n} من ${total}`,
     notifTime: "دلوقتي",
   },
 } as const;
@@ -291,7 +291,12 @@ function PhoneFrame({
     <div className="relative rounded-[42px] bg-[#1C1917] p-[9px] shadow-[0_20px_50px_rgba(28,25,23,0.22)]">
       <div className="relative rounded-[34px] overflow-hidden bg-[#111111]">
         {/* Status bar */}
-        <div className="relative h-10 px-5 flex items-center justify-between text-white">
+        <div
+          dir="ltr"
+          className={`relative h-10 px-5 flex items-center justify-between text-white ${
+            lang === "ar" ? "flex-row-reverse" : ""
+          }`}
+        >
           <span className="absolute left-1/2 -translate-x-1/2 top-1.5 w-[84px] h-[22px] rounded-full bg-black" />
           <span className="text-[11px] font-semibold tabular-nums">9:41</span>
           <span className="inline-flex items-center gap-1.5">
@@ -316,8 +321,13 @@ function PhoneFrame({
         </div>
 
         {/* Wallet chrome above the pass: back, then the two controls Apple shows */}
-        <div className="h-9 px-4 flex items-center justify-between text-white/90">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="rtl:rotate-180">
+        <div
+          dir="ltr"
+          className={`h-9 px-4 flex items-center justify-between text-white/90 ${
+            lang === "ar" ? "flex-row-reverse" : ""
+          }`}
+        >
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={lang === "ar" ? "rotate-180" : ""}>
             <path d="M15 18l-6-6 6-6" />
           </svg>
           <span className="inline-flex items-center gap-4">
