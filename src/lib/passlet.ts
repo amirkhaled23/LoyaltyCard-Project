@@ -61,6 +61,8 @@ export interface PassletPass {
   id: string;
   status: "QUEUED" | "ISSUING" | "ISSUED" | "FAILED" | string;
   revision: number;
+  /** The template this pass was issued from. Absent on older responses. */
+  templateId?: string | null;
   variables?: Record<string, string>;
   hostedLinks?: {
     apple: string | null;
@@ -401,7 +403,8 @@ export async function getPass(passId: string): Promise<PassletPass> {
 
 async function createPass(
   member: PassletMember,
-  shop: PassletShop
+  shop: PassletShop,
+  externalPassId = `stamp-eg:member:${member.id}`
 ): Promise<PassletPass> {
   const { token } = getPassletConfig();
   const templateId = await templateIdForShop(shop.id, shop.template_id);
@@ -420,7 +423,7 @@ async function createPass(
     method: "POST",
     token,
     body: JSON.stringify({
-      externalPassId: `stamp-eg:member:${member.id}`,
+      externalPassId,
       label: member.name,
       templateId,
       variables,
@@ -442,13 +445,66 @@ async function createPass(
   return created;
 }
 
+/**
+ * Replace a pass that was issued from a template the shop no longer uses.
+ *
+ * Passlet pins a pass to the template it was issued from and offers no way to
+ * move it to another one, so a shop that changes template leaves every pass it
+ * already handed out on the old design - and, when the old template carried no
+ * Google pass, leaves those customers with a Google button that has nowhere to
+ * go. Void the old pass, forget it, and issue a fresh one from the shop's
+ * current template. The new pass needs a new external id: the old one stays
+ * taken by the voided pass.
+ */
+async function replacePass(
+  member: PassletMember,
+  shop: PassletShop,
+  stale: PassletPass
+): Promise<PassletPass> {
+  const { token } = getPassletConfig();
+  try {
+    await passletFetch<unknown>(
+      `/v1/passes/${encodeURIComponent(stale.id)}/void`,
+      {
+        method: "POST",
+        token,
+        body: JSON.stringify({ reason: "template_changed" }),
+      }
+    );
+  } catch (err) {
+    // Already voided or already gone is the outcome we wanted anyway. Anything
+    // else is a real failure: do not hand out a second live pass over it.
+    if (
+      !(err instanceof PassletError) ||
+      (err.status !== 409 && err.status !== 404)
+    ) {
+      throw err;
+    }
+  }
+
+  const admin = createAdminClient();
+  await admin
+    .from("members")
+    .update({ passlet_pass_id: null, passlet_revision: null })
+    .eq("id", member.id);
+  member.passlet_pass_id = null;
+  member.passlet_revision = null;
+
+  return createPass(
+    member,
+    shop,
+    `stamp-eg:member:${member.id}:${Date.now().toString(36)}`
+  );
+}
+
 export async function ensurePass(
   member: PassletMember,
   shop: PassletShop
 ): Promise<PassletPass> {
   if (member.passlet_pass_id) {
+    let pass: PassletPass;
     try {
-      return await getPass(member.passlet_pass_id);
+      pass = await getPass(member.passlet_pass_id);
     } catch (err) {
       if (
         err instanceof PassletError &&
@@ -458,6 +514,15 @@ export async function ensurePass(
       }
       throw err;
     }
+    // The shop moved to another template since this pass was issued: replace it
+    // rather than keep serving a design, or a missing wallet, from the old one.
+    if (pass.templateId) {
+      const wanted = await templateIdForShop(shop.id, shop.template_id);
+      if (wanted && pass.templateId !== wanted) {
+        return replacePass(member, shop, pass);
+      }
+    }
+    return pass;
   }
   return createPass(member, shop);
 }
