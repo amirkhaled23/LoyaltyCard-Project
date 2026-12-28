@@ -219,15 +219,15 @@ export function LandingHero() {
           </PhoneFrame>
 
           {/* One tab per kind of shop: the same card, a different trade */}
-          <div className="mt-4 flex items-center justify-center">
-            <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white border border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,0.05)]">
+          <div className="mt-5 flex items-center justify-center">
+            <div className="inline-flex w-full max-w-[240px] items-center justify-center gap-1 p-1 rounded-full bg-white border border-[#E4E7EB] shadow-[0_1px_2px_rgba(16,24,40,0.05),0_6px_16px_rgba(16,24,40,0.06)]">
               {SHOPS.map((s, i) => (
                 <button
                   key={s.id}
                   type="button"
                   onClick={() => setActive(i)}
                   aria-pressed={i === active}
-                  className={`h-8 px-3 rounded-full text-[12px] font-medium transition-colors ${
+                  className={`flex-1 h-8 px-3 rounded-full text-[12px] font-medium transition-colors ${
                     i === active
                       ? "bg-[#A8532A] text-white"
                       : "text-[#57534E] hover:text-[#1C1917]"

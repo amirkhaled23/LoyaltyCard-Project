@@ -147,10 +147,14 @@ export function HomeClient() {
   const t = copy[lang];
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#FBF8F4] text-[#1C1917]">
+    <div className="min-h-dvh flex flex-col bg-[#F1F3F5] text-[#1C1917]">
       {/* Top Navigation */}
-      <header className="sticky top-0 z-20 backdrop-blur-md bg-[#FBF8F4]/85 border-b border-[#EAE4DC]/80">
-        <div className="max-w-5xl mx-auto px-5 md:px-8 h-16 flex items-center justify-between">
+      {/* The header floats as a white card on the grey page, the way Revio's
+          does: white surfaces on a pale cool grey read as deliberate, where the
+          same page in pure white reads as blank. */}
+      <div className="sticky top-0 z-20 px-3 pt-3 md:px-5 md:pt-4">
+      <header className="max-w-5xl mx-auto rounded-[16px] bg-white border border-[#E4E7EB] shadow-[0_1px_2px_rgba(16,24,40,0.05),0_8px_24px_rgba(16,24,40,0.07)]">
+        <div className="px-4 md:px-6 h-16 flex items-center justify-between">
           <Link href="/" className="inline-flex items-center gap-2.5 group">
             <SealMark className="w-9 h-9 rounded-[11px]" />
             <span className="font-display text-[20px] font-bold tracking-[-0.01em] text-[#1C1917]">
@@ -175,6 +179,7 @@ export function HomeClient() {
           </div>
         </div>
       </header>
+      </div>
 
       <main className="flex-1">
         {/* Hero: the promise, and one phone holding the real pass */}
@@ -199,7 +204,7 @@ export function HomeClient() {
                   key={step.num}
                   className="bg-white rounded-[20px] p-6 border border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,0.04)]"
                 >
-                  <span className="inline-block font-display text-[13px] font-bold text-[#A8532A] bg-[#FBF8F4] border border-[#EAE4DC] px-2.5 py-1 rounded-lg mb-4 tabular-nums">
+                  <span className="inline-block font-display text-[13px] font-bold text-[#A8532A] bg-white border border-[#EAE4DC] px-2.5 py-1 rounded-lg mb-4 tabular-nums">
                     {step.num}
                   </span>
                   <h3 className="font-display text-[18px] font-semibold text-[#1C1917] mb-2">
@@ -238,7 +243,24 @@ export function HomeClient() {
         </section>
       </main>
 
-      <footer className="border-t border-[#EAE4DC] py-6 px-5 md:px-8">
+      {/* On a phone the call to action stays reachable: a pinned bar with the
+          secondary action beside the primary one. */}
+      <div className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E4E7EB] px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex items-center gap-2.5">
+        <a
+          href="#how-it-works"
+          className="inline-flex flex-1 items-center justify-center h-11 rounded-[12px] bg-white border border-[#E4E7EB] text-[#1C1917] text-[15px] font-medium"
+        >
+          {t.ctaSecondary}
+        </a>
+        <Link
+          href="/login"
+          className="inline-flex flex-[1.2] items-center justify-center h-11 rounded-[12px] bg-[#A8532A] text-white text-[15px] font-semibold shadow-[0_4px_14px_rgba(168,83,42,0.24)]"
+        >
+          {t.ctaPrimary}
+        </Link>
+      </div>
+
+      <footer className="border-t border-[#EAE4DC] py-6 px-5 md:px-8 pb-24 md:pb-6">
         <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-[13px] text-[#57534E]">
           <span>{t.footer}</span>
           <span>© {new Date().getFullYear()} {t.brand}</span>
