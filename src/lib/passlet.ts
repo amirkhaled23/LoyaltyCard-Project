@@ -63,8 +63,8 @@ export interface PassletVariables {
   shopName: string;
   memberName: string;
   stampLine: string;
-  /** STAMPS / POINTS, for a template whose label is bound to it. */
-  counterLabel: string;
+  /** STAMPS / POINTS, for the template's label binding. */
+  counterlabel: string;
   /** The whole line with the unit in it, for a template with no label. */
   counterLine: string;
   rewardLine: string;
@@ -246,12 +246,12 @@ export function passVariables(
     // The template draws this next to its own label, so the value is the
     // numbers alone.
     stampLine: numbers,
-    // The template's label is plain text ("STAMPS") unless the shop binds it to
-    // a variable, and a pass that says STAMPS on a points card is wrong twice
-    // over. Both shapes go out on every pass so either template edit works:
-    // bind the label to counterLabel and it reads STAMPS or POINTS, or leave the
-    // label empty and bind the value to counterLine for "STAMPS 3 / 6".
-    counterLabel: counter.label,
+    // The template's header label is bound to this variable, so the pass reads
+    // STAMPS on a stamp card and POINTS on a points card instead of a fixed
+    // "STAMPS" on both. Passlet names it all in lower case and rejects a pass
+    // that omits it, so the key is exactly "counterlabel". counterLine carries
+    // the same thing as one string, for a template that shows no label at all.
+    counterlabel: counter.label,
     counterLine: `\u2066${counter.label} ${counter.count} / ${counter.target}\u2069`,
     // Under the card's REWARD label this is the reward itself, not the
     // progress: stampLine already says how many stamps are left.
@@ -594,7 +594,7 @@ function variablesDiffer(
     current.shopName !== next.shopName ||
     current.memberName !== next.memberName ||
     current.stampLine !== next.stampLine ||
-    current.counterLabel !== next.counterLabel ||
+    current.counterlabel !== next.counterlabel ||
     current.counterLine !== next.counterLine ||
     current.rewardLine !== next.rewardLine ||
     current.cardUrl !== next.cardUrl ||
