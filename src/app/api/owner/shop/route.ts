@@ -137,6 +137,7 @@ const updateShopSchema = z.object({
   reward_target: z.coerce.number().int().min(2).max(20),
   reward_label: z.string().trim().min(2).max(80),
   location_message: z.string().trim().max(200).optional().or(z.literal("")),
+  hours: z.string().trim().max(200).optional().or(z.literal("")),
   staff_pin: z.string().trim().min(4).max(12).optional().or(z.literal("")),
   reward_tiers: z
     .array(
@@ -228,6 +229,12 @@ export async function PATCH(request: Request) {
     reward_label: parsed.data.reward_label,
     location_message: parsed.data.location_message?.trim() || null,
   };
+
+  // Only when the caller sends it: the same form is used on Programs and
+  // Messages, and a save from there must not wipe the hours.
+  if (parsed.data.hours !== undefined) {
+    updates.hours = parsed.data.hours.trim() || null;
+  }
 
   if (parsed.data.slug) {
     updates.slug = parsed.data.slug;

@@ -32,6 +32,7 @@ interface ShopSettings {
   reward_target: number;
   reward_label: string;
   location_message?: string | null;
+  hours?: string | null;
   reward_tiers?: unknown;
   stamp_shape?: string | null;
   logo_shape?: string | null;
@@ -125,6 +126,9 @@ const copy = {
     shopAddress: "Shop address",
     shopAddressHint:
       "Shown on the customer card with a directions button. Leave blank to hide it.",
+    shopHours: "Opening hours",
+    shopHoursHint:
+      "Shown on the customer card under the address. One line per period, for example Sat–Thu 9:00–23:00. Leave blank to hide it.",
     logoSection: "Logo",
     uploadLogo: "Upload logo",
     uploading: "Uploading...",
@@ -240,6 +244,9 @@ const copy = {
     shopAddress: "عنوان المحل",
     shopAddressHint:
       "بيظهر على كارت الزبون مع زرار الاتجاهات. سيبه فاضي لو مش عايزه.",
+    shopHours: "مواعيد العمل",
+    shopHoursHint:
+      "بتظهر على كارت الزبون تحت العنوان. سطر لكل فترة، مثلاً السبت–الخميس ٩:٠٠–٢٣:٠٠. سيبه فاضي لو مش عايزه.",
     logoSection: "اللوجو",
     uploadLogo: "رفع صورة اللوجو",
     uploading: "جاري الرفع...",
@@ -313,6 +320,7 @@ export function SettingsForm({
   );
   const [rewardLabel, setRewardLabel] = useState(text(shop.reward_label));
   const [shopAddress, setShopAddress] = useState(text(shop.location_message));
+  const [shopHours, setShopHours] = useState(text(shop.hours));
   const [comebackEnabled, setComebackEnabled] = useState(
     Boolean(shop.comeback_enabled)
   );
@@ -559,6 +567,7 @@ export function SettingsForm({
       stampShape,
       logoShape,
       shopAddress,
+      shopHours,
       staffPin,
       templateId,
       comebackEnabled,
@@ -775,6 +784,7 @@ export function SettingsForm({
           reward_target: rewardTarget,
           reward_label: rewardLabel.trim(),
           location_message: shopAddress.trim(),
+          hours: shopHours.trim(),
           staff_pin: staffPin.trim(),
           reward_tiers: cleanTiers,
           stamp_shape: isRewardIcon(stampShape) ? stampShape : DEFAULT_REWARD_ICON,
@@ -1481,6 +1491,20 @@ export function SettingsForm({
             className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4]"
           />
           <p className="mt-1 text-[12px] text-[#57534E]">{t.shopAddressHint}</p>
+        </div>
+
+        <div>
+          <label className="block text-[14px] font-medium mb-1">
+            {t.shopHours}
+          </label>
+          <input
+            type="text"
+            value={shopHours}
+            onChange={(e) => setShopHours(e.target.value)}
+            placeholder="Sat–Thu 9:00–23:00"
+            className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4]"
+          />
+          <p className="mt-1 text-[12px] text-[#57534E]">{t.shopHoursHint}</p>
         </div>
 
         <div className="pt-1 space-y-2">

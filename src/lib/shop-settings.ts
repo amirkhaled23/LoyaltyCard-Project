@@ -69,6 +69,16 @@ export async function loadShopSettings(supabase: Client, ownerId: string) {
     .limit(1)
     .maybeSingle();
 
+  // Its own query, like the shape: the opening hours are new, and a database
+  // without the column still loads the rest of the settings.
+  const { data: hoursExtras } = await supabase
+    .from("shops")
+    .select("hours")
+    .eq("owner_id", ownerId)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
   const { data: templateExtras } = await supabase
     .from("shops")
     .select("passlet_template_id")
@@ -105,6 +115,7 @@ export async function loadShopSettings(supabase: Client, ownerId: string) {
       comeback_days: comebackExtras?.comeback_days ?? null,
       comeback_message: comebackExtras?.comeback_message ?? null,
       stamp_shape: shapeExtras?.stamp_shape ?? null,
+      hours: hoursExtras?.hours ?? null,
       logo_shape: logoShapeExtras?.logo_shape ?? null,
       passlet_template_id: templateExtras?.passlet_template_id ?? null,
       loyalty_mode: loyaltyExtras?.loyalty_mode ?? null,
