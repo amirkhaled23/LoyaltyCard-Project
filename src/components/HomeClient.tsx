@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { LanguageToggle, useLanguage } from "@/lib/i18n";
 import { PLANS } from "@/lib/plans";
+import { PlanCard } from "@/components/PlanCard";
 
 const copy = {
   en: {
@@ -328,60 +329,14 @@ export function HomeClient() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              {PLANS.map((plan) => {
-                const name = lang === "ar" ? plan.nameAr : plan.nameEn;
-                const badge = lang === "ar" ? plan.badgeAr : plan.badgeEn;
-                const desc = lang === "ar" ? plan.descAr : plan.descEn;
-                const features = lang === "ar" ? plan.featuresAr : plan.featuresEn;
-                const cta = lang === "ar" ? plan.ctaAr : plan.ctaEn;
-                const price = lang === "ar" ? plan.priceLabelAr : plan.priceLabelEn;
-
-                return (
-                  <div
-                    key={plan.id}
-                    className={`rounded-[22px] p-6 border flex flex-col justify-between ${
-                      plan.highlight
-                        ? "bg-white border-[#A8532A] shadow-[0_8px_28px_rgba(168,83,42,0.12)]"
-                        : "bg-white border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,0.04)]"
-                    }`}
-                  >
-                    <div>
-                      <h3 className="font-display text-[18px] font-bold text-[#1C1917]">
-                        {name}
-                      </h3>
-                      {badge && (
-                        <p className="mt-1 text-[12px] font-semibold text-[#A8532A]">
-                          {badge}
-                        </p>
-                      )}
-                      <p className="mt-2 text-[14px] text-[#57534E]">{desc}</p>
-                      <ul className="mt-5 space-y-2.5 text-[14px] text-[#1C1917]">
-                        {features.map((f) => (
-                          <li key={f} className="flex items-center gap-2">
-                            <span className="text-[#A8532A] font-bold">✓</span>
-                            <span>{f}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                    <div className="mt-6 space-y-2">
-                      <Link
-                        href="/login"
-                        className={`w-full h-[46px] rounded-[12px] inline-flex items-center justify-center text-[14px] font-semibold transition-colors ${
-                          plan.highlight
-                            ? "bg-[#A8532A] hover:bg-[#934621] text-white"
-                            : "bg-[#FBF8F4] hover:bg-[#EAE4DC]/60 text-[#1C1917] border border-[#EAE4DC]"
-                        }`}
-                      >
-                        {cta}
-                      </Link>
-                      <p className="text-center text-[12px] font-medium text-[#57534E]">
-                        {price}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
+              {PLANS.map((plan) => (
+                <PlanCard
+                  key={plan.id}
+                  plan={plan}
+                  lang={lang}
+                  ctaHref={plan.id === "trial" ? "/login" : `/login?plan=${plan.id}`}
+                />
+              ))}
             </div>
           </div>
         </section>

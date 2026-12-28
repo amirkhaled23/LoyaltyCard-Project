@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { LanguageToggle, useLanguage } from "@/lib/i18n";
-import { PLANS, PLAN_FEATURES } from "@/lib/plans";
+import { PLANS } from "@/lib/plans";
+import { PlanCard } from "@/components/PlanCard";
 
 const copy = {
   en: {
@@ -74,36 +75,17 @@ export default function PricingPage() {
           className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch"
         >
           {PLANS.map((p) => {
-            const name = lang === "ar" ? p.nameAr : p.nameEn;
-            const badge = lang === "ar" ? p.badgeAr : p.badgeEn;
-            const desc = lang === "ar" ? p.descAr : p.descEn;
-            const featureRows = PLAN_FEATURES.map((row) => ({
-              key: row.key,
-              label: lang === "ar" ? row.labelAr : row.labelEn,
-              has: p.includes.includes(row.key),
-            }));
-            const cta = lang === "ar" ? p.ctaAr : p.ctaEn;
             const isSelected = selected === p.id;
-            const period =
-              p.id === "trial"
-                ? t.trialPeriod
-                : p.id === "yearly"
-                ? t.perYear
-                : t.perMonth;
-
             return (
-              <div
+              <PlanCard
                 key={p.id}
-                role="radio"
-                aria-checked={isSelected}
-                tabIndex={0}
-                onClick={() => setSelected(p.id)}
+                id={`plan-${p.id}`}
+                plan={p}
+                lang={lang}
+                selectable
+                selected={isSelected}
+                onSelect={() => setSelected(p.id)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setSelected(p.id);
-                    return;
-                  }
                   const step =
                     e.key === "ArrowRight" || e.key === "ArrowDown"
                       ? 1
@@ -113,103 +95,13 @@ export default function PricingPage() {
                   if (!step) return;
                   e.preventDefault();
                   const index = PLANS.findIndex((plan) => plan.id === p.id);
-                  const next =
-                    PLANS[(index + step + PLANS.length) % PLANS.length];
+                  const next = PLANS[(index + step + PLANS.length) % PLANS.length];
                   setSelected(next.id);
                   const el = document.getElementById(`plan-${next.id}`);
                   el?.focus();
                 }}
-                id={`plan-${p.id}`}
-                className={`relative cursor-pointer bg-white rounded-[22px] p-6 flex flex-col justify-between transition-all duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A8532A] ${
-                  isSelected
-                    ? "border-2 border-[#A8532A] ring-2 ring-[#A8532A]/20 bg-[#FDF7F2] shadow-[0_8px_24px_rgba(168,83,42,0.16)]"
-                    : "border border-[#EAE4DC] hover:border-[#A8532A]/40"
-                }`}
-              >
-                {isSelected && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-4 end-4 w-6 h-6 rounded-full bg-[#A8532A] text-white flex items-center justify-center text-[13px] font-bold"
-                  >
-                    ✓
-                  </span>
-                )}
-
-                <div>
-                  {/* The price reads first: it is the thing being compared. */}
-                  <div className="flex items-end gap-1.5 pe-8">
-                    <p className="font-display text-[36px] font-bold leading-none tabular-nums">
-                      {p.priceEgp}
-                    </p>
-                    <p className="text-[13px] font-semibold text-[#57534E] pb-1">
-                      {t.currency}
-                    </p>
-                  </div>
-                  <p className="mt-1.5 text-[13px] font-medium text-[#57534E]">
-                    {period}
-                  </p>
-                  {p.id === "trial" && (
-                    <p className="mt-0.5 text-[12px] font-medium text-[#57534E]">
-                      {t.trialAfter}
-                    </p>
-                  )}
-
-                  <h2 className="mt-4 font-display text-[21px] font-bold leading-[1.2]">
-                    {name}
-                  </h2>
-                  {badge && (
-                    <p className="mt-1.5 text-[12px] font-semibold text-[#A8532A]">
-                      {badge}
-                    </p>
-                  )}
-                  <p className="mt-2 text-[13.5px] text-[#57534E]">{desc}</p>
-
-                  {/* Every row on every card: a tick for what is in, a cross for
-                      what is not. Nothing disappears from a column. */}
-                  <p className="mt-5 text-[11px] font-bold uppercase tracking-wide text-[#A8A29E]">
-                    {t.featureListLabel}
-                  </p>
-                  <ul className="mt-2.5 space-y-2.5 text-[13.5px]">
-                    {featureRows.map((row) => (
-                      <li key={row.key} className="flex items-start gap-2">
-                        <span
-                          aria-hidden="true"
-                          className={`mt-0.5 w-4 shrink-0 text-center font-bold ${
-                            row.has ? "text-[#A8532A]" : "text-[#B7B1A9]"
-                          }`}
-                        >
-                          {row.has ? "✓" : "✕"}
-                        </span>
-                        <span
-                          className={
-                            row.has ? "text-[#1C1917]" : "text-[#A8A29E] line-through decoration-[#D6D0C8]"
-                          }
-                        >
-                          <span className="sr-only">
-                            {row.has ? t.included : t.notIncluded}
-                            {": "}
-                          </span>
-                          {row.label}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="mt-6">
-                  <Link
-                    href={p.id === "trial" ? "/login" : `/login?plan=${p.id}`}
-                    onClick={(e) => e.stopPropagation()}
-                    className={`w-full h-[48px] rounded-[12px] inline-flex items-center justify-center text-[15px] font-semibold ${
-                      isSelected
-                        ? "bg-[#A8532A] text-white"
-                        : "bg-[#FBF8F4] text-[#1C1917] border border-[#EAE4DC]"
-                    }`}
-                  >
-                    {cta}
-                  </Link>
-                </div>
-              </div>
+                ctaHref={p.id === "trial" ? "/login" : `/login?plan=${p.id}`}
+              />
             );
           })}
         </div>
