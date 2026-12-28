@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { BrandColorPicker } from "@/components/BrandColorPicker";
 import { WalletPassPreview } from "@/components/WalletPassPreview";
 import { GooglePassPreview } from "@/components/GooglePassPreview";
+import { CARD_ACCENT_PRESETS, CARD_BG_PRESETS } from "@/lib/brand-presets";
 import { contrastRatio } from "@/lib/color";
 import { useLanguage } from "@/lib/i18n";
 
@@ -44,6 +45,13 @@ const copy = {
     googleNote:
       "Google picks the text colours itself and crops the logo into a circle; the text and label colours above are Apple's.",
     colorsTitle: "Colours",
+    bgCustom: "Or pick a colour",
+    textTitle: "Text colour",
+    textLight: "Light",
+    textDark: "Dark",
+    accentTitle: "Accent",
+    accentHint: "The small labels: STAMPS, PROGRESS, REWARD.",
+    accentCustom: "Or pick a colour",
     bgLabel: "Card background",
     fgLabel: "Text colour",
     labelLabel: "Label colour",
@@ -80,6 +88,13 @@ const copy = {
     googleNote:
       "جوجل بيختار لون النص بنفسه وبيقص اللوجو دايرة؛ لون النص والعناوين اللي فوق بتاع أبل.",
     colorsTitle: "الألوان",
+    bgCustom: "أو اختار لون",
+    textTitle: "لون النص",
+    textLight: "فاتح",
+    textDark: "غامق",
+    accentTitle: "لون العناوين",
+    accentHint: "السطور الصغيرة: STAMPS و PROGRESS و REWARD.",
+    accentCustom: "أو اختار لون",
     bgLabel: "لون خلفية الكارت",
     fgLabel: "لون النص",
     labelLabel: "لون العناوين الصغيرة",
@@ -329,18 +344,107 @@ export function WalletDesignForm({
               </button>
             </div>
 
-            <BrandColorPicker value={bg} onChange={setBg} label={t.bgLabel} />
-            <BrandColorPicker value={fg} onChange={setFg} label={t.fgLabel} />
-            <p
-              className={`text-[12.5px] leading-relaxed ${
-                ratio < 4.5 ? "text-[#C0362C] font-medium" : "text-[#8C8780]"
-              }`}
-            >
-              {ratio < 4.5 ? t.contrastLow : t.contrastOk(ratio)}
-            </p>
+            {/* background: one tap from the strip, or the picker for anything else */}
+            <div>
+              <p className="block text-[14px] font-medium mb-1.5">{t.bgLabel}</p>
+              <div className="grid grid-cols-8 gap-1.5 mb-2.5">
+                {CARD_BG_PRESETS.map((preset) => {
+                  const selected = bg.toUpperCase() === preset.hex;
+                  return (
+                    <button
+                      key={preset.hex}
+                      type="button"
+                      aria-pressed={selected}
+                      aria-label={ar ? preset.nameAr : preset.nameEn}
+                      title={ar ? preset.nameAr : preset.nameEn}
+                      onClick={() => {
+                        setBg(preset.hex);
+                        setSaved(null);
+                      }}
+                      className={`h-[34px] w-full rounded-[10px] border ${
+                        selected
+                          ? "border-[#1C1917] ring-2 ring-[#1C1917] ring-offset-2 ring-offset-white"
+                          : "border-[#EAE4DC]"
+                      }`}
+                      style={{ background: preset.hex }}
+                    />
+                  );
+                })}
+              </div>
+              <BrandColorPicker value={bg} onChange={setBg} label={t.bgCustom} presets={false} />
+            </div>
 
-            <BrandColorPicker value={label} onChange={setLabel} label={t.labelLabel} />
-            <p className="text-[12.5px] leading-relaxed text-[#8C8780] -mt-2">{t.labelHint}</p>
+            {/* text: two choices, so nobody has to hunt for a colour */}
+            <div>
+              <p className="block text-[14px] font-medium mb-1.5">{t.textTitle}</p>
+              <div className="flex gap-2">
+                {[
+                  { hex: "#FFFFFF", label: t.textLight },
+                  { hex: "#1C1917", label: t.textDark },
+                ].map((option) => {
+                  const selected = fg.toUpperCase() === option.hex;
+                  return (
+                    <button
+                      key={option.hex}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => {
+                        setFg(option.hex);
+                        setSaved(null);
+                      }}
+                      className={`flex-1 h-[46px] rounded-[12px] border flex items-center justify-center gap-2 text-[14px] font-medium ${
+                        selected
+                          ? "border-[#1C1917] bg-[#1C1917] text-white"
+                          : "border-[#EAE4DC] bg-[#FBF8F4] text-[#1C1917]"
+                      }`}
+                    >
+                      <span
+                        className="h-[16px] w-[16px] rounded-full border border-black/15"
+                        style={{ background: option.hex }}
+                      />
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p
+                className={`mt-2 text-[12.5px] leading-relaxed ${
+                  ratio < 4.5 ? "text-[#C0362C] font-medium" : "text-[#8C8780]"
+                }`}
+              >
+                {ratio < 4.5 ? t.contrastLow : t.contrastOk(ratio)}
+              </p>
+            </div>
+
+            {/* the small labels */}
+            <div>
+              <p className="block text-[14px] font-medium mb-1.5">{t.accentTitle}</p>
+              <div className="grid grid-cols-10 gap-1.5 mb-2.5">
+                {CARD_ACCENT_PRESETS.map((hex) => {
+                  const selected = label.toUpperCase() === hex;
+                  return (
+                    <button
+                      key={hex}
+                      type="button"
+                      aria-pressed={selected}
+                      aria-label={hex}
+                      onClick={() => {
+                        setLabel(hex);
+                        setSaved(null);
+                      }}
+                      className={`h-[28px] w-full rounded-full border ${
+                        selected
+                          ? "border-[#1C1917] ring-2 ring-[#1C1917] ring-offset-1"
+                          : "border-[#EAE4DC]"
+                      }`}
+                      style={{ background: hex }}
+                    />
+                  );
+                })}
+              </div>
+              <BrandColorPicker value={label} onChange={setLabel} label={t.accentCustom} presets={false} />
+              <p className="text-[12.5px] leading-relaxed text-[#8C8780] mt-1.5">{t.accentHint}</p>
+            </div>
           </section>
 
           <section className="rounded-[18px] border border-[#EAE4DC] bg-white p-5 space-y-3">

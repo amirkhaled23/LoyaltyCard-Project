@@ -25,10 +25,13 @@ export function BrandColorPicker({
   value,
   onChange,
   label,
+  presets = true,
 }: {
   value: string;
   onChange: (hex: string) => void;
   label: string;
+  /** The preset grid. Off when the page already shows its own swatch row. */
+  presets?: boolean;
 }) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
@@ -59,6 +62,7 @@ export function BrandColorPicker({
     <div>
       <label className="block text-[14px] font-medium mb-1.5">{label}</label>
 
+      {presets && (
       <div className="grid grid-cols-4 gap-2">
         {BRAND_PRESETS.map((preset) => {
           const selected = current === preset.hex.toLowerCase();
@@ -88,8 +92,9 @@ export function BrandColorPicker({
           );
         })}
       </div>
+      )}
 
-      <div className="mt-2.5 flex items-center gap-2">
+      <div className={`${presets ? "mt-2.5" : ""} flex items-center gap-2`}>
         <label
           className="relative shrink-0 cursor-pointer"
           aria-label={ar ? "اختار لون" : "Pick a colour"}
