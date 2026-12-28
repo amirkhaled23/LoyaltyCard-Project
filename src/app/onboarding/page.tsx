@@ -9,7 +9,9 @@ const copy = {
   en: {
     title: "Set up your shop in 1 minute",
     lead: "Pick your card below. This is exactly what your customers will see.",
-    createSection: "Your shop link",
+    createSection: "Your shop",
+    shopName: "Shop name",
+    shopNamePlaceholder: "e.g. Nakhla Cafe",
     shopSlug: "Shop link (slug)",
     shopSlugHint: "Lowercase letters, numbers, and dashes only (3–40 chars).",
     staffPin: "Staff PIN",
@@ -25,7 +27,9 @@ const copy = {
   ar: {
     title: "محلك في دقيقة",
     lead: "ظبط الكارت تحت. ده بالظبط اللي هيشوفه العميل.",
-    createSection: "لينك المحل",
+    createSection: "محلك",
+    shopName: "اسم المحل",
+    shopNamePlaceholder: "مثال: كافيه النخلة",
     shopSlug: "لينك المحل",
     shopSlugHint: "حروف إنجليزية صغيرة وأرقام وشرطة بس (3 إلى 40 حرف).",
     staffPin: "كود الموظف",
@@ -45,6 +49,8 @@ export default function OnboardingPage() {
   const { lang } = useLanguage();
   const t = copy[lang];
 
+  const [name, setName] = useState("");
+  const [nameError, setNameError] = useState<string | null>(null);
   const [slug, setSlug] = useState("");
   const [staffPin, setStaffPin] = useState("");
   const [loading, setLoading] = useState(false);
@@ -65,7 +71,7 @@ export default function OnboardingPage() {
     e.preventDefault();
     setError(null);
 
-    const cleanName = (card?.name || "").trim();
+    const cleanName = name.trim();
     // The shop code is typed by hand: fix what can be fixed instead of
     // refusing the whole save over one stray space or capital.
     const cleanSlug = slug
@@ -76,8 +82,9 @@ export default function OnboardingPage() {
       .replace(/^-|-$/g, "");
     if (cleanSlug !== slug) setSlug(cleanSlug);
 
+    setNameError(null);
     if (cleanName.length < 2) {
-      setError(t.errName);
+      setNameError(t.errName);
       return;
     }
     if (!/^[a-z0-9-]{3,40}$/.test(cleanSlug)) {
@@ -179,6 +186,29 @@ export default function OnboardingPage() {
 
           <div>
             <label className="block text-[14px] font-medium mb-1">
+              {t.shopName}
+            </label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (nameError) setNameError(null);
+              }}
+              className="w-full h-[52px] px-4 rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4]"
+              placeholder={t.shopNamePlaceholder}
+              aria-invalid={nameError ? true : undefined}
+            />
+            {nameError && (
+              <p className="mt-1 text-[13px] font-medium text-[#C0362C]" role="alert">
+                {nameError}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-[14px] font-medium mb-1">
               {t.shopSlug}
             </label>
             <input
@@ -225,7 +255,12 @@ export default function OnboardingPage() {
           </button>
         </form>
 
-        <CardDesignForm variant="create" onChange={setCard} />
+        <CardDesignForm
+          variant="create"
+          onChange={setCard}
+          nameOverride={name}
+          hideName
+        />
       </div>
     </main>
   );

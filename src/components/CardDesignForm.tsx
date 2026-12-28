@@ -68,19 +68,31 @@ export function CardDesignForm({
   shop = {},
   previewQrSvg,
   onChange,
+  nameOverride,
+  hideName = false,
 }: {
   variant?: "create" | "edit";
   shop?: CardDesignShop;
   previewQrSvg?: string | null;
   /** Create mode: every edit lands here, so the page can create the shop. */
   onChange?: (values: CardDesign) => void;
+  /**
+   * Create mode can own the shop name itself - onboarding asks for it at the
+   * top of the page, next to the link and the PIN - so the field moves out of
+   * the card and the card reads the value it is given.
+   */
+  nameOverride?: string;
+  hideName?: boolean;
 }) {
   const router = useRouter();
   const { lang } = useLanguage();
   const t = copy[lang] ?? copy.en;
   const editing = variant === "edit";
 
-  const [name, setName] = useState(text(shop.name));
+  const [ownName, setOwnName] = useState(text(shop.name));
+  // What the card shows and saves: the page's name when it owns one.
+  const name = nameOverride !== undefined ? nameOverride : ownName;
+  const setName = setOwnName;
   const [brandColor, setBrandColor] = useState(text(shop.brand_color) || "#A8532A");
   const [logoUrl, setLogoUrl] = useState(text(shop.logo_url));
   const [rewardTarget, setRewardTarget] = useState(
@@ -569,17 +581,19 @@ export function CardDesignForm({
           />
         </div>
 
-        <div>
-          <label className="block text-[14px] font-medium mb-1">
-            {t.shopName}
-          </label>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4]"
-          />
-        </div>
+        {!hideName && (
+          <div>
+            <label className="block text-[14px] font-medium mb-1">
+              {t.shopName}
+            </label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4]"
+            />
+          </div>
+        )}
 
         <BrandColorPicker
           value={brandColor}

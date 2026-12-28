@@ -29,9 +29,9 @@ export async function POST(request: Request) {
     .limit(1)
     .maybeSingle();
 
-  if (!shop) {
-    return NextResponse.json({ error: "Shop not found" }, { status: 404 });
-  }
+  // Onboarding uploads the logo before the shop exists, so a shop row is not
+  // required: without one the file goes under the owner's drafts folder and the
+  // page carries the URL into the create call.
 
   let formData: FormData;
   try {
@@ -79,7 +79,8 @@ export async function POST(request: Request) {
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());
-  const filePath = `${shop.id}/${Date.now()}.${ext}`;
+  const folder = shop?.id ?? `drafts/${user.id}`;
+  const filePath = `${folder}/${Date.now()}.${ext}`;
 
   const { error: uploadErr } = await admin.storage
     .from(BUCKET_NAME)
