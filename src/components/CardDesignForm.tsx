@@ -174,7 +174,8 @@ export function CardDesignForm({
   function cropGeometry() {
     const img = cropImgRef.current;
     if (!img || !img.naturalWidth || !img.naturalHeight) return null;
-    const base = CROP_SIZE / Math.min(img.naturalWidth, img.naturalHeight);
+    // Same fit the frame draws with, or the save and the frame disagree.
+    const base = CROP_SIZE / Math.max(img.naturalWidth, img.naturalHeight);
     const scale = base * cropZoom;
     const w = img.naturalWidth * scale;
     const h = img.naturalHeight * scale;
