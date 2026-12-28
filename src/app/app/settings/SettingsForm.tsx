@@ -300,8 +300,8 @@ export function SettingsForm({
   const [shopMsg, setShopMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   // What the form would save right now, as one string. Compared with the
-  // snapshot taken at the last save (or at load), it decides whether the page
-  // has unsaved changes, which is the whole point of the bar at the bottom.
+  // snapshot taken at the last save (or at load), it tells the page whether
+  // there are unsaved changes.
   const formSnapshot = () =>
     JSON.stringify({
       name,
@@ -575,7 +575,7 @@ export function SettingsForm({
   }, [dirty]);
 
   return (
-    <div className="space-y-6 pb-24">
+    <div className="space-y-6 pb-6">
       <div className="min-w-0">
       {/* Shop Details */}
       <form
@@ -946,32 +946,6 @@ export function SettingsForm({
       </form>
       </>)}
 
-      {dirty && (
-        <div className="fixed inset-x-0 bottom-0 z-40 bg-white border-t border-[#EAE4DC] shadow-[0_-6px_20px_rgba(28,25,23,0.08)]">
-          <div className="max-w-[980px] mx-auto px-4 py-3 flex items-center gap-3">
-            <p className="flex-1 min-w-0 text-[13px] font-medium text-[#1C1917]">
-              {lang === "ar" ? "فيه تغييرات لسه ما اتحفظتش" : "You have unsaved changes"}
-            </p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="h-10 px-3 rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-semibold text-[#57534E]"
-            >
-              {lang === "ar" ? "إلغاء" : "Discard"}
-            </button>
-            <button
-              type="submit"
-              form="shop-settings-form"
-              className="h-10 px-4 rounded-[10px] text-white text-[13px] font-semibold"
-              style={{ backgroundColor: brandColor }}
-            >
-              {saving
-                ? lang === "ar" ? "بنحفظ…" : "Saving…"
-                : lang === "ar" ? "احفظ" : "Save"}
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
