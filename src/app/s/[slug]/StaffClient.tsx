@@ -56,6 +56,9 @@ const copy: Record<
     useReward: string;
     addStamp: string;
     photoCard: string;
+    cameraDenied: string;
+    scanNoCard: string;
+    scanJoinCode: string;
     namePlaceholder: string;
     save: string;
     undoIn: (sec: number) => string;
@@ -129,6 +132,10 @@ const copy: Record<
     undoRedeemFailed: "Couldn't undo the redemption",
     rewardUndone: (n, target) => `Redemption undone — ${n} of ${target}`,
     cameraFailed: "The camera isn't working — type the last 4 digits.",
+    cameraDenied: "The camera is blocked. Allow it in the browser settings, or take a photo of the card.",
+    scanNoCard: "That isn't a member's card. Point the camera at the QR on their card.",
+    scanJoinCode:
+      "That's the shop's own join code, not a member's card. Ask the customer to open their card.",
     goalToast: "Reward ready — hand it over when they ask",
     amountLabel: "Amount spent (EGP)",
     amountPlaceholder: "150",
@@ -187,6 +194,9 @@ const copy: Record<
     undoRedeemFailed: "مقدرناش نرجّع المكافأة",
     rewardUndone: (n, target) => `رجّعنا المكافأة — ${n} من ${target}`,
     cameraFailed: "الكاميرا مش شغالة — اكتب آخر ٤ أرقام.",
+    cameraDenied: "الكاميرا مقفولة. اسمح بيها من إعدادات المتصفح، أو صوّر الكارت.",
+    scanNoCard: "ده مش كارت عميل. وجّه الكاميرا على الـ QR اللي على كارته.",
+    scanJoinCode: "ده كود تسجيل المحل، مش كارت عميل. اطلب من الزبون يفتح كارته.",
     goalToast: "مكافأة جاهزة — سلّمها للزبون",
     amountLabel: "المبلغ المدفوع (بالجنيه)",
     amountPlaceholder: "١٥٠",
@@ -762,10 +772,22 @@ export function StaffClient({
     }
   }
 
-  async function handleTokenLookup(raw: string) {
-    const match = raw.match(/\/c\/([A-Za-z0-9_-]+)/);
-    const token = match ? match[1] : raw.trim();
-    if (!token) return;
+  async function handleTokenLookup(raw: string): Promise<boolean> {
+    const text = raw.trim();
+    // A member's card QR is the card URL; a wallet pass carries the same URL.
+    const match = text.match(/\/c\/([A-Za-z0-9_-]+)/);
+    // The poster on the counter is the shop's join code. Scanning it used to
+    // look up a "member" with a whole URL as the token, fail twice, and then
+    // blame the camera.
+    if (!match && /\/j\/|\/s\//.test(text)) {
+      setScannerError(t.scanJoinCode);
+      return false;
+    }
+    const token = match ? match[1] : /^[A-Za-z0-9_-]{8,}$/.test(text) ? text : "";
+    if (!token) {
+      setScannerError(t.scanNoCard);
+      return false;
+    }
 
     try {
       const res = await fetch(
@@ -776,7 +798,7 @@ export function StaffClient({
         if (data.members.length > 0) {
           setScannerOpen(false);
           setSelected(data.members[0]);
-          return;
+          return true;
         }
       }
     } catch {
@@ -784,10 +806,9 @@ export function StaffClient({
     }
     scanFailCount.current += 1;
     if (scanFailCount.current >= 2) {
-      setScannerOpen(false);
-      setScannerError(t.cameraFailed);
-      searchInputRef.current?.focus();
+      setScannerError(t.scanNoCard);
     }
+    return false;
   }
 
   // Camera scanner effect
@@ -799,9 +820,16 @@ export function StaffClient({
 
     const startCamera = async () => {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "environment" },
-        });
+        // The back camera is what we want, but asking for it as a hard
+        // requirement makes the whole call fail on phones that will not say
+        // which camera they have. Ask nicely, then take anything.
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: "environment" } },
+          });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        }
         if (videoRef.current && active) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play();
@@ -817,15 +845,28 @@ export function StaffClient({
           }
         ).BarcodeDetector;
 
+        // Build the detector defensively: a browser can expose the constructor
+        // and still refuse the format, and that used to take the camera down
+        // with it instead of falling back to the software decoder.
+        let detector: { detect: (src: HTMLVideoElement) => Promise<Array<{ rawValue: string }>> } | null = null;
         if (BarcodeDetectorCtor && videoRef.current) {
-          const detector = new BarcodeDetectorCtor({ formats: ["qr_code"] });
+          try {
+            detector = new BarcodeDetectorCtor({
+              formats: ["qr_code", "pdf417", "aztec", "code_128", "data_matrix"],
+            });
+          } catch {
+            detector = null;
+          }
+        }
+        if (detector && videoRef.current) {
           const tick = async () => {
             if (!active || !videoRef.current) return;
             try {
               const codes = await detector.detect(videoRef.current);
               if (codes.length > 0 && codes[0].rawValue) {
-                void handleTokenLookup(codes[0].rawValue);
-                return;
+                // A code we cannot use is not the end of the scan: keep the
+                // camera live so the next card in front of it still works.
+                if (await handleTokenLookup(codes[0].rawValue)) return;
               }
             } catch {
               // Ignore frame error
@@ -836,7 +877,7 @@ export function StaffClient({
         } else if (videoRef.current) {
           const canvas = document.createElement("canvas");
           const ctx = canvas.getContext("2d", { willReadFrequently: true });
-          const tickJsQr = () => {
+          const tickJsQr = async () => {
             if (!active || !videoRef.current || !ctx) return;
             const v = videoRef.current;
             if (v.readyState === v.HAVE_ENOUGH_DATA && v.videoWidth > 0) {
@@ -846,19 +887,19 @@ export function StaffClient({
               ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
               const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
               const code = jsQR(imageData.data, imageData.width, imageData.height);
-              if (code?.data) {
-                void handleTokenLookup(code.data);
-                return;
-              }
+              if (code?.data && (await handleTokenLookup(code.data))) return;
             }
-            rafId = requestAnimationFrame(tickJsQr);
+            rafId = requestAnimationFrame(() => void tickJsQr());
           };
           rafId = requestAnimationFrame(tickJsQr);
         }
-      } catch {
-        setScannerOpen(false);
-        setScannerError(t.cameraFailed);
-        searchInputRef.current?.focus();
+      } catch (err) {
+        // Keep the sheet open: the photo fallback lives in it, and closing it
+        // left staff with nothing but a line of text.
+        const denied =
+          err instanceof DOMException &&
+          (err.name === "NotAllowedError" || err.name === "SecurityError");
+        setScannerError(denied ? t.cameraDenied : t.cameraFailed);
       }
     };
 
