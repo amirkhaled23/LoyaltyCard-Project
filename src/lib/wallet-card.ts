@@ -87,14 +87,19 @@ export function walletCardText(input: {
   count: number;
   target: number;
   rewardLabel: string;
+  /** The language of the labels. The pass itself writes them in Arabic. */
+  lang?: "en" | "ar";
 }) {
-  const unit = input.mode === "points" ? "points" : "stamps";
+  const ar = input.lang === "ar";
+  const unit = input.mode === "points" ? (ar ? "نقطة" : "points") : ar ? "ختم" : "stamps";
   return {
-    counterLabel: input.mode === "points" ? "POINTS" : "STAMPS",
+    counterLabel: ar
+      ? input.mode === "points" ? "نقاط" : "أختام"
+      : input.mode === "points" ? "POINTS" : "STAMPS",
     count: String(input.count),
-    progressLabel: "PROGRESS",
+    progressLabel: ar ? "التقدم" : "PROGRESS",
     progressValue: `${input.count} / ${input.target} ${unit}`,
-    rewardLabel: "REWARD",
+    rewardLabel: ar ? "المكافأة" : "REWARD",
     rewardValue: input.rewardLabel,
   };
 }
@@ -125,15 +130,13 @@ export function stripDeep(bg: string): string {
  */
 export const GOOGLE_GEOMETRY = {
   widthPt: 375,
-  heightPt: 430,
+  heightPt: 392,
   radiusPt: 16,
   paddingPt: 16,
   header: { topPt: 14, logoPt: 40, gapPt: 10, issuerPt: 9, programPt: 15 },
-  hero: { topPt: 64, heightPt: 138 },
-  member: { labelPt: 212, valuePt: 224 },
-  points: { labelPt: 250, valuePt: 262, sizePt: 26 },
-  reward: { labelPt: 302, valuePt: 314 },
-  barcode: { topPt: 340, heightPt: 90, sizePt: 72 },
+  hero: { topPt: 64, heightPt: 118 },
+  points: { sizePt: 26 },
+  barcode: { heightPt: 108, sizePt: 72 },
 } as const;
 
 /** The same data, in Google's field names. */

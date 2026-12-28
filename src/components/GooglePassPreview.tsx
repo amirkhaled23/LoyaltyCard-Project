@@ -20,15 +20,15 @@ export interface GooglePassPreviewProps {
 }
 
 /**
- * The Google Wallet loyalty card, drawn the way Google draws it.
+ * The Google Wallet loyalty card, banded the way Google lays it out.
  *
- * This is not the Apple card recoloured: Google lays this pass out from named
- * fields, and the shape is Google's, not ours. Two consequences are visible
- * here and worth knowing:
- *  - Google crops the programme logo into a circle, so a wide wordmark loses its
- *    ends. Anything inside the outer 15% is eaten.
- *  - Google picks the text colour from the background. Our text and label
- *    colours are Apple-only; the best this preview can do is what Google does.
+ * This is not the Apple card recoloured: Google builds the pass from named
+ * fields, and the order below is that field order - the programme and its
+ * holder, the strip image, the balance with the nearest reward, and the code.
+ * Each band carries one thing, so the eye always knows where it goes next.
+ *
+ * Everything here is a field the pass really has. There is no rewards ladder,
+ * because our pass does not carry one.
  */
 export function GooglePassPreview({
   shopName,
@@ -46,206 +46,185 @@ export function GooglePassPreview({
   const text = googleCardText({ mode, count, target, rewardLabel, memberName, lang });
   // Google decides this itself; it contrasts against the card colour.
   const fg = textOnBrand(bg);
-  const labelStyle = {
-    // 9pt: Google's small field labels. (member.labelPt is the row's position.)
+  const label = {
     fontSize: pt(9),
     letterSpacing: pt(0.9),
     fontWeight: 600,
     color: fg,
-    opacity: 0.72,
+    opacity: 0.7,
     textTransform: "uppercase" as const,
     lineHeight: 1,
   };
 
   return (
     <CardScaler widthPt={G.widthPt} heightPt={G.heightPt}>
-    <div
-      dir="ltr"
-      style={{
-        position: "relative",
-        width: "100%",
-        height: "100%",
-        backgroundColor: bg,
-        color: fg,
-        borderRadius: pt(G.radiusPt),
-        overflow: "hidden",
-        boxShadow: "0 18px 40px -26px rgba(28,25,23,0.55)",
-      }}
-    >
-      {/* circular programme logo, issuer and programme name */}
       <div
+        dir={lang === "ar" ? "rtl" : "ltr"}
         style={{
-          position: "absolute",
-          left: pt(G.paddingPt),
-          top: pt(G.header.topPt),
-          width: pt(G.header.logoPt),
-          height: pt(G.header.logoPt),
-          borderRadius: "50%",
+          position: "relative",
+          width: "100%",
+          height: "100%",
+          display: "flex",
+          flexDirection: "column",
+          backgroundColor: bg,
+          color: fg,
+          borderRadius: pt(G.radiusPt),
           overflow: "hidden",
-          backgroundColor: "#FFFFFF",
+          boxShadow: "0 18px 40px -26px rgba(28,25,23,0.55)",
         }}
       >
-        {logoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={logoUrl}
-            alt=""
-            style={{ width: "100%", height: "100%", objectFit: "cover" }}
-          />
-        ) : (
-          <div
-            style={{
-              width: "100%",
-              height: "100%",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: stripDeep(bg),
-              color: fg,
-              fontSize: pt(18),
-              fontWeight: 700,
-            }}
-          >
-            {(shopName || "?").trim().charAt(0).toUpperCase()}
-          </div>
-        )}
-      </div>
-
-      <div
-        style={{
-          position: "absolute",
-          left: pt(G.paddingPt + G.header.logoPt + G.header.gapPt),
-          top: pt(G.header.topPt),
-          width: pt(375 - G.paddingPt * 2 - G.header.logoPt - G.header.gapPt),
-        }}
-      >
-        <div style={{ ...labelStyle, fontSize: pt(G.header.issuerPt) }}>
-          <span dir="auto">{shopName}</span>
-        </div>
+        {/* Band one: who the card is for, and the number that matters */}
         <div
-          dir="auto"
           style={{
-            fontSize: pt(G.header.programPt),
-            fontWeight: 600,
-            marginTop: pt(3),
-            whiteSpace: "nowrap",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
+            display: "flex",
+            alignItems: "center",
+            gap: pt(10),
+            padding: `${pt(14)} ${pt(G.paddingPt)} ${pt(12)}`,
           }}
         >
-          {shopName}
-        </div>
-      </div>
-
-      {/* hero band, full width */}
-      <div
-        style={{
-          position: "absolute",
-          top: pt(G.hero.topPt),
-          left: 0,
-          right: 0,
-          height: pt(G.hero.heightPt),
-          overflow: "hidden",
-        }}
-      >
-        {stripUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={stripUrl}
-            alt=""
-            style={{ width: "100%", height: "100%", objectFit: "cover" }}
-          />
-        ) : (
           <div
             style={{
-              width: "100%",
-              height: "100%",
-              background: `linear-gradient(180deg, ${bg} 0%, ${stripDeep(bg)} 100%)`,
+              width: pt(G.header.logoPt),
+              height: pt(G.header.logoPt),
+              borderRadius: "50%",
+              overflow: "hidden",
+              flexShrink: 0,
+              backgroundColor: "#FFFFFF",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              padding: `0 ${pt(24)}`,
-              boxSizing: "border-box",
             }}
           >
-            <span
+            {logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={logoUrl}
+                alt=""
+                style={{ width: "100%", height: "100%", objectFit: "cover" }}
+              />
+            ) : (
+              <span style={{ fontSize: pt(18), fontWeight: 700, color: stripDeep(bg) }}>
+                {shopName.trim().charAt(0).toUpperCase()}
+              </span>
+            )}
+          </div>
+
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div dir="auto" style={{ fontSize: pt(16), fontWeight: 700, lineHeight: 1.2 }}>
+              {shopName}
+            </div>
+            <div
               dir="auto"
+              style={{ fontSize: pt(12), opacity: 0.85, marginTop: pt(2), lineHeight: 1.2 }}
+            >
+              {text.memberValue}
+            </div>
+          </div>
+
+          <div style={{ textAlign: "end", flexShrink: 0 }}>
+            <div style={label}>{text.pointsLabel}</div>
+            <div
               style={{
-                fontSize: pt(24),
+                fontSize: pt(G.points.sizePt),
                 fontWeight: 700,
-                color: fg,
-                textAlign: "center",
-                lineHeight: 1.15,
+                lineHeight: 1,
+                marginTop: pt(4),
+                fontVariantNumeric: "tabular-nums",
               }}
             >
-              {shopName}
-            </span>
+              {text.balance}
+            </div>
           </div>
-        )}
-      </div>
-
-      {/* the holder */}
-      <div style={{ position: "absolute", left: pt(G.paddingPt), top: pt(G.member.labelPt) }}>
-        <div style={labelStyle}>{text.memberLabel}</div>
-        <div
-          dir="auto"
-          style={{ fontSize: pt(15), fontWeight: 600, marginTop: pt(3) }}
-        >
-          {text.memberValue}
         </div>
-      </div>
 
-      {/* the counter */}
-      <div style={{ position: "absolute", left: pt(G.paddingPt), top: pt(G.points.labelPt) }}>
-        <div style={labelStyle}>{text.pointsLabel}</div>
+        {/* Band two: the strip, the one picture on the card */}
         <div
           style={{
-            fontSize: pt(G.points.sizePt),
-            fontWeight: 700,
-            lineHeight: 1.05,
-            marginTop: pt(2),
-            fontVariantNumeric: "tabular-nums",
+            width: "100%",
+            height: pt(G.hero.heightPt),
+            flexShrink: 0,
+            backgroundColor: stripDeep(bg),
+            position: "relative",
           }}
         >
-          {text.balance}
+          {stripUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={stripUrl}
+              alt=""
+              style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+            />
+          ) : (
+            <div
+              style={{
+                width: "100%",
+                height: "100%",
+                background: `linear-gradient(180deg, ${bg} 0%, ${stripDeep(bg)} 100%)`,
+              }}
+            />
+          )}
         </div>
-      </div>
 
-      {/* the text rows */}
-      <div style={{ position: "absolute", left: pt(G.paddingPt), top: pt(G.reward.labelPt) }}>
-        <div style={labelStyle}>{text.rewardLabel}</div>
-        <div dir="auto" style={{ fontSize: pt(14), fontWeight: 600, marginTop: pt(3) }}>
-          {text.rewardValue}
-        </div>
-      </div>
-
-      {/* barcode, on its own light strip */}
-      <div
-        style={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: pt(G.barcode.heightPt),
-          backgroundColor: "#FFFFFF",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        {qrSvg ? (
+        {/* Band three: what the number is worth */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "baseline",
+            gap: pt(8),
+            padding: `${pt(12)} ${pt(G.paddingPt)}`,
+            flex: 1,
+          }}
+        >
+          <div style={label}>{text.rewardLabel}</div>
           <div
-            style={{ width: pt(G.barcode.sizePt), height: pt(G.barcode.sizePt), lineHeight: 0 }}
-            dangerouslySetInnerHTML={{
-              __html: qrSvg.replace(
-                "<svg ",
-                '<svg style="width:100%;height:100%;display:block" '
-              ),
+            dir="auto"
+            style={{
+              fontSize: pt(13),
+              fontWeight: 600,
+              lineHeight: 1.25,
+              minWidth: 0,
             }}
-          />
-        ) : null}
+          >
+            {text.rewardValue}
+          </div>
+        </div>
+
+        {/* Band four: the code, on its own white panel */}
+        <div
+          style={{
+            backgroundColor: "#FFFFFF",
+            height: pt(G.barcode.heightPt),
+            flexShrink: 0,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: pt(4),
+          }}
+        >
+          {qrSvg ? (
+            <div
+              style={{ width: pt(G.barcode.sizePt), height: pt(G.barcode.sizePt), lineHeight: 0 }}
+              dangerouslySetInnerHTML={{
+                __html: qrSvg.replace(
+                  "<svg ",
+                  '<svg style="width:100%;height:100%;display:block" '
+                ),
+              }}
+            />
+          ) : null}
+          <div
+            style={{
+              fontSize: pt(8),
+              letterSpacing: pt(1.2),
+              color: "#8A817A",
+              fontVariantNumeric: "tabular-nums",
+            }}
+          >
+            {text.balance}
+          </div>
+        </div>
       </div>
-    </div>
     </CardScaler>
   );
 }

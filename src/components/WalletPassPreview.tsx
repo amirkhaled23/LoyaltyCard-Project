@@ -20,6 +20,8 @@ export interface WalletPassPreviewProps {
   code: string;
   /** Where the logo sits inside its tile: the uploaded file is usually a square. */
   logoFit?: "cover" | "contain";
+  /** Which language the field labels are written in. */
+  lang?: "en" | "ar";
 }
 
 /**
@@ -47,8 +49,9 @@ export function WalletPassPreview({
   qrSvg,
   code,
   logoFit = "cover",
+  lang = "en",
 }: WalletPassPreviewProps) {
-  const text = walletCardText({ mode, count, target, rewardLabel });
+  const text = walletCardText({ mode, count, target, rewardLabel, lang });
   const labelStyle = {
     fontSize: pt(G.field.labelPt),
     letterSpacing: pt(1.1),
@@ -208,7 +211,7 @@ export function WalletPassPreview({
       <div style={{ position: "absolute", left: pt(G.paddingPt), top: pt(G.progress.labelPt) }}>
         <div style={labelStyle}>{text.progressLabel}</div>
         <div
-          dir="auto"
+          dir="ltr"
           style={{
             fontSize: pt(G.field.valuePt),
             fontWeight: 600,
