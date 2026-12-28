@@ -7,7 +7,7 @@ import { getSiteUrl, getMissingEnvVars } from "@/lib/env";
 import { assertCleanUrl } from "@/lib/links";
 import { parseMode, parseProgram, parsePointsTarget } from "@/lib/loyalty";
 import { CARD_LANG_COOKIE, LanguageProvider, type Language } from "@/lib/i18n";
-import { isPassletConfigured } from "@/lib/passlet";
+import { walletReadyForShop } from "@/lib/passlet";
 import { SetupScreen } from "@/components/SetupScreen";
 import { CardView } from "./CardView";
 
@@ -28,6 +28,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 type ShopRow = {
+  id?: string;
+  passlet_template_id?: string | null;
   address?: string | null;
   hours?: string | null;
   location_message?: string | null;
@@ -171,7 +173,12 @@ export default async function CardPage({
   // member's pass and redirects to it. Looking the hosted link up here instead
   // put a Passlet round trip in front of every card open, for a button most
   // customers never press.
-  const passletConfigured = isPassletConfigured();
+  // Per shop, not per product: the account is one, but a shop with no template
+  // of its own has nothing to issue from yet, and its button must say so.
+  const passletConfigured = await walletReadyForShop(
+    shopRow.id || "",
+    shopRow.passlet_template_id ?? null
+  );
 
   const cardUrl = `${getSiteUrl()}/c/${token}`;
   // A BOM or a stray space here would be encoded straight into the QR.

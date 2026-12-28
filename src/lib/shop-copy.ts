@@ -73,7 +73,7 @@ export const copy = {
     comebackScope: "Passlet refused the send. The token is missing the notifications permission.",
     templateSection: "Wallet template for this shop",
     templateHint:
-      "Only needed for a shop with its own lock-screen location. Paste the Passlet template id this shop should issue from. Leave blank to use the shared template.",
+      "Each shop issues its wallet card from its own Passlet template. Paste this shop's template id. Leave it blank to fall back to the shared template.",
     templateLabel: "Passlet template id",
     migrationPending:
       "Saved, except these settings need a one-time database update before they can show on cards:",
@@ -191,7 +191,7 @@ export const copy = {
     comebackScope: "باسلت رفضت الإرسال. التوكن ناقصه صلاحية الإشعارات.",
     templateSection: "قالب المحفظة بتاع المحل",
     templateHint:
-      "محتاجه بس لو المحل له مكان خاص يظهر على شاشة القفل. الزق رقم القالب من باسلت اللي المحل يصدر منه. سيبه فاضي لاستخدام القالب المشترك.",
+      "كل محل بيصدر كارت المحفظة من القالب بتاعه في باسلت. الزق رقم قالب المحل ده. سيبه فاضي لاستخدام القالب المشترك.",
     templateLabel: "رقم القالب في باسلت",
     migrationPending:
       "اتحفظ، ما عدا الإعدادات دي محتاجة تحديث قاعدة البيانات مرة واحدة قبل ما تظهر على الكروت:",

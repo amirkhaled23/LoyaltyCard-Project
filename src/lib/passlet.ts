@@ -69,17 +69,55 @@ export class PassletError extends Error {
   }
 }
 
-function getPassletConfig(): { token: string; templateId: string } {
+/**
+ * One Passlet account serves the whole product, so the token is the only thing
+ * that is global. The template is not: each shop issues its own design from its
+ * own template, and the old shared one is kept only as a fallback.
+ */
+function getPassletConfig(): { token: string } {
   const token = process.env.PASSLET_API_TOKEN;
-  const templateId = process.env.PASSLET_TEMPLATE_ID;
-  if (!token || !templateId) {
+  if (!token) {
     throw new PassletError(
       "Passlet is not configured",
       500,
       "PASSLET_NOT_CONFIGURED"
     );
   }
-  return { token, templateId };
+  return { token };
+}
+
+/** The fallback template, for a shop that has not been given its own. */
+function sharedTemplateId(): string | null {
+  const value = (process.env.PASSLET_TEMPLATE_ID || "").trim();
+  return value || null;
+}
+
+/**
+ * Which template a shop issues from: the id on the shop, else the one stored on
+ * it (read here so a caller that did not select the column still works), else
+ * the shared template. Null means this shop has nowhere to issue from yet.
+ */
+export async function templateIdForShop(
+  shopId: string,
+  shopTemplateIdValue?: string | null
+): Promise<string | null> {
+  const own = (shopTemplateIdValue || "").trim();
+  if (own) return own;
+  const stored = await shopTemplateId(shopId);
+  if (stored) return stored;
+  return sharedTemplateId();
+}
+
+/**
+ * True when this shop can hand out a wallet pass right now. Pass the shop's
+ * template id when the caller already has the row, so the answer costs no query.
+ */
+export async function walletReadyForShop(
+  shopId: string,
+  ownTemplateId?: string | null
+): Promise<boolean> {
+  if (!isPassletConfigured()) return false;
+  return Boolean(await templateIdForShop(shopId, ownTemplateId));
 }
 
 /**
@@ -304,7 +342,7 @@ export async function sendPassNotification(
 }
 
 export function isPassletConfigured(): boolean {
-  return Boolean(process.env.PASSLET_API_TOKEN && process.env.PASSLET_TEMPLATE_ID);
+  return Boolean(process.env.PASSLET_API_TOKEN);
 }
 
 /**
@@ -346,9 +384,17 @@ async function createPass(
   member: PassletMember,
   shop: PassletShop
 ): Promise<PassletPass> {
-  const { token, templateId: sharedTemplateId } = getPassletConfig();
-  const templateId =
-    shop.template_id || (await shopTemplateId(shop.id)) || sharedTemplateId;
+  const { token } = getPassletConfig();
+  const templateId = await templateIdForShop(shop.id, shop.template_id);
+  if (!templateId) {
+    // Nothing to design the pass from: say that, instead of sending Passlet a
+    // request it will only reject.
+    throw new PassletError(
+      "This shop has no wallet template yet",
+      409,
+      "NO_TEMPLATE"
+    );
+  }
   const variables = passVariables(member, shop);
 
   const created = await passletFetch<PassletPass>("/v1/passes", {
