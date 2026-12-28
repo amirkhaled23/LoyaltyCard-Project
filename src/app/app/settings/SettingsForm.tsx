@@ -92,7 +92,7 @@ export function SettingsForm({
   const [comebackMessage, setComebackMessage] = useState(
     shop.comeback_message ? String(shop.comeback_message) : ""
   );
-  const [templateId] = useState(
+  const [templateId, setTemplateId] = useState(
     shop.passlet_template_id ? String(shop.passlet_template_id) : ""
   );
   const [testQuery, setTestQuery] = useState("");
@@ -603,6 +603,26 @@ export function SettingsForm({
             className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4]"
           />
           <p className="mt-1 text-[12px] text-[#57534E]">{t.shopHoursHint}</p>
+        </div>
+
+        <div className="pt-1 space-y-2">
+          <label className="block text-[14px] font-medium">
+            {t.templateSection}
+          </label>
+          <p className="text-[12px] text-[#57534E]">{t.templateHint}</p>
+          <div>
+            <label className="block text-[12px] text-[#57534E] mb-1">
+              {t.templateLabel}
+            </label>
+            <input
+              type="text"
+              dir="ltr"
+              value={templateId}
+              onChange={(e) => setTemplateId(e.target.value)}
+              placeholder="tpl_..."
+              className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13px]"
+            />
+          </div>
         </div>
 
         </>)}
