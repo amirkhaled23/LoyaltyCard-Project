@@ -217,6 +217,14 @@ export function CardView({
   useEffect(() => {
     setPreferGoogle(/Android/i.test(navigator.userAgent));
   }, []);
+
+  // This device holds this card. The join page reads this cookie, so a member
+  // whose pass was removed from their wallet can open their card again instead
+  // of being told they are already a member and left there. Possession of the
+  // device is the proof; typing a number on its own still proves nothing.
+  useEffect(() => {
+    document.cookie = `stamp_card=${encodeURIComponent(token)}; path=/; max-age=31536000; samesite=lax`;
+  }, [token]);
   const loadedOnce = useRef(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pulseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);

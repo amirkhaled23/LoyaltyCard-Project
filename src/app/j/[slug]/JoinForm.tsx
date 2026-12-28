@@ -31,6 +31,7 @@ const copy: Record<
     submitBrowser: string;
     openInBrowser: string;
     successWallet: string;
+    askStaff: string;
     alreadyTitle: string;
     alreadyBody: string;
     consent: string;
@@ -55,6 +56,7 @@ const copy: Record<
     openInBrowser: "Open the card in the browser",
     successWallet:
       "Done. Your card is in your wallet, and the staff will stamp it on every visit.",
+    askStaff: "Open my card at the counter",
     alreadyTitle: "You're already a member here",
     alreadyBody:
       "Your card is still yours. Open it from Apple or Google Wallet, or ask the staff to open it for you at the counter.",
@@ -79,6 +81,7 @@ const copy: Record<
     submitBrowser: "افتح الكارت",
     openInBrowser: "افتح الكارت في المتصفح",
     successWallet: "تمام. كارتك بقى في محفظتك، والموظف هيدوس ستامب كل زيارة.",
+    askStaff: "افتح كارتك من الكاشير",
     alreadyTitle: "انت مسجل عندنا بالفعل",
     alreadyBody:
       "كارتك زي ما هو. افتحه من محفظة Apple أو Google، أو اطلب من الموظف يفتحهولك من الكاشير.",
@@ -146,12 +149,20 @@ export function JoinForm({
         cardPath?: string;
         saveUrl?: string | null;
         already_member?: boolean;
+        existing?: boolean;
         error?: string;
       };
 
       if (res.ok && data.already_member) {
         setAlreadyMember(true);
         setLoading(false);
+        return;
+      }
+
+      // This device already holds the card (the cookie came back with the
+      // request), so a member who removed their pass is not stuck here.
+      if (res.ok && data.cardPath && data.existing) {
+        router.push(data.cardPath);
         return;
       }
 
@@ -176,13 +187,22 @@ export function JoinForm({
 
   if (alreadyMember) {
     return (
-      <div className="space-y-3">
+      <div className="space-y-4">
         <h2 className="text-[18px] font-semibold text-[#1C1917]">
           {t.alreadyTitle}
         </h2>
         <p className="text-[15px] leading-relaxed text-[#57534E]">
           {t.alreadyBody}
         </p>
+        {/* A real way out: the counter can open the card for whoever owns the
+            number, which is the only place the number can be proven. */}
+        <a
+          href={`/s/${slug}`}
+          className="w-full h-[52px] rounded-[14px] flex items-center justify-center text-white text-[16px] font-semibold"
+          style={{ backgroundColor: brandColor }}
+        >
+          {t.askStaff}
+        </a>
       </div>
     );
   }

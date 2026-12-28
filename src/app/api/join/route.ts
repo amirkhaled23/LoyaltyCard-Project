@@ -10,6 +10,16 @@ import { getShopSubscription } from "@/lib/billing";
 import { recordVisit } from "@/lib/visits";
 import { parseMode, parseProgram, type Program } from "@/lib/loyalty";
 
+/** One named cookie out of a Cookie header, or null. */
+function readCookie(header: string | null, name: string): string | null {
+  if (!header) return null;
+  for (const part of header.split(";")) {
+    const [key, ...rest] = part.trim().split("=");
+    if (key === name) return decodeURIComponent(rest.join("="));
+  }
+  return null;
+}
+
 const joinSchema = z.object({
   slug: z.string().regex(/^[a-z0-9-]{3,40}$/),
   name: z.string().trim().min(1, "اكتب اسمك").max(80),
@@ -91,7 +101,7 @@ export async function POST(request: Request) {
   // Is this number already a member here?
   const { data: existingMember } = await admin
     .from("members")
-    .select("id")
+    .select("id, card_token")
     .eq("shop_id", shop.id)
     .eq("phone", normalizedPhone)
     .maybeSingle();
@@ -103,6 +113,25 @@ export async function POST(request: Request) {
   // their name and their stamps. The counter is the place to prove it: the staff
   // screen opens the member's card for them.
   if (existingMember) {
+    // The device that joined keeps the card's token in a cookie. If it is here
+    // and it is this member's, the phone is the proof: hand the card back so a
+    // member who removed the pass is not locked out of their own card. Without
+    // that cookie nothing is handed over - typing a number is still not proof.
+    const cookieToken = readCookie(request.headers.get("cookie"), "stamp_card");
+    const ownsThisCard =
+      Boolean(cookieToken) &&
+      Boolean(existingMember.card_token) &&
+      cookieToken === existingMember.card_token;
+
+    if (ownsThisCard) {
+      return NextResponse.json({
+        existing: true,
+        already_member: false,
+        cardPath: `/c/${existingMember.card_token}`,
+        shop_name: shop.name,
+      });
+    }
+
     return NextResponse.json({
       existing: true,
       already_member: true,
