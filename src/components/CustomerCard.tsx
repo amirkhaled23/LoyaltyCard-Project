@@ -229,16 +229,19 @@ export function CustomerCard({
         style={{
           display: "flex",
           alignItems: "center",
-          gap: 10,
+          gap: 12,
           padding: "15px 16px 0",
         }}
       >
+        {/* The shop's mark, sized to be the first thing you see on the card.
+            The name beside it keeps its own size and truncates instead, so a
+            long name never squeezes the logo or wraps under it. */}
         <div
           className="flex items-center justify-center shrink-0 overflow-hidden"
           style={{
-            width: 38,
-            height: 38,
-            borderRadius: logoRadius(parseLogoShape(logoShape), 38),
+            width: 48,
+            height: 48,
+            borderRadius: logoRadius(parseLogoShape(logoShape), 48),
             background: hexWithAlpha(on, 0.16),
             border: `1px solid ${hexWithAlpha(on, 0.1)}`,
           }}
@@ -249,10 +252,10 @@ export function CustomerCard({
               src={logoUrl}
               alt={shopName}
               className="object-contain"
-              style={{ width: 24, height: 24 }}
+              style={{ width: 32, height: 32 }}
             />
           ) : (
-            <span style={{ fontSize: 17, fontWeight: 700, lineHeight: 1 }}>
+            <span style={{ fontSize: 21, fontWeight: 700, lineHeight: 1 }}>
               {shopName.trim().slice(0, 1)}
             </span>
           )}
