@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { revealField } from "@/lib/reveal";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/i18n";
@@ -298,6 +299,9 @@ export function SettingsForm({
   const [staffPin, setStaffPin] = useState("");
   const [saving, setSaving] = useState(false);
   const [shopMsg, setShopMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // The shop link is the one field this form can refuse on, and it sits at the
+  // top while the save button is at the bottom.
+  const slugRef = useRef<HTMLInputElement | null>(null);
 
   // Account fields
   const [email, setEmail] = useState(ownerEmail);
@@ -334,6 +338,7 @@ export function SettingsForm({
     }
     if (!/^[a-z0-9-]{3,40}$/.test(cleanSlug)) {
       setShopMsg({ ok: false, text: t.errSlugFormat });
+      revealField(slugRef.current);
       return;
     }
     // The one field with no check of its own: emptying it used to come back as
@@ -561,6 +566,7 @@ export function SettingsForm({
             {t.shopSlug}
           </label>
           <input
+            ref={slugRef}
             type="text"
             dir="ltr"
             value={slug}

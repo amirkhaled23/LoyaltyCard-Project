@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { revealField } from "@/lib/reveal";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/lib/i18n";
 import { copy } from "@/lib/shop-copy";
@@ -180,6 +181,10 @@ export function CardDesignForm({
   const [cropBusy, setCropBusy] = useState(false);
   const cropImgRef = useRef<HTMLImageElement | null>(null);
   const cropDragRef = useRef<{ x: number; y: number } | null>(null);
+  // The two fields this form refuses to save without: both sit up the page from
+  // the button, so a failed save scrolls back to whichever one stopped it.
+  const nameRef = useRef<HTMLInputElement | null>(null);
+  const rewardLabelRef = useRef<HTMLInputElement | null>(null);
   const CROP_SIZE = 260;
 
   /** Displayed size and top-left of the image inside the crop square. */
@@ -330,12 +335,14 @@ export function CardDesignForm({
     const cleanName = name.trim();
     if (cleanName.length < 2) {
       setMsg({ ok: false, text: t.errName });
+      revealField(nameRef.current);
       return;
     }
     // The one field with no check of its own: emptying it used to come back as
     // a generic "check your data" with nothing said about this field.
     if (rewardLabel.trim().length < 2) {
       setMsg({ ok: false, text: t.errRewardLabel });
+      revealField(rewardLabelRef.current);
       return;
     }
 
@@ -550,6 +557,7 @@ export function CardDesignForm({
               {t.shopName}
             </label>
             <input
+              ref={nameRef}
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -588,6 +596,7 @@ export function CardDesignForm({
             {t.rewardLabel}
           </label>
           <input
+            ref={rewardLabelRef}
             type="text"
             value={rewardLabel}
             onChange={(e) => setRewardLabel(e.target.value)}

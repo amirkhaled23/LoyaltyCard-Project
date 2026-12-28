@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LanguageToggle, useLanguage } from "@/lib/i18n";
 import { CardDesignForm, type CardDesign } from "@/components/CardDesignForm";
+import { revealField } from "@/lib/reveal";
 
 const copy = {
   en: {
@@ -23,6 +24,7 @@ const copy = {
     errPin: "Staff PIN must be at least 4 characters",
     errGeneric: "Something went wrong, please check your details",
     errNetwork: "Network error, please try again",
+    missingField: (field: string) => `Missing: ${field}. The field is above.`,
   },
   ar: {
     title: "محلك في دقيقة",
@@ -41,6 +43,7 @@ const copy = {
     errPin: "كود الموظف لازم يكون 4 أرقام على الأقل",
     errGeneric: "حصلت مشكلة، تأكد من البيانات",
     errNetwork: "النت فيه مشكلة، جرّب تاني",
+    missingField: (field: string) => `ناقص: ${field}. الحقل فوق.`,
   },
 } as const;
 
@@ -86,6 +89,12 @@ export default function OnboardingPage() {
   // A plan picked on /pricing and carried through sign-in, so the page that
   // asks for money opens on the plan the owner already chose.
   const [plan, setPlan] = useState<"monthly" | "yearly" | null>(null);
+  // Where the submit stopped, so the page can go there instead of leaving the
+  // person at the button wondering what happened.
+  const [missing, setMissing] = useState<string | null>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const slugRef = useRef<HTMLInputElement>(null);
+  const pinRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const raw = new URLSearchParams(window.location.search).get("plan");
     if (raw === "monthly" || raw === "yearly") setPlan(raw);
@@ -97,19 +106,26 @@ export default function OnboardingPage() {
     setNameError(null);
     setSlugError(null);
     setPinError(null);
+    setMissing(null);
 
     const cleanName = name.trim();
     if (cleanName.length < 2) {
       setNameError(t.errName);
+      setMissing(t.shopName);
+      revealField(nameRef.current);
       return;
     }
     if (staffPin.trim().length < 4) {
       setPinError(t.errPin);
+      setMissing(t.staffPin);
+      revealField(pinRef.current);
       return;
     }
     const cleanSlug = slugify(slug) || slugify(cleanName) || fallbackSlug();
     if (!/^[a-z0-9-]{3,40}$/.test(cleanSlug)) {
       setSlugError(t.errSlug);
+      setMissing(t.yourLink);
+      revealField(slugRef.current);
       return;
     }
     if (cleanSlug !== slug) setSlug(cleanSlug);
@@ -230,6 +246,7 @@ export default function OnboardingPage() {
                 {t.shopName}
               </label>
               <input
+                ref={nameRef}
                 type="text"
                 required
                 value={name}
@@ -237,6 +254,7 @@ export default function OnboardingPage() {
                   const next = e.target.value;
                   setName(next);
                   if (nameError) setNameError(null);
+                  if (missing) setMissing(null);
                   if (!slugTouched) setSlug(slugify(next));
                 }}
                 className="w-full h-[52px] px-4 rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4]"
@@ -256,6 +274,7 @@ export default function OnboardingPage() {
                   /j/
                 </span>
                 <input
+                  ref={slugRef}
                   type="text"
                   dir="ltr"
                   value={slug}
@@ -263,6 +282,7 @@ export default function OnboardingPage() {
                     setSlugTouched(true);
                     setSlug(e.target.value.toLowerCase());
                     if (slugError) setSlugError(null);
+                    if (missing) setMissing(null);
                   }}
                   className="min-w-0 flex-1 h-8 px-2 rounded-[8px] border border-[#EAE4DC] bg-white font-mono text-[13px] text-[#1C1917]"
                   placeholder="nakhla-cafe"
@@ -282,6 +302,7 @@ export default function OnboardingPage() {
                 {t.staffPin}
               </label>
               <input
+                ref={pinRef}
                 type="tel"
                 inputMode="numeric"
                 required
@@ -290,6 +311,7 @@ export default function OnboardingPage() {
                 onChange={(e) => {
                   setStaffPin(e.target.value);
                   if (pinError) setPinError(null);
+                  if (missing) setMissing(null);
                 }}
                 className="w-full h-[52px] px-4 rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
                 placeholder="1234"
@@ -317,6 +339,17 @@ export default function OnboardingPage() {
           {error && (
             <p className="text-[14px] text-[#C0362C] font-medium" role="alert">
               {error}
+            </p>
+          )}
+
+          {/* By the button, for anyone the scroll did not move: what is missing,
+              in the same words as the field label above. */}
+          {missing && (
+            <p
+              className="text-[14px] font-medium text-[#C0362C] rounded-[12px] bg-red-50 border border-red-200 px-3.5 py-2.5"
+              role="alert"
+            >
+              {t.missingField(missing)}
             </p>
           )}
 

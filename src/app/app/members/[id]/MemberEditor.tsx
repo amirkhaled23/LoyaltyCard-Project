@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { revealField } from "@/lib/reveal";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/lib/i18n";
 
@@ -68,6 +69,10 @@ export function MemberEditor({
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(
     null
   );
+  // Both fields are above the save button; a failed save goes back to the one
+  // that stopped it.
+  const nameRef = useRef<HTMLInputElement | null>(null);
+  const phoneRef = useRef<HTMLInputElement | null>(null);
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteText, setDeleteText] = useState("");
@@ -80,10 +85,12 @@ export function MemberEditor({
 
     if (!name.trim()) {
       setMessage({ ok: false, text: t.errName });
+      revealField(nameRef.current);
       return;
     }
     if (phone.replace(/\D/g, "").length < 8) {
       setMessage({ ok: false, text: t.errPhone });
+      revealField(phoneRef.current);
       return;
     }
 
@@ -152,6 +159,7 @@ export function MemberEditor({
             {t.name}
           </label>
           <input
+            ref={nameRef}
             id="member-name"
             type="text"
             value={name}
@@ -168,6 +176,7 @@ export function MemberEditor({
             {t.phone}
           </label>
           <input
+            ref={phoneRef}
             id="member-phone"
             type="tel"
             inputMode="numeric"
