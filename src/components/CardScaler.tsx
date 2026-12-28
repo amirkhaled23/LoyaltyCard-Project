@@ -49,6 +49,7 @@ export function CardScaler({
         position: "relative",
         width: "100%",
         aspectRatio: `${widthPt} / ${heightPt}`,
+        overflow: "hidden",
         ...style,
       }}
     >

@@ -125,7 +125,7 @@ export function stripDeep(bg: string): string {
  */
 export const GOOGLE_GEOMETRY = {
   widthPt: 375,
-  heightPt: 470,
+  heightPt: 430,
   radiusPt: 16,
   paddingPt: 16,
   header: { topPt: 14, logoPt: 40, gapPt: 10, issuerPt: 9, programPt: 15 },
@@ -133,8 +133,7 @@ export const GOOGLE_GEOMETRY = {
   member: { labelPt: 212, valuePt: 224 },
   points: { labelPt: 250, valuePt: 262, sizePt: 26 },
   reward: { labelPt: 302, valuePt: 314 },
-  progress: { labelPt: 338, valuePt: 350 },
-  barcode: { topPt: 380, heightPt: 90, sizePt: 72 },
+  barcode: { topPt: 340, heightPt: 90, sizePt: 72 },
 } as const;
 
 /** The same data, in Google's field names. */
@@ -146,14 +145,19 @@ export function googleCardText(input: {
   memberName: string;
 }) {
   const unit = input.mode === "points" ? "points" : "stamps";
+  // What Google actually renders for us, field for field: the balance is the
+  // count on its own, and the one text row says what is left and what it buys.
+  // There is no second line repeating the count.
+  const remaining = Math.max(0, input.target - input.count);
   return {
     pointsLabel: input.mode === "points" ? "POINTS" : "STAMPS",
-    balance: `${input.count} / ${input.target}`,
+    balance: String(input.count),
     memberLabel: "MEMBER",
     memberValue: input.memberName,
     rewardLabel: "REWARD",
-    rewardValue: input.rewardLabel,
-    progressLabel: "PROGRESS",
-    progressValue: `${input.count} / ${input.target} ${unit}`,
+    rewardValue:
+      remaining === 0
+        ? "Your reward is ready"
+        : `${remaining} more ${unit} for ${input.rewardLabel}`,
   };
 }

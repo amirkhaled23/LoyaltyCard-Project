@@ -216,21 +216,6 @@ export function GooglePassPreview({
         </div>
       </div>
 
-      <div style={{ position: "absolute", left: pt(G.paddingPt), top: pt(G.progress.labelPt) }}>
-        <div style={labelStyle}>{text.progressLabel}</div>
-        <div
-          dir="auto"
-          style={{
-            fontSize: pt(14),
-            fontWeight: 600,
-            marginTop: pt(3),
-            fontVariantNumeric: "tabular-nums",
-          }}
-        >
-          {text.progressValue}
-        </div>
-      </div>
-
       {/* barcode, on its own light strip */}
       <div
         style={{

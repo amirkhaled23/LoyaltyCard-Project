@@ -71,14 +71,14 @@ const copy = {
     primary: "Start for free",
     secondary: "See how it works",
     tabLabel: "A card for",
-    tryLink: "Try a real card from a Seal shop",
     notifTitle: "Your card",
     notifBody: (n: number, total: number) => `Stamp added · ${n} of ${total}`,
     notifTime: "now",
+    walletBar: "Google Wallet",
   },
   ar: {
-    headline: ["كارت ولاء", "عملاؤك بيحتفظوا بيه", "جوّه محفظتهم."],
-    accent: "جوّه محفظتهم.",
+    headline: ["كارت ولاء لمحلك", "عميلك بيحتفظ بيه", "جوّه محفظته."],
+    accent: "جوّه محفظته.",
     sub: [
       "بيمسحوا الكود اللي على الكاشير، بيكتبوا اسمهم ورقمهم، والكارت بيبقى بتاعهم.",
       "مفيش تطبيق يتحمّل، مفيش ورق يتطبع، ومفيش كارت يضيع.",
@@ -91,10 +91,10 @@ const copy = {
     primary: "ابدأ مجانًا",
     secondary: "شوف إزاي بيشتغل",
     tabLabel: "كارت لـ",
-    tryLink: "جرّب كارت حقيقي من محل على سيل",
     notifTitle: "كارتك",
     notifBody: (n: number, total: number) => `اتضاف ختم · ${n} من ${total}`,
     notifTime: "دلوقتي",
+    walletBar: "محفظة Google",
   },
 } as const;
 
@@ -161,8 +161,8 @@ export function LandingHero() {
 
       <div className="md:col-span-5">
         <div className="mx-auto w-full max-w-[320px]">
-          <PhoneFrame>
-            <div className="relative h-full w-full bg-[#F5EFE7] px-3.5 pt-9 pb-4 overflow-hidden">
+          <PhoneFrame bar={t.walletBar}>
+            <div className="relative w-full px-3 pt-3 pb-1">
               {/* The card itself, redrawn for whichever shop is selected */}
               <div className="relative">
                 <GooglePassPreview
@@ -204,37 +204,27 @@ export function LandingHero() {
                 </div>
               </div>
             </div>
+              <div className="mt-3 px-1">
+                <div className="flex items-center gap-1 p-1 rounded-full bg-white/70 border border-black/5">
+                  {SHOPS.map((s, i) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setActive(i)}
+                      aria-pressed={i === active}
+                      className={`flex-1 h-8 rounded-full text-[12px] font-medium transition-colors ${
+                        i === active
+                          ? "bg-[#A8532A] text-white"
+                          : "text-[#57534E] hover:text-[#1C1917]"
+                      }`}
+                    >
+                      {s[lang]}
+                    </button>
+                  ))}
+                </div>
+              </div>
           </PhoneFrame>
 
-          {/* One tab per kind of shop: the same card, a different trade */}
-          <div className="mt-5 flex items-center justify-center">
-            <div className="inline-flex items-center gap-0.5 p-1 rounded-full bg-white border border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,0.05)]">
-              {SHOPS.map((s, i) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setActive(i)}
-                  aria-pressed={i === active}
-                  className={`h-8 px-3.5 rounded-full text-[13px] font-medium transition-colors ${
-                    i === active
-                      ? "bg-[#A8532A] text-white"
-                      : "text-[#57534E] hover:text-[#1C1917]"
-                  }`}
-                >
-                  {s[lang]}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-3.5 text-center">
-            <Link
-              href="/c/demo-card-token"
-              className="text-[13px] font-medium text-[#A8532A] hover:underline"
-            >
-              {t.tryLink} <span aria-hidden="true">→</span>
-            </Link>
-          </div>
         </div>
       </div>
 
@@ -275,19 +265,46 @@ export function LandingHero() {
   );
 }
 
-function PhoneFrame({ children }: { children: React.ReactNode }) {
+function PhoneFrame({ bar, children }: { bar: string; children: React.ReactNode }) {
   return (
     <div className="relative rounded-[42px] bg-[#1C1917] p-[9px] shadow-[0_20px_50px_rgba(28,25,23,0.22)]">
-      <div className="relative rounded-[34px] overflow-hidden bg-[#F5EFE7] aspect-[9/17.5]">
-        {/* status bar */}
-        <div className="absolute inset-x-0 top-0 h-8 flex items-center justify-between px-5 text-[10px] font-semibold text-[#1C1917]/70">
-          <span>9:41</span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-3 h-2 rounded-[2px] bg-[#1C1917]/50" />
-            <span className="w-4 h-2 rounded-[2px] bg-[#1C1917]/70" />
+      <div className="relative rounded-[34px] overflow-hidden bg-[#EFEAE3]">
+        <div className="relative h-10 px-5 flex items-center justify-between text-[#1C1917]">
+          <span className="absolute left-1/2 -translate-x-1/2 top-1.5 w-[84px] h-[22px] rounded-full bg-black" />
+          <span className="text-[11px] font-semibold tabular-nums">9:41</span>
+          <span className="inline-flex items-center gap-1.5">
+            <svg width="13" height="9" viewBox="0 0 18 12" fill="currentColor" aria-hidden="true">
+              <rect x="0" y="8" width="3" height="4" rx="1" />
+              <rect x="5" y="6" width="3" height="6" rx="1" />
+              <rect x="10" y="3" width="3" height="9" rx="1" />
+              <rect x="15" y="0" width="3" height="12" rx="1" opacity="0.35" />
+            </svg>
+            <svg width="13" height="10" viewBox="0 0 16 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+              <path d="M1 4.2a10 10 0 0 1 14 0" />
+              <path d="M4 7.2a6 6 0 0 1 8 0" />
+              <path d="M6.8 10a2.6 2.6 0 0 1 2.4 0" />
+            </svg>
+            <span className="inline-flex items-center gap-0.5">
+              <span className="text-[9px] font-semibold tabular-nums">80</span>
+              <span className="relative inline-block w-[18px] h-[9px] rounded-[2.5px] border border-[#1C1917]/50">
+                <span className="absolute inset-y-[1px] start-[1px] w-[12px] rounded-[1px] bg-[#1C1917]" />
+              </span>
+            </span>
           </span>
         </div>
+
+        <div className="h-10 px-3 flex items-center gap-2 border-b border-black/5">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1C1917" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+          <span className="text-[12px] font-semibold text-[#1C1917]">{bar}</span>
+        </div>
+
         {children}
+
+        <div className="pt-3 pb-2 flex justify-center">
+          <span className="w-[92px] h-[4px] rounded-full bg-[#1C1917]/70" />
+        </div>
       </div>
     </div>
   );
