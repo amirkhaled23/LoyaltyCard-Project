@@ -36,9 +36,20 @@ export default async function WalletCardPage() {
     .limit(1)
     .maybeSingle();
 
+  // The framing columns come from their own query for the same reason: an
+  // unmigrated database must still open this page with the colours it has.
+  const { data: cropRow } = await supabase
+    .from("shops")
+    .select("strip_focus_x, strip_focus_y, strip_zoom")
+    .eq("owner_id", viewer.id)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
   const design = walletDesign({
     brand_color: shop.brand_color,
     ...(walletRow || {}),
+    ...(cropRow || {}),
   });
   const defaults = walletDesign({ brand_color: shop.brand_color });
 

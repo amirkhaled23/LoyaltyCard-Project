@@ -19,6 +19,11 @@ const bodySchema = z.object({
   fg_color: hex.nullable(),
   label_color: hex.nullable(),
   strip_url: z.string().trim().url().max(600).nullable(),
+  // Where the strip sits inside its frame. Optional: an older page sends none,
+  // and the shop keeps whatever it has.
+  strip_focus_x: z.coerce.number().min(0).max(100).optional(),
+  strip_focus_y: z.coerce.number().min(0).max(100).optional(),
+  strip_zoom: z.coerce.number().min(1).max(3).optional(),
 });
 
 function isMissingColumn(error: { code?: string; message?: string }): boolean {
@@ -84,6 +89,18 @@ export async function POST(request: Request) {
     wallet_label_color: parsed.data.label_color,
     wallet_strip_url: parsed.data.strip_url,
   };
+
+  // Only sent when the page has framing to store, so a shop on an unmigrated
+  // database does not get three missing columns reported for nothing.
+  if (parsed.data.strip_focus_x !== undefined) {
+    updates.strip_focus_x = parsed.data.strip_focus_x;
+  }
+  if (parsed.data.strip_focus_y !== undefined) {
+    updates.strip_focus_y = parsed.data.strip_focus_y;
+  }
+  if (parsed.data.strip_zoom !== undefined) {
+    updates.strip_zoom = parsed.data.strip_zoom;
+  }
 
   const missing: string[] = [];
   let error: { code?: string; message?: string } | null = null;

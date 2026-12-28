@@ -41,6 +41,10 @@ export interface WalletDesign {
   fg: string;
   label: string;
   stripUrl: string | null;
+  /** Which point of the strip stays in frame, 0-100, and how close it is. */
+  stripFocusX: number;
+  stripFocusY: number;
+  stripZoom: number;
 }
 
 export interface WalletDesignRow {
@@ -49,6 +53,9 @@ export interface WalletDesignRow {
   wallet_fg_color?: string | null;
   wallet_label_color?: string | null;
   wallet_strip_url?: string | null;
+  strip_focus_x?: number | null;
+  strip_focus_y?: number | null;
+  strip_zoom?: number | null;
 }
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -70,7 +77,44 @@ export function walletDesign(shop: WalletDesignRow): WalletDesign {
   const fg = hexOrNull(shop.wallet_fg_color) || textOnBrand(bg);
   const label = hexOrNull(shop.wallet_label_color) || mixHex(fg, bg, 0.22);
   const stripUrl = (shop.wallet_strip_url || "").trim() || null;
-  return { bg, fg, label, stripUrl };
+  return {
+    bg,
+    fg,
+    label,
+    stripUrl,
+    // Centre and 1x when the shop has never framed its strip, which is exactly
+    // how the picture was shown before framing existed.
+    stripFocusX: clampPercent(shop.strip_focus_x, 50),
+    stripFocusY: clampPercent(shop.strip_focus_y, 50),
+    stripZoom: clampZoom(shop.strip_zoom),
+  };
+}
+
+function clampPercent(value: unknown, fallback: number): number {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(100, Math.max(0, Math.round(n * 10) / 10));
+}
+
+function clampZoom(value: unknown): number {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 1) return 1;
+  return Math.min(3, Math.round(n * 100) / 100);
+}
+
+/**
+ * How a picture sits inside its frame: cover-fitted, moved to the point the
+ * owner picked, and zoomed in from there. Never stretched - the aspect ratio is
+ * always kept, which is why this is object-position and a scale, not width and
+ * height.
+ */
+export function cropStyle(focusX: number, focusY: number, zoom: number) {
+  return {
+    objectFit: "cover" as const,
+    objectPosition: `${focusX}% ${focusY}%`,
+    transform: zoom === 1 ? undefined : `scale(${zoom})`,
+    transformOrigin: `${focusX}% ${focusY}%`,
+  };
 }
 
 /** True when the text on the card is hard to read, so the page can say so. */
