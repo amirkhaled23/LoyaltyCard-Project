@@ -1,0 +1,362 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { BrandColorPicker } from "@/components/BrandColorPicker";
+import { WalletPassPreview } from "@/components/WalletPassPreview";
+import { GooglePassPreview } from "@/components/GooglePassPreview";
+import { contrastRatio } from "@/lib/color";
+import { useLanguage } from "@/lib/i18n";
+
+export interface WalletDesignFormProps {
+  shop: {
+    name: string;
+    slug: string;
+    logoUrl: string | null;
+    rewardLabel: string;
+    brandColor: string;
+    mode: "stamps" | "points";
+  };
+  initial: {
+    bg: string;
+    fg: string;
+    label: string;
+    stripUrl: string | null;
+  };
+  /** What the fallback colours are, so "back to the shop colour" can restore them. */
+  defaults: { bg: string; fg: string; label: string };
+  preview: {
+    count: number;
+    target: number;
+    code: string;
+    qrSvg: string | null;
+    /** The sample holder's name: Google shows it, Apple's card does not. */
+    memberName: string;
+  };
+}
+
+const copy = {
+  en: {
+    heading: "Wallet card",
+    intro:
+      "The card customers keep in Apple Wallet. Set its colours and its strip here; the shop name, logo and reward come from your settings.",
+    previewTitle: "Preview",
+    previewHint: "A sample card with your real name, logo and reward.",
+    googleNote:
+      "Google draws its own card from the same values, but it chooses the text colours itself and crops the logo into a circle. The text and label colours above are Apple's.",
+    colorsTitle: "Colours",
+    bgLabel: "Card background",
+    fgLabel: "Text colour",
+    labelLabel: "Label colour",
+    labelHint: "The small lines: STAMPS, PROGRESS, REWARD.",
+    resetColors: "Back to the shop colour",
+    contrastLow:
+      "This text is hard to read on this background. Pick a lighter or darker text colour.",
+    contrastOk: (ratio: number) => `Contrast ${ratio.toFixed(1)}:1 — readable.`,
+    stripTitle: "Strip image",
+    stripHint:
+      "The wide picture across the middle of the card. 375 × 144. Leave it empty and we draw your name on the card colour instead.",
+    stripUpload: "Upload an image",
+    stripReplace: "Replace the image",
+    stripRemove: "Use the drawn strip",
+    stripUploading: "Uploading…",
+    stripFailed: "The image did not upload. Try a PNG or JPG under 2 MB.",
+    stripUsing: "Using the image you uploaded.",
+    stripGenerated: "Using the drawn strip.",
+    save: "Save",
+    saving: "Saving…",
+    saved: "Saved. The card uses these from now on.",
+    saveFailed: "Could not save. Try again.",
+    migrationPending:
+      "Saved, but this database is missing the new columns. Run the wallet_design migration and save again.",
+    fromSettings: "Name, logo and reward come from Settings",
+    openSettings: "Open settings",
+    sampleNote: "The count is a sample.",
+  },
+  ar: {
+    heading: "كارت المحفظة",
+    intro:
+      "ده الكارت اللي العميل بيحتفظ بيه في Apple Wallet. ظبّط ألوانه وشريطه من هنا، واسم المحل واللوجو والمكافأة جايين من الإعدادات.",
+    previewTitle: "المعاينة",
+    previewHint: "كارت تجريبي باسمك ولوجوك ومكافأتك الحقيقية.",
+    googleNote:
+      "جوجل بيرسم كارته من نفس القيم، بس هو اللي بيختار لون النص، وبيقص اللوجو دايرة. لون النص والعناوين اللي فوق بتاع أبل بس.",
+    colorsTitle: "الألوان",
+    bgLabel: "لون خلفية الكارت",
+    fgLabel: "لون النص",
+    labelLabel: "لون العناوين الصغيرة",
+    labelHint: "السطور الصغيرة: STAMPS و PROGRESS و REWARD.",
+    resetColors: "رجّع لون المحل",
+    contrastLow:
+      "النص ده صعب يتقري على الخلفية دي. اختار لون أفتح أو أغمق.",
+    contrastOk: (ratio: number) => `التباين ${ratio.toFixed(1)}:1 — مقروء.`,
+    stripTitle: "صورة الشريط",
+    stripHint:
+      "الصورة العريضة اللي في نص الكارت. ٣٧٥ × ١٤٤. لو سبتها فاضية بنكتب اسمك على لون الكارت.",
+    stripUpload: "ارفع صورة",
+    stripReplace: "غيّر الصورة",
+    stripRemove: "استخدم الشريط المرسوم",
+    stripUploading: "بنرفع…",
+    stripFailed: "الصورة ما اترفعتش. جرّب PNG أو JPG أقل من ٢ ميجا.",
+    stripUsing: "بنستخدم الصورة اللي رفعتها.",
+    stripGenerated: "بنستخدم الشريط المرسوم.",
+    save: "حفظ",
+    saving: "بنحفظ…",
+    saved: "اتحفظ. الكارت هيستخدم الشكل ده من دلوقتي.",
+    saveFailed: "مقدرناش نحفظ. جرّب تاني.",
+    migrationPending:
+      "اتحفظ، بس الداتابيز لسه ناقصها الأعمدة الجديدة. شغّل migration بتاع wallet_design واحفظ تاني.",
+    fromSettings: "الاسم واللوجو والمكافأة من الإعدادات",
+    openSettings: "افتح الإعدادات",
+    sampleNote: "الرقم ده مثال.",
+  },
+} as const;
+
+export function WalletDesignForm({
+  shop,
+  initial,
+  defaults,
+  preview,
+}: WalletDesignFormProps) {
+  const router = useRouter();
+  const { lang } = useLanguage();
+  const t = copy[lang];
+  const ar = lang === "ar";
+
+  const [bg, setBg] = useState(initial.bg);
+  const [fg, setFg] = useState(initial.fg);
+  const [label, setLabel] = useState(initial.label);
+  const [stripUrl, setStripUrl] = useState<string | null>(initial.stripUrl);
+
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  const ratio = contrastRatio(bg, fg);
+
+  async function uploadStrip(file: File) {
+    setError(null);
+    setSaved(null);
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/owner/logo", { method: "POST", body: form });
+      const data = (await res.json()) as { url?: string; error?: string };
+      if (!res.ok || !data.url) {
+        setError(t.stripFailed);
+        return;
+      }
+      setStripUrl(data.url);
+    } catch {
+      setError(t.stripFailed);
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function save() {
+    setSaving(true);
+    setError(null);
+    setSaved(null);
+    try {
+      const res = await fetch("/api/owner/wallet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bg_color: bg,
+          fg_color: fg,
+          label_color: label,
+          strip_url: stripUrl,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        missing_columns?: string[];
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setError(data.error || t.saveFailed);
+        return;
+      }
+      setSaved(
+        data.missing_columns && data.missing_columns.length > 0
+          ? t.migrationPending
+          : t.saved
+      );
+      router.refresh();
+    } catch {
+      setError(t.saveFailed);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const card = (
+    <div className="lg:sticky lg:top-6 space-y-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-[15px] font-semibold text-[#1C1917]">{t.previewTitle}</h2>
+        <span className="text-[12px] text-[#8C8780]">{t.sampleNote}</span>
+      </div>
+      <div className="rounded-[22px] bg-[#F2F0EC] p-3 sm:p-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <p className="text-[11.5px] font-semibold tracking-wide text-[#57534E] mb-2 uppercase">
+              Apple Wallet
+            </p>
+            <WalletPassPreview
+              shopName={shop.name}
+              logoUrl={shop.logoUrl}
+              stripUrl={stripUrl}
+              rewardLabel={shop.rewardLabel}
+              count={preview.count}
+              target={preview.target}
+              mode={shop.mode}
+              bg={bg}
+              fg={fg}
+              labelColor={label}
+              qrSvg={preview.qrSvg}
+              code={preview.code}
+            />
+          </div>
+          <div>
+            <p className="text-[11.5px] font-semibold tracking-wide text-[#57534E] mb-2 uppercase">
+              Google Wallet
+            </p>
+            <GooglePassPreview
+              shopName={shop.name}
+              logoUrl={shop.logoUrl}
+              stripUrl={stripUrl}
+              memberName={preview.memberName}
+              rewardLabel={shop.rewardLabel}
+              count={preview.count}
+              target={preview.target}
+              mode={shop.mode}
+              bg={bg}
+              qrSvg={preview.qrSvg}
+            />
+          </div>
+        </div>
+      </div>
+      <p className="text-[12.5px] leading-relaxed text-[#8C8780]">{t.previewHint}</p>
+      <p className="text-[12px] leading-relaxed text-[#8C8780]">{t.googleNote}</p>
+    </div>
+  );
+
+  const settings = (
+    <div className="space-y-4">
+      <section className="rounded-[18px] border border-[#EAE4DC] bg-white p-5 space-y-5">
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="text-[15px] font-semibold text-[#1C1917]">{t.colorsTitle}</h2>
+          <button
+            type="button"
+            onClick={() => {
+              setBg(defaults.bg);
+              setFg(defaults.fg);
+              setLabel(defaults.label);
+              setSaved(null);
+            }}
+            className="text-[12.5px] font-medium text-[#A8532A] underline underline-offset-2"
+          >
+            {t.resetColors}
+          </button>
+        </div>
+
+        <BrandColorPicker value={bg} onChange={setBg} label={t.bgLabel} />
+        <BrandColorPicker value={fg} onChange={setFg} label={t.fgLabel} />
+        <p
+          className={`text-[12.5px] leading-relaxed ${
+            ratio < 4.5 ? "text-[#C0362C] font-medium" : "text-[#8C8780]"
+          }`}
+        >
+          {ratio < 4.5 ? t.contrastLow : t.contrastOk(ratio)}
+        </p>
+
+        <BrandColorPicker value={label} onChange={setLabel} label={t.labelLabel} />
+        <p className="text-[12.5px] leading-relaxed text-[#8C8780] -mt-2">{t.labelHint}</p>
+      </section>
+
+      <section className="rounded-[18px] border border-[#EAE4DC] bg-white p-5 space-y-3">
+        <h2 className="text-[15px] font-semibold text-[#1C1917]">{t.stripTitle}</h2>
+        <p className="text-[12.5px] leading-relaxed text-[#8C8780]">{t.stripHint}</p>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="sr-only"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void uploadStrip(file);
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={() => fileRef.current?.click()}
+            className="h-[44px] px-4 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px] font-medium text-[#1C1917] disabled:opacity-60"
+          >
+            {uploading ? t.stripUploading : stripUrl ? t.stripReplace : t.stripUpload}
+          </button>
+          {stripUrl && (
+            <button
+              type="button"
+              onClick={() => {
+                setStripUrl(null);
+                setSaved(null);
+              }}
+              className="h-[44px] px-3 rounded-[12px] text-[13px] font-medium text-[#57534E] underline underline-offset-4"
+            >
+              {t.stripRemove}
+            </button>
+          )}
+        </div>
+        <p className="text-[12.5px] text-[#8C8780]">
+          {stripUrl ? t.stripUsing : t.stripGenerated}
+        </p>
+      </section>
+
+      <section className="rounded-[18px] border border-[#EAE4DC] bg-white p-5 space-y-2">
+        <p className="text-[13.5px] text-[#57534E]">{t.fromSettings}</p>
+        <a
+          href="/app/settings"
+          className="text-[13px] font-medium text-[#A8532A] underline underline-offset-2"
+        >
+          {t.openSettings}
+        </a>
+      </section>
+
+      {error && (
+        <p className="text-[13.5px] font-medium text-[#C0362C]" role="alert">
+          {error}
+        </p>
+      )}
+      {saved && <p className="text-[13.5px] font-medium text-[#2F6B3A]">{saved}</p>}
+
+      <button
+        type="button"
+        onClick={() => void save()}
+        disabled={saving}
+        className="w-full h-[52px] rounded-[16px] bg-[#1C1917] text-white text-[16px] font-semibold disabled:opacity-60"
+      >
+        {saving ? t.saving : t.save}
+      </button>
+    </div>
+  );
+
+  return (
+    <div dir={ar ? "rtl" : "ltr"} className="space-y-5">
+      <p className="text-[14px] leading-relaxed text-[#57534E] max-w-[620px]">{t.intro}</p>
+
+      {/* Phone: the card first, then the controls. Desktop: settings beside it. */}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)] lg:items-start">
+        <div className="order-2 lg:order-1">{settings}</div>
+        <div className="order-1 lg:order-2">{card}</div>
+      </div>
+    </div>
+  );
+}

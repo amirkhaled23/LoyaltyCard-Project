@@ -1,0 +1,151 @@
+import { contrastRatio, darkenHex, mixHex, textOnBrand } from "@/lib/color";
+
+/**
+ * The Apple Wallet storeCard, measured once.
+ *
+ * Every number here is a point value on Apple's 375pt-wide pass, and it is the
+ * same geometry the mockup was drawn from. The preview in the dashboard and the
+ * pass builder both read this object, so what an owner approves on screen is the
+ * card that gets signed.
+ */
+export const WALLET_GEOMETRY = {
+  widthPt: 375,
+  heightPt: 495,
+  radiusPt: 12,
+  paddingPt: 16,
+  header: { topPt: 13, logoPt: 40, gapPt: 9, namePt: 17, labelPt: 10, countPt: 28 },
+  strip: { topPt: 65, heightPt: 144 },
+  progress: { labelPt: 223, valuePt: 236 },
+  reward: { labelPt: 259, valuePt: 272 },
+  qr: { topPt: 295, sizePt: 124, tilePt: 148, radiusPt: 15 },
+  code: { topPt: 456, sizePt: 12 },
+  field: { labelPt: 10, valuePt: 16 },
+} as const;
+
+/** Points on the card as container-query units, for the DOM preview. */
+export function cqw(pt: number): string {
+  return `${(pt / 375) * 100}cqw`;
+}
+
+export interface WalletDesign {
+  bg: string;
+  fg: string;
+  label: string;
+  stripUrl: string | null;
+}
+
+export interface WalletDesignRow {
+  brand_color?: string | null;
+  wallet_bg_color?: string | null;
+  wallet_fg_color?: string | null;
+  wallet_label_color?: string | null;
+  wallet_strip_url?: string | null;
+}
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+function hexOrNull(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const trimmed = String(value).trim();
+  return HEX.test(trimmed) ? trimmed.toUpperCase() : null;
+}
+
+/**
+ * The card's colours: what the owner chose, or the defaults that read correctly
+ * on this shop's brand. Never white-on-white: the text colour is picked by
+ * contrast, and the label colour is the text colour pulled toward the
+ * background so it stays a solid colour Apple can take.
+ */
+export function walletDesign(shop: WalletDesignRow): WalletDesign {
+  const bg = hexOrNull(shop.wallet_bg_color) || hexOrNull(shop.brand_color) || "#A8532A";
+  const fg = hexOrNull(shop.wallet_fg_color) || textOnBrand(bg);
+  const label = hexOrNull(shop.wallet_label_color) || mixHex(fg, bg, 0.22);
+  const stripUrl = (shop.wallet_strip_url || "").trim() || null;
+  return { bg, fg, label, stripUrl };
+}
+
+/** True when the text on the card is hard to read, so the page can say so. */
+export function designContrastWarning(design: WalletDesign): boolean {
+  return contrastRatio(design.bg, design.fg) < 4.5;
+}
+
+/**
+ * The words on the card. One place, so the preview and the pass cannot disagree:
+ * the count is the shop's own programme (stamps or points), the progress line
+ * spells out the unit, and the reward line is the shop's reward name.
+ */
+export function walletCardText(input: {
+  mode: "stamps" | "points";
+  count: number;
+  target: number;
+  rewardLabel: string;
+}) {
+  const unit = input.mode === "points" ? "points" : "stamps";
+  return {
+    counterLabel: input.mode === "points" ? "POINTS" : "STAMPS",
+    count: String(input.count),
+    progressLabel: "PROGRESS",
+    progressValue: `${input.count} / ${input.target} ${unit}`,
+    rewardLabel: "REWARD",
+    rewardValue: input.rewardLabel,
+  };
+}
+
+/**
+ * A believable count for the preview: just short of the reward for a stamp card,
+ * most of the way there for a points card. It is a sample, and the page says so.
+ */
+export function previewCount(mode: "stamps" | "points", target: number): number {
+  const safe = Math.max(1, Math.round(target || 1));
+  if (mode === "points") return Math.round(safe * 0.7);
+  return Math.max(1, Math.min(safe - 1, 7));
+}
+
+/** The far end of the strip's fallback gradient. */
+export function stripDeep(bg: string): string {
+  return darkenHex(bg, 0.3);
+}
+
+/**
+ * The Google Wallet loyalty card, measured from Google's own field list.
+ *
+ * Google draws this card itself from named fields, so the numbers here follow
+ * its layout rather than ours: a circular programme logo with the issuer and
+ * programme names beside it, a hero band at full width, then the account name,
+ * the points module, the text rows, and the barcode on a light strip.
+ * https://developers.google.com/wallet/retail/loyalty-cards/resources/template
+ */
+export const GOOGLE_GEOMETRY = {
+  widthPt: 375,
+  heightPt: 470,
+  radiusPt: 16,
+  paddingPt: 16,
+  header: { topPt: 14, logoPt: 40, gapPt: 10, issuerPt: 9, programPt: 15 },
+  hero: { topPt: 64, heightPt: 138 },
+  member: { labelPt: 212, valuePt: 224 },
+  points: { labelPt: 250, valuePt: 262, sizePt: 26 },
+  reward: { labelPt: 302, valuePt: 314 },
+  progress: { labelPt: 338, valuePt: 350 },
+  barcode: { topPt: 380, heightPt: 90, sizePt: 72 },
+} as const;
+
+/** The same data, in Google's field names. */
+export function googleCardText(input: {
+  mode: "stamps" | "points";
+  count: number;
+  target: number;
+  rewardLabel: string;
+  memberName: string;
+}) {
+  const unit = input.mode === "points" ? "points" : "stamps";
+  return {
+    pointsLabel: input.mode === "points" ? "POINTS" : "STAMPS",
+    balance: `${input.count} / ${input.target}`,
+    memberLabel: "MEMBER",
+    memberValue: input.memberName,
+    rewardLabel: "REWARD",
+    rewardValue: input.rewardLabel,
+    progressLabel: "PROGRESS",
+    progressValue: `${input.count} / ${input.target} ${unit}`,
+  };
+}

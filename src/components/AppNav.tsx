@@ -13,6 +13,7 @@ import { useLanguage } from "@/lib/i18n";
  */
 const SECTIONS = [
   { href: "/app/programs", en: "Card", ar: "الكارت" },
+  { href: "/app/wallet", en: "Wallet card", ar: "كارت المحفظة" },
   { href: "/app/members", en: "Customers", ar: "العملاء" },
   { href: "/app/analytics", en: "Analytics", ar: "التحليلات" },
   { href: "/app/messages", en: "Messages", ar: "الرسائل" },
