@@ -349,15 +349,19 @@ export function CardDesignForm({
 
   const dirty = savedSnapshot !== "" && formSnapshot() !== savedSnapshot;
 
+  // Only the dashboard's own form can have unsaved changes worth guarding. In
+  // create mode there is nothing to come back to: the button creates the shop
+  // and leaves the page, and a guard there holds the browser on the page with
+  // "Leave site?" while the shop has already been created.
   useEffect(() => {
-    if (!dirty) return;
+    if (!editing || !dirty) return;
     const handler = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = "";
     };
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
-  }, [dirty]);
+  }, [editing, dirty]);
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
