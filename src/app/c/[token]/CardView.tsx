@@ -79,7 +79,7 @@ const copy = {
       "أندرويد: دوس على النقط التلاتة، وبعدين «إضافة إلى الشاشة الرئيسية».",
     footer: "ستامب · بطاقة ولاء رقمية",
     offline: "النت واقف — ده آخر شكل محفوظ من كارتك",
-    redeemed: "Reward redeemed — a new card has started",
+    redeemed: "اتاخدت المكافأة — بدأت كارت جديد",
     close: "إغلاق",
     switchTo: "EN",
     switchLabel: "Switch to English",
@@ -356,6 +356,31 @@ export function CardView({
 
   const brand = state.brand_color || "#A8532A";
 
+  // Only the wallets this shop can actually hand over. A wallet it does not
+  // have is a line of text, never a button that does nothing when pressed.
+  const walletActions: { key: "apple" | "google"; href: string; label: string }[] = [];
+  const appleHref =
+    wallet.appleUrl ||
+    (wallet.configured ? `/api/wallet/${encodeURIComponent(token)}` : null);
+  if (appleHref) {
+    walletActions.push({ key: "apple", href: appleHref, label: "Apple Wallet" });
+  }
+  if (wallet.googleUrl) {
+    walletActions.push({ key: "google", href: wallet.googleUrl, label: "Google Wallet" });
+  }
+  // One line under the row, at most: the reason a wallet is missing beats a
+  // generic reassurance.
+  const walletCaption =
+    walletNotice === "google"
+      ? t.googleMissing
+      : walletNotice === "apple"
+        ? t.appleMissing
+        : wallet.configured && !wallet.googleUrl
+          ? t.googleUnavailable
+          : wallet.configured
+            ? t.browserCard
+            : t.walletOff;
+
   return (
     <main
       className="min-h-dvh flex flex-col items-center"
@@ -410,137 +435,53 @@ export function CardView({
           onToggleLang={toggleLang}
         />
 
-        {/* Wallet: active when Passlet gives a hosted link (or can create one) */}
-        <div className="grid grid-cols-2 gap-2.5" style={{ marginTop: 16 }}>
-          {wallet.appleUrl || wallet.configured ? (
-            <a
-              href={wallet.appleUrl || `/api/wallet/${encodeURIComponent(token)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{
-                height: 48,
-                borderRadius: 14,
-                background: "#1C1917",
-                color: "#FFFFFF",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 6,
-                fontSize: 14,
-                fontWeight: 600,
-              }}
-            >
-              <AppleGlyph />
-              Apple Wallet
-            </a>
-          ) : (
+        {/* Wallet: only the wallets this shop can actually give. A dead
+            button next to a live one teaches people the card is broken. */}
+        {walletActions.length > 0 && (
+          <>
             <div
-              aria-disabled="true"
+              className={walletActions.length > 1 ? "grid grid-cols-2 gap-2.5" : ""}
+              style={{ marginTop: 16 }}
+            >
+              {walletActions.map((action) => (
+                <a
+                  key={action.key}
+                  href={action.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    height: 48,
+                    borderRadius: 14,
+                    background: action.key === "apple" ? "#1C1917" : "#FFFFFF",
+                    border: action.key === "apple" ? "none" : "1px solid #E7E5E4",
+                    color: action.key === "apple" ? "#FFFFFF" : "#1C1917",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 6,
+                    fontSize: 14,
+                    fontWeight: 600,
+                  }}
+                >
+                  {action.key === "apple" ? <AppleGlyph /> : <GoogleGlyph />}
+                  {action.label}
+                </a>
+              ))}
+            </div>
+            <p
               style={{
-                height: 48,
-                borderRadius: 14,
-                background: "#1C1917",
-                color: "#FFFFFF",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 6,
-                fontSize: 14,
-                fontWeight: 600,
-                opacity: 0.45,
+                marginTop: 8,
+                fontSize: 12.5,
+                fontWeight: 500,
+                color: "#78716C",
+                textAlign: "center",
               }}
             >
-              <AppleGlyph />
-              Apple Wallet
-            </div>
-          )}
+              {walletCaption}
+            </p>
+          </>
+        )}
 
-          {wallet.googleUrl ? (
-            <a
-              href={wallet.googleUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{
-                height: 48,
-                borderRadius: 14,
-                background: "#FFFFFF",
-                border: "1px solid #E7E5E4",
-                color: "#1C1917",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 6,
-                fontSize: 14,
-                fontWeight: 600,
-              }}
-            >
-              <GoogleGlyph />
-              Google Wallet
-            </a>
-          ) : (
-            <div
-              aria-disabled="true"
-              style={{
-                height: 48,
-                borderRadius: 14,
-                background: "#FFFFFF",
-                border: "1px solid #E7E5E4",
-                color: "#1C1917",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 6,
-                fontSize: 14,
-                fontWeight: 600,
-                opacity: 0.45,
-              }}
-            >
-              <GoogleGlyph />
-              Google Wallet
-            </div>
-          )}
-        </div>
-        <p
-          style={{
-            marginTop: 8,
-            fontSize: 12.5,
-            fontWeight: 500,
-            color: "#78716C",
-            textAlign: "center",
-          }}
-        >
-          {wallet.configured ? t.browserCard : t.walletOff}
-        </p>
-        {walletNotice && (
-          <p
-            style={{
-              marginTop: 8,
-              fontSize: 12.5,
-              fontWeight: 500,
-              color: "#8A4522",
-              textAlign: "center",
-              background: "#FBF1EA",
-              border: "1px solid #F0DCCD",
-              borderRadius: 12,
-              padding: "8px 10px",
-            }}
-          >
-            {walletNotice === "google" ? t.googleMissing : t.appleMissing}
-          </p>
-        )}
-        {wallet.configured && !wallet.googleUrl && !walletNotice && (
-          <p
-            style={{
-              marginTop: 4,
-              fontSize: 11.5,
-              fontWeight: 500,
-              color: "#A8A29E",
-              textAlign: "center",
-            }}
-          >
-            {t.googleUnavailable}
-          </p>
-        )}
 
         {/* Home screen */}
         <button
