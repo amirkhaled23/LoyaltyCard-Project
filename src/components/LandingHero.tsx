@@ -19,6 +19,18 @@ import { walletDesign } from "@/lib/wallet-card";
  * restaurant as well as a café.
  */
 
+/**
+ * Each card's body colour is sampled from its own strip, not picked from a
+ * palette: the dominant non-neutral tone of the photo, desaturated and deepened
+ * until white text clears 9:1 on it. That is how the reference product's cards
+ * read - the colour belongs to the picture on the card.
+ *
+ *   coffee     strip averages warm brown   -> #534733  (white 9.1:1)
+ *   salon      red seats dominate the crop -> #703830  (white 9.1:1)
+ *   restaurant blue chairs dominate        -> #304A68  (white 9.1:1)
+ *
+ * Re-sample when a strip changes: the card follows the photo.
+ */
 const SHOPS = [
   {
     id: "coffee",
@@ -31,7 +43,7 @@ const SHOPS = [
     rewardLabelAr: "قهوة مجانية",
     count: 6,
     target: 8,
-    bg: "#A8532A",
+    bg: "#534733",
     strip: "/roast-and-co-strip.jpg",
   },
   {
@@ -45,7 +57,7 @@ const SHOPS = [
     rewardLabelAr: "حلاقة مجانية",
     count: 4,
     target: 6,
-    bg: "#8A5A44",
+    bg: "#703830",
     strip: "/nakhla-salon-strip.jpg",
   },
   {
@@ -59,7 +71,7 @@ const SHOPS = [
     rewardLabelAr: "مزة مجانية",
     count: 7,
     target: 10,
-    bg: "#7A4A1E",
+    bg: "#304A68",
     strip: "/zeit-zaatar-strip.jpg",
   },
 ] as const;
