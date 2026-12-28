@@ -2,36 +2,24 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 
 /**
- * The owner's shop, read once per request.
- *
- * The dashboard layout needs it for the subscription lock and the page needs it
- * for everything else, and before this they each paid their own round trip on
- * every navigation. React's cache() keeps one read for the whole render, so the
- * second ask is free.
- *
- * Only columns that have been in the schema from the start are selected here;
- * the newer, optional ones stay in their own queries in loadShopSettings, so a
- * database missing one of them still opens the page.
- *
- * The database types are not generated in this project, so a selected column
- * arrives untyped, exactly as it did before this read was shared. Keeping the
- * fields loose here keeps every caller behaving the way it did when the same
- * row came straight from supabase.
+ * The columns this read selects, typed the way the rest of the app already uses
+ * them: the shop's name, slug and colour are always there, the subscription
+ * dates are optional, and the newer optional columns stay in loadShopSettings.
  */
 export interface ViewerShopRow {
   id: string;
-  slug: any;
-  name: any;
-  brand_color: any;
-  logo_url: any;
-  reward_target: any;
-  reward_label: any;
-  location_message: any;
-  plan_id: any;
-  subscription_status: any;
-  trial_ends_at: any;
-  paid_until: any;
-  created_at: any;
+  slug: string;
+  name: string;
+  brand_color: string;
+  logo_url: string | null;
+  reward_target: number;
+  reward_label: string;
+  location_message: string | null;
+  plan_id: string | null;
+  subscription_status: string | null;
+  trial_ends_at: string | null;
+  paid_until: string | null;
+  created_at: string;
 }
 
 const COLUMNS =
@@ -47,6 +35,6 @@ export const getViewerShop = cache(
       .order("created_at", { ascending: true })
       .limit(1)
       .maybeSingle();
-    return (data as ViewerShopRow | null) ?? null;
+    return (data as unknown as ViewerShopRow | null) ?? null;
   }
 );
