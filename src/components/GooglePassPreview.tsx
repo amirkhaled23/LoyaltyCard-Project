@@ -68,6 +68,16 @@ export function GooglePassPreview({
   // card read as a coloured rectangle instead of a pass.
   const cardHeight = stripUrl ? G.heightPt : 236;
 
+  // On the white body the labels are grey on white, not white on the colour.
+  const bodyLabel = {
+    fontSize: pt(9),
+    letterSpacing: pt(0.9),
+    fontWeight: 600,
+    color: "#6B7280",
+    textTransform: "uppercase" as const,
+    lineHeight: 1,
+  };
+
   return (
     <CardScaler widthPt={G.widthPt} heightPt={cardHeight}>
       <div
@@ -151,38 +161,39 @@ export function GooglePassPreview({
           </div>
         </div>
 
-        {/* Card template rows: Google draws each item as a label with its value
-            under it, so the card reads as fields rather than one sentence. */}
+        {/* Everything below the title band sits on white, which is how a Google
+            pass is drawn: the shop colour belongs to the header, not the body. */}
         <div
           style={{
+            backgroundColor: "#FFFFFF",
             display: "flex",
-            alignItems: "flex-start",
-            gap: pt(16),
-            padding: `${pt(6)} ${pt(G.paddingPt)} ${pt(12)}`,
-            // With no hero image the rows take the space, so the card is not a
-            // flat block of colour above the code.
-            flex: stripUrl ? "0 0 auto" : 1,
+            flexDirection: "column",
+            flex: 1,
+            minHeight: 0,
           }}
         >
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={label}>{text.memberLabel}</div>
+          {/* One row, the reward, at full width: the holder's name is already in
+              the title band, so a MEMBER row only said it twice. */}
+          <div
+            style={{
+              padding: `${pt(10)} ${pt(G.paddingPt)} ${pt(10)}`,
+              flexShrink: 0,
+            }}
+          >
+            <div style={bodyLabel}>{text.rewardLabel}</div>
             <div
               dir="auto"
-              style={{ fontSize: pt(13), fontWeight: 600, lineHeight: 1.3, marginTop: pt(3) }}
-            >
-              {text.memberValue}
-            </div>
-          </div>
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={label}>{text.rewardLabel}</div>
-            <div
-              dir="auto"
-              style={{ fontSize: pt(13), fontWeight: 600, lineHeight: 1.3, marginTop: pt(3) }}
+              style={{
+                fontSize: pt(13),
+                fontWeight: 600,
+                lineHeight: 1.3,
+                marginTop: pt(3),
+                color: "#1C1917",
+              }}
             >
               {text.rewardValue}
             </div>
           </div>
-        </div>
 
         {/* The hero image, at Google's width, above the code. It fills whatever
             height is left, so the card always ends flush with the barcode. */}
@@ -206,19 +217,19 @@ export function GooglePassPreview({
           </div>
         ) : null}
 
-        {/* The code, on its own white panel at the bottom. */}
-        <div
-          style={{
-            backgroundColor: "#FFFFFF",
-            height: pt(G.barcode.heightPt),
-            flexShrink: 0,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: pt(4),
-          }}
-        >
+          {/* The code, at the bottom of the white body. */}
+          <div
+            style={{
+              backgroundColor: "#FFFFFF",
+              height: pt(G.barcode.heightPt),
+              flexShrink: 0,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: pt(4),
+            }}
+          >
           {qrSvg ? (
             <div
               style={{ width: pt(G.barcode.sizePt), height: pt(G.barcode.sizePt), lineHeight: 0 }}
@@ -239,6 +250,7 @@ export function GooglePassPreview({
             }}
           >
             {text.balance}
+          </div>
           </div>
         </div>
       </div>
