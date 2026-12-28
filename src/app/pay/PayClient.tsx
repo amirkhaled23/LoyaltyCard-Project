@@ -10,8 +10,6 @@ interface PayClientProps {
   shopName: string;
   /** The plan carried from pricing and signup, when there was one. */
   initialPlan?: "monthly" | "yearly";
-  initialInvoice: InvoiceRecord | null;
-  invoices: InvoiceRecord[];
   paymentConfig: {
     whatsapp: string | null;
     instapay: string | null;
@@ -111,9 +109,7 @@ const copy = {
 
 export function PayClient({
   shopName,
-  initialInvoice,
   initialPlan,
-  invoices: initialInvoices,
   paymentConfig,
   cardEnabled,
   manualRail,
@@ -126,11 +122,8 @@ export function PayClient({
   const showManual = manualRail || !cardEnabled;
 
   const paidPlans = PLANS.filter((p) => p.id === "monthly" || p.id === "yearly");
-  const defaultPlanId: "monthly" | "yearly" =
-    initialPlan ??
-    (initialInvoice?.plan_id === "yearly" ? "yearly" : "monthly");
-  const defaultMethod: "instapay" | "vodafone_cash" =
-    initialInvoice?.method === "vodafone_cash" ? "vodafone_cash" : "instapay";
+  const defaultPlanId: "monthly" | "yearly" = initialPlan ?? "monthly";
+  const defaultMethod: "instapay" | "vodafone_cash" = "instapay";
 
   const [planId, setPlanId] = useState<"monthly" | "yearly">(defaultPlanId);
   const [cardBusy, setCardBusy] = useState(false);
@@ -172,13 +165,13 @@ export function PayClient({
   }
   // The transfer reference the owner types after paying. It goes on the invoice
   // so the person confirming the payment can match it to the transfer.
-  const [reference, setReference] = useState(initialInvoice?.reference ?? "");
+  const [reference, setReference] = useState("");
   const [refSaved, setRefSaved] = useState(false);
   const [refError, setRefError] = useState<string | null>(null);
   const [refBusy, setRefBusy] = useState(false);
 
   async function saveReference() {
-    if (!initialInvoice || reference.trim().length < 3) {
+    if (!invoice || reference.trim().length < 3) {
       setRefError(lang === "ar" ? "اكتب رقم العملية" : "Type the transfer reference");
       return;
     }
@@ -188,7 +181,7 @@ export function PayClient({
       const res = await fetch("/api/owner/invoices", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: initialInvoice.id, reference: reference.trim() }),
+        body: JSON.stringify({ id: invoice.id, reference: reference.trim() }),
       });
       if (!res.ok) {
         setRefError(lang === "ar" ? "ما اتسجلش، جرب تاني" : "Could not save, try again");
@@ -202,25 +195,25 @@ export function PayClient({
     }
   }
   const [method, setMethod] = useState<"instapay" | "vodafone_cash">(defaultMethod);
-  const [invoice, setInvoice] = useState<InvoiceRecord | null>(initialInvoice);
-  const [invoices, setInvoices] = useState<InvoiceRecord[]>(initialInvoices);
+  const [invoice, setInvoice] = useState<InvoiceRecord | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copiedRef, setCopiedRef] = useState(false);
 
-  async function selectPlanOrMethod(
-    nextPlan: "monthly" | "yearly",
-    nextMethod: "instapay" | "vodafone_cash"
-  ) {
-    setPlanId(nextPlan);
-    setMethod(nextMethod);
+  /**
+   * The transfer rail is the only thing that needs an invoice before money
+   * moves: it needs a number to quote. Choosing a plan or a method is just a
+   * choice on screen until then, so opening this page leaves nothing behind in
+   * the shop's invoice list.
+   */
+  async function startTransfer() {
     setError(null);
     setLoading(true);
     try {
       const res = await fetch("/api/owner/invoices", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId: nextPlan, method: nextMethod }),
+        body: JSON.stringify({ planId, method }),
       });
       const data = (await res.json()) as { invoice?: InvoiceRecord };
       if (!res.ok || !data.invoice) {
@@ -228,13 +221,7 @@ export function PayClient({
         return;
       }
       setInvoice(data.invoice);
-      setInvoices((prev) => {
-        const exists = prev.some((i) => i.id === data.invoice!.id);
-        if (exists) {
-          return prev.map((i) => (i.id === data.invoice!.id ? data.invoice! : i));
-        }
-        return [data.invoice!, ...prev];
-      });
+      setReference(data.invoice.reference ?? "");
     } catch {
       setError(t.errorCreate);
     } finally {
@@ -292,9 +279,10 @@ export function PayClient({
                     key={p.id}
                     type="button"
                     disabled={loading}
-                    onClick={() =>
-                      void selectPlanOrMethod(p.id as "monthly" | "yearly", method)
-                    }
+                    onClick={() => {
+                      setPlanId(p.id as "monthly" | "yearly");
+                      setError(null);
+                    }}
                     className={`p-3.5 rounded-[14px] border text-start transition-colors cursor-pointer disabled:opacity-60 ${
                       selected
                         ? "border-[#A8532A] bg-[#A8532A]/5"
@@ -323,7 +311,7 @@ export function PayClient({
               <button
                 type="button"
                 disabled={loading}
-                onClick={() => void selectPlanOrMethod(planId, "instapay")}
+                onClick={() => setMethod("instapay")}
                 className={`h-9 rounded-[10px] text-[13px] font-semibold cursor-pointer ${
                   method === "instapay"
                     ? "bg-white text-[#1C1917] shadow-sm"
@@ -335,7 +323,7 @@ export function PayClient({
               <button
                 type="button"
                 disabled={loading}
-                onClick={() => void selectPlanOrMethod(planId, "vodafone_cash")}
+                onClick={() => setMethod("vodafone_cash")}
                 className={`h-9 rounded-[10px] text-[13px] font-semibold cursor-pointer ${
                   method === "vodafone_cash"
                     ? "bg-white text-[#1C1917] shadow-sm"
@@ -356,13 +344,13 @@ export function PayClient({
 
           {/* Invoice Details */}
           <div className="p-4 rounded-[16px] bg-[#FBF8F4] border border-[#EAE4DC] space-y-2.5 text-[14px]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[#57534E]">{t.invoiceLabel}</span>
-              <div className="flex items-center gap-2">
-                <code className="font-mono font-bold text-[#1C1917]" dir="ltr">
-                  {loading ? "..." : invoiceRef}
-                </code>
-                {invoice && (
+            {invoice && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#57534E]">{t.invoiceLabel}</span>
+                <div className="flex items-center gap-2">
+                  <code className="font-mono font-bold text-[#1C1917]" dir="ltr">
+                    {invoiceRef}
+                  </code>
                   <button
                     type="button"
                     onClick={() => {
@@ -374,9 +362,9 @@ export function PayClient({
                   >
                     {copiedRef ? t.copied : t.copyRef}
                   </button>
-                )}
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="flex items-center justify-between gap-2">
               <span className="text-[#57534E]">{t.planLabel}</span>
@@ -394,12 +382,14 @@ export function PayClient({
               </div>
             )}
 
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[#57534E]">{t.statusLabel}</span>
-              <span className="px-2.5 py-0.5 rounded-full text-[12px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                {invoice ? t.statusMap[invoice.status] : "—"}
-              </span>
-            </div>
+            {invoice && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#57534E]">{t.statusLabel}</span>
+                <span className="px-2.5 py-0.5 rounded-full text-[12px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                  {t.statusMap[invoice.status]}
+                </span>
+              </div>
+            )}
 
             <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#EAE4DC]">
               <span className="font-semibold text-[#1C1917]">{t.amountDue}</span>
@@ -408,7 +398,7 @@ export function PayClient({
               </span>
             </div>
 
-            {showManual && initialInvoice && initialInvoice.status !== "paid" && (
+            {showManual && invoice && invoice.status !== "paid" && (
               <div className="pt-3 border-t border-[#EAE4DC] space-y-2">
                 <label className="block text-[13px] font-semibold text-[#1C1917]">
                   {lang === "ar" ? "بعد ما تحوّل، اكتب رقم العملية" : "After you transfer, type the reference"}
@@ -480,8 +470,25 @@ export function PayClient({
             </div>
           )}
 
-          {/* Transfer Instructions - the backup rail. */}
-          {showManual && (
+          {/* Transfer Instructions - the backup rail. An invoice only exists
+              once the owner chooses to transfer, so the number to quote is
+              created here, not on page load. */}
+          {showManual && !invoice && (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void startTransfer()}
+              className="w-full h-[48px] rounded-[14px] border border-[#EAE4DC] bg-white text-[#1C1917] text-[14px] font-semibold disabled:opacity-60"
+            >
+              {loading
+                ? t.updating
+                : lang === "ar"
+                ? "الدفع بتحويل — هات بيانات التحويل"
+                : "Pay by transfer — get the details"}
+            </button>
+          )}
+
+          {showManual && invoice && (
           <>
           <div className="p-4 rounded-[16px] bg-white border border-[#EAE4DC] space-y-2 text-[14px]">
             <p className="font-semibold text-[#1C1917]">
@@ -531,39 +538,6 @@ export function PayClient({
           </p>
         </div>
 
-        {/* History snippet */}
-        {invoices.length > 0 && (
-          <section className="bg-white rounded-[20px] p-5 border border-[#EAE4DC] space-y-3">
-            <h2 className="font-display text-[16px] font-bold text-[#1C1917]">
-              {t.historyTitle}
-            </h2>
-            <div className="divide-y divide-[#EAE4DC]">
-              {invoices.slice(0, 5).map((inv) => (
-                <div
-                  key={inv.id}
-                  className="py-2.5 flex items-center justify-between text-[13px] gap-2"
-                >
-                  <div>
-                    <code className="font-mono font-semibold text-[#1C1917]" dir="ltr">
-                      {inv.reference || inv.id.slice(0, 8)}
-                    </code>
-                    <p className="text-[12px] text-[#57534E] tabular-nums" dir="ltr">
-                      {formatDate(inv.period_start)} → {formatDate(inv.period_end)}
-                    </p>
-                  </div>
-                  <div className="text-end">
-                    <p className="font-semibold tabular-nums text-[#1C1917]">
-                      {inv.amount_egp} {t.egp}
-                    </p>
-                    <p className="text-[11px] text-[#57534E]">
-                      {t.statusMap[inv.status]}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
       </main>
     </div>
   );

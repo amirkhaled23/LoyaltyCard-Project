@@ -1,11 +1,6 @@
 import { redirect } from "next/navigation";
-import { createAdminClient, createClient } from "@/lib/supabase/server";
-import {
-  getOrCreateOpenInvoice,
-  getPaymentEnvConfig,
-  manualRailEnabled,
-  type InvoiceRecord,
-} from "@/lib/billing";
+import { createClient } from "@/lib/supabase/server";
+import { getPaymentEnvConfig, manualRailEnabled } from "@/lib/billing";
 import { PayClient } from "./PayClient";
 import { paymobConfig } from "@/lib/paymob";
 
@@ -48,23 +43,15 @@ export default async function PayPage({
       ? "yearly"
       : "monthly";
 
-  const initialInvoice = await getOrCreateOpenInvoice(shop.id, initialPlan);
-
-  const admin = createAdminClient();
-  const { data: invoices } = await admin
-    .from("invoices")
-    .select(
-      "id, shop_id, plan_id, amount_egp, period_start, period_end, status, method, reference, created_at, paid_at"
-    )
-    .eq("shop_id", shop.id)
-    .order("created_at", { ascending: false });
+  // No invoice is made here. Opening this page is looking at the price, not
+  // starting a payment: the invoice is created when the owner presses pay (or
+  // asks for transfer details), so a visit leaves nothing behind and a second
+  // visit cannot make a second invoice.
 
   return (
     <PayClient
       shopName={shop.name}
       initialPlan={initialPlan}
-      initialInvoice={initialInvoice}
-      invoices={(invoices as InvoiceRecord[]) ?? []}
       paymentConfig={getPaymentEnvConfig()}
       cardEnabled={paymobConfig().configured}
       manualRail={manualRailEnabled()}

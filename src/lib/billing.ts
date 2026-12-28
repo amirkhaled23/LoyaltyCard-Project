@@ -113,6 +113,19 @@ export function generateInvoiceRef(): string {
   return `INV-${y}${m}-${rand}`;
 }
 
+const INVOICE_COLUMNS =
+  "id, shop_id, plan_id, amount_egp, period_start, period_end, status, method, reference, created_at, paid_at";
+
+/**
+ * The one invoice a shop has waiting for a plan.
+ *
+ * Two calls at the same moment - a double click, or a retry while the first is
+ * still in flight - both used to read "nothing pending" before either wrote,
+ * and both inserted, which left the owner with two identical invoices. So the
+ * write is followed by a read of the whole pending set for that shop and plan:
+ * the oldest one is the invoice, and anything else is voided. Every caller ends
+ * up holding the same invoice, however many arrive at once.
+ */
 export async function getOrCreateOpenInvoice(
   shopId: string,
   planId: "monthly" | "yearly",
@@ -123,40 +136,25 @@ export async function getOrCreateOpenInvoice(
 
   const admin = createAdminClient();
 
-  const { data: existing } = await admin
-    .from("invoices")
-    .select(
-      "id, shop_id, plan_id, amount_egp, period_start, period_end, status, method, reference, created_at, paid_at"
-    )
-    .eq("shop_id", shopId)
-    .eq("plan_id", planId)
-    .in("status", ["draft", "sent"])
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const readPending = async () => {
+    const { data } = await admin
+      .from("invoices")
+      .select(INVOICE_COLUMNS)
+      .eq("shop_id", shopId)
+      .eq("plan_id", planId)
+      .in("status", ["draft", "sent"])
+      .order("created_at", { ascending: true });
+    return (data as InvoiceRecord[] | null) ?? [];
+  };
 
-  if (existing) {
-    if (existing.method !== method) {
-      const { data: updated } = await admin
-        .from("invoices")
-        .update({ method })
-        .eq("id", existing.id)
-        .select(
-          "id, shop_id, plan_id, amount_egp, period_start, period_end, status, method, reference, created_at, paid_at"
-        )
-        .single();
-      return (updated as InvoiceRecord) ?? (existing as InvoiceRecord);
-    }
-    return existing as InvoiceRecord;
-  }
+  let pending = await readPending();
 
-  const periodStart = new Date();
-  const durationDays = planId === "yearly" ? 365 : 30;
-  const periodEnd = new Date(periodStart.getTime() + durationDays * DAY_MS);
+  if (pending.length === 0) {
+    const periodStart = new Date();
+    const durationDays = planId === "yearly" ? 365 : 30;
+    const periodEnd = new Date(periodStart.getTime() + durationDays * DAY_MS);
 
-  const { data: created, error } = await admin
-    .from("invoices")
-    .insert({
+    const { error } = await admin.from("invoices").insert({
       shop_id: shopId,
       plan_id: planId,
       amount_egp: plan.priceEgp,
@@ -165,18 +163,35 @@ export async function getOrCreateOpenInvoice(
       status: "sent",
       method,
       reference: generateInvoiceRef(),
-    })
-    .select(
-      "id, shop_id, plan_id, amount_egp, period_start, period_end, status, method, reference, created_at, paid_at"
-    )
-    .single();
-
-  if (error) {
-    console.error("[Billing] Create invoice error:", error);
-    return null;
+    });
+    if (error) {
+      console.error("[Billing] Create invoice error:", error);
+      return null;
+    }
+    pending = await readPending();
   }
 
-  return created as InvoiceRecord;
+  const keeper = pending[0];
+  if (!keeper) return null;
+
+  // Anything past the first is a duplicate from two callers racing, not a
+  // second thing the owner asked for.
+  const extras = pending.slice(1).map((invoice) => invoice.id);
+  if (extras.length > 0) {
+    await admin.from("invoices").update({ status: "void" }).in("id", extras);
+  }
+
+  if (keeper.method !== method) {
+    const { data: updated } = await admin
+      .from("invoices")
+      .update({ method })
+      .eq("id", keeper.id)
+      .select(INVOICE_COLUMNS)
+      .single();
+    return (updated as InvoiceRecord) ?? keeper;
+  }
+
+  return keeper;
 }
 
 export function getPaymentEnvConfig() {
@@ -218,6 +233,9 @@ export async function markInvoicePaid(
 
   if (error || !invoice) return { ok: false, error: "invoice_not_found" };
   if (invoice.status === "paid") return { ok: true, alreadyPaid: true };
+  // A voided invoice is one we cancelled on purpose: paying against it would
+  // grant a period nobody asked to buy.
+  if (invoice.status === "void") return { ok: false, error: "invoice_void" };
 
   const { data: shop } = await admin
     .from("shops")
