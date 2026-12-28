@@ -135,15 +135,24 @@ export function LandingHero() {
   const design = walletDesign({ brand_color: shop.bg });
 
   return (
-    <section className="max-w-5xl mx-auto px-5 md:px-8 pt-6 pb-12 md:pt-16 md:pb-24 grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-14 items-center">
+    <section className="max-w-5xl mx-auto px-5 md:px-8 pt-8 pb-14 md:pt-20 md:pb-24 grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-14 items-center">
       <div className="md:col-span-7">
-        <h1 className="font-display text-[30px] sm:text-[44px] md:text-[52px] font-bold leading-[1.08] tracking-[-0.03em] text-[#1C1917]">
-          {t.headline[0]}
-          <br />
-          {t.headline[1]}
-          <br />
-          <span className="text-[#A8532A]">{t.accent}</span>
-        </h1>
+        {lang === "ar" ? (
+          // Arabic sets its own line breaks: the English three-line structure
+          // leaves a short orphan line at a different measure.
+          <h1 className="font-display text-[30px] sm:text-[44px] md:text-[52px] font-bold leading-[1.15] tracking-[-0.01em] text-[#1C1917]">
+            {t.headline[0]} {t.headline[1]}{" "}
+            <span className="text-[#A8532A] whitespace-nowrap">{t.accent}</span>
+          </h1>
+        ) : (
+          <h1 className="font-display text-[30px] sm:text-[44px] md:text-[52px] font-bold leading-[1.08] tracking-[-0.03em] text-[#1C1917]">
+            {t.headline[0]}
+            <br />
+            {t.headline[1]}
+            <br />
+            <span className="text-[#A8532A]">{t.accent}</span>
+          </h1>
+        )}
 
         <div className="mt-5 space-y-1.5 max-w-[30rem]">
           {t.sub.map((line) => (
@@ -183,7 +192,7 @@ export function LandingHero() {
       </div>
 
       <div className="md:col-span-5">
-        <div className="mx-auto w-full max-w-[232px] sm:max-w-[280px] md:max-w-[310px]">
+        <div className="mx-auto w-full max-w-[232px] sm:max-w-[280px] md:max-w-[340px]">
           <PhoneFrame lang={lang}>
             <div className="relative px-2.5 pb-3 pt-1">
               {/* A wallet notification, the way iOS shows one: it drops from the

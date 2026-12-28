@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { LanguageToggle, useLanguage } from "@/lib/i18n";
-import { PLANS } from "@/lib/plans";
+import { PLANS, PLAN_FEATURES } from "@/lib/plans";
 import { PlanCard } from "@/components/PlanCard";
 import { SealMark } from "@/components/SealMark";
 import { LandingHero } from "@/components/LandingHero";
@@ -43,6 +43,17 @@ const copy = {
       },
     ],
     footer: "Seal — Built for cafés, bakeries & local shops.",
+    closeTitle: "Put a card in your customer's wallet today.",
+    closeSub: "Free for 14 days, no card required. Your first card takes two minutes.",
+    footerProduct: "Product",
+    footerStart: "Get started",
+    footerLegal: "Legal",
+    footerHow: "How it works",
+    footerPricing: "Pricing",
+    footerSignIn: "Sign in",
+    footerPrivacy: "Privacy",
+    footerTerms: "Terms",
+    higherPlans: "Only on higher plans",
     pricingTitle: "Simple, transparent pricing",
     pricingSubtitle: "Start free and upgrade as your regular customers grow.",
     plans: [
@@ -109,6 +120,17 @@ const copy = {
       },
     ],
     footer: "سيل — للكافيهات والمحلات",
+    closeTitle: "حط كارت في محفظة عميلك النهاردة.",
+    closeSub: "١٤ يوم مجانًا، من غير كارت. أول كارت بياخد دقيقتين.",
+    footerProduct: "الموقع",
+    footerStart: "ابدأ",
+    footerLegal: "قانوني",
+    footerHow: "بيشتغل إزاي؟",
+    footerPricing: "الباقات",
+    footerSignIn: "دخول",
+    footerPrivacy: "الخصوصية",
+    footerTerms: "الشروط",
+    higherPlans: "في الباقات الأعلى بس",
     pricingTitle: "باقات واضحة وبسيطة",
     pricingSubtitle: "ابدأ مجانًا وكبّر باقتك مع زيادة زباينك.",
     plans: [
@@ -217,14 +239,14 @@ export function HomeClient() {
         {/* How it works */}
         <section
           id="how-it-works"
-          className="border-t border-[#EAE4DC] bg-white/60 py-14 md:py-20"
+          className="bg-white border-y border-[#E4E7EB] py-16 md:py-24"
         >
           <div className="max-w-5xl mx-auto px-5 md:px-8">
-            <div className="max-w-xl mb-10">
-              <h2 className="font-display text-[26px] md:text-[30px] font-bold text-[#1C1917] mb-2">
+            <div className="max-w-2xl mb-10 md:mb-12">
+              <h2 className="font-display text-[28px] md:text-[38px] font-bold tracking-[-0.02em] text-[#1C1917] mb-3">
                 {t.howTitle}
               </h2>
-              <p className="text-[15px] text-[#57534E]">{t.howSubtitle}</p>
+              <p className="text-[16px] md:text-[18px] text-[#57534E]">{t.howSubtitle}</p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -249,13 +271,13 @@ export function HomeClient() {
         </section>
 
         {/* Pricing */}
-        <section id="pricing" className="py-14 md:py-20 border-t border-[#EAE4DC]">
+        <section id="pricing" className="py-16 md:py-24">
           <div className="max-w-5xl mx-auto px-5 md:px-8">
-            <div className="max-w-xl mb-10">
-              <h2 className="font-display text-[26px] md:text-[30px] font-bold text-[#1C1917] mb-2">
+            <div className="max-w-2xl mb-10 md:mb-12">
+              <h2 className="font-display text-[28px] md:text-[38px] font-bold tracking-[-0.02em] text-[#1C1917] mb-3">
                 {t.pricingTitle}
               </h2>
-              <p className="text-[15px] text-[#57534E]">{t.pricingSubtitle}</p>
+              <p className="text-[16px] md:text-[18px] text-[#57534E]">{t.pricingSubtitle}</p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -264,9 +286,54 @@ export function HomeClient() {
                   key={plan.id}
                   plan={plan}
                   lang={lang}
+                  showExcluded={false}
                   ctaHref={plan.id === "trial" ? "/login" : `/login?plan=${plan.id}`}
                 />
               ))}
+            </div>
+
+            {/* What a plan does not have belongs in one place, not repeated as a
+                wall of crosses inside every card. */}
+            <div className="mt-8 rounded-[16px] border border-[#E4E7EB] bg-white px-5 py-4">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-[#A8A29E] mb-2.5">
+                {t.higherPlans}
+              </p>
+              <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[13.5px] text-[#57534E]">
+                {PLAN_FEATURES.filter((row) => !PLANS[0].includes.includes(row.key)).map((row) => (
+                  <li key={row.key} className="inline-flex items-center gap-1.5">
+                    <span aria-hidden="true" className="text-[#A8532A]">+</span>
+                    {lang === "ar" ? row.labelAr : row.labelEn}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        {/* The end of the page still has somewhere to go. */}
+        <section className="bg-[#1C1917] text-white py-16 md:py-24">
+          <div className="max-w-5xl mx-auto px-5 md:px-8 flex flex-col md:flex-row md:items-end md:justify-between gap-8">
+            <div className="max-w-xl">
+              <h2 className="font-display text-[28px] md:text-[38px] font-bold tracking-[-0.02em] leading-[1.1]">
+                {t.closeTitle}
+              </h2>
+              <p className="mt-3 text-[16px] md:text-[18px] text-white/70 leading-[1.6]">
+                {t.closeSub}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href="/login"
+                className="inline-flex items-center justify-center h-[50px] px-7 rounded-[14px] bg-[#A8532A] text-white text-[16px] font-semibold hover:bg-[#934621] transition-colors"
+              >
+                {t.ctaPrimary}
+              </Link>
+              <a
+                href="#how-it-works"
+                className="inline-flex items-center justify-center h-[50px] px-6 rounded-[14px] border border-white/25 text-white text-[15px] font-medium hover:border-white/50 transition-colors"
+              >
+                {t.ctaSecondary}
+              </a>
             </div>
           </div>
         </section>
@@ -294,10 +361,55 @@ export function HomeClient() {
         </Link>
       </div>
 
-      <footer className="border-t border-[#EAE4DC] py-6 px-5 md:px-8 pb-24 md:pb-6">
-        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-[13px] text-[#57534E]">
-          <span>{t.footer}</span>
-          <span>© {new Date().getFullYear()} {t.brand}</span>
+      <footer className="bg-white border-t border-[#E4E7EB] px-5 md:px-8 pt-12 md:pt-16 pb-28 md:pb-10">
+        <div className="max-w-5xl mx-auto">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-10">
+            <div className="col-span-2 md:col-span-1">
+              <div className="inline-flex items-center gap-2.5">
+                <SealMark className="w-8 h-8 rounded-[10px]" />
+                <span className="font-display text-[18px] font-bold text-[#1C1917]">{t.brand}</span>
+              </div>
+              <p className="mt-3 text-[13.5px] text-[#57534E] leading-[1.6] max-w-[22ch]">
+                {t.footer}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wide text-[#A8A29E] mb-3">
+                {t.footerProduct}
+              </p>
+              <ul className="space-y-2.5 text-[13.5px]">
+                <li><a href="#how-it-works" className="text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerHow}</a></li>
+                <li><a href="#pricing" className="text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerPricing}</a></li>
+                <li><Link href="/login" className="text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerSignIn}</Link></li>
+              </ul>
+            </div>
+
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wide text-[#A8A29E] mb-3">
+                {t.footerStart}
+              </p>
+              <ul className="space-y-2.5 text-[13.5px]">
+                <li><Link href="/login" className="text-[#57534E] hover:text-[#1C1917] transition-colors">{t.ctaPrimary}</Link></li>
+                <li><Link href="/pricing" className="text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerPricing}</Link></li>
+              </ul>
+            </div>
+
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wide text-[#A8A29E] mb-3">
+                {t.footerLegal}
+              </p>
+              <ul className="space-y-2.5 text-[13.5px]">
+                <li><Link href="/privacy" className="text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerPrivacy}</Link></li>
+                <li><Link href="/terms" className="text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerTerms}</Link></li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="mt-10 pt-6 border-t border-[#EAE4DC] flex items-center justify-between gap-4">
+            <span className="text-[13px] text-[#8A817A]">© {new Date().getFullYear()} {t.brand}</span>
+            <LanguageToggle />
+          </div>
         </div>
       </footer>
     </div>

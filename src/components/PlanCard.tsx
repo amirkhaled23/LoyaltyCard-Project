@@ -19,6 +19,7 @@ export function PlanCard({
   ctaHref,
   selectable = false,
   selected = false,
+  showExcluded = true,
   onSelect,
   onKeyDown,
   id,
@@ -28,6 +29,8 @@ export function PlanCard({
   ctaHref: string;
   selectable?: boolean;
   selected?: boolean;
+  /** false lists only what the plan has; the landing page puts the rest in one block. */
+  showExcluded?: boolean;
   onSelect?: () => void;
   onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
   id?: string;
@@ -56,7 +59,7 @@ export function PlanCard({
     key: row.key,
     label: lang === "ar" ? row.labelAr : row.labelEn,
     has: plan.includes.includes(row.key),
-  }));
+  })).filter((row) => showExcluded || row.has);
 
   const interactive = selectable
     ? {
@@ -100,16 +103,23 @@ export function PlanCard({
 
       <div>
         {/* The price reads first: it is the thing being compared. */}
-        <div className="flex items-end gap-1.5 pe-8">
-          <p className="font-display text-[36px] font-bold leading-none tabular-nums">
-            {plan.priceEgp}
-          </p>
-          <p className="text-[13px] font-semibold text-[#57534E] pb-1">{currency}</p>
-        </div>
-        <p className="mt-1.5 text-[13px] font-medium text-[#57534E]">{period}</p>
-        {plan.id === "trial" && (
-          <p className="mt-0.5 text-[12px] font-medium text-[#57534E]">{trialAfter}</p>
+        {plan.id === "trial" ? (
+          // A free trial is not a zero price with a paid price underneath it:
+          // the price is the word, and what follows the trial is a footnote.
+          <div className="flex items-end gap-1.5 pe-8">
+            <p className="font-display text-[36px] font-bold leading-none">
+              {lang === "ar" ? "مجاني" : "Free"}
+            </p>
+          </div>
+        ) : (
+          <div className="flex items-end gap-1.5 pe-8">
+            <p className="font-display text-[36px] font-bold leading-none tabular-nums">
+              {plan.priceEgp}
+            </p>
+            <p className="text-[13px] font-semibold text-[#57534E] pb-1">{currency}</p>
+          </div>
         )}
+        <p className="mt-1.5 text-[13px] font-medium text-[#57534E]">{period}</p>
 
         <h3 className="mt-4 font-display text-[21px] font-bold leading-[1.2] text-[#1C1917]">
           {name}
@@ -162,6 +172,9 @@ export function PlanCard({
         >
           {cta}
         </Link>
+        {plan.id === "trial" && (
+          <p className="mt-2 text-center text-[12px] text-[#8A817A]">{trialAfter}</p>
+        )}
       </div>
     </div>
   );
