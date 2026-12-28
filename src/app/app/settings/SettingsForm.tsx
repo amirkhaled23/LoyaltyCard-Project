@@ -1189,7 +1189,19 @@ export function SettingsForm({
           </div>
         )}
 
-        {showSettings && (<>
+        {/* A column this database does not have yet is dropped from the save, and
+          that must never read as "saved successfully": the warning belongs to
+          every section, not to the card page alone. */}
+      {migrationPending && (
+        <p className="text-[12px] font-medium text-amber-700" role="status">
+          {t.migrationPending}{" "}
+          <code className="font-mono text-[11px]" dir="ltr">
+            {missingColumns.filter((c) => c !== "unknown").join(", ") || "—"}
+          </code>
+        </p>
+      )}
+
+      {showSettings && (<>
 
         <div>
           <label className="block text-[14px] font-medium mb-1">
@@ -1468,14 +1480,6 @@ export function SettingsForm({
               </div>
             )}
           </div>
-          )}
-          {migrationPending && (
-            <p className="text-[12px] font-medium text-amber-700" role="status">
-              {t.migrationPending}{" "}
-              <code className="font-mono text-[11px]" dir="ltr">
-                {missingColumns.filter((c) => c !== "unknown").join(", ") || "—"}
-              </code>
-            </p>
           )}
         </div>
 

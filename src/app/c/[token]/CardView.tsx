@@ -202,7 +202,12 @@ export function CardView({
   const [celebrate, setCelebrate] = useState(false);
   const [flourish, setFlourish] = useState(false);
   const celebrateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const prevStamps = useRef(initialState.stamps);
+  // What this card counts: points on a points card, stamps on a stamp card.
+  // The banner, the balloons and the QR pulse all hang off this one number, so
+  // a points card reacts the same way a stamp card does.
+  const prevCount = useRef(
+    program === "points" ? points : initialState.stamps
+  );
   const failedFetches = useRef(0);
   const loadedOnce = useRef(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -219,8 +224,14 @@ export function CardView({
   // never the same one twice in a row on this visit. Errors and the offline
   // notice stay plain and in the card's own language.
   const lastBanner = useRef<string | null>(null);
-  const banner = (state: CardMessageState, left: number) => {
-    const text = toastLine(state, left, Math.random() * 1000, lastBanner.current);
+  const banner = (state: CardMessageState, left: number, unit: "stamps" | "points") => {
+    const text = toastLine(
+      state,
+      left,
+      Math.random() * 1000,
+      lastBanner.current,
+      unit
+    );
     lastBanner.current = text;
     return text;
   };
@@ -228,7 +239,9 @@ export function CardView({
 
   // Opening a card that is already at goal: one short flourish per session.
   useEffect(() => {
-    if (initialState.stamps < initialState.reward_target) return;
+    const counted = program === "points" ? points : initialState.stamps;
+    const target = program === "points" ? pointsTarget : initialState.reward_target;
+    if (counted < target) return;
     const key = `stamp_ready_seen_${token}`;
     let seen = false;
     try {
@@ -245,7 +258,7 @@ export function CardView({
     setFlourish(true);
     const id = setTimeout(() => setFlourish(false), 1700);
     return () => clearTimeout(id);
-  }, [initialState.stamps, initialState.reward_target, token]);
+  }, [initialState.stamps, initialState.reward_target, program, points, pointsTarget, token]);
 
   // The service worker keeps the last known card so it still opens offline.
   useEffect(() => {
@@ -287,19 +300,30 @@ export function CardView({
             window.location.reload();
             return;
           }
-          const wasReady = prevStamps.current >= state.reward_target;
-          if (next.stamps > prevStamps.current) {
+          const target =
+            program === "points"
+              ? pointsTarget
+              : next.reward_target;
+          const counted =
+            program === "points"
+              ? typeof next.points === "number"
+                ? next.points
+                : livePoints
+              : next.stamps;
+          const wasReady = prevCount.current >= target;
+          if (counted > prevCount.current) {
             showToast(
               banner(
-                cardMessageState(next.stamps, next.reward_target),
-                Math.max(0, next.reward_target - next.stamps)
+                cardMessageState(counted, target),
+                Math.max(0, target - counted),
+                program
               ),
               "ok",
               4000
             );
-          } else if (next.stamps < prevStamps.current) {
+          } else if (counted < prevCount.current) {
             showToast(
-              banner("used", 0),
+              banner("used", 0, program),
               "redeem",
               2500
             );
@@ -308,12 +332,12 @@ export function CardView({
             if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
             celebrateTimer.current = setTimeout(() => setCelebrate(false), 2200);
           }
-          if (!wasReady && next.stamps >= next.reward_target) {
+          if (!wasReady && counted >= target) {
             setQrPulse(true);
             if (pulseTimer.current) clearTimeout(pulseTimer.current);
             pulseTimer.current = setTimeout(() => setQrPulse(false), 700);
           }
-          prevStamps.current = next.stamps;
+          prevCount.current = counted;
           setState(next);
         }
       } catch {

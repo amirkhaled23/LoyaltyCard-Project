@@ -151,12 +151,66 @@ const toastUsed: Line[] = [
   () => "رجعنا للصفر، ولسه الدنيا بخير",
 ];
 
+/** "نقطة واحدة" / "نقطتين" / "٥ نقط" / "١٢ نقطة" - the points banner's own count. */
+function pointsArBanner(n: number): string {
+  if (n === 1) return "نقطة واحدة";
+  if (n === 2) return "نقطتين";
+  if (n >= 3 && n <= 10) return `${arNum(n)} نقط`;
+  return `${arNum(n)} نقطة`;
+}
+
+// A points card counts points, so its banner counts points. Same voice, the
+// other unit: the stamp pools say "ختم" and would be wrong on a points card.
+const toastCollectingPoints: Line[] = [
+  (left) => `فاضل ${pointsArBanner(left)} وتاخد اللي نفسك فيه`,
+  (left) => `${pointsArBanner(left)} كمان وتدخل التاريخ`,
+  (left) => `متبصش للساعة، فاضل ${pointsArBanner(left)} بس`,
+  (left) => `فاضل ${pointsArBanner(left)}، اصبر يعم مش بعيد`,
+  (left) => `${pointsArBanner(left)} وتقول وداعاً للفقر`,
+  (left) => `لسه ${pointsArBanner(left)}، اتحمل شوية`,
+  (left) => `فاضل ${pointsArBanner(left)} والدنيا لسه بخير`,
+  (left) => `${pointsArBanner(left)} وتصبح من الكبار`,
+  (left) => `فاضل ${pointsArBanner(left)}، خد نفسك كده`,
+  (left) => `${pointsArBanner(left)} وتبقى انت اللي بتاخد مش بتدي`,
+  (left) => `فاضل ${pointsArBanner(left)} ومش هنطول عليك`,
+  (left) => `${pointsArBanner(left)} وتدخل نادي المشاهير`,
+  (left) => `فاضل ${pointsArBanner(left)}، استحمل بقى`,
+  (left) => `${pointsArBanner(left)} وتبقى جاهز يا بطل`,
+  (left) => `فاضل ${pointsArBanner(left)}، مفيش أسهل من كده`,
+  (left) => `${pointsArBanner(left)} وتاخد حاجة تفتخر بيها`,
+  (left) => `فاضل ${pointsArBanner(left)}، صبرك ده هيطلع مكسب`,
+  (left) => `${pointsArBanner(left)} وكله يبقى تمام`,
+  (left) => `فاضل ${pointsArBanner(left)}، انت قربت خلاص`,
+  (left) => `${pointsArBanner(left)} وتخش التاريخ`,
+];
+
+const toastReadyPoints: Line[] = [
+  () => "النقط كملت! تعالى خد حقك",
+  () => "الهدية استوت يا وحش، تعالى كلها",
+  () => "جبت آخر نقطة، تعالى استلم",
+  () => "الهدية مستنياك من امبارح",
+  () => "تعالى خدها قبل ما تبرد",
+  () => "خلاص يا وحش، هات ايدك",
+  () => "الهدية جاهزة يا معلم، تعالى",
+  () => "خد حقك يا وحش",
+  () => "مبروك يا بطل، تعالى خد حقتك",
+  () => "الهدية على النار، متتأخرش",
+  () => "النقط خلصت لصالحك، تعالى",
+];
+
 // One stamp left is the same collecting voice: the lines carry the count, and
 // "ختم واحد" reads right there.
 const TOAST_POOLS: Record<CardMessageState, Line[]> = {
   collecting: toastCollecting,
   oneLeft: toastCollecting,
   ready: toastReady,
+  used: toastUsed,
+};
+
+const TOAST_POOLS_POINTS: Record<CardMessageState, Line[]> = {
+  collecting: toastCollectingPoints,
+  oneLeft: toastCollectingPoints,
+  ready: toastReadyPoints,
   used: toastUsed,
 };
 
@@ -169,9 +223,10 @@ export function toastLine(
   state: CardMessageState,
   left: number,
   seed: number,
-  avoid?: string | null
+  avoid?: string | null,
+  unit: "stamps" | "points" = "stamps"
 ): string {
-  const pool = TOAST_POOLS[state];
+  const pool = unit === "points" ? TOAST_POOLS_POINTS[state] : TOAST_POOLS[state];
   const count = Math.max(0, left);
   const index = Math.abs(Math.floor(seed)) % pool.length;
   const first = pool[index](count);
