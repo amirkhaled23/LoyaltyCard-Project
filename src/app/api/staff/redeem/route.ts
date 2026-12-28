@@ -161,7 +161,9 @@ export async function POST(request: Request) {
           logo_url: shop.logo_url,
           reward_target: shop?.reward_target || 8,
           reward_label: shop?.reward_label || "قهوة مجانية",
-        }
+        },
+        // Taking the reward is one of the few moments worth a wallet line.
+        { notify: "redeem" }
       );
     } catch (err) {
       console.error("[Passlet] Redeem sync failed:", err);

@@ -565,23 +565,72 @@ export function stampNotificationBody(
 }
 
 /**
- * Google accepts three notifications per pass in 24 hours, Apple has no cap.
- * This counter is per server instance: it keeps us under the cap in practice,
- * and the API's own 429 is still handled if two instances race. A durable
- * counter would need a column, which is the owner's call to add.
+ * Google accepts three notifications per pass in 24 hours; Apple has no cap.
+ *
+ * The count is kept in the database so it survives a cold start and is shared
+ * by every instance: the in-memory map that used to hold it reset on each
+ * deploy and each new lambda, so we fired into Google's 429 over and over. A
+ * database without the table falls back to that map, so nothing breaks before
+ * the migration runs.
  */
 const GOOGLE_WINDOW_MS = 24 * 60 * 60 * 1000;
 const GOOGLE_MAX_PER_WINDOW = 3;
 const googleSendsByPass = new Map<string, number[]>();
 
-function googleSendsInWindow(passId: string): number[] {
+function rememberGoogleSend(passId: string): void {
   const now = Date.now();
   const recent = (googleSendsByPass.get(passId) || []).filter(
     (at) => now - at < GOOGLE_WINDOW_MS
   );
-  if (recent.length) googleSendsByPass.set(passId, recent);
-  else googleSendsByPass.delete(passId);
-  return recent;
+  googleSendsByPass.set(passId, [...recent, now]);
+}
+
+function memoryGoogleCount(passId: string): number {
+  const now = Date.now();
+  return (googleSendsByPass.get(passId) || []).filter(
+    (at) => now - at < GOOGLE_WINDOW_MS
+  ).length;
+}
+
+/** How many Google messages this pass has had in the last 24 hours. */
+async function googleSentInWindow(passId: string): Promise<number> {
+  try {
+    const admin = createAdminClient();
+    const since = new Date(Date.now() - GOOGLE_WINDOW_MS).toISOString();
+    const { count, error } = await admin
+      .from("pass_notifications")
+      .select("id", { count: "exact", head: true })
+      .eq("passlet_pass_id", passId)
+      .eq("platform", "google")
+      .gte("sent_at", since);
+    if (error) return memoryGoogleCount(passId);
+    return count ?? 0;
+  } catch {
+    return memoryGoogleCount(passId);
+  }
+}
+
+async function recordGoogleSend(passId: string): Promise<void> {
+  // Keep the in-memory copy whatever happens: it is the fallback if the table
+  // is missing, and it costs nothing.
+  rememberGoogleSend(passId);
+  try {
+    const admin = createAdminClient();
+    const { error } = await admin
+      .from("pass_notifications")
+      .insert({ passlet_pass_id: passId, platform: "google" });
+    if (error) {
+      console.warn(
+        `[wallet notify] could not record google send, migration pending: ${error.message}`
+      );
+    }
+  } catch (err) {
+    console.warn(
+      `[wallet notify] could not record google send: ${
+        err instanceof Error ? err.message : String(err)
+      }`
+    );
+  }
 }
 
 async function postNotification(
@@ -599,23 +648,40 @@ async function postNotification(
 }
 
 /**
- * Tell the customer a stamp landed, where the pass lives.
+ * Tell the customer their card moved, where the pass lives.
+ *
+ * Apple gets a line on every stamp, every time: it costs nothing and it is the
+ * moment the customer cares about. Google is capped at three messages per pass
+ * per day by Google itself, so its messages are saved for the moments that
+ * carry meaning - the first stamp, the reward landing, and the reward being
+ * taken - rather than burnt on every stamp in the first busy hour.
  *
  * Never throws: a wallet that will not take a notification must not fail the
  * stamp itself. Every send is logged, because until the token carries
  * pass-notifications:read we cannot ask Passlet whether it was delivered.
  */
-export async function notifyStampChange(input: {
+export async function notifyPassChange(input: {
   passId: string;
   revision: number;
   count: number;
   target: number;
   mode?: "stamps" | "points";
+  reason: "stamp" | "redeem";
 }): Promise<void> {
-  const body = stampNotificationBody(input.count, input.target, input.mode || "stamps");
-  const idempotencyKey = `stamp:${input.passId}:${input.revision}`;
-  const recent = googleSendsInWindow(input.passId);
-  const googleAllowed = recent.length < GOOGLE_MAX_PER_WINDOW;
+  const mode = input.mode || "stamps";
+  const body =
+    input.reason === "redeem"
+      ? toastLine("used", Math.max(0, input.target - input.count), input.count, null, mode)
+      : stampNotificationBody(input.count, input.target, mode);
+  const idempotencyKey = `${input.reason}:${input.passId}:${input.revision}`;
+  // A stamp is worth a Google message when it is the first one or the one that
+  // fills the card. A redeem always is.
+  const moment =
+    input.reason === "redeem" ||
+    input.count === 1 ||
+    input.count >= input.target;
+  const googleAllowed =
+    moment && (await googleSentInWindow(input.passId)) < GOOGLE_MAX_PER_WINDOW;
   const platforms: ("apple" | "google")[] = googleAllowed
     ? ["apple", "google"]
     : ["apple"];
@@ -624,10 +690,10 @@ export async function notifyStampChange(input: {
     const { token } = getPassletConfig();
     await postNotification(input.passId, body, platforms, idempotencyKey, token);
     if (googleAllowed) {
-      googleSendsByPass.set(input.passId, [...recent, Date.now()]);
+      await recordGoogleSend(input.passId);
     }
     console.log(
-      `[wallet notify] sent pass=${input.passId} rev=${input.revision} platforms=${platforms.join("+")} count=${input.count}/${input.target} body="${body}"`
+      `[wallet notify] sent pass=${input.passId} rev=${input.revision} reason=${input.reason} platforms=${platforms.join("+")} count=${input.count}/${input.target} body="${body}"`
     );
   } catch (err) {
     const status = err instanceof PassletError ? err.status : 0;
@@ -636,6 +702,7 @@ export async function notifyStampChange(input: {
       try {
         const { token } = getPassletConfig();
         await postNotification(input.passId, body, ["apple"], idempotencyKey, token);
+        await recordGoogleSend(input.passId);
         console.log(
           `[wallet notify] google capped, apple sent pass=${input.passId} rev=${input.revision} body="${body}"`
         );
@@ -656,7 +723,7 @@ export async function notifyStampChange(input: {
 export async function syncPass(
   member: PassletMember,
   shop: PassletShop,
-  options: { notifyStamp?: boolean } = {}
+  options: { notify?: "stamp" | "redeem" } = {}
 ): Promise<PassletPass> {
   const { token } = getPassletConfig();
   const pass = await ensurePass(member, shop);
@@ -684,13 +751,14 @@ export async function syncPass(
 
     // A stamp that changed the pass is worth a lock-screen line. Not awaited:
     // the wallet's answer never delays the stamp.
-    if (options.notifyStamp) {
-      void notifyStampChange({
+    if (options.notify) {
+      void notifyPassChange({
         passId: updated.id,
         revision: updated.revision,
         count: member.stamps,
         target: shop.reward_target,
         mode: shop.mode,
+        reason: options.notify,
       });
     }
 
