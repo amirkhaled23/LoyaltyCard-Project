@@ -151,6 +151,28 @@ function metresBetween(
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+/**
+ * Which wallet this device can actually add a pass to: Apple on an iPhone or
+ * iPad, Google on Android, and nothing anywhere else. Read from the platform
+ * the browser reports plus the touch points, not the user-agent string alone,
+ * because an iPad reports itself as a Mac and a desktop Chrome on Android is
+ * not a phone.
+ */
+function detectWalletDevice(): "apple" | "google" | null {
+  if (typeof navigator === "undefined") return null;
+  const ua = (navigator.userAgent || "").toLowerCase();
+  const data = (
+    navigator as Navigator & { userAgentData?: { platform?: string } }
+  ).userAgentData;
+  const platform = (data?.platform || navigator.platform || "").toLowerCase();
+  const touchPoints = navigator.maxTouchPoints ?? 0;
+  // iPadOS says "Macintosh" and has a touch screen; a Mac does not.
+  const isIpad = /macintosh|mac os x/.test(ua + " " + platform) && touchPoints > 1;
+  if (/iphone|ipod/.test(ua) || /ios/.test(platform) || isIpad) return "apple";
+  if (/android/.test(ua) || /android/.test(platform)) return "google";
+  return null;
+}
+
 export function CardView({
   token,
   initialState,
@@ -199,10 +221,9 @@ export function CardView({
   );
   const [sheetOpen, setSheetOpen] = useState(false);
   const [qrPulse, setQrPulse] = useState(false);
-  // Which wallet leads. Read after mount so the server render and the first
-  // paint agree: an Android phone gets Google first, everything else Apple.
-  // Both are always on the card either way.
-  const [preferGoogle, setPreferGoogle] = useState(false);
+  // Which wallet this device gets, and only that one. Read after mount so the
+  // server render and the first paint agree.
+  const [deviceWallet, setDeviceWallet] = useState<"apple" | "google" | null>(null);
   const [celebrate, setCelebrate] = useState(false);
   const [flourish, setFlourish] = useState(false);
   const celebrateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -215,7 +236,7 @@ export function CardView({
   const failedFetches = useRef(0);
 
   useEffect(() => {
-    setPreferGoogle(/Android/i.test(navigator.userAgent));
+    setDeviceWallet(detectWalletDevice());
   }, []);
 
 
@@ -390,24 +411,20 @@ export function CardView({
 
   const brand = state.brand_color || "#A8532A";
 
-  // Both wallets, each through its own redirect: the card does not look a pass
-  // up on open, so the link is resolved when the customer actually asks for it.
-  // A wallet this shop's template does not have answers with a line of text
-  // rather than a pass, which is what the notice under the row is for.
-  const walletActions: { key: "apple" | "google"; href: string; label: string }[] = [];
+  // One wallet, the one this device can use, through its own redirect: the card
+  // does not look a pass up on open, so the link is resolved when the customer
+  // actually asks for it. A wallet this shop's template does not have answers
+  // with a line of text rather than a pass, which is what the notice is for.
   const walletHref = (platform: "apple" | "google") =>
     `/api/wallet/${encodeURIComponent(token)}?platform=${platform}`;
-  const appleHref =
-    wallet.appleUrl || (wallet.configured ? walletHref("apple") : null);
-  const googleHref =
-    wallet.googleUrl || (wallet.configured ? walletHref("google") : null);
-  if (appleHref) {
-    walletActions.push({ key: "apple", href: appleHref, label: "Apple Wallet" });
+  const walletActions: { key: "apple" | "google"; href: string; label: string }[] = [];
+  if (deviceWallet === "apple") {
+    const href = wallet.appleUrl || (wallet.configured ? walletHref("apple") : null);
+    if (href) walletActions.push({ key: "apple", href, label: "Apple Wallet" });
+  } else if (deviceWallet === "google") {
+    const href = wallet.googleUrl || (wallet.configured ? walletHref("google") : null);
+    if (href) walletActions.push({ key: "google", href, label: "Google Wallet" });
   }
-  if (googleHref) {
-    walletActions.push({ key: "google", href: googleHref, label: "Google Wallet" });
-  }
-  if (preferGoogle) walletActions.reverse();
   // One line under the row, at most: the reason a wallet is missing beats a
   // generic reassurance.
   const walletCaption =
@@ -478,53 +495,48 @@ export function CardView({
           onToggleLang={toggleLang}
         />
 
-        {/* Wallet: only the wallets this shop can actually give. A dead
-            button next to a live one teaches people the card is broken. */}
+        {/* The card first, one wallet straight under it: the one this device
+            can actually add a pass to. A device that can use neither gets the
+            card alone, never a dead or greyed-out button. */}
+        {walletActions.map((action) => (
+          <a
+            key={action.key}
+            href={action.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              marginTop: 16,
+              height: 52,
+              width: "100%",
+              borderRadius: 14,
+              background: action.key === "apple" ? "#1C1917" : "#FFFFFF",
+              border: action.key === "apple" ? "none" : "1px solid #E7E5E4",
+              color: action.key === "apple" ? "#FFFFFF" : "#1C1917",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              fontSize: 16,
+              fontWeight: 600,
+            }}
+          >
+            {action.key === "apple" ? <AppleGlyph /> : <GoogleGlyph />}
+            {action.label}
+          </a>
+        ))}
         {walletActions.length > 0 && (
-          <>
-            <div
-              className={walletActions.length > 1 ? "grid grid-cols-2 gap-2.5" : ""}
-              style={{ marginTop: 16 }}
-            >
-              {walletActions.map((action) => (
-                <a
-                  key={action.key}
-                  href={action.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{
-                    height: 48,
-                    borderRadius: 14,
-                    background: action.key === "apple" ? "#1C1917" : "#FFFFFF",
-                    border: action.key === "apple" ? "none" : "1px solid #E7E5E4",
-                    color: action.key === "apple" ? "#FFFFFF" : "#1C1917",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 6,
-                    fontSize: 14,
-                    fontWeight: 600,
-                  }}
-                >
-                  {action.key === "apple" ? <AppleGlyph /> : <GoogleGlyph />}
-                  {action.label}
-                </a>
-              ))}
-            </div>
-            <p
-              style={{
-                marginTop: 8,
-                fontSize: 12.5,
-                fontWeight: 500,
-                color: "#78716C",
-                textAlign: "center",
-              }}
-            >
-              {walletCaption}
-            </p>
-          </>
+          <p
+            style={{
+              marginTop: 8,
+              fontSize: 12.5,
+              fontWeight: 500,
+              color: "#78716C",
+              textAlign: "center",
+            }}
+          >
+            {walletCaption}
+          </p>
         )}
-
 
         {/* Home screen */}
         <button

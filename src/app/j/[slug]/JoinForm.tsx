@@ -29,8 +29,6 @@ const copy: Record<
     loading: string;
     submitWallet: string;
     submitBrowser: string;
-    openInBrowser: string;
-    successWallet: string;
     askStaff: string;
     alreadyTitle: string;
     alreadyBody: string;
@@ -51,11 +49,8 @@ const copy: Record<
     errGeneric: "Something went wrong, try again",
     errNetwork: "The connection failed, try again",
     loading: "One moment…",
-    submitWallet: "Add the card to my wallet",
+    submitWallet: "Create my card",
     submitBrowser: "Open my card",
-    openInBrowser: "Open the card in the browser",
-    successWallet:
-      "Done. Your card is in your wallet, and the staff will stamp it on every visit.",
     askStaff: "Open my card at the counter",
     alreadyTitle: "You're already a member here",
     alreadyBody:
@@ -77,10 +72,8 @@ const copy: Record<
     errGeneric: "حصلت مشكلة، جرّب تاني",
     errNetwork: "النت فيه مشكلة، جرّب تاني",
     loading: "لحظة...",
-    submitWallet: "أضف الكارت للمحفظة",
+    submitWallet: "اعمل كارتك",
     submitBrowser: "افتح الكارت",
-    openInBrowser: "افتح الكارت في المتصفح",
-    successWallet: "تمام. كارتك بقى في محفظتك، والموظف هيدوس ستامب كل زيارة.",
     askStaff: "افتح كارتك من الكاشير",
     alreadyTitle: "انت مسجل عندنا بالفعل",
     alreadyBody:
@@ -112,17 +105,15 @@ export function JoinForm({
   const [phone, setPhone] = useState("");
   // Only used when the shop offers both cards.
   const [picked, setPicked] = useState<"stamps" | "points">("stamps");
-  // handleSubmit's own argument is called mode too, so the card type is settled
-  // here once, outside it.
+  // The card type is settled here once, outside the submit.
   const cardProgram: "stamps" | "points" = mode === "both" ? picked : mode;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [successCardPath, setSuccessCardPath] = useState<string | null>(null);
   // The number typed already belongs to a member: say so, and never hand the
   // card over from here. Proving the number is the counter's job.
   const [alreadyMember, setAlreadyMember] = useState(false);
 
-  async function handleSubmit(mode: "wallet" | "browser") {
+  async function handleSubmit() {
     setError(null);
     if (!name.trim()) {
       setError(t.errName);
@@ -172,12 +163,8 @@ export function JoinForm({
         return;
       }
 
-      if (mode === "wallet" && walletEnabled && data.saveUrl) {
-        setSuccessCardPath(data.cardPath);
-        window.location.href = data.saveUrl;
-        return;
-      }
-
+      // One page, no step in the middle: the card page opens with the wallet
+      // button for this device and the card underneath it.
       router.push(data.cardPath);
     } catch {
       setError(t.errNetwork);
@@ -207,27 +194,11 @@ export function JoinForm({
     );
   }
 
-  if (successCardPath) {
-    return (
-      <div className="space-y-4">
-        <p className="text-[16px] font-medium text-[#1C1917]">{t.successWallet}</p>
-        <button
-          type="button"
-          onClick={() => router.push(successCardPath)}
-          className="w-full h-[56px] rounded-[16px] text-white text-[17px] font-semibold"
-          style={{ backgroundColor: brandColor }}
-        >
-          {t.openInBrowser}
-        </button>
-      </div>
-    );
-  }
-
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        void handleSubmit(walletEnabled ? "wallet" : "browser");
+        void handleSubmit();
       }}
       className="space-y-4"
     >
@@ -336,16 +307,6 @@ export function JoinForm({
         </a>
       </p>
 
-      {walletEnabled && (
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => void handleSubmit("browser")}
-          className="w-full min-h-[48px] text-[14px] font-medium text-[#57534E] hover:text-[#1C1917] underline underline-offset-4"
-        >
-          {t.openInBrowser}
-        </button>
-      )}
     </form>
   );
 }
