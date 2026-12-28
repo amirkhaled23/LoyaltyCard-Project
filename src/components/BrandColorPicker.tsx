@@ -128,6 +128,8 @@ export function BrandColorPicker({
           }}
           placeholder="#A8532A"
           aria-label={ar ? "كود اللون" : "Hex colour"}
+          aria-invalid={invalid || undefined}
+          title={invalid ? (ar ? "كود لون مش صحيح" : "Not a valid hex colour") : undefined}
           className={`flex-1 h-[46px] px-3.5 rounded-[12px] border bg-[#FBF8F4] font-mono text-[14px] ${
             invalid ? "border-[#C0362C]" : "border-[#EAE4DC]"
           }`}

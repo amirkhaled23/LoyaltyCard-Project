@@ -73,6 +73,8 @@ export function GooglePassPreview({
           boxShadow: "0 18px 40px -26px rgba(28,25,23,0.55)",
         }}
       >
+        {/* The bands above leave room for the code pinned at the bottom. */}
+        <div style={{ paddingBottom: pt(G.barcode.heightPt), display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
         {/* Band one: who the card is for, and the number that matters */}
         <div
           style={{
@@ -189,9 +191,16 @@ export function GooglePassPreview({
           </div>
         </div>
 
-        {/* Band four: the code, on its own white panel */}
+        </div>
+
+        {/* Band four: the code, on its own white panel. Pinned to the bottom of
+            the card so it can never sit outside the rounded body, however tall
+            the bands above it turn out to be. */}
         <div
           style={{
+            position: "absolute",
+            insetInline: 0,
+            bottom: 0,
             backgroundColor: "#FFFFFF",
             height: pt(G.barcode.heightPt),
             flexShrink: 0,

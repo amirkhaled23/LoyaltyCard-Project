@@ -88,7 +88,7 @@ const copy = {
     photoColor: "The background came from your strip photo.",
     usePhotoColor: "Use the photo colour again",
     photoNone: "Upload a strip and the background is taken from it automatically.",
-    stripGuide: "375 x 144. Keep the subject in the middle band: the card crops the sides.",
+    stripGuide: "375 × 144. Keep the subject in the middle band: the card crops the sides.",
     blockedSave: "Pick a text colour that reads on this background before saving.",
   },
   ar: {
@@ -141,7 +141,7 @@ const copy = {
     photoColor: "الخلفية جاية من صورة الشريط.",
     usePhotoColor: "رجّع لون الصورة",
     photoNone: "ارفع شريط والخلفية هتتاخد منه أوتوماتيك.",
-    stripGuide: "٣٧٥ × ١٤٤. سيب الموضوع في نص الصورة: الكارت بيقص الجناب.",
+    stripGuide: "المقاس 375 عرض و 144 ارتفاع. سيب الموضوع في نص الصورة: الكارت بيقص الجناب.",
     blockedSave: "اختار لون نص يتقري على الخلفية دي قبل الحفظ.",
   },
 } as const;
@@ -192,6 +192,14 @@ export function WalletDesignForm({
     setSaved(null);
     setUploading(true);
     try {
+      // The colour comes off the picture the moment it is picked, so the card
+      // answers the file itself and not the upload.
+      const derived = await cardColorFromFile(file);
+      if (derived) {
+        setPhotoColor(derived);
+        setBg(derived);
+      }
+
       const form = new FormData();
       form.append("file", file);
       const res = await fetch("/api/owner/logo", { method: "POST", body: form });
@@ -201,12 +209,6 @@ export function WalletDesignForm({
         return;
       }
       setStripUrl(data.url);
-      // The background follows the picture the moment it lands.
-      const derived = await cardColorFromFile(file);
-      if (derived) {
-        setPhotoColor(derived);
-        setBg(derived);
-      }
     } catch {
       setError(t.stripFailed);
     } finally {
@@ -284,7 +286,9 @@ export function WalletDesignForm({
           <span className="text-[12.5px] text-[#8A817A]">{t.sampleNote}</span>
         </div>
 
-        <div className="mt-6 grid gap-8 md:grid-cols-2 items-start">
+        {/* The cards sit on their own grey stage: a white Google code band on a
+            white panel reads as a card that stops halfway. */}
+        <div className="mt-6 rounded-[16px] bg-[#F1F3F5] p-4 md:p-6 grid gap-8 md:grid-cols-2 items-start">
           <div className="mx-auto w-full max-w-[280px]">
             <p className="mb-2 text-[10.5px] font-semibold uppercase tracking-wide text-[#8A817A]">
               Apple Wallet
@@ -469,7 +473,7 @@ export function WalletDesignForm({
               <img src={stripUrl} alt="" className="h-full w-full object-cover" />
             ) : (
               <div className="flex h-full items-center justify-center text-[12px] font-medium text-[#A8A29E]">
-                375 x 144
+                <bdi dir="ltr">375 × 144</bdi>
               </div>
             )}
             <span className="pointer-events-none absolute inset-y-0 start-1/4 w-px bg-white/70" />
@@ -520,14 +524,14 @@ export function WalletDesignForm({
       </div>
 
       {/* save */}
-      <div className="sticky bottom-0 z-20 -mx-5 px-5 py-3 bg-[#F1F3F5]/95 backdrop-blur border-t border-[#E4E7EB] md:static md:mx-0 md:px-0 md:py-0 md:bg-transparent md:border-0">
+      <div className="rounded-[20px] border border-[#E4E7EB] bg-white p-5 md:p-6">
         <div className="space-y-2">
           {status}
           {blocked && (
             <p className="text-[12.5px] font-medium text-[#C0362C]">{t.blockedSave}</p>
           )}
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-            <p className="text-[13px] text-[#57534E] hidden md:block">
+            <p className="text-[13px] text-[#57534E]">
               {t.fromSettings}{" "}
               <a href="/app/programs" className="font-medium text-[#A8532A] underline underline-offset-2">
                 {t.openSettings}
