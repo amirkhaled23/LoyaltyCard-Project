@@ -199,6 +199,10 @@ export function CardView({
   );
   const [sheetOpen, setSheetOpen] = useState(false);
   const [qrPulse, setQrPulse] = useState(false);
+  // Which wallet leads. Read after mount so the server render and the first
+  // paint agree: an Android phone gets Google first, everything else Apple.
+  // Both are always on the card either way.
+  const [preferGoogle, setPreferGoogle] = useState(false);
   const [celebrate, setCelebrate] = useState(false);
   const [flourish, setFlourish] = useState(false);
   const celebrateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -209,6 +213,10 @@ export function CardView({
     program === "points" ? points : initialState.stamps
   );
   const failedFetches = useRef(0);
+
+  useEffect(() => {
+    setPreferGoogle(/Android/i.test(navigator.userAgent));
+  }, []);
   const loadedOnce = useRef(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pulseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -380,18 +388,24 @@ export function CardView({
 
   const brand = state.brand_color || "#A8532A";
 
-  // Only the wallets this shop can actually hand over. A wallet it does not
-  // have is a line of text, never a button that does nothing when pressed.
+  // Both wallets, each through its own redirect: the card does not look a pass
+  // up on open, so the link is resolved when the customer actually asks for it.
+  // A wallet this shop's template does not have answers with a line of text
+  // rather than a pass, which is what the notice under the row is for.
   const walletActions: { key: "apple" | "google"; href: string; label: string }[] = [];
+  const walletHref = (platform: "apple" | "google") =>
+    `/api/wallet/${encodeURIComponent(token)}?platform=${platform}`;
   const appleHref =
-    wallet.appleUrl ||
-    (wallet.configured ? `/api/wallet/${encodeURIComponent(token)}` : null);
+    wallet.appleUrl || (wallet.configured ? walletHref("apple") : null);
+  const googleHref =
+    wallet.googleUrl || (wallet.configured ? walletHref("google") : null);
   if (appleHref) {
     walletActions.push({ key: "apple", href: appleHref, label: "Apple Wallet" });
   }
-  if (wallet.googleUrl) {
-    walletActions.push({ key: "google", href: wallet.googleUrl, label: "Google Wallet" });
+  if (googleHref) {
+    walletActions.push({ key: "google", href: googleHref, label: "Google Wallet" });
   }
+  if (preferGoogle) walletActions.reverse();
   // One line under the row, at most: the reason a wallet is missing beats a
   // generic reassurance.
   const walletCaption =
@@ -399,11 +413,9 @@ export function CardView({
       ? t.googleMissing
       : walletNotice === "apple"
         ? t.appleMissing
-        : wallet.configured && !wallet.googleUrl
-          ? t.googleUnavailable
-          : wallet.configured
-            ? t.browserCard
-            : t.walletOff;
+        : wallet.configured
+          ? t.browserCard
+          : t.walletOff;
 
   return (
     <main
