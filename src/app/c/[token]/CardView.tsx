@@ -419,6 +419,11 @@ export function CardView({
 
   return (
     <main
+      // The card's own language decides its direction. The root layout sets the
+      // document direction from the dashboard's language, and an English card
+      // was rendering right to left because of it, which also put the wrong
+      // wallet button first.
+      dir={lang === "ar" ? "rtl" : "ltr"}
       className="min-h-dvh flex flex-col items-center"
       style={{ background: "#F7F3ED", padding: "24px 20px 32px" }}
     >
