@@ -8,34 +8,34 @@ import { CardDesignForm, type CardDesign } from "@/components/CardDesignForm";
 const copy = {
   en: {
     title: "Set up your shop in 1 minute",
-    lead: "Pick your card below. This is exactly what your customers will see.",
-    createSection: "Your shop",
+    lead: "One page: your shop, then the card your customers will see.",
+    shopSection: "Your shop",
     shopName: "Shop name",
     shopNamePlaceholder: "e.g. Nakhla Cafe",
-    shopSlug: "Shop link (slug)",
-    shopSlugHint: "Lowercase letters, numbers, and dashes only (3–40 chars).",
+    yourLink: "Your link",
+    shopSlugHint: "Made from the shop name. Change it if you like.",
     staffPin: "Staff PIN",
     staffPinHint: "The code your staff type to open the staff screen.",
     submit: "Create my shop",
-    loading: "Creating...",
+    loading: "Creating your shop...",
     errName: "Shop name must be at least 2 characters",
-    errSlug: "Shop code must be 3–40 lowercase letters, numbers, or dashes",
+    errSlug: "Shop link must be 3–40 lowercase letters, numbers, or dashes",
     errPin: "Staff PIN must be at least 4 characters",
     errGeneric: "Something went wrong, please check your details",
     errNetwork: "Network error, please try again",
   },
   ar: {
     title: "محلك في دقيقة",
-    lead: "ظبط الكارت تحت. ده بالظبط اللي هيشوفه العميل.",
-    createSection: "محلك",
+    lead: "صفحة واحدة: محلك، وبعدها الكارت اللي العميل هيشوفه.",
+    shopSection: "محلك",
     shopName: "اسم المحل",
     shopNamePlaceholder: "مثال: كافيه النخلة",
-    shopSlug: "لينك المحل",
-    shopSlugHint: "حروف إنجليزية صغيرة وأرقام وشرطة بس (3 إلى 40 حرف).",
+    yourLink: "لينك المحل",
+    shopSlugHint: "بيتكوّن من اسم المحل. غيّره لو عايز.",
     staffPin: "كود الموظف",
     staffPinHint: "الكود اللي الموظف بيكتبه علشان يفتح شاشة الموظف.",
     submit: "افتح المحل",
-    loading: "لحظة...",
+    loading: "بنجهز محلك...",
     errName: "اسم المحل لازم يكون حرفين على الأقل",
     errSlug: "لينك المحل لازم يكون من 3 إلى 40 حرف إنجليزي صغير أو رقم أو شرطة",
     errPin: "كود الموظف لازم يكون 4 أرقام على الأقل",
@@ -43,6 +43,27 @@ const copy = {
     errNetwork: "النت فيه مشكلة، جرّب تاني",
   },
 } as const;
+
+/** The shop link, made from the name: lowercase, dashes, nothing else. */
+function slugify(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 40);
+}
+
+/** A link for a name with no Latin letters in it, so a shop can still be made. */
+function fallbackSlug(): string {
+  const alphabet = "abcdefghijkmnpqrstuvwxyz23456789";
+  let out = "shop-";
+  for (let i = 0; i < 4; i += 1) {
+    out += alphabet[Math.floor(Math.random() * alphabet.length)];
+  }
+  return out;
+}
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -52,12 +73,15 @@ export default function OnboardingPage() {
   const [name, setName] = useState("");
   const [nameError, setNameError] = useState<string | null>(null);
   const [slug, setSlug] = useState("");
+  // Once he edits the link himself, the name stops overwriting it.
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [slugError, setSlugError] = useState<string | null>(null);
   const [staffPin, setStaffPin] = useState("");
+  const [pinError, setPinError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // The card form owns everything about the card, including the shop name. The
-  // page keeps the last values it reported and sends them when the shop is
-  // created, so there is one card form and no second copy of it here.
+  // The card form owns everything about the card; the page keeps the last
+  // values it reported and saves them with the shop it creates.
   const [card, setCard] = useState<CardDesign | null>(null);
   // A plan picked on /pricing and carried through sign-in, so the page that
   // asks for money opens on the plan the owner already chose.
@@ -70,31 +94,25 @@ export default function OnboardingPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setNameError(null);
+    setSlugError(null);
+    setPinError(null);
 
     const cleanName = name.trim();
-    // The shop code is typed by hand: fix what can be fixed instead of
-    // refusing the whole save over one stray space or capital.
-    const cleanSlug = slug
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9-]+/g, "-")
-      .replace(/-+/g, "-")
-      .replace(/^-|-$/g, "");
-    if (cleanSlug !== slug) setSlug(cleanSlug);
-
-    setNameError(null);
     if (cleanName.length < 2) {
       setNameError(t.errName);
       return;
     }
-    if (!/^[a-z0-9-]{3,40}$/.test(cleanSlug)) {
-      setError(t.errSlug);
-      return;
-    }
     if (staffPin.trim().length < 4) {
-      setError(t.errPin);
+      setPinError(t.errPin);
       return;
     }
+    const cleanSlug = slugify(slug) || slugify(cleanName) || fallbackSlug();
+    if (!/^[a-z0-9-]{3,40}$/.test(cleanSlug)) {
+      setSlugError(t.errSlug);
+      return;
+    }
+    if (cleanSlug !== slug) setSlug(cleanSlug);
 
     setLoading(true);
     try {
@@ -155,8 +173,7 @@ export default function OnboardingPage() {
       }
 
       // A new owner is not a customer: the next step is paying for the plan
-      // they picked, and the dashboard after that. The join page is a link to
-      // share, not a place to land.
+      // they picked, and the dashboard after that.
       router.push(plan ? `/pay?plan=${plan}` : "/pay");
       router.refresh();
     } catch {
@@ -167,78 +184,112 @@ export default function OnboardingPage() {
 
   return (
     <main className="min-h-dvh p-5 bg-[#FBF8F4]">
-      <div className="mx-auto w-full max-w-[980px] py-6 space-y-6">
+      <div className="mx-auto w-full max-w-[980px] py-6 space-y-5">
         <div className="flex items-center justify-between gap-2">
-          <h1 className="font-display text-[22px] font-semibold text-[#1C1917]">
-            {t.title}
-          </h1>
+          <div>
+            <h1 className="font-display text-[22px] font-semibold text-[#1C1917]">
+              {t.title}
+            </h1>
+            <p className="mt-1 text-[13px] text-[#57534E]">{t.lead}</p>
+          </div>
           <LanguageToggle />
         </div>
 
-        <form
-          onSubmit={handleSubmit}
-          noValidate
-          className="w-full bg-white rounded-[22px] p-6 border border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,.06),0_8px_24px_rgba(28,25,23,.06)] space-y-4"
-        >
-          <h2 className="font-display text-[17px] font-bold text-[#1C1917]">
-            {t.createSection}
-          </h2>
+        {/* One form, top to bottom: the shop, the card, then the one button. */}
+        <form onSubmit={handleSubmit} noValidate className="space-y-5">
+          <section className="w-full bg-white rounded-[22px] p-6 border border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,.06),0_8px_24px_rgba(28,25,23,.06)] space-y-4">
+            <h2 className="font-display text-[17px] font-bold text-[#1C1917]">
+              {t.shopSection}
+            </h2>
 
-          <div>
-            <label className="block text-[14px] font-medium mb-1">
-              {t.shopName}
-            </label>
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                if (nameError) setNameError(null);
-              }}
-              className="w-full h-[52px] px-4 rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4]"
-              placeholder={t.shopNamePlaceholder}
-              aria-invalid={nameError ? true : undefined}
-            />
-            {nameError && (
-              <p className="mt-1 text-[13px] font-medium text-[#C0362C]" role="alert">
-                {nameError}
-              </p>
-            )}
-          </div>
+            <div>
+              <label className="block text-[14px] font-medium mb-1">
+                {t.shopName}
+              </label>
+              <input
+                type="text"
+                required
+                value={name}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setName(next);
+                  if (nameError) setNameError(null);
+                  if (!slugTouched) setSlug(slugify(next));
+                }}
+                className="w-full h-[52px] px-4 rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4]"
+                placeholder={t.shopNamePlaceholder}
+                aria-invalid={nameError ? true : undefined}
+              />
+              {nameError && (
+                <p className="mt-1 text-[13px] font-medium text-[#C0362C]" role="alert">
+                  {nameError}
+                </p>
+              )}
 
-          <div>
-            <label className="block text-[14px] font-medium mb-1">
-              {t.shopSlug}
-            </label>
-            <input
-              type="text"
-              required
-              dir="ltr"
-              value={slug}
-              onChange={(e) => setSlug(e.target.value.toLowerCase())}
-              className="w-full h-[52px] px-4 rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] font-mono"
-              placeholder="nakhla-cafe"
-            />
-            <p className="mt-1 text-[12px] text-[#57534E]">{t.shopSlugHint}</p>
-          </div>
+              {/* The link follows the name, and stays editable in one small line. */}
+              <div className="mt-2 flex items-center gap-1.5 text-[13px]">
+                <span className="text-[#57534E] shrink-0">{t.yourLink}:</span>
+                <span className="text-[#A8A29E] shrink-0" dir="ltr">
+                  /j/
+                </span>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={slug}
+                  onChange={(e) => {
+                    setSlugTouched(true);
+                    setSlug(e.target.value.toLowerCase());
+                    if (slugError) setSlugError(null);
+                  }}
+                  className="min-w-0 flex-1 h-8 px-2 rounded-[8px] border border-[#EAE4DC] bg-white font-mono text-[13px] text-[#1C1917]"
+                  placeholder="nakhla-cafe"
+                  aria-label={t.yourLink}
+                />
+              </div>
+              <p className="mt-1 text-[12px] text-[#57534E]">{t.shopSlugHint}</p>
+              {slugError && (
+                <p className="mt-1 text-[13px] font-medium text-[#C0362C]" role="alert">
+                  {slugError}
+                </p>
+              )}
+            </div>
 
-          <div>
-            <label className="block text-[14px] font-medium mb-1">
-              {t.staffPin}
-            </label>
-            <input
-              type="tel"
-              inputMode="numeric"
-              required
-              dir="ltr"
-              value={staffPin}
-              onChange={(e) => setStaffPin(e.target.value)}
-              className="w-full h-[52px] px-4 rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
-              placeholder="1234"
-            />
-            <p className="mt-1 text-[12px] text-[#57534E]">{t.staffPinHint}</p>
-          </div>
+            <div>
+              <label className="block text-[14px] font-medium mb-1">
+                {t.staffPin}
+              </label>
+              <input
+                type="tel"
+                inputMode="numeric"
+                required
+                dir="ltr"
+                value={staffPin}
+                onChange={(e) => {
+                  setStaffPin(e.target.value);
+                  if (pinError) setPinError(null);
+                }}
+                className="w-full h-[52px] px-4 rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
+                placeholder="1234"
+                aria-invalid={pinError ? true : undefined}
+              />
+              {pinError ? (
+                <p className="mt-1 text-[13px] font-medium text-[#C0362C]" role="alert">
+                  {pinError}
+                </p>
+              ) : (
+                <p className="mt-1 text-[12px] text-[#57534E]">{t.staffPinHint}</p>
+              )}
+            </div>
+          </section>
+
+          {/* The same card form the dashboard uses, in create mode: it reports
+              every change up and the button below saves it all with the shop. */}
+          <CardDesignForm
+            variant="create"
+            onChange={setCard}
+            nameOverride={name}
+            hideName
+          />
 
           {error && (
             <p className="text-[14px] text-[#C0362C] font-medium" role="alert">
@@ -254,13 +305,6 @@ export default function OnboardingPage() {
             {loading ? t.loading : t.submit}
           </button>
         </form>
-
-        <CardDesignForm
-          variant="create"
-          onChange={setCard}
-          nameOverride={name}
-          hideName
-        />
       </div>
     </main>
   );
