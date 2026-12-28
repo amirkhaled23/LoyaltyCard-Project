@@ -141,3 +141,94 @@ export function hmacMatches(provided: string, computed: string): boolean {
   if (a.length !== b.length) return false;
   return crypto.timingSafeEqual(a, b);
 }
+
+/**
+ * The HMAC on the browser return. Paymob signs the same transaction, but in the
+ * flat query form: `id` for the transaction and `order_id` for the order rather
+ * than the nested objects the POST callback carries.
+ */
+export function responseHmac(
+  params: URLSearchParams | Record<string, string>,
+  hmacSecret: string
+): string {
+  const get = (key: string): string => {
+    const value =
+      params instanceof URLSearchParams ? params.get(key) : params[key];
+    if (value === null || value === undefined) return "";
+    return String(value);
+  };
+
+  const fields = [
+    "amount_cents",
+    "created_at",
+    "currency",
+    "error_occured",
+    "has_parent_transaction",
+    "id",
+    "integration_id",
+    "is_3d_secure",
+    "is_auth",
+    "is_capture",
+    "is_refunded",
+    "is_standalone_payment",
+    "is_voided",
+    "order_id",
+    "owner",
+    "pending",
+    "source_data.pan",
+    "source_data.sub_type",
+    "source_data.type",
+    "success",
+  ];
+
+  const concatenated = fields.map(get).join("");
+  return crypto.createHmac("sha512", hmacSecret).update(concatenated).digest("hex");
+}
+
+/**
+ * Ask Paymob what a transaction actually was, server to server. Only used when
+ * the return carries no signature to check: the answer here is Paymob's own,
+ * so it can be trusted where the query string cannot. Needs PAYMOB_API_KEY,
+ * the older key from the same dashboard page; without it this returns null and
+ * the caller refuses to mark anything.
+ */
+export async function inquireTransaction(
+  transactionId: string
+): Promise<{ ok: boolean; success?: boolean; amountCents?: number; currency?: string; specialReference?: string } | null> {
+  const apiKey = process.env.PAYMOB_API_KEY || "";
+  if (!apiKey || !transactionId) return null;
+
+  try {
+    const authRes = await fetch(`${PAYMOB_BASE}/api/auth/tokens`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ api_key: apiKey }),
+      cache: "no-store",
+    });
+    const auth = (await authRes.json().catch(() => ({}))) as { token?: string };
+    if (!authRes.ok || !auth.token) return null;
+
+    const res = await fetch(
+      `${PAYMOB_BASE}/api/acceptance/transactions/${encodeURIComponent(transactionId)}`,
+      { headers: { Authorization: `Bearer ${auth.token}` }, cache: "no-store" }
+    );
+    const data = (await res.json().catch(() => ({}))) as {
+      success?: boolean;
+      amount_cents?: number;
+      currency?: string;
+      order?: { special_reference?: string };
+      special_reference?: string;
+    };
+    if (!res.ok) return null;
+    return {
+      ok: true,
+      success: data.success === true,
+      amountCents: Number(data.amount_cents ?? 0),
+      currency: data.currency,
+      specialReference:
+        data.order?.special_reference || data.special_reference || undefined,
+    };
+  } catch {
+    return null;
+  }
+}

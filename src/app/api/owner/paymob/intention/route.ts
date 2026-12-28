@@ -63,7 +63,9 @@ export async function POST(request: Request) {
       phone: "+201000000000",
     },
     notificationUrl: `${site}/api/paymob/callback`,
-    redirectionUrl: `${site}/app/billing?paid=1`,
+    // Our own return route, not the billing page: it verifies the signature
+    // server-side before anything is marked paid.
+    redirectionUrl: `${site}/api/paymob/return?invoice=${invoice.id}`,
   });
 
   if (!intention.ok || !intention.clientSecret) {
