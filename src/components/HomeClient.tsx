@@ -5,6 +5,7 @@ import { LanguageToggle, useLanguage } from "@/lib/i18n";
 import { PLANS } from "@/lib/plans";
 import { PlanCard } from "@/components/PlanCard";
 import { SealMark } from "@/components/SealMark";
+import { LandingHero } from "@/components/LandingHero";
 
 const copy = {
   en: {
@@ -175,99 +176,9 @@ export function HomeClient() {
         </div>
       </header>
 
-      {/* Hero Section */}
       <main className="flex-1">
-        <section className="max-w-5xl mx-auto px-5 md:px-8 pt-12 pb-16 md:pt-20 md:pb-24 grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-12 items-center">
-          <div className="md:col-span-7 space-y-6">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#EAE4DC] text-[13px] font-medium text-[#57534E] shadow-[0_1px_2px_rgba(28,25,23,0.04)]">
-              <span className="w-2 h-2 rounded-full bg-[#B08A3E]" />
-              <span>{t.badge}</span>
-            </div>
-
-            <h1 className="font-display text-[32px] sm:text-[40px] md:text-[44px] font-bold leading-[1.2] tracking-[-0.02em] text-[#1C1917]">
-              {t.heroTitle}
-            </h1>
-
-            <p className="text-[16px] sm:text-[17px] text-[#57534E] leading-[1.7] max-w-xl">
-              {t.heroDesc}
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link
-                href="/login"
-                className="inline-flex items-center justify-center h-[52px] px-7 rounded-[14px] bg-[#A8532A] text-white text-[16px] font-semibold shadow-[0_4px_14px_rgba(168,83,42,0.28)] hover:bg-[#934621] transition-all"
-              >
-                {t.ctaPrimary}
-              </Link>
-              <a
-                href="#how-it-works"
-                className="inline-flex items-center justify-center h-[52px] px-6 rounded-[14px] bg-white border border-[#EAE4DC] text-[#1C1917] text-[15px] font-medium hover:border-[#A8532A]/40 transition-colors"
-              >
-                {t.ctaSecondary}
-              </a>
-            </div>
-          </div>
-
-          {/* Loyalty Card Visual Preview */}
-          <div className="md:col-span-5">
-            <div className="relative mx-auto max-w-[360px] bg-white rounded-[24px] p-6 border border-[#EAE4DC] shadow-[0_12px_36px_rgba(28,25,23,0.08)]">
-              <div className="flex items-center justify-between mb-5">
-                <div>
-                  <p className="text-[12px] font-medium uppercase tracking-wider text-[#B08A3E]">
-                    {t.previewTag}
-                  </p>
-                  <h2 className="font-display text-[20px] font-bold text-[#1C1917]">
-                    {t.previewShop}
-                  </h2>
-                </div>
-                <span className="px-3 py-1 rounded-full bg-[#FBF8F4] border border-[#EAE4DC] text-[12px] font-semibold text-[#1C1917] tabular-nums">
-                  {t.previewProgress}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-4 gap-3 mb-5">
-                {Array.from({ length: 8 }).map((_, idx) => {
-                  const filled = idx < 6;
-                  return (
-                    <div
-                      key={idx}
-                      className={`aspect-square rounded-[14px] flex items-center justify-center border transition-transform ${
-                        filled
-                          ? "bg-[#A8532A] border-[#A8532A] text-white shadow-[0_2px_8px_rgba(168,83,42,0.22)]"
-                          : "bg-[#FBF8F4] border-dashed border-[#EAE4DC] text-[#57534E]/40"
-                      }`}
-                    >
-                      {filled ? (
-                        <svg
-                          width="18"
-                          height="18"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.5"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          aria-hidden="true"
-                        >
-                          <polyline points="20 6 9 17 4 12" />
-                        </svg>
-                      ) : (
-                        <span className="text-[12px] font-semibold tabular-nums">
-                          {idx + 1}
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="pt-4 border-t border-[#EAE4DC] flex items-center justify-between text-[13px] text-[#57534E]">
-                <span>{t.previewReward}</span>
-                <span className="w-2.5 h-2.5 rounded-full bg-[#B08A3E]" />
-              </div>
-            </div>
-          </div>
-        </section>
+        {/* Hero: the promise, and one phone holding the real pass */}
+        <LandingHero />
 
         {/* How it works */}
         <section
