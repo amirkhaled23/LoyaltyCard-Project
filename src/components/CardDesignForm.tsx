@@ -496,10 +496,9 @@ export function CardDesignForm({
                 type="button"
                 onClick={() => {
                   setModeConfirm(null);
-                  void handleSave(
-                    { preventDefault() {} } as React.FormEvent,
-                    true
-                  );
+                  void handleSave({
+                    preventDefault() {},
+                  } as React.FormEvent);
                 }}
                 className="h-10 px-3 rounded-[10px] bg-[#A8532A] text-white text-[13px] font-semibold"
               >
