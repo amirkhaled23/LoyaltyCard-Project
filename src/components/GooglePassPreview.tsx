@@ -154,7 +154,9 @@ export function GooglePassPreview({
             alignItems: "flex-start",
             gap: pt(16),
             padding: `${pt(6)} ${pt(G.paddingPt)} ${pt(12)}`,
-            flexShrink: 0,
+            // With no hero image the rows take the space, so the card is not a
+            // flat block of colour above the code.
+            flex: stripUrl ? "0 0 auto" : 1,
           }}
         >
           <div style={{ minWidth: 0, flex: 1 }}>
@@ -179,33 +181,25 @@ export function GooglePassPreview({
 
         {/* The hero image, at Google's width, above the code. It fills whatever
             height is left, so the card always ends flush with the barcode. */}
-        <div
-          style={{
-            position: "relative",
-            width: "100%",
-            flex: 1,
-            minHeight: pt(96),
-            backgroundColor: stripDeep(bg),
-            overflow: "hidden",
-          }}
-        >
-          {stripUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
+        {stripUrl ? (
+          <div
+            style={{
+              position: "relative",
+              width: "100%",
+              flex: 1,
+              minHeight: pt(96),
+              backgroundColor: stripDeep(bg),
+              overflow: "hidden",
+            }}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={stripUrl}
               alt=""
               style={{ width: "100%", height: "100%", display: "block", ...cropStyle(stripFocusX, stripFocusY, stripZoom) }}
             />
-          ) : (
-            <div
-              style={{
-                width: "100%",
-                height: "100%",
-                background: `linear-gradient(180deg, ${bg} 0%, ${stripDeep(bg)} 100%)`,
-              }}
-            />
-          )}
-        </div>
+          </div>
+        ) : null}
 
         {/* The code, on its own white panel at the bottom. */}
         <div
