@@ -238,7 +238,7 @@ export function PayClient({
       year: "numeric",
     });
 
-  const waMessage = `أهلاً، عايز أفعّل اشتراك ستامب لمحل ${shopName} — فاتورة رقم ${invoiceRef} — باقة ${activePlan.nameAr} — المبلغ ${invoice?.amount_egp ?? activePlan.priceEgp} ج.م`;
+  const waMessage = `أهلاً، عايز أفعّل اشتراك سيل كاردز لمحل ${shopName} — فاتورة رقم ${invoiceRef} — باقة ${activePlan.nameAr} — المبلغ ${invoice?.amount_egp ?? activePlan.priceEgp} ج.م`;
   const waHref = paymentConfig.whatsapp
     ? `https://wa.me/${paymentConfig.whatsapp}?text=${encodeURIComponent(waMessage)}`
     : null;

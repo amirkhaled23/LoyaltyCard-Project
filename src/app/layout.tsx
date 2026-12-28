@@ -19,7 +19,7 @@ const alexandria = Alexandria({
 });
 
 export const metadata: Metadata = {
-  title: "Stamp — Digital Loyalty Cards for Your Shop",
+  title: "Seal Cards — Digital Loyalty Cards for Your Shop",
   description:
     "No app, no paper. Customers scan a QR code, enter their name & phone, and keep their loyalty card.",
 };

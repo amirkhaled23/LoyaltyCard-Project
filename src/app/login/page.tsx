@@ -12,7 +12,7 @@ import {
 
 const copy = {
   en: {
-    brand: "Stamp",
+    brand: "Seal Cards",
     ownerTab: "Owner",
     staffTab: "Staff",
     loginTitle: "Shop owner sign in",
@@ -51,7 +51,7 @@ const copy = {
     errCallback: "Could not complete sign-in. Please try again.",
   },
   ar: {
-    brand: "ستامب",
+    brand: "سيل كاردز",
     ownerTab: "صاحب المحل",
     staffTab: "الموظف",
     loginTitle: "دخول صاحب المحل",

@@ -7,7 +7,7 @@ import { PlanCard } from "@/components/PlanCard";
 
 const copy = {
   en: {
-    brand: "Stamp",
+    brand: "Seal Cards",
     signIn: "Sign in",
     getStarted: "Get started",
     badge: "No app required · Ready in 2 minutes",
@@ -39,7 +39,7 @@ const copy = {
         desc: "Your staff scans or searches the customer to add a stamp and redeem rewards.",
       },
     ],
-    footer: "Stamp — Built for cafés, bakeries & local shops.",
+    footer: "Seal Cards — Built for cafés, bakeries & local shops.",
     pricingTitle: "Simple, transparent pricing",
     pricingSubtitle: "Start free and upgrade as your regular customers grow.",
     plans: [
@@ -73,7 +73,7 @@ const copy = {
     ],
   },
   ar: {
-    brand: "ستامب",
+    brand: "سيل كاردز",
     signIn: "دخول",
     getStarted: "ابدأ مجانًا",
     badge: "بدون تطبيق · جاهز في دقيقتين",
@@ -105,7 +105,7 @@ const copy = {
         desc: "الموظف بيمسح كارت الزبون أو يبحث برقمه ويضيف الختم في ثانية.",
       },
     ],
-    footer: "ستامب — للكافيهات والمحلات",
+    footer: "سيل كاردز — للكافيهات والمحلات",
     pricingTitle: "باقات واضحة وبسيطة",
     pricingSubtitle: "ابدأ مجانًا وكبّر باقتك مع زيادة زباينك.",
     plans: [
