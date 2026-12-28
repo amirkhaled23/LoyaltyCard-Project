@@ -275,7 +275,10 @@ export async function POST(request: Request) {
           logo_url: shop.logo_url,
           reward_target: result.reward_target,
           reward_label: shop.reward_label,
-        }
+          mode: shopMode === "points" || (shopMode === "both" && earnsPoints) ? "points" : "stamps",
+        },
+        // A stamp is the one moment worth a lock-screen line.
+        { notifyStamp: true }
       );
     } catch (err) {
       console.error("[Passlet] Stamp sync failed:", err);
