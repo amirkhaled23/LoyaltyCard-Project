@@ -407,40 +407,6 @@ export async function PATCH(request: Request) {
   }
 
   const admin = createAdminClient();
-  const { data: members } = await admin
-    .from("members")
-    .select(
-      "id, name, stamps, card_token, created_at, passlet_pass_id, passlet_revision"
-    )
-    .eq("shop_id", parsed.data.id)
-    .not("passlet_pass_id", "is", null);
-
-  if (members && members.length > 0) {
-    const shopInfo = {
-      id: parsed.data.id,
-      name: parsed.data.name,
-      slug: parsed.data.slug,
-      brand_color: parsed.data.brand_color,
-      logo_url: parsed.data.logo_url || null,
-      reward_target: parsed.data.reward_target,
-      reward_label: parsed.data.reward_label,
-    };
-    // Saving the shop must never wait on Passlet. Each pass is re-synced best
-    // effort inside a fixed budget; whatever is left picks the new branding up
-    // on that member's next stamp or redeem.
-    const deadline = Date.now() + 8_000;
-    for (const m of members) {
-      if (Date.now() > deadline) {
-        console.warn("[Passlet] Shop update sync budget spent, rest skipped");
-        break;
-      }
-      try {
-        await syncPass(m, shopInfo);
-      } catch (err) {
-        console.error("[Passlet] Shop update sync failed:", err);
-      }
-    }
-  }
 
   // The card type belongs to the shop, so a switch moves every member with it.
   // Their progress is converted by the shop's own ratio; nothing is dropped.
@@ -475,6 +441,48 @@ export async function PATCH(request: Request) {
         continue;
       }
       converted += group.ids.length;
+    }
+  }
+
+  // Passes are redrawn after the conversion, never before it: a member switched
+  // to points must not be handed a pass that still says STAMPS, or one that
+  // reads POINTS 0 / 500 while their card shows the converted balance.
+  const { data: members } = await admin
+    .from("members")
+    .select(
+      "id, name, stamps, card_token, created_at, passlet_pass_id, passlet_revision"
+    )
+    .eq("shop_id", parsed.data.id)
+    .not("passlet_pass_id", "is", null);
+
+  if (members && members.length > 0) {
+    const shopInfo = {
+      id: parsed.data.id,
+      name: parsed.data.name,
+      slug: parsed.data.slug,
+      brand_color: parsed.data.brand_color,
+      logo_url: parsed.data.logo_url || null,
+      reward_target: parsed.data.reward_target,
+      reward_label: parsed.data.reward_label,
+      // The mode may have just changed, so every pass is redrawn in the unit the
+      // shop earns in now: STAMPS 3 / 6 becomes POINTS 250 / 500.
+      mode: nextMode,
+      points_target: pointsTargetStored,
+    };
+    // Saving the shop must never wait on Passlet. Each pass is re-synced best
+    // effort inside a fixed budget; whatever is left picks the new branding up
+    // on that member's next stamp or redeem.
+    const deadline = Date.now() + 8_000;
+    for (const m of members) {
+      if (Date.now() > deadline) {
+        console.warn("[Passlet] Shop update sync budget spent, rest skipped");
+        break;
+      }
+      try {
+        await syncPass(m, shopInfo);
+      } catch (err) {
+        console.error("[Passlet] Shop update sync failed:", err);
+      }
     }
   }
 

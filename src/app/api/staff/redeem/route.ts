@@ -99,6 +99,36 @@ export async function POST(request: Request) {
       staffLabel: "staff",
     });
 
+    try {
+      await syncPass(
+        {
+          id: member.id,
+          name: member.name,
+          stamps: member.stamps,
+          card_token: member.card_token,
+          created_at: member.created_at,
+          passlet_pass_id: member.passlet_pass_id,
+          passlet_revision: member.passlet_revision,
+          points: next,
+          program: "points",
+        },
+        {
+          id: shopRow.id,
+          name: shopRow.name,
+          slug: shopRow.slug,
+          brand_color: shopRow.brand_color,
+          logo_url: shopRow.logo_url,
+          reward_target: shopRow.reward_target,
+          reward_label: shopRow.reward_label,
+          mode: "points",
+          points_target: pointsTarget,
+        },
+        { notify: "redeem" }
+      );
+    } catch (err) {
+      console.error("[Passlet] Points redeem sync failed:", err);
+    }
+
     return NextResponse.json({
       stamps: 0,
       points: next,

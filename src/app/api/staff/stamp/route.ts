@@ -187,8 +187,37 @@ export async function POST(request: Request) {
       staffLabel: "staff",
     });
 
-    // The wallet pass is a stamp card, so it is left untouched here rather than
-    // showing a stamp count that does not match the member's points card.
+    // The pass counts points too, in the shop's own unit: POINTS 333 / 500.
+    try {
+      await syncPass(
+        {
+          id: member.id,
+          name: member.name,
+          stamps: member.stamps,
+          card_token: member.card_token,
+          created_at: member.created_at,
+          passlet_pass_id: member.passlet_pass_id,
+          passlet_revision: member.passlet_revision,
+          points: next,
+          program: "points",
+        },
+        {
+          id: shopRow.id,
+          name: shopRow.name,
+          slug: shopRow.slug,
+          brand_color: shopRow.brand_color,
+          logo_url: shopRow.logo_url,
+          reward_target: rewardTarget,
+          reward_label: shopRow.reward_label,
+          mode: "points",
+          points_target: pointsTarget,
+        },
+        { notify: "stamp" }
+      );
+    } catch (err) {
+      console.error("[Passlet] Points sync failed:", err);
+    }
+
     return NextResponse.json({
       points: next,
       points_target: pointsTarget,

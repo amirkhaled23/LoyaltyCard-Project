@@ -18,6 +18,13 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { cardMessageState, toastLine } from "@/lib/card-messages";
 import { sanitizeUrl } from "@/lib/links";
 import { clampStamps } from "@/lib/stamps";
+import {
+  parseMode,
+  parsePointsTarget,
+  resolveProgram,
+  type LoyaltyMode,
+  type Program,
+} from "@/lib/loyalty";
 
 const PASSLET_BASE_URL = "https://api.passlet.io";
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -30,6 +37,10 @@ export interface PassletMember {
   created_at: string;
   passlet_pass_id: string | null;
   passlet_revision: number | null;
+  /** Points balance, when this member earns points. Undefined = not read yet. */
+  points?: number | null;
+  /** The member's own pick in a shop that offers both. */
+  program?: Program | null;
 }
 
 export interface PassletShop {
@@ -42,14 +53,20 @@ export interface PassletShop {
   logo_url?: string | null;
   reward_target: number;
   reward_label: string;
-  /** Stamps or points: the notification counts in the card's own unit. */
-  mode?: "stamps" | "points";
+  /** Stamps or points: the pass counts in the card's own unit. */
+  mode?: LoyaltyMode;
+  /** What a points reward costs. Only used in points mode. */
+  points_target?: number | null;
 }
 
 export interface PassletVariables {
   shopName: string;
   memberName: string;
   stampLine: string;
+  /** STAMPS / POINTS, for a template whose label is bound to it. */
+  counterLabel: string;
+  /** The whole line with the unit in it, for a template with no label. */
+  counterLine: string;
   rewardLine: string;
   cardUrl: string;
   memberSince: string;
@@ -172,6 +189,33 @@ function formatMonthYear(isoDate: string): string {
   }).format(new Date(isoDate));
 }
 
+/**
+ * What the pass counts and in what unit.
+ *
+ * A shop earns stamps or points, never both, and a member of a shop that offers
+ * both earns whichever they picked. The pass has to say the same thing the card
+ * says: POINTS 333 / 500 is a points card, STAMPS 3 / 6 is a stamp card, and a
+ * stamp count on a points card is simply wrong.
+ */
+export function passCounter(
+  member: PassletMember,
+  shop: PassletShop
+): { program: Program; count: number; target: number; label: "STAMPS" | "POINTS" } {
+  const program: Program = resolveProgram(shop.mode, member.program);
+  if (program === "points") {
+    const target = parsePointsTarget(shop.points_target);
+    const count = Math.max(0, Math.round(Number(member.points ?? 0) || 0));
+    return { program, count, target, label: "POINTS" };
+  }
+  const target = Math.max(1, Math.round(Number(shop.reward_target) || 1));
+  return {
+    program,
+    count: clampStamps(member.stamps, target),
+    target,
+    label: "STAMPS",
+  };
+}
+
 export function passVariables(
   member: PassletMember,
   shop: PassletShop
@@ -190,14 +234,25 @@ export function passVariables(
     ? `${siteUrl}/api/shop-icon/${shop.slug}/512`
     : "";
 
+  const counter = passCounter(member, shop);
+  // The isolates keep a bare "0 / 6" from being flipped to "6 / 0" by a wallet
+  // laying the field out right-to-left on an Arabic phone, so the current count
+  // always comes first.
+  const numbers = `\u2066${counter.count} / ${counter.target}\u2069`;
+
   return {
     shopName: String(shop.name),
     memberName: String(member.name),
-    // Numeric, so the pass reads the same in English and Arabic - but a bare
-    // "0 / 6" is direction-neutral, and a wallet laying the field out
-    // right-to-left (an Arabic phone) flips it to "6 / 0". The isolates pin the
-    // run left-to-right so the current count always comes first.
-    stampLine: `\u2066${clampStamps(member.stamps, shop.reward_target)} / ${shop.reward_target}\u2069`,
+    // The template draws this next to its own label, so the value is the
+    // numbers alone.
+    stampLine: numbers,
+    // The template's label is plain text ("STAMPS") unless the shop binds it to
+    // a variable, and a pass that says STAMPS on a points card is wrong twice
+    // over. Both shapes go out on every pass so either template edit works:
+    // bind the label to counterLabel and it reads STAMPS or POINTS, or leave the
+    // label empty and bind the value to counterLine for "STAMPS 3 / 6".
+    counterLabel: counter.label,
+    counterLine: `\u2066${counter.label} ${counter.count} / ${counter.target}\u2069`,
     // Under the card's REWARD label this is the reward itself, not the
     // progress: stampLine already says how many stamps are left.
     rewardLine: String(shop.reward_label),
@@ -539,6 +594,8 @@ function variablesDiffer(
     current.shopName !== next.shopName ||
     current.memberName !== next.memberName ||
     current.stampLine !== next.stampLine ||
+    current.counterLabel !== next.counterLabel ||
+    current.counterLine !== next.counterLine ||
     current.rewardLine !== next.rewardLine ||
     current.cardUrl !== next.cardUrl ||
     current.memberSince !== next.memberSince ||
@@ -720,14 +777,73 @@ export async function notifyPassChange(input: {
   }
 }
 
+/**
+ * Fill in what the pass needs to know about the counter, for a caller that only
+ * has the member row: the shop's mode and points target, and the member's own
+ * points and program. Each read is optional and never throws, so a database
+ * without the points columns behaves exactly as it did before.
+ */
+async function fillCounterContext(
+  member: PassletMember,
+  shop: PassletShop
+): Promise<void> {
+  const admin = createAdminClient();
+  if (shop.mode === undefined || shop.points_target === undefined) {
+    try {
+      const { data } = await admin
+        .from("shops")
+        .select("loyalty_mode, points_target")
+        .eq("id", shop.id)
+        .maybeSingle();
+      const row = data as {
+        loyalty_mode?: string | null;
+        points_target?: number | null;
+      } | null;
+      if (row) {
+        if (shop.mode === undefined) shop.mode = parseMode(row.loyalty_mode);
+        if (shop.points_target === undefined) {
+          shop.points_target = row.points_target ?? null;
+        }
+      }
+    } catch {
+      // No loyalty_mode column: a stamp shop, as before.
+    }
+  }
+  if (shop.mode === undefined) shop.mode = "stamps";
+
+  if (member.points === undefined || member.program === undefined) {
+    try {
+      const { data } = await admin
+        .from("members")
+        .select("points, program")
+        .eq("id", member.id)
+        .maybeSingle();
+      const row = data as { points?: number | null; program?: string | null } | null;
+      if (row) {
+        if (member.points === undefined) member.points = row.points ?? null;
+        if (member.program === undefined) {
+          member.program =
+            String(row.program ?? "").trim().toLowerCase() === "points"
+              ? "points"
+              : "stamps";
+        }
+      }
+    } catch {
+      // No points columns: a stamp member, as before.
+    }
+  }
+}
+
 export async function syncPass(
   member: PassletMember,
   shop: PassletShop,
   options: { notify?: "stamp" | "redeem" } = {}
 ): Promise<PassletPass> {
   const { token } = getPassletConfig();
+  await fillCounterContext(member, shop);
   const pass = await ensurePass(member, shop);
   const nextVars = passVariables(member, shop);
+  const counter = passCounter(member, shop);
 
   if (!variablesDiffer(pass.variables, nextVars)) {
     return pass;
@@ -755,9 +871,9 @@ export async function syncPass(
       void notifyPassChange({
         passId: updated.id,
         revision: updated.revision,
-        count: member.stamps,
-        target: shop.reward_target,
-        mode: shop.mode,
+        count: counter.count,
+        target: counter.target,
+        mode: counter.program,
         reason: options.notify,
       });
     }

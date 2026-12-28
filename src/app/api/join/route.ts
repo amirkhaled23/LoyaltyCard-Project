@@ -162,14 +162,13 @@ export async function POST(request: Request) {
 
   await recordVisit({ shopId: shop.id, memberId: created.id, kind: "join" });
 
-  // The wallet pass is a stamp card. A points member gets the web card, so no
-  // pass is issued that would show a stamp count they do not earn.
-  if (program !== "points") {
-    try {
-      await syncPass(created, shop);
-    } catch (err) {
-      console.error("[Passlet] Join sync failed:", err);
-    }
+  // Every member gets a pass, whichever way they earn: a points card reads
+  // POINTS 0 / 500 and a stamp card STAMPS 0 / 8, so the pass and the web card
+  // always say the same thing. The shop's points target is read inside syncPass.
+  try {
+    await syncPass({ ...created, points: 0, program }, { ...shop, mode });
+  } catch (err) {
+    console.error("[Passlet] Join sync failed:", err);
   }
 
   let saveUrl: string | null = null;
