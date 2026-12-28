@@ -186,7 +186,7 @@ export function WalletPassPreview({
             style={{
               width: "100%",
               height: "100%",
-              background: `linear-gradient(180deg, ${bg} 0%, ${stripDeep(bg)} 100%)`,
+              background: bg,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",

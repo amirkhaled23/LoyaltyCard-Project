@@ -204,7 +204,7 @@ export function GooglePassPreview({
               width: "100%",
               flex: 1,
               minHeight: pt(96),
-              backgroundColor: stripDeep(bg),
+              backgroundColor: bg,
               overflow: "hidden",
             }}
           >
