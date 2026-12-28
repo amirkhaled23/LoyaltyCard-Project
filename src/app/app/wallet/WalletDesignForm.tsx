@@ -85,6 +85,9 @@ const copy = {
     brandDifferent: (hex: string) =>
       `Different from your brand colour ${hex}. Your web card keeps that one.`,
     useBrand: "Use the brand colour",
+    errUnauthorized: "Your session has ended. Sign in again and save.",
+    errInvalid: "Check the colours and the image, then save again.",
+    errNoShop: "This account has no shop yet. Finish setup first.",
     photoColor: "The background came from your strip photo.",
     usePhotoColor: "Use the photo colour again",
     photoNone: "Upload a strip and the background is taken from it automatically.",
@@ -138,6 +141,9 @@ const copy = {
     brandDifferent: (hex: string) =>
       `مختلف عن لون البراند ${hex}. الويب كارد بيفضل بيه.`,
     useBrand: "استخدم لون البراند",
+    errUnauthorized: "جلستك خلصت. سجّل دخول تاني واحفظ.",
+    errInvalid: "اتأكد من الألوان والصورة، وبعدين احفظ تاني.",
+    errNoShop: "الحساب ده لسه مفيش له محل. خلّص التجهيز الأول.",
     photoColor: "الخلفية جاية من صورة الشريط.",
     usePhotoColor: "رجّع لون الصورة",
     photoNone: "ارفع شريط والخلفية هتتاخد منه أوتوماتيك.",
@@ -235,9 +241,19 @@ export function WalletDesignForm({
         ok?: boolean;
         missing_columns?: string[];
         error?: string;
+        code?: string;
       };
       if (!res.ok || !data.ok) {
-        setError(data.error || t.saveFailed);
+        // The server answers in its own words; the page says it in the reader's.
+        setError(
+          data.code === "unauthorized"
+            ? t.errUnauthorized
+            : data.code === "invalid" || data.code === "bad_body"
+            ? t.errInvalid
+            : data.code === "no_shop"
+            ? t.errNoShop
+            : t.saveFailed
+        );
         return;
       }
       setSaved(
