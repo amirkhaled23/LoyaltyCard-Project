@@ -149,8 +149,17 @@ export async function POST(request: Request) {
         { status: 409 }
       );
     }
-    return send(shop, targets, parsed.data);
+    return send(shop, targets, parsed.data, 0);
   }
+
+  // Everyone on the roster, and everyone a wallet message can actually reach.
+  // The difference is the whole point of the empty state: members exist, but
+  // without a wallet pass there is nowhere for a message to land.
+  const { count: totalMembers } = await admin
+    .from("members")
+    .select("id", { count: "exact", head: true })
+    .eq("shop_id", shop.id);
+  const total = Number(totalMembers) || 0;
 
   const { data: rows } = await admin
     .from("members")
@@ -173,7 +182,7 @@ export async function POST(request: Request) {
     targets = all.filter((m) => target > 1 && Number(m.stamps ?? 0) === target - 1);
   }
 
-  return send(shop, targets, parsed.data);
+  return send(shop, targets, parsed.data, total);
 }
 
 async function send(
@@ -184,13 +193,15 @@ async function send(
     text: string;
     confirm?: boolean;
     dry_run?: boolean;
-  }
+  },
+  totalMembers: number
 ) {
   const count = targets.length;
 
   if (input.dry_run) {
     return NextResponse.json({
       count,
+      total: totalMembers,
       sample: targets.slice(0, 6).map((m) => ({
         id: m.id,
         name: m.name,

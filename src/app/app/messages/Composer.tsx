@@ -16,7 +16,10 @@ const copy = {
     one: "One member",
     onePlaceholder: "Name, phone, or card link",
     reach: (n: number) => (n === 1 ? "Reaches 1 pass" : `Reaches ${n} passes`),
+    reachOf: (n: number, total: number) => `Reaches ${n} of ${total} members`,
     reachEmpty: "Nobody in this group right now",
+    reachNoPass: (total: number) =>
+      `None of your ${total} members has a wallet pass yet, so there is nowhere for a message to land.`,
     send: "Send",
     sending: "Sending…",
     confirmTitle: (n: number) => `Send to all ${n} members?`,
@@ -44,7 +47,10 @@ const copy = {
     one: "عميل واحد",
     onePlaceholder: "اسم، رقم موبايل، أو لينك الكارت",
     reach: (n: number) => (n === 1 ? "هيوصل لكارت واحد" : `هيوصل لـ ${n} كارت`),
+    reachOf: (n: number, total: number) => `هيوصل لـ ${n} من ${total} عميل`,
     reachEmpty: "مفيش حد في المجموعة دي دلوقتي",
+    reachNoPass: (total: number) =>
+      `مفيش ولا عميل من ${total} عنده كارت في المحفظة لسه، فمفيش مكان الرسالة توصل فيه.`,
     send: "ابعت",
     sending: "بنبعت…",
     confirmTitle: (n: number) => `هتبعت لكل ${n} عميل؟`,
@@ -72,6 +78,7 @@ export function Composer({ shopName }: { shopName: string }) {
   const [segment, setSegment] = useState<Segment>("all");
   const [query, setQuery] = useState("");
   const [count, setCount] = useState<number | null>(null);
+  const [total, setTotal] = useState(0);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [result, setResult] = useState<{
@@ -99,8 +106,11 @@ export function Composer({ shopName }: { shopName: string }) {
             dry_run: true,
           }),
         });
-        const data = (await res.json()) as { count?: number };
-        if (!cancelled) setCount(typeof data.count === "number" ? data.count : 0);
+        const data = (await res.json()) as { count?: number; total?: number };
+        if (!cancelled) {
+          setCount(typeof data.count === "number" ? data.count : 0);
+          setTotal(typeof data.total === "number" ? data.total : 0);
+        }
       } catch {
         if (!cancelled) setCount(null);
       }
@@ -260,8 +270,10 @@ export function Composer({ shopName }: { shopName: string }) {
             : count === null
               ? ""
               : count === 0
-                ? t.reachEmpty
-                : t.reach(count)}
+                ? total > 0
+                  ? t.reachNoPass(total)
+                  : t.reachEmpty
+                : t.reachOf(count, total)}
         </p>
       </div>
 
