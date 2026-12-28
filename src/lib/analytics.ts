@@ -348,8 +348,14 @@ export function summarise(input: {
     },
     todayVisits,
     yesterdayVisits,
+    // The feed is part of the page, so it obeys the period like the tiles do:
+    // a shop looking at today must not see yesterday's visits in the list.
     activity: events
-      .filter((event) => event.kind === "stamp" || event.kind === "redeem")
+      .filter(
+        (event) =>
+          (event.kind === "stamp" || event.kind === "redeem") &&
+          inRange(dayKey(event.created_at))
+      )
       .slice(-14)
       .reverse()
       .map((event, index) => ({
