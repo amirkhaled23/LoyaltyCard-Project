@@ -4,6 +4,7 @@ import { AppNav } from "@/components/AppNav";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getShopSubscription } from "@/lib/billing";
 import { isLockedOut } from "@/lib/subscription-gate";
+import { getViewerShop } from "@/lib/viewer-shop";
 
 export const dynamic = "force-dynamic";
 
@@ -21,15 +22,8 @@ export default async function AppLayout({
     const supabase = await createClient();
     const viewer = await getViewer(supabase);
     if (viewer) {
-      const { data: shop } = await supabase
-        .from("shops")
-        .select(
-          "id, plan_id, subscription_status, trial_ends_at, paid_until, created_at"
-        )
-        .eq("owner_id", viewer.id)
-        .order("created_at", { ascending: true })
-        .limit(1)
-        .maybeSingle();
+      // The page below asks for the same shop; the cache makes it one read.
+      const shop = await getViewerShop(viewer.id);
       if (shop && isLockedOut(getShopSubscription(shop))) {
         redirect("/pay");
       }

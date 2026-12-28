@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient, getViewer } from "@/lib/supabase/server";
+import { getViewerShop } from "@/lib/viewer-shop";
 
 export const dynamic = "force-dynamic";
 
@@ -14,13 +15,7 @@ export default async function StaffEntryPage() {
 
   if (!viewer) redirect("/login");
 
-  const { data: shop } = await supabase
-    .from("shops")
-    .select("slug")
-    .eq("owner_id", viewer.id)
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
+  const shop = await getViewerShop(viewer.id);
 
   if (!shop?.slug) redirect("/onboarding");
 

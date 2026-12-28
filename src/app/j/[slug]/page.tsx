@@ -64,34 +64,35 @@ export default async function JoinPage({
   const t = copy[lang];
 
   const admin = createAdminClient();
-  const { data: shop } = await admin
-    .from("shops")
-    .select(
-      "name, slug, logo_url, brand_color, reward_target, reward_label, plan_id, subscription_status, trial_ends_at, paid_until, created_at"
-    )
-    .eq("slug", slug)
-    .single();
+  // Three reads of one row by the same slug, so they go together. Each keeps
+  // its own query, so a database without one of the newer columns still opens
+  // the join page on the default.
+  const [{ data: shop }, { data: loyalty }, { data: logoShapeRow }] =
+    await Promise.all([
+      admin
+        .from("shops")
+        .select(
+          "name, slug, logo_url, brand_color, reward_target, reward_label, plan_id, subscription_status, trial_ends_at, paid_until, created_at"
+        )
+        .eq("slug", slug)
+        .single(),
+      admin
+        .from("shops")
+        .select("loyalty_mode, egp_per_point, points_target")
+        .eq("slug", slug)
+        .maybeSingle(),
+      admin
+        .from("shops")
+        .select("logo_shape")
+        .eq("slug", slug)
+        .maybeSingle(),
+    ]);
 
   if (!shop) {
     notFound();
   }
 
-  // Which cards this shop offers. Its own query so a database without the
-  // points migration still opens the join page, on the stamp card.
-  const { data: loyalty } = await admin
-    .from("shops")
-    .select("loyalty_mode, egp_per_point, points_target")
-    .eq("slug", slug)
-    .maybeSingle();
-
   const isExpired = getShopSubscription(shop).isExpired;
-
-  // Its own query: a database without the column still opens the join page.
-  const { data: logoShapeRow } = await admin
-    .from("shops")
-    .select("logo_shape")
-    .eq("slug", slug)
-    .maybeSingle();
   const logoShape = parseLogoShape(logoShapeRow?.logo_shape);
   const walletEnabled = isWalletConfigured();
 

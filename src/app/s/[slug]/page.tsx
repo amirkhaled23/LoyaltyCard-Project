@@ -20,39 +20,37 @@ export default async function StaffPage({
 
   const { slug } = await params;
   const admin = createAdminClient();
-  const { data: shop } = await admin
-    .from("shops")
-    .select("id, owner_id, name, slug, brand_color, reward_target, reward_label")
-    .eq("slug", slug)
-    .single();
+  // Four reads of the same shop row, keyed on the same slug: they go together,
+  // because a barista waiting at the counter pays for every round trip.
+  // Each optional group keeps its own query, so a database without one of the
+  // newer columns still opens the screen on the default.
+  const [{ data: shop }, { data: shapeRow }, { data: tiersRow }, { data: loyalty }] =
+    await Promise.all([
+      admin
+        .from("shops")
+        .select("id, owner_id, name, slug, brand_color, reward_target, reward_label")
+        .eq("slug", slug)
+        .single(),
+      admin
+        .from("shops")
+        .select("stamp_shape")
+        .eq("slug", slug)
+        .maybeSingle(),
+      admin
+        .from("shops")
+        .select("reward_tiers")
+        .eq("slug", slug)
+        .maybeSingle(),
+      admin
+        .from("shops")
+        .select("loyalty_mode, egp_per_point, points_target")
+        .eq("slug", slug)
+        .maybeSingle(),
+    ]);
 
   if (!shop) {
     notFound();
   }
-
-  // The shop's stamp shape. Its own query: a database without that column
-  // still opens the staff screen, on the default shape.
-  const { data: shapeRow } = await admin
-    .from("shops")
-    .select("stamp_shape")
-    .eq("id", shop.id)
-    .maybeSingle();
-
-  // The ladder, on its own query for the same reason: a database without the
-  // column still opens the staff screen, with the reward name alone.
-  const { data: tiersRow } = await admin
-    .from("shops")
-    .select("reward_tiers")
-    .eq("id", shop.id)
-    .maybeSingle();
-
-  // How this shop's members earn. Its own query: a database without the points
-  // migration still opens the staff screen, on stamps.
-  const { data: loyalty } = await admin
-    .from("shops")
-    .select("loyalty_mode, egp_per_point, points_target")
-    .eq("id", shop.id)
-    .maybeSingle();
 
   const session = await getStaffSession();
   let authenticated = session?.shopId === shop.id;

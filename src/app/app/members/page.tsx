@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient, getViewer } from "@/lib/supabase/server";
+import { getViewerShop } from "@/lib/viewer-shop";
 import { AppSubHeader } from "@/components/AppSubHeader";
 import { MembersClient } from "./MembersClient";
 
@@ -11,13 +12,7 @@ export default async function MembersPage() {
 
   if (!viewer) redirect("/login");
 
-  const { data: shop } = await supabase
-    .from("shops")
-    .select("id, name, reward_target")
-    .eq("owner_id", viewer.id)
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
+  const shop = await getViewerShop(viewer.id);
 
   if (!shop) redirect("/onboarding");
 

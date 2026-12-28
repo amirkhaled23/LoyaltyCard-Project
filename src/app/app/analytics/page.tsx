@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient, getViewer } from "@/lib/supabase/server";
+import { getViewerShop } from "@/lib/viewer-shop";
 import { AppSubHeader } from "@/components/AppSubHeader";
 import {
   dayKey,
@@ -32,13 +33,7 @@ export default async function AnalyticsPage({
 
   if (!viewer) redirect("/login");
 
-  const { data: shop } = await supabase
-    .from("shops")
-    .select("id, name, reward_target, created_at")
-    .eq("owner_id", viewer.id)
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
+  const shop = await getViewerShop(viewer.id);
 
   if (!shop) redirect("/onboarding");
 
@@ -68,39 +63,43 @@ export default async function AnalyticsPage({
   // in UTC is not cut off.
   const since = new Date(`${shiftKey(joinKey, -1)}T00:00:00Z`).toISOString();
 
-  const { data: members } = await supabase
-    .from("members")
-    .select("id, name, phone, stamps, points, created_at, last_visit_at")
-    .eq("shop_id", shop.id);
+  // Four independent reads of the same shop's numbers: the roster, the event
+  // log, the come-back stamps and the card type. They used to run one after
+  // another, so the page cost four round trips before it could draw anything.
+  const [{ data: members }, { data: events }, { data: nudgeRows }, { data: loyalty }] =
+    await Promise.all([
+      supabase
+        .from("members")
+        .select("id, name, phone, stamps, points, created_at, last_visit_at")
+        .eq("shop_id", shop.id),
+      // The same event log the Numbers page reads, so the two pages cannot tell
+      // different stories about the same visit.
+      supabase
+        .from("stamp_events")
+        .select("kind, created_at, member_id")
+        .eq("shop_id", shop.id)
+        .gte("created_at", since)
+        .order("created_at", { ascending: false })
+        .limit(EVENT_CAP),
+      // Its own query: a shop whose database has no come-back column still
+      // opens the page, just without that one counter.
+      supabase
+        .from("members")
+        .select("id, comeback_nudged_at")
+        .eq("shop_id", shop.id),
+      // The shop's card type, on its own query so a database without the
+      // points migration still opens the page, on stamps.
+      supabase
+        .from("shops")
+        .select("loyalty_mode, points_target")
+        .eq("id", shop.id)
+        .maybeSingle(),
+    ]);
 
-  // The same event log the Numbers page reads, so the two pages cannot tell
-  // different stories about the same visit.
-  const { data: events } = await supabase
-    .from("stamp_events")
-    .select("kind, created_at, member_id")
-    .eq("shop_id", shop.id)
-    .gte("created_at", since)
-    .order("created_at", { ascending: false })
-    .limit(EVENT_CAP);
-
-  // Its own query: a shop whose database has no come-back column still opens
-  // the page, just without that one counter.
-  const { data: nudgeRows } = await supabase
-    .from("members")
-    .select("id, comeback_nudged_at")
-    .eq("shop_id", shop.id);
   const nudgedAt: Record<string, string | null> = {};
   for (const row of (nudgeRows as { id: string; comeback_nudged_at: string | null }[] | null) || []) {
     nudgedAt[row.id] = row.comeback_nudged_at;
   }
-
-  // The shop's card type, on its own query so a database without the points
-  // migration still opens the page, on stamps.
-  const { data: loyalty } = await supabase
-    .from("shops")
-    .select("loyalty_mode, points_target")
-    .eq("id", shop.id)
-    .maybeSingle();
 
   const summary = summarise({
     members: (members as MemberRow[] | null) || [],

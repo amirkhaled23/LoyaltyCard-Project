@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createAdminClient, createClient, getViewer } from "@/lib/supabase/server";
+import { getViewerShop } from "@/lib/viewer-shop";
 import { getShopSubscription, type InvoiceRecord } from "@/lib/billing";
 import { BillingClient } from "./BillingClient";
 
@@ -11,15 +12,7 @@ export default async function BillingPage() {
 
   if (!viewer) redirect("/login");
 
-  const { data: shop } = await supabase
-    .from("shops")
-    .select(
-      "id, name, plan_id, subscription_status, trial_ends_at, paid_until, created_at"
-    )
-    .eq("owner_id", viewer.id)
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
+  const shop = await getViewerShop(viewer.id);
 
   if (!shop) redirect("/onboarding");
 
