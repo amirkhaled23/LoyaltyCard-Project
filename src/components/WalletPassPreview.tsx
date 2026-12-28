@@ -111,7 +111,7 @@ export function WalletPassPreview({
           height: cqw(G.header.logoPt),
           display: "flex",
           alignItems: "center",
-          maxWidth: cqw(375 - G.paddingPt * 2 - G.header.logoPt - G.header.gapPt - 92),
+          maxWidth: cqw(375 - G.paddingPt - 20 - G.header.logoPt - G.header.gapPt - 74),
         }}
       >
         <span
@@ -128,12 +128,13 @@ export function WalletPassPreview({
         </span>
       </div>
 
-      {/* the counter, top right */}
+      {/* the counter, top right. Inset past the corner radius (12pt) so the
+          rounded corner never shaves the label or the number, at any width. */}
       <div
         style={{
           position: "absolute",
-          right: cqw(G.paddingPt),
-          top: cqw(G.header.topPt),
+          right: cqw(20),
+          top: cqw(16),
           textAlign: "right",
         }}
       >

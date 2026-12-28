@@ -123,6 +123,9 @@ export function WalletDesignForm({
   const [fg, setFg] = useState(initial.fg);
   const [label, setLabel] = useState(initial.label);
   const [stripUrl, setStripUrl] = useState<string | null>(initial.stripUrl);
+  // On a phone one card at a readable size beats two at half of it; from tablet
+  // width up both fit, so the switch disappears.
+  const [mobileCard, setMobileCard] = useState<"apple" | "google">("apple");
 
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -225,10 +228,29 @@ export function WalletDesignForm({
               <span className="text-[12px] text-[#8C8780]">{t.sampleNote}</span>
             </div>
 
-            <div className="mt-2.5 rounded-[20px] bg-[#F2F0EC] p-2.5 sm:p-3.5">
-              <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
-                <div>
-                  <p className="text-[10.5px] font-semibold tracking-wide text-[#78716C] mb-1.5 uppercase">
+            <div className="mt-2.5 flex sm:hidden rounded-[12px] bg-[#EAE4DC] p-1 gap-1">
+              {(["apple", "google"] as const).map((option) => {
+                const active = mobileCard === option;
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setMobileCard(option)}
+                    className={`flex-1 h-[34px] rounded-[9px] text-[12.5px] font-semibold transition-colors ${
+                      active ? "bg-white text-[#1C1917]" : "text-[#57534E]"
+                    }`}
+                  >
+                    {option === "apple" ? "Apple Wallet" : "Google Wallet"}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-2.5 rounded-[20px] bg-[#F2F0EC] p-2.5 sm:p-3.5 mx-auto w-full max-w-[260px] sm:max-w-none">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3.5">
+                <div className={mobileCard === "apple" ? "" : "hidden sm:block"}>
+                  <p className="hidden sm:block text-[10.5px] font-semibold tracking-wide text-[#78716C] mb-1.5 uppercase">
                     Apple Wallet
                   </p>
                   <WalletPassPreview
@@ -246,8 +268,8 @@ export function WalletDesignForm({
                     code={preview.code}
                   />
                 </div>
-                <div>
-                  <p className="text-[10.5px] font-semibold tracking-wide text-[#78716C] mb-1.5 uppercase">
+                <div className={mobileCard === "google" ? "" : "hidden sm:block"}>
+                  <p className="hidden sm:block text-[10.5px] font-semibold tracking-wide text-[#78716C] mb-1.5 uppercase">
                     Google Wallet
                   </p>
                   <GooglePassPreview
@@ -289,7 +311,7 @@ export function WalletDesignForm({
         </div>
 
         {/* ---- the controls ---- */}
-        <div className="order-2 lg:order-1 space-y-4">
+        <div className="order-2 lg:order-1 space-y-4 pb-28 lg:pb-0">
           <section className="rounded-[18px] border border-[#EAE4DC] bg-white p-5 space-y-5">
             <div className="flex items-start justify-between gap-3">
               <h2 className="text-[15px] font-semibold text-[#1C1917]">{t.colorsTitle}</h2>
