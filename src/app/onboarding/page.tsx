@@ -116,25 +116,48 @@ export default function OnboardingPage() {
 
     setLoading(true);
     try {
-      const res = await fetch("/api/owner/shop", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: cleanName,
-          slug: cleanSlug,
-          brand_color: card?.brandColor || "#A8532A",
-          logo_url: card?.logoUrl?.trim() || "",
-          reward_target: card?.rewardTarget ?? 8,
-          reward_label: card?.rewardLabel?.trim() || "Free coffee",
-          staff_pin: staffPin.trim(),
-        }),
-      });
-      const data = (await res.json()) as {
+      const create = (candidate: string) =>
+        fetch("/api/owner/shop", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: cleanName,
+            slug: candidate,
+            brand_color: card?.brandColor || "#A8532A",
+            logo_url: card?.logoUrl?.trim() || "",
+            reward_target: card?.rewardTarget ?? 8,
+            reward_label: card?.rewardLabel?.trim() || "Free coffee",
+            staff_pin: staffPin.trim(),
+          }),
+        });
+
+      // A link made from the shop name is a guess, so a taken one is the page's
+      // problem, not his: try cafe, cafe-2, cafe-3 ... and show the one that
+      // worked. A link he typed himself is his choice, so its error stands.
+      let res = await create(cleanSlug);
+      let data = (await res.json()) as {
         error?: string;
         shop?: { id?: string; slug?: string };
       };
+      if (!slugTouched && res.status === 409) {
+        const base = cleanSlug.slice(0, 35);
+        for (let n = 2; n <= 8; n += 1) {
+          const candidate = `${base}-${n}`;
+          res = await create(candidate);
+          data = (await res.json()) as {
+            error?: string;
+            shop?: { id?: string; slug?: string };
+          };
+          if (res.ok && data.shop?.slug) {
+            setSlug(candidate);
+            break;
+          }
+          if (res.status !== 409) break;
+        }
+      }
       if (!res.ok || !data.shop?.slug) {
-        setError(data.error || t.errGeneric);
+        if (!slugTouched && res.status === 409) setSlugError(data.error || t.errSlug);
+        else setError(data.error || t.errGeneric);
         setLoading(false);
         return;
       }
