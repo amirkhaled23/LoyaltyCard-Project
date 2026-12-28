@@ -301,14 +301,14 @@ export function StaffClient({
         const data = (await res.json()) as { members: CachedMember[] };
         await saveMembersCache(data.members);
         if (!query) {
-          setMembers(data.members.slice(0, 8));
+          setMembers(data.members);
         }
       }
     } catch {
       // Offline: load from cache
       const cached = await getMembersCache();
       if (!query) {
-        setMembers(cached.slice(0, 8));
+        setMembers(cached);
       }
     }
   }, [query]);
@@ -372,17 +372,21 @@ export function StaffClient({
       const clean = rawDigits.replace(/^20/, "").replace(/^0+/, "").slice(-9);
       try {
         const cached = await getMembersCache();
-        const filtered = clean
-          ? cached
-              .filter((m) => {
-                const mDigits = (m.phone || m.phone_last4)
-                  .replace(/\D/g, "")
-                  .replace(/^20/, "")
-                  .replace(/^0+/, "");
-                return mDigits.includes(clean);
-              })
-              .slice(0, 8)
-          : cached.slice(0, 8);
+        const text = query.trim().toLowerCase();
+        // No cap here: the list is the shop's members, all of them. A member
+        // who joined a minute ago must be on it, not pushed off the end.
+        const filtered = cached.filter((m) => {
+          if (clean) {
+            const mDigits = (m.phone || m.phone_last4)
+              .replace(/\D/g, "")
+              .replace(/^20/, "")
+              .replace(/^0+/, "");
+            return mDigits.includes(clean);
+          }
+          // A name, not a number: match the name on the card.
+          if (text) return (m.name || "").toLowerCase().includes(text);
+          return true;
+        });
         if (active) setMembers(filtered);
       } catch {
         // Ignore IDB error

@@ -84,7 +84,9 @@ export async function GET(request: Request) {
       .from("members")
       .select("id, name, phone, phone_last4, stamps, last_visit_at, card_token")
       .eq("shop_id", session.shopId)
-      .order("last_visit_at", { ascending: false, nullsFirst: false })
+      // Newest member first: a person who joined a minute ago has no visit yet,
+      // and sorting by last visit alone pushed them off the end of the list.
+      .order("created_at", { ascending: false })
       .limit(500);
 
     return NextResponse.json({
@@ -96,6 +98,9 @@ export async function GET(request: Request) {
 
   const rawDigits = toWesternDigits(rawQ).replace(/\D/g, "");
   const normalizedQ = rawDigits.replace(/^20/, "").replace(/^0+/, "").slice(-9);
+  // Anything left once the digits are gone is a name: staff look people up by
+  // the name on the card as often as by the number.
+  const nameQ = rawQ.replace(/[0-9٠-٩\s]+/g, " ").trim();
   let query = admin
     .from("members")
     .select("id, name, phone, phone_last4, stamps, last_visit_at, card_token")
@@ -103,11 +108,17 @@ export async function GET(request: Request) {
 
   if (normalizedQ.length > 0) {
     query = query.ilike("phone", `%${normalizedQ}%`);
+  } else if (nameQ.length > 0) {
+    query = query.ilike("name", `%${nameQ}%`);
   } else {
-    query = query.order("last_visit_at", { ascending: false, nullsFirst: false });
+    // Newest first, and room for more than a handful: a cap of eight sorted by
+    // last visit hid every member who had not been stamped yet.
+    query = query.order("created_at", { ascending: false });
   }
 
-  const { data: members } = await query.limit(8);
+  // A search narrows; the plain list is the shop's members and nothing else,
+  // so it is not capped at a handful.
+  const { data: members } = await query.limit(normalizedQ || nameQ ? 50 : 500);
 
   return NextResponse.json({
     members: await withProgram(admin, members, shop?.loyalty_mode),
