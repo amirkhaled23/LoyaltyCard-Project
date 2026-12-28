@@ -202,10 +202,17 @@ export function CardDesignForm({
       canvas.height = 512;
       const ctx = canvas.getContext("2d");
       if (!ctx) throw new Error("no_canvas");
-      const sx = (CROP_SIZE / 2 - geo.left) / geo.scale;
-      const sy = (CROP_SIZE / 2 - geo.top) / geo.scale;
+      // The frame's top-left corner, in the image's own pixels. Using the
+      // centre here shifted every saved logo by half a frame, which is why the
+      // saved square was mostly empty and the card showed a sliver.
+      const sx = (0 - geo.left) / geo.scale;
+      const sy = (0 - geo.top) / geo.scale;
       const side = CROP_SIZE / geo.scale;
       ctx.imageSmoothingQuality = "high";
+      // The frame fits the whole logo and leaves padding around it: paint that
+      // padding, or the saved square would be transparent where the logo ends.
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, 512, 512);
       ctx.drawImage(img, sx, sy, side, side, 0, 0, 512, 512);
       const blob = await new Promise<Blob | null>((resolve) =>
         canvas.toBlob((b) => resolve(b), "image/png")
@@ -836,7 +843,7 @@ export function CardDesignForm({
 
             <div className="flex items-center gap-4">
               <div
-                className="relative overflow-hidden rounded-[14px] bg-[#FBF8F4] border border-[#EAE4DC] touch-none select-none shrink-0"
+                className="relative overflow-hidden rounded-[14px] bg-white border border-[#EAE4DC] touch-none select-none shrink-0"
                 style={{ width: CROP_SIZE, height: CROP_SIZE }}
                 onPointerDown={(e) => {
                   cropDragRef.current = { x: e.clientX - cropOffset.x, y: e.clientY - cropOffset.y };
@@ -864,7 +871,7 @@ export function CardDesignForm({
                   style={(() => {
                     const img = cropImgRef.current;
                     if (!img || !img.naturalWidth) return { width: CROP_SIZE, height: CROP_SIZE, objectFit: "cover" as const };
-                    const base = CROP_SIZE / Math.min(img.naturalWidth, img.naturalHeight);
+                    const base = CROP_SIZE / Math.max(img.naturalWidth, img.naturalHeight);
                     const scale = base * cropZoom;
                     const w = img.naturalWidth * scale;
                     const h = img.naturalHeight * scale;
@@ -894,7 +901,7 @@ export function CardDesignForm({
                       style={(() => {
                         const img = cropImgRef.current;
                         if (!img || !img.naturalWidth) return { width: 36, height: 36, objectFit: "cover" as const };
-                        const base = 36 / Math.min(img.naturalWidth, img.naturalHeight);
+                        const base = 36 / Math.max(img.naturalWidth, img.naturalHeight);
                         const scale = base * cropZoom;
                         const w = img.naturalWidth * scale;
                         const h = img.naturalHeight * scale;

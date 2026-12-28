@@ -86,7 +86,7 @@ export default async function QrPrintPage() {
               <img
                 src={shop.logo_url}
                 alt={shop.name}
-                className="w-11 h-11 object-cover border border-[#EAE4DC]"
+                className="w-11 h-11 object-contain border border-[#EAE4DC]"
                 style={{ borderRadius: logoRadius(parseLogoShape(shop.logo_shape), 44) }}
               />
             ) : (

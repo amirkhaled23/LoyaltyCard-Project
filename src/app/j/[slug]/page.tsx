@@ -111,7 +111,7 @@ export default async function JoinPage({
               <img
                 src={shop.logo_url}
                 alt={shop.name}
-                className="object-cover border border-[#EAE4DC]"
+                className="object-contain border border-[#EAE4DC]"
                 style={{
                   width: 56,
                   height: 56,
