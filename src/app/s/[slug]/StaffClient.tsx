@@ -79,6 +79,7 @@ const copy: Record<
     pointsOffline: string;
     amountTooSmall: string;
     pointsAlready: string;
+    openCard: string;
   }
 > = {
   en: {
@@ -137,6 +138,7 @@ const copy: Record<
     pointsOffline: "Points need a connection — reconnect and try again",
     amountTooSmall: "That amount is less than one point",
     pointsAlready: "Already counted — nothing added twice",
+    openCard: "Open the customer's card",
   },
   ar: {
     dashboard: "لوحة التحكم",
@@ -194,6 +196,7 @@ const copy: Record<
     pointsOffline: "النقاط محتاجة نت — ارجع للنت وجرّب تاني",
     amountTooSmall: "المبلغ ده أقل من نقطة واحدة",
     pointsAlready: "اتحسبت خلاص — مفيش حاجة اتضافت مرتين",
+    openCard: "افتح كارت العميل",
   },
 };
 
@@ -1183,6 +1186,21 @@ export function StaffClient({
                 <p className="text-[13px] text-[#57534E] tabular-nums mt-1" dir="ltr">
                   {displayPhone(selected)}
                 </p>
+                {/* A customer who lost their phone or their wallet pass gets
+                    their card at the counter: this is the only place it is
+                    handed over, because a phone number typed into the join
+                    page is not proof that the number is theirs. */}
+                {selected.card_token && (
+                  <a
+                    href={`/c/${selected.card_token}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-block mt-1.5 text-[13px] font-medium underline underline-offset-2"
+                    style={{ color: shop.brandColor }}
+                  >
+                    {t.openCard}
+                  </a>
+                )}
                 <p className="text-[13px] text-[#57534E] mt-1">
                   {t.rewardLine(
                     (() => {

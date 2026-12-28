@@ -38,13 +38,13 @@ const copy = {
     heading: "Get your card",
     subtitle: "Type your name and mobile number, and the card opens right away.",
     expired:
-      "New sign-ups are paused right now. If you already have a card, type your number and it will open as usual.",
+      "New sign-ups are paused right now. If you already have a card, the staff can open it for you at the counter.",
   },
   ar: {
     heading: "خد كارتك",
     subtitle: "اكتب اسمك ورقم موبايلك، والكارت هيفتح على طول.",
     expired:
-      "تسجيل الأعضاء الجدد متوقف مؤقتًا. لو عندك كارت بالفعل، اكتب رقمك وهيفتح عادي.",
+      "تسجيل الأعضاء الجدد متوقف مؤقتًا. لو عندك كارت بالفعل، اطلب من الموظف يفتحهولك من الكاشير.",
   },
 } as const;
 

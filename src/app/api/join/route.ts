@@ -88,85 +88,91 @@ export async function POST(request: Request) {
   const program: Program =
     mode === "both" ? parseProgram(parsed.data.program) : mode;
 
-  // Check if member already exists in this shop
+  // Is this number already a member here?
   const { data: existingMember } = await admin
     .from("members")
-    .select("id, name, stamps, card_token")
+    .select("id")
     .eq("shop_id", shop.id)
     .eq("phone", normalizedPhone)
     .maybeSingle();
 
-  let member = existingMember;
-  const existing = Boolean(existingMember);
+  // A card belongs to the phone that owns it. Typing a number is not proof that
+  // the number is yours, so a number that already belongs to a member is told
+  // exactly that: no card link, no card token, no wallet pass. Handing the card
+  // over here would let anyone who knows a customer's number take their card,
+  // their name and their stamps. The counter is the place to prove it: the staff
+  // screen opens the member's card for them.
+  if (existingMember) {
+    return NextResponse.json({
+      existing: true,
+      already_member: true,
+      program: await readProgram(admin, existingMember.id),
+      shop_name: shop.name,
+    });
+  }
 
-  if (!member) {
-    const subscription = getShopSubscription(shop);
-    if (subscription.isExpired) {
-      return NextResponse.json(
-        {
-          error:
-            "الاشتراك انتهى — التسجيل الجديد متوقف مؤقتًا، كلّم صاحب المحل",
-        },
-        { status: 403 }
-      );
-    }
+  const subscription = getShopSubscription(shop);
+  if (subscription.isExpired) {
+    return NextResponse.json(
+      {
+        error:
+          "الاشتراك انتهى — التسجيل الجديد متوقف مؤقتًا، كلّم صاحب المحل",
+      },
+      { status: 403 }
+    );
+  }
 
-    const { data: created, error: createError } = await admin
+  const { data: created, error: createError } = await admin
+    .from("members")
+    .insert({
+      shop_id: shop.id,
+      name: parsed.data.name,
+      phone: normalizedPhone,
+    })
+    .select("id, name, stamps, card_token, created_at, passlet_pass_id, passlet_revision")
+    .single();
+
+  if (createError || !created) {
+    return NextResponse.json(
+      { error: "حصلت مشكلة، جرّب تاني" },
+      { status: 500 }
+    );
+  }
+
+  // The card type is written after the insert so a member row that predates
+  // the points migration can still be created.
+  if (program === "points") {
+    const { error: programError } = await admin
       .from("members")
-      .insert({
-        shop_id: shop.id,
-        name: parsed.data.name,
-        phone: normalizedPhone,
-      })
-      .select("id, name, stamps, card_token, created_at, passlet_pass_id, passlet_revision")
-      .single();
-
-    if (createError || !created) {
-      return NextResponse.json(
-        { error: "حصلت مشكلة، جرّب تاني" },
-        { status: 500 }
-      );
-    }
-    member = created;
-
-    // The card type is written after the insert so a member row that predates
-    // the points migration can still be created.
-    if (program === "points") {
-      const { error: programError } = await admin
-        .from("members")
-        .update({ program: "points" })
-        .eq("id", created.id);
-      if (programError) {
-        console.error("[points] program write failed:", programError.message);
-      }
-    }
-
-    await recordVisit({ shopId: shop.id, memberId: created.id, kind: "join" });
-
-    // The wallet pass is a stamp card. A points member gets the web card, so no
-    // pass is issued that would show a stamp count they do not earn.
-    if (program !== "points") {
-      try {
-        await syncPass(created, shop);
-      } catch (err) {
-        console.error("[Passlet] Join sync failed:", err);
-      }
+      .update({ program: "points" })
+      .eq("id", created.id);
+    if (programError) {
+      console.error("[points] program write failed:", programError.message);
     }
   }
 
-  // An existing member keeps the card they already joined.
-  const heldProgram = existing ? await readProgram(admin, member.id) : program;
+  await recordVisit({ shopId: shop.id, memberId: created.id, kind: "join" });
+
+  // The wallet pass is a stamp card. A points member gets the web card, so no
+  // pass is issued that would show a stamp count they do not earn.
+  if (program !== "points") {
+    try {
+      await syncPass(created, shop);
+    } catch (err) {
+      console.error("[Passlet] Join sync failed:", err);
+    }
+  }
 
   let saveUrl: string | null = null;
-  if (heldProgram !== "points" && isWalletConfigured()) {
+  if (program !== "points" && isWalletConfigured()) {
     try {
       saveUrl = await createSaveWalletUrl({
-        memberId: member.id,
-        memberName: member.name,
-        stamps: member.stamps,
+        memberId: created.id,
+        memberName: created.name,
+        stamps: created.stamps,
         rewardTarget: shop.reward_target,
         rewardLabel: shop.reward_label,
-        cardToken: member.card_token,
+        cardToken: created.card_token,
         shopSlug: shop.slug,
         brandColor: shop.brand_color,
       });
@@ -176,9 +182,9 @@ export async function POST(request: Request) {
   }
 
   return NextResponse.json({
-    cardPath: `/c/${member.card_token}`,
+    cardPath: `/c/${created.card_token}`,
     saveUrl,
-    existing,
-    program: heldProgram,
+    existing: false,
+    program,
   });
 }

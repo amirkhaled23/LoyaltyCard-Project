@@ -8,6 +8,12 @@ export interface CachedMember {
   /** Which card this member joined. Older cached rows carry neither field. */
   program?: string;
   points?: number;
+  /**
+   * The member's card token, so the staff can open the card at the counter for a
+   * customer who lost their phone or their wallet pass. Older cached rows do not
+   * carry it, and the link simply does not render for those.
+   */
+  card_token?: string;
 }
 
 export interface OutboxItem {

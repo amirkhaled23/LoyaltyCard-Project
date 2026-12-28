@@ -31,6 +31,8 @@ const copy: Record<
     submitBrowser: string;
     openInBrowser: string;
     successWallet: string;
+    alreadyTitle: string;
+    alreadyBody: string;
     consent: string;
     cardTypeLabel: string;
     stampsCard: string;
@@ -53,6 +55,9 @@ const copy: Record<
     openInBrowser: "Open the card in the browser",
     successWallet:
       "Done. Your card is in your wallet, and the staff will stamp it on every visit.",
+    alreadyTitle: "You're already a member here",
+    alreadyBody:
+      "Your card is still yours. Open it from Apple or Google Wallet, or ask the staff to open it for you at the counter.",
     consent: "By joining, this shop keeps your name, number and visits. Details in",
     cardTypeLabel: "Which card do you want?",
     stampsCard: "Stamp card",
@@ -74,6 +79,9 @@ const copy: Record<
     submitBrowser: "افتح الكارت",
     openInBrowser: "افتح الكارت في المتصفح",
     successWallet: "تمام. كارتك بقى في محفظتك، والموظف هيدوس ستامب كل زيارة.",
+    alreadyTitle: "انت مسجل عندنا بالفعل",
+    alreadyBody:
+      "كارتك زي ما هو. افتحه من محفظة Apple أو Google، أو اطلب من الموظف يفتحهولك من الكاشير.",
     consent: "بالتسجيل، المحل ده بيحتفظ باسمك ورقمك وزياراتك. التفاصيل في",
     cardTypeLabel: "عايز أنهي كارت؟",
     stampsCard: "كارت الستامبس",
@@ -107,6 +115,9 @@ export function JoinForm({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successCardPath, setSuccessCardPath] = useState<string | null>(null);
+  // The number typed already belongs to a member: say so, and never hand the
+  // card over from here. Proving the number is the counter's job.
+  const [alreadyMember, setAlreadyMember] = useState(false);
 
   async function handleSubmit(mode: "wallet" | "browser") {
     setError(null);
@@ -134,8 +145,15 @@ export function JoinForm({
       const data = (await res.json()) as {
         cardPath?: string;
         saveUrl?: string | null;
+        already_member?: boolean;
         error?: string;
       };
+
+      if (res.ok && data.already_member) {
+        setAlreadyMember(true);
+        setLoading(false);
+        return;
+      }
 
       if (!res.ok || !data.cardPath) {
         setError(data.error || t.errGeneric);
@@ -154,6 +172,19 @@ export function JoinForm({
       setError(t.errNetwork);
       setLoading(false);
     }
+  }
+
+  if (alreadyMember) {
+    return (
+      <div className="space-y-3">
+        <h2 className="text-[18px] font-semibold text-[#1C1917]">
+          {t.alreadyTitle}
+        </h2>
+        <p className="text-[15px] leading-relaxed text-[#57534E]">
+          {t.alreadyBody}
+        </p>
+      </div>
+    );
   }
 
   if (successCardPath) {

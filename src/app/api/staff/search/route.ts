@@ -67,7 +67,7 @@ export async function GET(request: Request) {
   if (token) {
     const { data: members } = await admin
       .from("members")
-      .select("id, name, phone, phone_last4, stamps, last_visit_at")
+      .select("id, name, phone, phone_last4, stamps, last_visit_at, card_token")
       .eq("shop_id", session.shopId)
       .eq("card_token", token)
       .limit(1);
@@ -82,7 +82,7 @@ export async function GET(request: Request) {
   if (sync) {
     const { data: members } = await admin
       .from("members")
-      .select("id, name, phone, phone_last4, stamps, last_visit_at")
+      .select("id, name, phone, phone_last4, stamps, last_visit_at, card_token")
       .eq("shop_id", session.shopId)
       .order("last_visit_at", { ascending: false, nullsFirst: false })
       .limit(500);
@@ -98,7 +98,7 @@ export async function GET(request: Request) {
   const normalizedQ = rawDigits.replace(/^20/, "").replace(/^0+/, "").slice(-9);
   let query = admin
     .from("members")
-    .select("id, name, phone, phone_last4, stamps, last_visit_at")
+    .select("id, name, phone, phone_last4, stamps, last_visit_at, card_token")
     .eq("shop_id", session.shopId);
 
   if (normalizedQ.length > 0) {

@@ -27,14 +27,26 @@ function render(template: string, vars: { name: string; shop: string; days: numb
  * The daily come-back run. Vercel calls this on the schedule in vercel.json and
  * sends the CRON_SECRET as a bearer token. It nudges members of every shop that
  * switched the feature on, once each, and never more than one run at a time.
+ *
+ * It fails closed: no CRON_SECRET means no run. This route sends wallet messages
+ * to real customers, so a missing variable has to stop it, not open it to anyone
+ * who knows the URL.
  */
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
-  if (secret) {
-    const header = request.headers.get("authorization") || "";
-    if (header !== `Bearer ${secret}`) {
-      return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-    }
+  if (!secret) {
+    console.error(
+      "[comeback] CRON_SECRET is not set - refusing to run. Set it in Vercel and call this route with Authorization: Bearer <secret>."
+    );
+    return NextResponse.json(
+      { ok: false, reason: "cron_secret_missing", nudged: 0 },
+      { status: 503 }
+    );
+  }
+
+  const header = request.headers.get("authorization") || "";
+  if (header !== `Bearer ${secret}`) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
   if (!isPassletConfigured()) {
