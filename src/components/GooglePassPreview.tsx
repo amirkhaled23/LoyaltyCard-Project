@@ -63,8 +63,13 @@ export function GooglePassPreview({
     lineHeight: 1,
   };
 
+  // A Google pass with no picture is shorter: without a hero there is nothing
+  // to fill the extra height, and a tall empty block of colour is what made the
+  // card read as a coloured rectangle instead of a pass.
+  const cardHeight = stripUrl ? G.heightPt : 236;
+
   return (
-    <CardScaler widthPt={G.widthPt} heightPt={G.heightPt}>
+    <CardScaler widthPt={G.widthPt} heightPt={cardHeight}>
       <div
         dir={lang === "ar" ? "rtl" : "ltr"}
         style={{
