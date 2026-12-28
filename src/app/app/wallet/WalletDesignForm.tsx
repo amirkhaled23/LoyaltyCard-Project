@@ -306,7 +306,11 @@ export function WalletDesignForm({
       type="button"
       onClick={() => void save()}
       disabled={saving || blocked || !dirty}
-      className={`h-[44px] rounded-[14px] bg-[#A8532A] hover:bg-[#934621] text-white text-[15px] font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${extra}`}
+      className={`h-[44px] rounded-[14px] text-[15px] font-semibold transition-colors ${
+        dirty && !saving && !blocked
+          ? "bg-[#A8532A] hover:bg-[#934621] text-white cursor-pointer"
+          : "bg-[#F1ECE6] text-[#8A817A] cursor-not-allowed"
+      } ${extra}`}
     >
       {saving ? t.saving : dirty ? t.save : t.savedShort}
     </button>
