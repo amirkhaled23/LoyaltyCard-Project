@@ -122,6 +122,9 @@ export function transactionHmac(obj: Record<string, unknown>, hmacSecret: string
     "is_voided",
     "order.id",
     "owner",
+    // Paymob signs this one too, between owner and the card. Without it the
+    // concatenation is one value short and every callback fails the check.
+    "pending",
     "source_data.pan",
     "source_data.sub_type",
     "source_data.type",
