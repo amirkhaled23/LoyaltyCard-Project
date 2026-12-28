@@ -106,35 +106,15 @@ export async function POST(request: Request) {
     .eq("phone", normalizedPhone)
     .maybeSingle();
 
-  // A card belongs to the phone that owns it. Typing a number is not proof that
-  // the number is yours, so a number that already belongs to a member is told
-  // exactly that: no card link, no card token, no wallet pass. Handing the card
-  // over here would let anyone who knows a customer's number take their card,
-  // their name and their stamps. The counter is the place to prove it: the staff
-  // screen opens the member's card for them.
+  // The owner's call: a returning member who types their name and number gets
+  // their card page, first time or tenth time. The page they land on shows only
+  // what a card needs - the count, the reward, the QR and the two wallet
+  // buttons - so the exposure is the card itself and nothing else.
   if (existingMember) {
-    // The device that joined keeps the card's token in a cookie. If it is here
-    // and it is this member's, the phone is the proof: hand the card back so a
-    // member who removed the pass is not locked out of their own card. Without
-    // that cookie nothing is handed over - typing a number is still not proof.
-    const cookieToken = readCookie(request.headers.get("cookie"), "stamp_card");
-    const ownsThisCard =
-      Boolean(cookieToken) &&
-      Boolean(existingMember.card_token) &&
-      cookieToken === existingMember.card_token;
-
-    if (ownsThisCard) {
-      return NextResponse.json({
-        existing: true,
-        already_member: false,
-        cardPath: `/c/${existingMember.card_token}`,
-        shop_name: shop.name,
-      });
-    }
-
     return NextResponse.json({
       existing: true,
-      already_member: true,
+      already_member: false,
+      cardPath: existingMember.card_token ? `/c/${existingMember.card_token}` : null,
       program: await readProgram(admin, existingMember.id),
       shop_name: shop.name,
     });
