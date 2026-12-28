@@ -143,20 +143,28 @@ export function googleCardText(input: {
   target: number;
   rewardLabel: string;
   memberName: string;
+  /** The language of the labels. Our own pass writes them in Arabic. */
+  lang?: "en" | "ar";
 }) {
   const unit = input.mode === "points" ? "points" : "stamps";
   // What Google actually renders for us, field for field: the balance is the
   // count on its own, and the one text row says what is left and what it buys.
   // There is no second line repeating the count.
   const remaining = Math.max(0, input.target - input.count);
+  const ar = input.lang === "ar";
   return {
-    pointsLabel: input.mode === "points" ? "POINTS" : "STAMPS",
+    pointsLabel: ar
+      ? input.mode === "points" ? "نقاط" : "أختام"
+      : input.mode === "points" ? "POINTS" : "STAMPS",
     balance: String(input.count),
-    memberLabel: "MEMBER",
+    memberLabel: ar ? "العضو" : "MEMBER",
     memberValue: input.memberName,
-    rewardLabel: "REWARD",
-    rewardValue:
-      remaining === 0
+    rewardLabel: ar ? "المكافأة" : "REWARD",
+    rewardValue: ar
+      ? remaining === 0
+        ? "مكافأتك جاهزة"
+        : `باقي ${remaining} على ${input.rewardLabel}`
+      : remaining === 0
         ? "Your reward is ready"
         : `${remaining} more ${unit} for ${input.rewardLabel}`,
   };

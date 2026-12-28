@@ -15,6 +15,8 @@ export interface GooglePassPreviewProps {
   mode: "stamps" | "points";
   bg: string;
   qrSvg: string | null;
+  /** Which language the field labels are written in. */
+  lang?: "en" | "ar";
 }
 
 /**
@@ -39,8 +41,9 @@ export function GooglePassPreview({
   mode,
   bg,
   qrSvg,
+  lang = "en",
 }: GooglePassPreviewProps) {
-  const text = googleCardText({ mode, count, target, rewardLabel, memberName });
+  const text = googleCardText({ mode, count, target, rewardLabel, memberName, lang });
   // Google decides this itself; it contrasts against the card colour.
   const fg = textOnBrand(bg);
   const labelStyle = {

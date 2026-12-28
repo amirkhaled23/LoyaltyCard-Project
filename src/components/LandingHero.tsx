@@ -26,7 +26,9 @@ const SHOPS = [
     ar: "كافيه",
     shopName: "Roast & Co.",
     memberName: "Mariam",
+    memberNameAr: "مريم",
     rewardLabel: "Free coffee",
+    rewardLabelAr: "قهوة مجانية",
     count: 6,
     target: 8,
     bg: "#A8532A",
@@ -37,7 +39,9 @@ const SHOPS = [
     ar: "صالون",
     shopName: "Nakhla Salon",
     memberName: "Youssef",
+    memberNameAr: "يوسف",
     rewardLabel: "Free trim",
+    rewardLabelAr: "حلاقة مجانية",
     count: 4,
     target: 6,
     bg: "#8A5A44",
@@ -48,7 +52,9 @@ const SHOPS = [
     ar: "مطعم",
     shopName: "Zeit & Zaatar",
     memberName: "Hana",
+    memberNameAr: "هناء",
     rewardLabel: "Free mezze",
+    rewardLabelAr: "مزة مجانية",
     count: 7,
     target: 10,
     bg: "#7A4A1E",
@@ -112,7 +118,7 @@ export function LandingHero() {
   );
 
   return (
-    <section className="max-w-5xl mx-auto px-5 md:px-8 pt-10 pb-16 md:pt-16 md:pb-24 grid grid-cols-1 md:grid-cols-12 gap-12 md:gap-14 items-center">
+    <section className="max-w-5xl mx-auto px-5 md:px-8 pt-6 pb-12 md:pt-16 md:pb-24 grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-14 items-center">
       <div className="md:col-span-7">
         <h1 className="font-display text-[34px] sm:text-[44px] md:text-[52px] font-bold leading-[1.08] tracking-[-0.03em] text-[#1C1917]">
           {t.headline[0]}
@@ -159,8 +165,10 @@ export function LandingHero() {
         </div>
       </div>
 
-      <div className="md:col-span-5">
-        <div className="mx-auto w-full max-w-[320px]">
+      {/* On a phone the card leads: the tabs have to be visible without scrolling,
+          so the phone sits above the copy on small screens and beside it above md. */}
+      <div className="order-first md:order-none md:col-span-5">
+        <div className="mx-auto w-full max-w-[240px] sm:max-w-[300px] md:max-w-[320px]">
           <PhoneFrame bar={t.walletBar}>
             <div className="relative w-full px-3 pt-3 pb-1">
               {/* The card itself, redrawn for whichever shop is selected */}
@@ -170,8 +178,9 @@ export function LandingHero() {
                   shopName={shop.shopName}
                   logoUrl={null}
                   stripUrl={null}
-                  memberName={shop.memberName}
-                  rewardLabel={shop.rewardLabel}
+                  memberName={lang === "ar" ? shop.memberNameAr : shop.memberName}
+                  rewardLabel={lang === "ar" ? shop.rewardLabelAr : shop.rewardLabel}
+                  lang={lang}
                   count={shop.count}
                   target={shop.target}
                   mode="stamps"
@@ -204,26 +213,27 @@ export function LandingHero() {
                 </div>
               </div>
             </div>
-              <div className="mt-3 px-1">
-                <div className="flex items-center gap-1 p-1 rounded-full bg-white/70 border border-black/5">
-                  {SHOPS.map((s, i) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => setActive(i)}
-                      aria-pressed={i === active}
-                      className={`flex-1 h-8 rounded-full text-[12px] font-medium transition-colors ${
-                        i === active
-                          ? "bg-[#A8532A] text-white"
-                          : "text-[#57534E] hover:text-[#1C1917]"
-                      }`}
-                    >
-                      {s[lang]}
-                    </button>
-                  ))}
-                </div>
-              </div>
           </PhoneFrame>
+
+          <div className="mt-5 flex items-center justify-center">
+            <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white border border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,0.05)]">
+              {SHOPS.map((s, i) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setActive(i)}
+                  aria-pressed={i === active}
+                  className={`h-8 px-3.5 rounded-full text-[12px] font-medium transition-colors ${
+                    i === active
+                      ? "bg-[#A8532A] text-white"
+                      : "text-[#57534E] hover:text-[#1C1917]"
+                  }`}
+                >
+                  {s[lang]}
+                </button>
+              ))}
+            </div>
+          </div>
 
         </div>
       </div>
@@ -294,7 +304,7 @@ function PhoneFrame({ bar, children }: { bar: string; children: React.ReactNode 
         </div>
 
         <div className="h-10 px-3 flex items-center gap-2 border-b border-black/5">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1C1917" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1C1917" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="rtl:rotate-180">
             <path d="M15 18l-6-6 6-6" />
           </svg>
           <span className="text-[12px] font-semibold text-[#1C1917]">{bar}</span>
