@@ -32,6 +32,7 @@ const SHOPS = [
     count: 6,
     target: 8,
     bg: "#A8532A",
+    strip: "/roast-and-co-strip.jpg",
   },
   {
     id: "salon",
@@ -45,6 +46,7 @@ const SHOPS = [
     count: 4,
     target: 6,
     bg: "#8A5A44",
+    strip: "/nakhla-salon-strip.jpg",
   },
   {
     id: "restaurant",
@@ -58,6 +60,7 @@ const SHOPS = [
     count: 7,
     target: 10,
     bg: "#7A4A1E",
+    strip: "/zeit-zaatar-strip.jpg",
   },
 ] as const;
 
@@ -200,7 +203,7 @@ export function LandingHero() {
                 key={shop.id}
                 shopName={shop.shopName}
                 logoUrl={null}
-                stripUrl="/roast-and-co-strip.jpg"
+                stripUrl={shop.strip}
                 rewardLabel={lang === "ar" ? shop.rewardLabelAr : shop.rewardLabel}
                 count={shop.count}
                 target={shop.target}
