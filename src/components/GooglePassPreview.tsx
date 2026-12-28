@@ -68,20 +68,20 @@ export function GooglePassPreview({
           flexDirection: "column",
           backgroundColor: bg,
           color: fg,
-          borderRadius: pt(G.radiusPt),
+          // Google's own card treatment: a tighter corner and no drop shadow.
+          borderRadius: pt(12),
           overflow: "hidden",
-          boxShadow: "0 18px 40px -26px rgba(28,25,23,0.55)",
         }}
       >
-        {/* The bands above leave room for the code pinned at the bottom. */}
-        <div style={{ paddingBottom: pt(G.barcode.heightPt), display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
-        {/* Band one: who the card is for, and the number that matters */}
+        {/* Card title: the logo, the issuer, the holder, and the balance. These
+            four are the fields Google's card-title section draws, in its order. */}
         <div
           style={{
             display: "flex",
             alignItems: "center",
             gap: pt(10),
-            padding: `${pt(14)} ${pt(G.paddingPt)} ${pt(12)}`,
+            padding: `${pt(14)} ${pt(G.paddingPt)} ${pt(10)}`,
+            flexShrink: 0,
           }}
         >
           <div
@@ -139,14 +139,47 @@ export function GooglePassPreview({
           </div>
         </div>
 
-        {/* Band two: the strip, the one picture on the card */}
+        {/* Card template rows: Google draws each item as a label with its value
+            under it, so the card reads as fields rather than one sentence. */}
         <div
           style={{
-            width: "100%",
-            height: pt(G.hero.heightPt),
+            display: "flex",
+            alignItems: "flex-start",
+            gap: pt(16),
+            padding: `${pt(6)} ${pt(G.paddingPt)} ${pt(12)}`,
             flexShrink: 0,
-            backgroundColor: stripDeep(bg),
+          }}
+        >
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={label}>{text.memberLabel}</div>
+            <div
+              dir="auto"
+              style={{ fontSize: pt(13), fontWeight: 600, lineHeight: 1.3, marginTop: pt(3) }}
+            >
+              {text.memberValue}
+            </div>
+          </div>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={label}>{text.rewardLabel}</div>
+            <div
+              dir="auto"
+              style={{ fontSize: pt(13), fontWeight: 600, lineHeight: 1.3, marginTop: pt(3) }}
+            >
+              {text.rewardValue}
+            </div>
+          </div>
+        </div>
+
+        {/* The hero image, at Google's width, above the code. It fills whatever
+            height is left, so the card always ends flush with the barcode. */}
+        <div
+          style={{
             position: "relative",
+            width: "100%",
+            flex: 1,
+            minHeight: pt(96),
+            backgroundColor: stripDeep(bg),
+            overflow: "hidden",
           }}
         >
           {stripUrl ? (
@@ -167,40 +200,9 @@ export function GooglePassPreview({
           )}
         </div>
 
-        {/* Band three: what the number is worth */}
+        {/* The code, on its own white panel at the bottom. */}
         <div
           style={{
-            display: "flex",
-            alignItems: "baseline",
-            gap: pt(8),
-            padding: `${pt(12)} ${pt(G.paddingPt)}`,
-            flex: 1,
-          }}
-        >
-          <div style={label}>{text.rewardLabel}</div>
-          <div
-            dir="auto"
-            style={{
-              fontSize: pt(13),
-              fontWeight: 600,
-              lineHeight: 1.25,
-              minWidth: 0,
-            }}
-          >
-            {text.rewardValue}
-          </div>
-        </div>
-
-        </div>
-
-        {/* Band four: the code, on its own white panel. Pinned to the bottom of
-            the card so it can never sit outside the rounded body, however tall
-            the bands above it turn out to be. */}
-        <div
-          style={{
-            position: "absolute",
-            insetInline: 0,
-            bottom: 0,
             backgroundColor: "#FFFFFF",
             height: pt(G.barcode.heightPt),
             flexShrink: 0,
