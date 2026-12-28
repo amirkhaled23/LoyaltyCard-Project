@@ -11,7 +11,11 @@ import { paymobConfig } from "@/lib/paymob";
 
 export const dynamic = "force-dynamic";
 
-export default async function PayPage() {
+export default async function PayPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ plan?: string }>;
+}) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -33,8 +37,16 @@ export default async function PayPage() {
     redirect("/onboarding");
   }
 
+  // The plan picked on /pricing (and carried through sign-in and onboarding)
+  // wins over whatever the shop was stored with, so /pay opens on the choice
+  // the owner already made.
+  const wanted = (await searchParams).plan;
   const initialPlan: "monthly" | "yearly" =
-    shop.plan_id === "yearly" ? "yearly" : "monthly";
+    wanted === "yearly" || wanted === "monthly"
+      ? wanted
+      : shop.plan_id === "yearly"
+      ? "yearly"
+      : "monthly";
 
   const initialInvoice = await getOrCreateOpenInvoice(shop.id, initialPlan);
 
@@ -50,6 +62,7 @@ export default async function PayPage() {
   return (
     <PayClient
       shopName={shop.name}
+      initialPlan={initialPlan}
       initialInvoice={initialInvoice}
       invoices={(invoices as InvoiceRecord[]) ?? []}
       paymentConfig={getPaymentEnvConfig()}

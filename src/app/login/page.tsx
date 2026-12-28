@@ -160,6 +160,15 @@ export default function LoginPage() {
     }
   }
 
+  // A plan picked on /pricing arrives as ?plan=monthly or ?plan=yearly. It
+  // has to survive sign-in and onboarding, or the owner is asked to choose the
+  // same thing twice and /pay opens on the wrong one.
+  const [planParam, setPlanParam] = useState<"monthly" | "yearly" | null>(null);
+  useEffect(() => {
+    const raw = new URLSearchParams(window.location.search).get("plan");
+    if (raw === "monthly" || raw === "yearly") setPlanParam(raw);
+  }, []);
+
   async function handleGoogleLogin() {
     setError(null);
     setInfo(null);
@@ -225,7 +234,7 @@ export default function LoginPage() {
           setLoading(false);
           return;
         }
-        router.push("/app");
+        router.push(planParam ? `/pay?plan=${planParam}` : "/app");
         router.refresh();
       } else {
         const { data, error: err } = await supabase.auth.signUp({
@@ -241,7 +250,7 @@ export default function LoginPage() {
           return;
         }
         if (data?.session) {
-          router.push("/onboarding");
+          router.push(planParam ? `/onboarding?plan=${planParam}` : "/onboarding");
           router.refresh();
           return;
         }

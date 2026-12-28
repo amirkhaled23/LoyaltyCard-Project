@@ -8,6 +8,8 @@ import type { InvoiceRecord } from "@/lib/billing";
 
 interface PayClientProps {
   shopName: string;
+  /** The plan carried from pricing and signup, when there was one. */
+  initialPlan?: "monthly" | "yearly";
   initialInvoice: InvoiceRecord | null;
   invoices: InvoiceRecord[];
   paymentConfig: {
@@ -24,6 +26,7 @@ interface PayClientProps {
 const copy = {
   en: {
     backDashboard: "← Dashboard",
+    continueDashboard: "Continue to the dashboard",
     billingLink: "Billing history",
     title: "Activate or renew subscription",
     choosePlan: "Choose plan",
@@ -65,6 +68,7 @@ const copy = {
   },
   ar: {
     backDashboard: "← لوحة التحكم",
+    continueDashboard: "كمّل للوحة التحكم",
     billingLink: "سجل الفواتير",
     title: "تفعيل أو تجديد الاشتراك",
     choosePlan: "اختر الباقة",
@@ -108,6 +112,7 @@ const copy = {
 export function PayClient({
   shopName,
   initialInvoice,
+  initialPlan,
   invoices: initialInvoices,
   paymentConfig,
   cardEnabled,
@@ -122,7 +127,8 @@ export function PayClient({
 
   const paidPlans = PLANS.filter((p) => p.id === "monthly" || p.id === "yearly");
   const defaultPlanId: "monthly" | "yearly" =
-    initialInvoice?.plan_id === "yearly" ? "yearly" : "monthly";
+    initialPlan ??
+    (initialInvoice?.plan_id === "yearly" ? "yearly" : "monthly");
   const defaultMethod: "instapay" | "vodafone_cash" =
     initialInvoice?.method === "vodafone_cash" ? "vodafone_cash" : "instapay";
 
@@ -511,6 +517,14 @@ export function PayClient({
           )}
           </>
           )}
+
+          {/* The way onward. Paying is not the last step: the shop is. */}
+          <Link
+            href="/app"
+            className="w-full h-[48px] rounded-[14px] border border-[#EAE4DC] bg-white text-[#1C1917] text-[14px] font-semibold inline-flex items-center justify-center hover:border-[#A8532A]/40 transition-colors"
+          >
+            {t.continueDashboard}
+          </Link>
 
           <p className="text-center text-[12px] text-[#57534E]">
             {t.noCardNotice}

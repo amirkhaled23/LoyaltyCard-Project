@@ -164,7 +164,7 @@ export default function PricingPage() {
 
                 <div className="mt-6 space-y-2.5">
                   <Link
-                    href="/login"
+                    href={p.id === "trial" ? "/login" : `/login?plan=${p.id}`}
                     onClick={(e) => e.stopPropagation()}
                     className={`w-full h-[48px] rounded-[12px] inline-flex items-center justify-center text-[15px] font-semibold ${
                       isSelected

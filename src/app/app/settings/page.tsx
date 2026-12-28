@@ -24,7 +24,6 @@ export default async function SettingsPage() {
 
       <SettingsForm
         section="settings"
-        previewQrSvg={loaded.previewQrSvg}
         shop={loaded.shop}
         ownerEmail={viewer.email || ""}
       />
