@@ -55,7 +55,7 @@ export async function POST(request: Request) {
   const intention = await createIntention({
     amountCents: Math.round(invoice.amount_egp * 100),
     reference: invoice.id,
-    description: `Seal Cards subscription - ${parsed.data.planId}`,
+    description: `Seal subscription - ${parsed.data.planId}`,
     billing: {
       first_name: shop.name.slice(0, 40),
       last_name: "-",

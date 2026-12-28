@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "سيل كاردز — كارت ولاء لمحلك",
-    short_name: "سيل كاردز",
+    name: "سيل — كارت ولاء لمحلك",
+    short_name: "سيل",
     description: "كروت ولاء رقمية للكافيهات والمحلات بدون تطبيق.",
     start_url: "/app",
     display: "standalone",

@@ -43,7 +43,7 @@ export default function ComparePage() {
     <div className="min-h-dvh bg-[#FBF8F4] text-[#1C1917]">
       <header className="max-w-4xl mx-auto px-5 h-16 flex items-center justify-between border-b border-[#EAE4DC]">
         <Link href="/" className="font-display text-[20px] font-bold">
-          {lang === "ar" ? "سيل كاردز" : "Seal Cards"}
+          {lang === "ar" ? "سيل" : "Seal"}
         </Link>
         <LanguageToggle />
       </header>
@@ -51,7 +51,7 @@ export default function ComparePage() {
       <main className="max-w-4xl mx-auto px-5 py-10 space-y-6">
         <div className="space-y-2">
           <h1 className="font-display text-[28px] font-bold">
-            {lang === "ar" ? "ليه سيل كاردز؟" : "Why Seal Cards?"}
+            {lang === "ar" ? "ليه سيل؟" : "Why Seal?"}
           </h1>
           <p className="text-[13px] text-[#57534E]">
             {lang === "ar"
@@ -63,7 +63,7 @@ export default function ComparePage() {
         <div className="bg-white rounded-[22px] border border-[#EAE4DC] overflow-hidden">
           <div className="grid grid-cols-3 p-4 bg-[#FBF8F4] border-b border-[#EAE4DC] text-[13px] font-bold">
             <span>{lang === "ar" ? "الميزة" : "Feature"}</span>
-            <span className="text-[#A8532A]">{lang === "ar" ? "سيل كاردز" : "Seal Cards"}</span>
+            <span className="text-[#A8532A]">{lang === "ar" ? "سيل" : "Seal"}</span>
             <span className="text-[#57534E]">Revio</span>
           </div>
           {ROWS.map((r) => (

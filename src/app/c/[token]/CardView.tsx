@@ -50,7 +50,7 @@ const copy = {
     sheetTitle: "Add the card to your home screen",
     sheetIos: "iPhone: tap Share, then “Add to Home Screen”.",
     sheetAndroid: "Android: tap the ⋮ menu, then “Add to Home screen”.",
-    footer: "Seal Cards · Digital loyalty card",
+    footer: "Seal · Digital loyalty card",
     offline: "You're offline — this is the last saved version of your card",
     redeemed: "Reward redeemed — a new card has started",
     close: "Close",
@@ -77,7 +77,7 @@ const copy = {
     sheetIos: "آيفون: دوس على زرار المشاركة، وبعدين «إضافة إلى الشاشة الرئيسية».",
     sheetAndroid:
       "أندرويد: دوس على النقط التلاتة، وبعدين «إضافة إلى الشاشة الرئيسية».",
-    footer: "سيل كاردز · بطاقة ولاء رقمية",
+    footer: "سيل · بطاقة ولاء رقمية",
     offline: "النت واقف — ده آخر شكل محفوظ من كارتك",
     redeemed: "اتاخدت المكافأة — بدأت كارت جديد",
     close: "إغلاق",

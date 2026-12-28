@@ -19,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
   // opened from a QR starts in English unless this visitor picked Arabic here.
   const lang = cookieStore.get(CARD_LANG_COOKIE)?.value === "ar" ? "ar" : "en";
   return {
-    title: lang === "ar" ? "كارتك — سيل كاردز" : "Your card — Seal Cards",
+    title: lang === "ar" ? "كارتك — سيل" : "Your card — Seal",
     robots: {
       index: false,
       follow: false,

@@ -45,7 +45,7 @@ export default function PricingPage() {
       <header className="sticky top-0 z-20 bg-[#FBF8F4] border-b border-[#EAE4DC]">
         <div className="max-w-5xl mx-auto px-5 md:px-8 h-16 flex items-center justify-between">
           <Link href="/" className="font-display text-[20px] font-bold">
-            {lang === "ar" ? "سيل كاردز" : "Seal Cards"}
+            {lang === "ar" ? "سيل" : "Seal"}
           </Link>
           <div className="flex items-center gap-3">
             <LanguageToggle />

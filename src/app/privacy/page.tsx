@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import type { Language } from "@/lib/i18n";
 
 export const metadata: Metadata = {
-  title: "الخصوصية — سيل كاردز",
+  title: "الخصوصية — سيل",
 };
 
 const copy = {

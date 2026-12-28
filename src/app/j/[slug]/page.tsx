@@ -25,7 +25,7 @@ export async function generateMetadata({
   // Each shop gets its own manifest and home-screen icon, so adding the card to
   // the home screen opens that shop's join page, not the owner dashboard.
   return {
-    title: lang === "ar" ? "خد كارتك — سيل كاردز" : "Get your card — Seal Cards",
+    title: lang === "ar" ? "خد كارتك — سيل" : "Get your card — Seal",
     manifest: `${base}/j/${slug}/manifest.webmanifest`,
     icons: {
       apple: `${base}/api/shop-icon/${slug}/180`,

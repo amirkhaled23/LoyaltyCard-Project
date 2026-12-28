@@ -30,7 +30,7 @@ export async function GET(
   const manifest = {
     name: shop.name,
     short_name: shop.name.length > 12 ? shop.name.slice(0, 12) : shop.name,
-    description: `كارت ولاء ${shop.name} — من سيل كاردز`,
+    description: `كارت ولاء ${shop.name} — من سيل`,
     start_url: joinUrl,
     scope: joinUrl,
     display: "standalone",
