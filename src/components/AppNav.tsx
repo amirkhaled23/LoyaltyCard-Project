@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 
 /**
@@ -26,10 +27,44 @@ const SECTIONS = [
 export function AppNav() {
   const pathname = usePathname();
   const { lang } = useLanguage();
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const [more, setMore] = useState({ start: false, end: false });
+
+  // The bar is wider than a phone, so it scrolls. Say so: the fade at the edge
+  // is the only cue that there is anything past the last tab.
+  const syncMore = useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    // scrollLeft runs negative in Arabic (RTL), so measure the distance moved
+    // rather than the signed value.
+    const moved = Math.abs(el.scrollLeft);
+    setMore({
+      start: moved > 4,
+      end: moved + el.clientWidth < el.scrollWidth - 4,
+    });
+  }, []);
+
+  // And bring the tab you are on into view: on a phone it is otherwise the one
+  // tab you cannot see.
+  useEffect(() => {
+    const el = scrollerRef.current;
+    const active = el?.querySelector<HTMLElement>('[aria-current="page"]');
+    // scrollIntoView handles Arabic (RTL) scrolling itself, which a hand
+    // computed scrollLeft does not.
+    active?.scrollIntoView({ inline: "center", block: "nearest" });
+    syncMore();
+  }, [pathname, lang, syncMore]);
+
+  const fade = lang === "ar" ? "to left" : "to right";
 
   return (
     <nav className="sticky top-0 z-20 bg-[#FBF8F4]/95 backdrop-blur border-b border-[#EAE4DC]">
-      <div className="max-w-[980px] mx-auto px-4 md:px-8 flex items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="relative max-w-[980px] mx-auto">
+        <div
+          ref={scrollerRef}
+          onScroll={syncMore}
+          className="px-4 md:px-8 flex items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
         {SECTIONS.map((section) => {
           const active =
             pathname === section.href ||
@@ -49,6 +84,27 @@ export function AppNav() {
             </Link>
           );
         })}
+        </div>
+        {more.start && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 w-8"
+            style={{
+              insetInlineStart: 0,
+              background: `linear-gradient(${fade}, #FBF8F4, rgba(251,248,244,0))`,
+            }}
+          />
+        )}
+        {more.end && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 w-8"
+            style={{
+              insetInlineEnd: 0,
+              background: `linear-gradient(${fade === "to right" ? "to left" : "to right"}, #FBF8F4, rgba(251,248,244,0))`,
+            }}
+          />
+        )}
       </div>
     </nav>
   );
