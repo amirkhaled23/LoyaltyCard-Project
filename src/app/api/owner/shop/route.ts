@@ -469,21 +469,28 @@ export async function PATCH(request: Request) {
       mode: nextMode,
       points_target: pointsTargetStored,
     };
-    // Saving the shop must never wait on Passlet. Each pass is re-synced best
-    // effort inside a fixed budget; whatever is left picks the new branding up
-    // on that member's next stamp or redeem.
-    const deadline = Date.now() + 8_000;
-    for (const m of members) {
-      if (Date.now() > deadline) {
-        console.warn("[Passlet] Shop update sync budget spent, rest skipped");
-        break;
+    // Every pass is re-synced, and several at a time. One at a time with a
+    // deadline quietly skipped whoever came last in the query - which is how a
+    // shop could switch to points and still be looking at a pass that said
+    // STAMPS on the owner's own phone. Passlet's own per-call timeout bounds a
+    // stuck request, so there is no wall-clock cut-off here; the whole loop is
+    // still capped by the number of members a shop has.
+    const queue = [...members];
+    const workers = Array.from(
+      { length: Math.min(6, queue.length) },
+      async () => {
+        for (;;) {
+          const m = queue.shift();
+          if (!m) return;
+          try {
+            await syncPass(m, shopInfo);
+          } catch (err) {
+            console.error("[Passlet] Shop update sync failed:", err);
+          }
+        }
       }
-      try {
-        await syncPass(m, shopInfo);
-      } catch (err) {
-        console.error("[Passlet] Shop update sync failed:", err);
-      }
-    }
+    );
+    await Promise.all(workers);
   }
 
   return NextResponse.json({
