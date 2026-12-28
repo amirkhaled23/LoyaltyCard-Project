@@ -98,8 +98,12 @@ function clampPercent(value: unknown, fallback: number): number {
 
 function clampZoom(value: unknown): number {
   const n = Number(value);
-  if (!Number.isFinite(n) || n < 1) return 1;
-  return Math.min(3, Math.round(n * 100) / 100);
+  if (!Number.isFinite(n)) return 1;
+  // Below 1 is allowed on purpose: a shop must be able to pull back until the
+  // whole picture is visible, even if that leaves the card colour showing
+  // around it. 1 is exactly the plain cover fit, which is what every shop had
+  // before framing existed.
+  return Math.min(3, Math.max(0.4, Math.round(n * 100) / 100));
 }
 
 /**

@@ -557,7 +557,7 @@ export function WalletDesignForm({
                   </span>
                   <input
                     type="range"
-                    min={1}
+                    min={0.4}
                     max={3}
                     step={0.05}
                     value={stripZoom}

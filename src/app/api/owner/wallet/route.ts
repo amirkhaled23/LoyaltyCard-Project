@@ -23,7 +23,7 @@ const bodySchema = z.object({
   // and the shop keeps whatever it has.
   strip_focus_x: z.coerce.number().min(0).max(100).optional(),
   strip_focus_y: z.coerce.number().min(0).max(100).optional(),
-  strip_zoom: z.coerce.number().min(1).max(3).optional(),
+  strip_zoom: z.coerce.number().min(0.4).max(3).optional(),
 });
 
 function isMissingColumn(error: { code?: string; message?: string }): boolean {
