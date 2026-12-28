@@ -38,7 +38,7 @@ export interface WalletDesignFormProps {
 const copy = {
   en: {
     intro:
-      "The card customers keep in their phone's wallet. Set its colours and strip here; the shop name, logo and reward come from your settings.",
+      "The card customers keep in their phone's wallet. Set its colours and strip here; the shop name, logo and reward come from the Card page.",
     previewTitle: "Preview",
     previewHint: "Both cards are drawn from the same values, so they change together.",
     sampleNote: "Counts shown are a sample.",
@@ -76,12 +76,18 @@ const copy = {
     saveFailed: "Could not save. Try again.",
     migrationPending:
       "Saved, but this database is missing the new columns. Run the wallet_design migration and save again.",
-    fromSettings: "Name, logo and reward come from Settings",
-    openSettings: "Open settings",
+    fromSettings: "Name, logo and reward come from the Card page",
+    openSettings: "Open the Card page",
+    liveNote:
+      "These colours are saved for the card Seal issues itself. The pass customers hold today is built from the shared template, so it does not use them yet.",
+    brandSame: "Same as your brand colour.",
+    brandDifferent: (hex: string) =>
+      `Different from your brand colour ${hex}. Your web card keeps that one.`,
+    useBrand: "Use the brand colour",
   },
   ar: {
     intro:
-      "ده الكارت اللي العميل بيحتفظ بيه في محفظة موبايله. ظبّط ألوانه وشريطه من هنا، واسم المحل واللوجو والمكافأة جايين من الإعدادات.",
+      "ده الكارت اللي العميل بيحتفظ بيه في محفظة موبايله. ظبّط ألوانه وشريطه من هنا، واسم المحل واللوجو والمكافأة جايين من صفحة الكارت.",
     previewTitle: "المعاينة",
     previewHint: "الكارتين مرسومين من نفس القيم، فبيتغيروا مع بعض.",
     sampleNote: "الأرقام دي مثال.",
@@ -118,8 +124,14 @@ const copy = {
     saveFailed: "مقدرناش نحفظ. جرّب تاني.",
     migrationPending:
       "اتحفظ، بس الداتابيز لسه ناقصها الأعمدة الجديدة. شغّل migration بتاع wallet_design واحفظ تاني.",
-    fromSettings: "الاسم واللوجو والمكافأة من الإعدادات",
-    openSettings: "افتح الإعدادات",
+    fromSettings: "الاسم واللوجو والمكافأة من صفحة الكارت",
+    openSettings: "افتح صفحة الكارت",
+    liveNote:
+      "الألوان دي بتتحفظ لكارت سيل نفسه. الكارت اللي مع العملاء دلوقتي بيتعمل من القالب المشترك، فمش بيستخدمها لسه.",
+    brandSame: "زي لون البراند بتاعك.",
+    brandDifferent: (hex: string) =>
+      `مختلف عن لون البراند ${hex}. الويب كارد بيفضل بيه.`,
+    useBrand: "استخدم لون البراند",
   },
 } as const;
 
@@ -315,7 +327,7 @@ export function WalletDesignForm({
             <section className="rounded-[18px] border border-[#EAE4DC] bg-white p-4 flex items-center justify-between gap-3">
               <p className="text-[13px] text-[#57534E]">{t.fromSettings}</p>
               <a
-                href="/app/settings"
+                href="/app/programs"
                 className="text-[13px] font-medium text-[#A8532A] underline underline-offset-2 shrink-0"
               >
                 {t.openSettings}
@@ -327,22 +339,13 @@ export function WalletDesignForm({
 
         {/* ---- the controls ---- */}
         <div className="order-2 lg:order-1 space-y-4 pb-28 lg:pb-0">
+          {/* what these settings do today, said before he changes one */}
+          <p className="rounded-[14px] bg-[#FFF7ED] px-4 py-3 text-[12.5px] leading-relaxed text-[#8A5A2B]">
+            {t.liveNote}
+          </p>
+
           <section className="rounded-[18px] border border-[#EAE4DC] bg-white p-5 space-y-5">
-            <div className="flex items-start justify-between gap-3">
-              <h2 className="text-[15px] font-semibold text-[#1C1917]">{t.colorsTitle}</h2>
-              <button
-                type="button"
-                onClick={() => {
-                  setBg(defaults.bg);
-                  setFg(defaults.fg);
-                  setLabel(defaults.label);
-                  setSaved(null);
-                }}
-                className="text-[12.5px] font-medium text-[#A8532A] underline underline-offset-2"
-              >
-                {t.resetColors}
-              </button>
-            </div>
+            <h2 className="text-[15px] font-semibold text-[#1C1917]">{t.colorsTitle}</h2>
 
             {/* background: one tap from the strip, or the picker for anything else */}
             <div>
@@ -372,6 +375,28 @@ export function WalletDesignForm({
                 })}
               </div>
               <BrandColorPicker value={bg} onChange={setBg} label={t.bgCustom} presets={false} />
+
+              {/* one idea: this background starts as the brand colour, and the
+                  page says so the moment it stops being that colour */}
+              <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] leading-relaxed text-[#8C8780]">
+                {bg.toUpperCase() === shop.brandColor.toUpperCase() ? (
+                  <span>{t.brandSame}</span>
+                ) : (
+                  <>
+                    <span>{t.brandDifferent(shop.brandColor.toUpperCase())}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBg(shop.brandColor);
+                        setSaved(null);
+                      }}
+                      className="font-medium text-[#A8532A] underline underline-offset-2"
+                    >
+                      {t.useBrand}
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
 
             {/* text: two choices, so nobody has to hunt for a colour */}
