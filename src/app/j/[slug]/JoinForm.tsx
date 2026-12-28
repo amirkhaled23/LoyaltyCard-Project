@@ -250,7 +250,11 @@ export function JoinForm({
           dir="ltr"
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
-          className="w-full h-[52px] px-4 rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] text-[16px] text-[#1C1917] tabular-nums focus:outline-2 focus:outline-[#A8532A]"
+          // The digits stay left-to-right, but the number starts under its own
+          // label: on the right in Arabic, on the left in English.
+          className={`w-full h-[52px] px-4 rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] text-[16px] text-[#1C1917] tabular-nums focus:outline-2 focus:outline-[#A8532A] ${
+            lang === "ar" ? "text-right" : "text-left"
+          }`}
           placeholder="01012345678"
         />
       </div>
