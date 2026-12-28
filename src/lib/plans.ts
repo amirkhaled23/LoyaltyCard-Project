@@ -14,9 +14,36 @@ export interface PlanSpec {
   ctaAr: string;
   ctaEn: string;
   highlight: boolean;
+  /** Which rows of PLAN_FEATURES this plan has. A row not named shows a cross. */
+  includes: string[];
 }
 
 export const TRIAL_DAYS = 14;
+
+/**
+ * Every feature any plan can carry, in one list, so the pricing page can show
+ * the same rows on every card with a tick or a cross. A plan's `includes` names
+ * the rows it has; a row it does not name is shown with a cross, never left
+ * out. Add a feature here first, then to the plans that have it.
+ */
+export interface PlanFeatureRow {
+  key: string;
+  labelEn: string;
+  labelAr: string;
+}
+
+export const PLAN_FEATURES: PlanFeatureRow[] = [
+  { key: "members", labelEn: "Unlimited members", labelAr: "أعضاء غير محدودين" },
+  { key: "webcard", labelEn: "Digital card for every member", labelAr: "كارت رقمي لكل عميل" },
+  { key: "branding", labelEn: "Your shop's colours and logo", labelAr: "ألوان ولوجو محلك" },
+  { key: "staff", labelEn: "Staff screen with a PIN", labelAr: "شاشة موظف بكود PIN" },
+  { key: "qr", labelEn: "Printable A5 QR stand", labelAr: "ستاند QR للطباعة A5" },
+  { key: "messages", labelEn: "WhatsApp messages to members who stopped coming", labelAr: "رسائل واتساب للعملاء اللي غابوا" },
+  { key: "numbers", labelEn: "Weekly owner numbers", labelAr: "تقرير الأرقام الأسبوعي" },
+  { key: "support", labelEn: "Priority support", labelAr: "أولوية في الدعم الفني" },
+  { key: "setup", labelEn: "Assisted card and stand setup", labelAr: "تجهيز الكارت والستاند معاك" },
+  { key: "updates", labelEn: "Every future update included", labelAr: "كل التحديثات الجديدة مجانًا" },
+];
 
 export const PLANS: PlanSpec[] = [
   {
@@ -45,6 +72,7 @@ export const PLANS: PlanSpec[] = [
     ctaAr: "ابدأ 14 يوم مجانًا",
     ctaEn: "Start 14-day free trial",
     highlight: true,
+    includes: ["members", "webcard", "staff", "qr"],
   },
   {
     id: "monthly",
@@ -72,6 +100,7 @@ export const PLANS: PlanSpec[] = [
     ctaAr: "اشترك شهريًا",
     ctaEn: "Subscribe monthly",
     highlight: false,
+    includes: ["members", "webcard", "branding", "staff", "qr", "messages", "numbers"],
   },
   {
     id: "yearly",
@@ -99,5 +128,17 @@ export const PLANS: PlanSpec[] = [
     ctaAr: "اشترك سنويًا",
     ctaEn: "Subscribe yearly",
     highlight: false,
+    includes: [
+      "members",
+      "webcard",
+      "branding",
+      "staff",
+      "qr",
+      "messages",
+      "numbers",
+      "support",
+      "setup",
+      "updates",
+    ],
   },
 ];
