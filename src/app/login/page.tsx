@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { LanguageToggle, useLanguage } from "@/lib/i18n";
+import { SealMark } from "@/components/SealMark";
 import {
   isEmailNotConfirmedError,
   mapAuthError,
@@ -316,23 +317,7 @@ export default function LoginPage() {
     <div className="min-h-dvh flex flex-col bg-[#FBF8F4]">
       <header className="max-w-5xl w-full mx-auto px-5 md:px-8 h-16 flex items-center justify-between">
         <Link href="/" className="inline-flex items-center gap-2.5">
-          <span className="w-8 h-8 rounded-[10px] bg-[#A8532A] text-white flex items-center justify-center shadow-[0_2px_8px_rgba(168,83,42,0.25)]">
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M5 20h14" />
-              <path d="M7 16h10l-1-5H8z" />
-              <path d="M10 11V7a2 2 0 1 1 4 0v4" />
-            </svg>
-          </span>
+          <SealMark className="w-8 h-8 rounded-[10px]" />
           <span className="font-display text-[19px] font-bold text-[#1C1917]">
             {t.brand}
           </span>
