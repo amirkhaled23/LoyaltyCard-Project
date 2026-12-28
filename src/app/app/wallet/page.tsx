@@ -77,7 +77,7 @@ export default async function WalletCardPage() {
   }
 
   return (
-    <main className="min-h-dvh px-5 py-6 md:px-8 max-w-[980px] mx-auto space-y-6">
+    <main className="min-h-dvh bg-[#F1F3F5] px-5 py-6 md:px-8 md:py-10 max-w-[1040px] mx-auto space-y-6">
       <AppSubHeader titleEn="Wallet card" titleAr="كارت المحفظة" />
 
       <WalletDesignForm

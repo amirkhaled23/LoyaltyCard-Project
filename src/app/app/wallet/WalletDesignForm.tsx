@@ -1,12 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BrandColorPicker } from "@/components/BrandColorPicker";
 import { WalletPassPreview } from "@/components/WalletPassPreview";
 import { GooglePassPreview } from "@/components/GooglePassPreview";
 import { CARD_ACCENT_PRESETS, CARD_BG_PRESETS } from "@/lib/brand-presets";
 import { contrastRatio } from "@/lib/color";
+import { cardColorFromFile, cardColorFromUrl } from "@/lib/strip-color";
 import { useLanguage } from "@/lib/i18n";
 
 export interface WalletDesignFormProps {
@@ -84,6 +85,11 @@ const copy = {
     brandDifferent: (hex: string) =>
       `Different from your brand colour ${hex}. Your web card keeps that one.`,
     useBrand: "Use the brand colour",
+    photoColor: "The background came from your strip photo.",
+    usePhotoColor: "Use the photo colour again",
+    photoNone: "Upload a strip and the background is taken from it automatically.",
+    stripGuide: "375 x 144. Keep the subject in the middle band: the card crops the sides.",
+    blockedSave: "Pick a text colour that reads on this background before saving.",
   },
   ar: {
     intro:
@@ -132,6 +138,11 @@ const copy = {
     brandDifferent: (hex: string) =>
       `مختلف عن لون البراند ${hex}. الويب كارد بيفضل بيه.`,
     useBrand: "استخدم لون البراند",
+    photoColor: "الخلفية جاية من صورة الشريط.",
+    usePhotoColor: "رجّع لون الصورة",
+    photoNone: "ارفع شريط والخلفية هتتاخد منه أوتوماتيك.",
+    stripGuide: "٣٧٥ × ١٤٤. سيب الموضوع في نص الصورة: الكارت بيقص الجناب.",
+    blockedSave: "اختار لون نص يتقري على الخلفية دي قبل الحفظ.",
   },
 } as const;
 
@@ -150,9 +161,9 @@ export function WalletDesignForm({
   const [fg, setFg] = useState(initial.fg);
   const [label, setLabel] = useState(initial.label);
   const [stripUrl, setStripUrl] = useState<string | null>(initial.stripUrl);
-  // On a phone one card at a readable size beats two at half of it; from tablet
-  // width up both fit, so the switch disappears.
-  const [mobileCard, setMobileCard] = useState<"apple" | "google">("apple");
+  // What the strip's own picture says the background should be, kept so the
+  // owner can come back to it after trying a colour by hand.
+  const [photoColor, setPhotoColor] = useState<string | null>(null);
 
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -161,6 +172,20 @@ export function WalletDesignForm({
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const ratio = contrastRatio(bg, fg);
+  const blocked = ratio < 4.5;
+
+  // A strip that is already saved: read its tone once, so "use the photo colour
+  // again" works on a card the owner set up before this existed.
+  useEffect(() => {
+    if (!initial.stripUrl) return;
+    let cancelled = false;
+    void cardColorFromUrl(initial.stripUrl).then((derived) => {
+      if (!cancelled && derived) setPhotoColor(derived);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [initial.stripUrl]);
 
   async function uploadStrip(file: File) {
     setError(null);
@@ -176,6 +201,12 @@ export function WalletDesignForm({
         return;
       }
       setStripUrl(data.url);
+      // The background follows the picture the moment it lands.
+      const derived = await cardColorFromFile(file);
+      if (derived) {
+        setPhotoColor(derived);
+        setBg(derived);
+      }
     } catch {
       setError(t.stripFailed);
     } finally {
@@ -235,7 +266,7 @@ export function WalletDesignForm({
     <button
       type="button"
       onClick={() => void save()}
-      disabled={saving}
+      disabled={saving || blocked}
       className={`h-[52px] rounded-[16px] bg-[#1C1917] text-white text-[16px] font-semibold disabled:opacity-60 ${extra}`}
     >
       {saving ? t.saving : t.save}
@@ -243,286 +274,268 @@ export function WalletDesignForm({
   );
 
   return (
-    <div dir={ar ? "rtl" : "ltr"}>
-      <p className="text-[14px] leading-relaxed text-[#57534E] max-w-[620px]">{t.intro}</p>
+    <div dir={ar ? "rtl" : "ltr"} className="space-y-6">
+      {/* The card is the page. Everything else is a control for it. */}
+      <section className="rounded-[22px] border border-[#E4E7EB] bg-white p-5 md:p-8">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-display text-[24px] md:text-[30px] font-bold tracking-[-0.02em] text-[#1C1917]">
+            {t.previewTitle}
+          </h2>
+          <span className="text-[12.5px] text-[#8A817A]">{t.sampleNote}</span>
+        </div>
 
-      <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,520px)] lg:items-start">
-        {/* ---- the card, on top on a phone and stuck there while you edit ---- */}
-        <div className="order-1 lg:order-2">
-          <div className="sticky top-0 z-10 -mx-5 px-5 pt-2 pb-3 bg-[#FBF8F4]/95 backdrop-blur border-b border-[#EAE4DC] lg:static lg:mx-0 lg:px-0 lg:pt-0 lg:pb-0 lg:bg-transparent lg:backdrop-blur-none lg:border-0">
-            <div className="flex items-baseline gap-2">
-              <h2 className="text-[15px] font-semibold text-[#1C1917]">{t.previewTitle}</h2>
-              <span className="text-[12px] text-[#8C8780]">{t.sampleNote}</span>
-            </div>
-
-            <div className="mt-2.5 flex sm:hidden rounded-[12px] bg-[#EAE4DC] p-1 gap-1">
-              {(["apple", "google"] as const).map((option) => {
-                const active = mobileCard === option;
-                return (
-                  <button
-                    key={option}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setMobileCard(option)}
-                    className={`flex-1 h-[34px] rounded-[9px] text-[12.5px] font-semibold transition-colors ${
-                      active ? "bg-white text-[#1C1917]" : "text-[#57534E]"
-                    }`}
-                  >
-                    {option === "apple" ? "Apple Wallet" : "Google Wallet"}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="mt-2.5 rounded-[20px] bg-[#F2F0EC] p-2.5 sm:p-3.5 mx-auto w-full max-w-[260px] sm:max-w-none">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3.5">
-                <div className={mobileCard === "apple" ? "" : "hidden sm:block"}>
-                  <p className="hidden sm:block text-[10.5px] font-semibold tracking-wide text-[#78716C] mb-1.5 uppercase">
-                    Apple Wallet
-                  </p>
-                  <WalletPassPreview
-                    shopName={shop.name}
-                    logoUrl={shop.logoUrl}
-                    stripUrl={stripUrl}
-                    rewardLabel={shop.rewardLabel}
-                    count={preview.count}
-                    target={preview.target}
-                    mode={shop.mode}
-                    bg={bg}
-                    fg={fg}
-                    labelColor={label}
-                    qrSvg={preview.qrSvg}
-                    code={preview.code}
-                  />
-                </div>
-                <div className={mobileCard === "google" ? "" : "hidden sm:block"}>
-                  <p className="hidden sm:block text-[10.5px] font-semibold tracking-wide text-[#78716C] mb-1.5 uppercase">
-                    Google Wallet
-                  </p>
-                  <GooglePassPreview
-                    shopName={shop.name}
-                    logoUrl={shop.logoUrl}
-                    stripUrl={stripUrl}
-                    memberName={preview.memberName}
-                    rewardLabel={shop.rewardLabel}
-                    count={preview.count}
-                    target={preview.target}
-                    mode={shop.mode}
-                    bg={bg}
-                    qrSvg={preview.qrSvg}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <p className="mt-2 text-[12px] leading-relaxed text-[#8C8780]">{t.previewHint}</p>
-            <p className="mt-1 hidden lg:block text-[12px] leading-relaxed text-[#8C8780]">
-              {t.googleNote}
+        <div className="mt-6 grid gap-8 md:grid-cols-2 items-start">
+          <div className="mx-auto w-full max-w-[280px]">
+            <p className="mb-2 text-[10.5px] font-semibold uppercase tracking-wide text-[#8A817A]">
+              Apple Wallet
             </p>
+            <WalletPassPreview
+              shopName={shop.name}
+              logoUrl={shop.logoUrl}
+              stripUrl={stripUrl}
+              rewardLabel={shop.rewardLabel}
+              count={preview.count}
+              target={preview.target}
+              mode={shop.mode}
+              bg={bg}
+              fg={fg}
+              labelColor={label}
+              qrSvg={preview.qrSvg}
+              code={preview.code}
+            />
           </div>
-
-          {/* the save sits under the card, where the eye ends up */}
-          <div className="mt-4 hidden lg:block space-y-3">
-            {status}
-            <section className="rounded-[18px] border border-[#EAE4DC] bg-white p-4 flex items-center justify-between gap-3">
-              <p className="text-[13px] text-[#57534E]">{t.fromSettings}</p>
-              <a
-                href="/app/programs"
-                className="text-[13px] font-medium text-[#A8532A] underline underline-offset-2 shrink-0"
-              >
-                {t.openSettings}
-              </a>
-            </section>
-            {saveButton("w-full")}
+          <div className="mx-auto w-full max-w-[280px]">
+            <p className="mb-2 text-[10.5px] font-semibold uppercase tracking-wide text-[#8A817A]">
+              Google Wallet
+            </p>
+            <GooglePassPreview
+              shopName={shop.name}
+              logoUrl={shop.logoUrl}
+              stripUrl={stripUrl}
+              memberName={preview.memberName}
+              rewardLabel={shop.rewardLabel}
+              count={preview.count}
+              target={preview.target}
+              mode={shop.mode}
+              bg={bg}
+              qrSvg={preview.qrSvg}
+            />
           </div>
         </div>
 
-        {/* ---- the controls ---- */}
-        <div className="order-2 lg:order-1 space-y-4 pb-28 lg:pb-0">
-          {/* what these settings do today, said before he changes one */}
-          <p className="rounded-[14px] bg-[#FFF7ED] px-4 py-3 text-[12.5px] leading-relaxed text-[#8A5A2B]">
-            {t.liveNote}
-          </p>
+        <p className="mt-6 text-[12.5px] leading-relaxed text-[#8A817A]">{t.previewHint}</p>
+        <p className="mt-1 text-[12.5px] leading-relaxed text-[#8A817A]">{t.googleNote}</p>
+      </section>
 
-          <section className="rounded-[18px] border border-[#EAE4DC] bg-white p-5 space-y-5">
-            <h2 className="text-[15px] font-semibold text-[#1C1917]">{t.colorsTitle}</h2>
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+        {/* ---- colours ---- */}
+        <section className="rounded-[20px] border border-[#E4E7EB] bg-white p-5 md:p-6 space-y-5">
+          <h2 className="font-display text-[19px] font-bold text-[#1C1917]">{t.colorsTitle}</h2>
 
-            {/* background: one tap from the strip, or the picker for anything else */}
-            <div>
-              <p className="block text-[14px] font-medium mb-1.5">{t.bgLabel}</p>
-              <div className="grid grid-cols-8 gap-1.5 mb-2.5">
-                {CARD_BG_PRESETS.map((preset) => {
-                  const selected = bg.toUpperCase() === preset.hex;
-                  return (
-                    <button
-                      key={preset.hex}
-                      type="button"
-                      aria-pressed={selected}
-                      aria-label={ar ? preset.nameAr : preset.nameEn}
-                      title={ar ? preset.nameAr : preset.nameEn}
-                      onClick={() => {
-                        setBg(preset.hex);
-                        setSaved(null);
-                      }}
-                      className={`h-[34px] w-full rounded-[10px] border ${
-                        selected
-                          ? "border-[#1C1917] ring-2 ring-[#1C1917] ring-offset-2 ring-offset-white"
-                          : "border-[#EAE4DC]"
-                      }`}
-                      style={{ background: preset.hex }}
-                    />
-                  );
-                })}
-              </div>
-              <BrandColorPicker value={bg} onChange={setBg} label={t.bgCustom} presets={false} />
+          <div>
+            <p className="block text-[14px] font-medium mb-1.5">{t.bgLabel}</p>
+            <div className="grid grid-cols-8 gap-1.5 mb-2.5">
+              {CARD_BG_PRESETS.map((preset) => {
+                const selected = bg.toUpperCase() === preset.hex;
+                return (
+                  <button
+                    key={preset.hex}
+                    type="button"
+                    aria-pressed={selected}
+                    aria-label={ar ? preset.nameAr : preset.nameEn}
+                    title={ar ? preset.nameAr : preset.nameEn}
+                    onClick={() => {
+                      setBg(preset.hex);
+                      setSaved(null);
+                    }}
+                    className={`h-[34px] w-full rounded-[10px] border ${
+                      selected
+                        ? "border-[#1C1917] ring-2 ring-[#1C1917] ring-offset-2 ring-offset-white"
+                        : "border-[#EAE4DC]"
+                    }`}
+                    style={{ background: preset.hex }}
+                  />
+                );
+              })}
+            </div>
+            <BrandColorPicker value={bg} onChange={setBg} label={t.bgCustom} presets={false} />
 
-              {/* one idea: this background starts as the brand colour, and the
-                  page says so the moment it stops being that colour */}
-              <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] leading-relaxed text-[#8C8780]">
-                {bg.toUpperCase() === shop.brandColor.toUpperCase() ? (
-                  <span>{t.brandSame}</span>
-                ) : (
-                  <>
-                    <span>{t.brandDifferent(shop.brandColor.toUpperCase())}</span>
+            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] leading-relaxed text-[#8A817A]">
+              {photoColor ? (
+                <>
+                  <span>
+                    {t.photoColor}
+                    {bg.toUpperCase() !== photoColor.toUpperCase() ? "" : ""}
+                  </span>
+                  {bg.toUpperCase() !== photoColor.toUpperCase() && (
                     <button
                       type="button"
                       onClick={() => {
-                        setBg(shop.brandColor);
+                        setBg(photoColor);
                         setSaved(null);
                       }}
                       className="font-medium text-[#A8532A] underline underline-offset-2"
                     >
-                      {t.useBrand}
+                      {t.usePhotoColor}
                     </button>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {/* text: two choices, so nobody has to hunt for a colour */}
-            <div>
-              <p className="block text-[14px] font-medium mb-1.5">{t.textTitle}</p>
-              <div className="flex gap-2">
-                {[
-                  { hex: "#FFFFFF", label: t.textLight },
-                  { hex: "#1C1917", label: t.textDark },
-                ].map((option) => {
-                  const selected = fg.toUpperCase() === option.hex;
-                  return (
-                    <button
-                      key={option.hex}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => {
-                        setFg(option.hex);
-                        setSaved(null);
-                      }}
-                      className={`flex-1 h-[46px] rounded-[12px] border flex items-center justify-center gap-2 text-[14px] font-medium ${
-                        selected
-                          ? "border-[#1C1917] bg-[#1C1917] text-white"
-                          : "border-[#EAE4DC] bg-[#FBF8F4] text-[#1C1917]"
-                      }`}
-                    >
-                      <span
-                        className="h-[16px] w-[16px] rounded-full border border-black/15"
-                        style={{ background: option.hex }}
-                      />
-                      {option.label}
-                    </button>
-                  );
-                })}
-              </div>
-              <p
-                className={`mt-2 text-[12.5px] leading-relaxed ${
-                  ratio < 4.5 ? "text-[#C0362C] font-medium" : "text-[#8C8780]"
-                }`}
-              >
-                {ratio < 4.5 ? t.contrastLow : t.contrastOk(ratio)}
-              </p>
-            </div>
-
-            {/* the small labels */}
-            <div>
-              <p className="block text-[14px] font-medium mb-1.5">{t.accentTitle}</p>
-              <div className="grid grid-cols-10 gap-1.5 mb-2.5">
-                {CARD_ACCENT_PRESETS.map((hex) => {
-                  const selected = label.toUpperCase() === hex;
-                  return (
-                    <button
-                      key={hex}
-                      type="button"
-                      aria-pressed={selected}
-                      aria-label={hex}
-                      onClick={() => {
-                        setLabel(hex);
-                        setSaved(null);
-                      }}
-                      className={`h-[28px] w-full rounded-full border ${
-                        selected
-                          ? "border-[#1C1917] ring-2 ring-[#1C1917] ring-offset-1"
-                          : "border-[#EAE4DC]"
-                      }`}
-                      style={{ background: hex }}
-                    />
-                  );
-                })}
-              </div>
-              <BrandColorPicker value={label} onChange={setLabel} label={t.accentCustom} presets={false} />
-              <p className="text-[12.5px] leading-relaxed text-[#8C8780] mt-1.5">{t.accentHint}</p>
-            </div>
-          </section>
-
-          <section className="rounded-[18px] border border-[#EAE4DC] bg-white p-5 space-y-3">
-            <h2 className="text-[15px] font-semibold text-[#1C1917]">{t.stripTitle}</h2>
-            <p className="text-[12.5px] leading-relaxed text-[#8C8780]">{t.stripHint}</p>
-
-            <div className="flex items-center gap-2 flex-wrap">
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="sr-only"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void uploadStrip(file);
-                  e.target.value = "";
-                }}
-              />
-              <button
-                type="button"
-                disabled={uploading}
-                onClick={() => fileRef.current?.click()}
-                className="h-[44px] px-4 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px] font-medium text-[#1C1917] disabled:opacity-60"
-              >
-                {uploading ? t.stripUploading : stripUrl ? t.stripReplace : t.stripUpload}
-              </button>
-              {stripUrl && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStripUrl(null);
-                    setSaved(null);
-                  }}
-                  className="h-[44px] px-3 rounded-[12px] text-[13px] font-medium text-[#57534E] underline underline-offset-4"
-                >
-                  {t.stripRemove}
-                </button>
+                  )}
+                </>
+              ) : (
+                <span>{t.photoNone}</span>
               )}
             </div>
-            <p className="text-[12.5px] text-[#8C8780]">
-              {stripUrl ? t.stripUsing : t.stripGenerated}
+          </div>
+
+          <div>
+            <p className="block text-[14px] font-medium mb-1.5">{t.textTitle}</p>
+            <div className="flex gap-2">
+              {[
+                { hex: "#FFFFFF", label: t.textLight },
+                { hex: "#1C1917", label: t.textDark },
+              ].map((option) => {
+                const selected = fg.toUpperCase() === option.hex;
+                return (
+                  <button
+                    key={option.hex}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setFg(option.hex);
+                      setSaved(null);
+                    }}
+                    className={`flex-1 h-[46px] rounded-[12px] border flex items-center justify-center gap-2 text-[14px] font-medium ${
+                      selected
+                        ? "border-[#1C1917] bg-[#1C1917] text-white"
+                        : "border-[#EAE4DC] bg-[#FBF8F4] text-[#1C1917]"
+                    }`}
+                  >
+                    <span
+                      className="h-[16px] w-[16px] rounded-full border border-black/15"
+                      style={{ background: option.hex }}
+                    />
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+            <p
+              className={`mt-2 text-[12.5px] leading-relaxed ${
+                blocked ? "text-[#C0362C] font-medium" : "text-[#8A817A]"
+              }`}
+            >
+              {blocked ? t.contrastLow : t.contrastOk(ratio)}
             </p>
-          </section>
+          </div>
 
-          <p className="text-[12px] leading-relaxed text-[#8C8780] lg:hidden">{t.googleNote}</p>
+          <div>
+            <p className="block text-[14px] font-medium mb-1.5">{t.accentTitle}</p>
+            <div className="grid grid-cols-10 gap-1.5 mb-2.5">
+              {CARD_ACCENT_PRESETS.map((hex) => {
+                const selected = label.toUpperCase() === hex;
+                return (
+                  <button
+                    key={hex}
+                    type="button"
+                    aria-pressed={selected}
+                    aria-label={hex}
+                    onClick={() => {
+                      setLabel(hex);
+                      setSaved(null);
+                    }}
+                    className={`h-[28px] w-full rounded-full border ${
+                      selected
+                        ? "border-[#1C1917] ring-2 ring-[#1C1917] ring-offset-1"
+                        : "border-[#EAE4DC]"
+                    }`}
+                    style={{ background: hex }}
+                  />
+                );
+              })}
+            </div>
+            <BrandColorPicker value={label} onChange={setLabel} label={t.accentCustom} presets={false} />
+            <p className="text-[12.5px] leading-relaxed text-[#8A817A] mt-1.5">{t.accentHint}</p>
+          </div>
+        </section>
 
-          {/* phone: the save is always on screen */}
-          <div className="space-y-3 lg:hidden">{status}</div>
-        </div>
+        {/* ---- the strip ---- */}
+        <section className="rounded-[20px] border border-[#E4E7EB] bg-white p-5 md:p-6 space-y-3">
+          <h2 className="font-display text-[19px] font-bold text-[#1C1917]">{t.stripTitle}</h2>
+          <p className="text-[12.5px] leading-relaxed text-[#8A817A]">{t.stripHint}</p>
+
+          {/* the shape the card will cut out of the picture */}
+          <div className="relative overflow-hidden rounded-[12px] border border-dashed border-[#D6D0C8] bg-[#F1F3F5] aspect-[375/144]">
+            {stripUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={stripUrl} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <div className="flex h-full items-center justify-center text-[12px] font-medium text-[#A8A29E]">
+                375 x 144
+              </div>
+            )}
+            <span className="pointer-events-none absolute inset-y-0 start-1/4 w-px bg-white/70" />
+            <span className="pointer-events-none absolute inset-y-0 end-1/4 w-px bg-white/70" />
+          </div>
+          <p className="text-[12px] leading-relaxed text-[#8A817A]">{t.stripGuide}</p>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="sr-only"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void uploadStrip(file);
+                e.target.value = "";
+              }}
+            />
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => fileRef.current?.click()}
+              className="h-[44px] px-4 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px] font-medium text-[#1C1917] disabled:opacity-60"
+            >
+              {uploading ? t.stripUploading : stripUrl ? t.stripReplace : t.stripUpload}
+            </button>
+            {stripUrl && (
+              <button
+                type="button"
+                onClick={() => {
+                  setStripUrl(null);
+                  setSaved(null);
+                }}
+                className="h-[44px] px-3 rounded-[12px] text-[13px] font-medium text-[#57534E] underline underline-offset-4"
+              >
+                {t.stripRemove}
+              </button>
+            )}
+          </div>
+          <p className="text-[12.5px] text-[#8A817A]">
+            {stripUrl ? t.stripUsing : t.stripGenerated}
+          </p>
+          <p className="rounded-[14px] bg-[#FFF7ED] px-4 py-3 text-[12.5px] leading-relaxed text-[#8A5A2B]">
+            {t.liveNote}
+          </p>
+        </section>
       </div>
 
-      <div className="lg:hidden sticky bottom-0 z-20 -mx-5 mt-4 px-5 py-3 bg-[#FBF8F4]/95 backdrop-blur border-t border-[#EAE4DC]">
-        {saveButton("w-full")}
+      {/* save */}
+      <div className="sticky bottom-0 z-20 -mx-5 px-5 py-3 bg-[#F1F3F5]/95 backdrop-blur border-t border-[#E4E7EB] md:static md:mx-0 md:px-0 md:py-0 md:bg-transparent md:border-0">
+        <div className="space-y-2">
+          {status}
+          {blocked && (
+            <p className="text-[12.5px] font-medium text-[#C0362C]">{t.blockedSave}</p>
+          )}
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <p className="text-[13px] text-[#57534E] hidden md:block">
+              {t.fromSettings}{" "}
+              <a href="/app/programs" className="font-medium text-[#A8532A] underline underline-offset-2">
+                {t.openSettings}
+              </a>
+            </p>
+            {saveButton("w-full md:w-auto md:px-8")}
+          </div>
+        </div>
       </div>
     </div>
   );
