@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/i18n";
@@ -299,35 +299,6 @@ export function SettingsForm({
   const [saving, setSaving] = useState(false);
   const [shopMsg, setShopMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  // What the form would save right now, as one string. Compared with the
-  // snapshot taken at the last save (or at load), it tells the page whether
-  // there are unsaved changes.
-  const formSnapshot = () =>
-    JSON.stringify({
-      name,
-      slug,
-      brandColor,
-      logoUrl,
-      rewardTarget,
-      rewardLabel,
-      tiers,
-      mode,
-      egpPerPoint,
-      pointsTarget,
-      stampShape,
-      logoShape,
-      shopAddress,
-      shopHours,
-      staffPin,
-      templateId,
-      comebackEnabled,
-      comebackDays,
-      comebackMessage,
-    });
-  // Taken once on mount, from the values the form actually opened with, so the
-  // bar cannot appear before anything has been touched.
-  const [savedSnapshot, setSavedSnapshot] = useState<string>("");
-
   // Account fields
   const [email, setEmail] = useState(ownerEmail);
   const [emailBusy, setEmailBusy] = useState(false);
@@ -457,7 +428,6 @@ export function SettingsForm({
         return;
       }
       setStaffPin("");
-      setSavedSnapshot(formSnapshot());
       setMigrationPending(Boolean(data.migration_pending));
       setMissingColumns(Array.isArray(data.missing_columns) ? data.missing_columns : []);
       setShopMsg({
@@ -556,23 +526,6 @@ export function SettingsForm({
       setDeleting(false);
     }
   }
-
-  useEffect(() => {
-    setSavedSnapshot(formSnapshot());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const dirty = savedSnapshot !== "" && formSnapshot() !== savedSnapshot;
-
-  useEffect(() => {
-    if (!dirty) return;
-    const handler = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
-  }, [dirty]);
 
   return (
     <div className="space-y-6 pb-6">

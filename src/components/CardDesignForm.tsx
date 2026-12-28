@@ -323,46 +323,6 @@ export function CardDesignForm({
     tiers,
   ]);
 
-  // What this form would save right now, as one string. Compared with the
-  // snapshot taken at the last save (or at load), it tells the page whether
-  // there are unsaved changes.
-  const formSnapshot = () =>
-    JSON.stringify({
-      name,
-      brandColor,
-      logoUrl,
-      rewardTarget,
-      rewardLabel,
-      tiers,
-      mode,
-      egpPerPoint,
-      pointsTarget,
-      stampShape,
-      logoShape,
-    });
-  const [savedSnapshot, setSavedSnapshot] = useState<string>("");
-
-  useEffect(() => {
-    setSavedSnapshot(formSnapshot());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const dirty = savedSnapshot !== "" && formSnapshot() !== savedSnapshot;
-
-  // Only the dashboard's own form can have unsaved changes worth guarding. In
-  // create mode there is nothing to come back to: the button creates the shop
-  // and leaves the page, and a guard there holds the browser on the page with
-  // "Leave site?" while the shop has already been created.
-  useEffect(() => {
-    if (!editing || !dirty) return;
-    const handler = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
-  }, [editing, dirty]);
-
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!editing || !shop.id) return;
@@ -446,7 +406,6 @@ export function CardDesignForm({
         });
         return;
       }
-      setSavedSnapshot(formSnapshot());
       setMigrationPending(Boolean(data.migration_pending));
       setMissingColumns(Array.isArray(data.missing_columns) ? data.missing_columns : []);
       setMsg({
