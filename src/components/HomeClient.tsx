@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { LanguageToggle, useLanguage } from "@/lib/i18n";
 import { PLANS } from "@/lib/plans";
@@ -146,6 +147,34 @@ export function HomeClient() {
   const { lang } = useLanguage();
   const t = copy[lang];
 
+  // The pinned bar is a stand-in for the hero's own buttons, so it only appears
+  // once they have scrolled away. Showing it earlier just says "Start for free"
+  // twice in one screen and covers the card.
+  const [ctaOffscreen, setCtaOffscreen] = useState(false);
+
+  useEffect(() => {
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const el = document.getElementById("hero-cta");
+      if (!el) return;
+      const top = el.getBoundingClientRect().bottom;
+      setCtaOffscreen(top < 56);
+    };
+    const onScroll = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(check);
+    };
+    check();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, []);
+
   return (
     <div className="min-h-dvh flex flex-col bg-[#F1F3F5] text-[#1C1917]">
       {/* Top Navigation */}
@@ -245,7 +274,12 @@ export function HomeClient() {
 
       {/* On a phone the call to action stays reachable: a pinned bar with the
           secondary action beside the primary one. */}
-      <div className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E4E7EB] px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex items-center gap-2.5">
+      <div
+        className={`md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E4E7EB] px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex items-center gap-2.5 transition-transform duration-300 ${
+          ctaOffscreen ? "translate-y-0" : "translate-y-full"
+        }`}
+        aria-hidden={!ctaOffscreen}
+      >
         <a
           href="#how-it-works"
           className="inline-flex flex-1 items-center justify-center h-11 rounded-[12px] bg-white border border-[#E4E7EB] text-[#1C1917] text-[15px] font-medium"
