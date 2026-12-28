@@ -18,10 +18,20 @@ export function stampsAr(n: number): string {
   return `${n} ختم`;
 }
 
+/**
+ * The unit word for a count: one stamp, four stamps, one point, four points.
+ * Every line that puts a number next to the unit uses this, so a count of 1
+ * never reads "1 stamps".
+ */
+export function unitWord(n: number, unit: "stamps" | "points"): string {
+  const one = Math.round(Number(n)) === 1;
+  if (unit === "points") return one ? "point" : "points";
+  return one ? "stamp" : "stamps";
+}
+
 /** "1 more stamp" / "4 more stamps", or the same in points. */
 function moreUnitsEn(n: number, unit: "stamps" | "points"): string {
-  const word = unit === "points" ? "point" : "stamp";
-  return n === 1 ? `1 more ${word}` : `${n} more ${word}s`;
+  return `${n} more ${unitWord(n, unit)}`;
 }
 
 /** The state the card is in, from the count alone. */

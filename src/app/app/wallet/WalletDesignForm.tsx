@@ -76,6 +76,7 @@ const copy = {
     stripUsing: "Using the image you uploaded.",
     stripGenerated: "Using the drawn strip.",
     save: "Save",
+    savedShort: "Saved",
     saving: "Saving…",
     saved: "Saved. The card uses these from now on.",
     saveFailed: "Could not save. Try again.",
@@ -136,6 +137,7 @@ const copy = {
     stripUsing: "بنستخدم الصورة اللي رفعتها.",
     stripGenerated: "بنستخدم الشريط المرسوم.",
     save: "حفظ",
+    savedShort: "محفوظ",
     saving: "بنحفظ…",
     saved: "اتحفظ. الكارت هيستخدم الشكل ده من دلوقتي.",
     saveFailed: "مقدرناش نحفظ. جرّب تاني.",
@@ -190,6 +192,13 @@ export function WalletDesignForm({
 
   const ratio = contrastRatio(bg, fg);
   const blocked = ratio < 4.5;
+  // Anything different from what the shop has saved? The Save control is only
+  // live when there is something to save, so the owner can see the state.
+  const dirty =
+    bg !== initial.bg ||
+    fg !== initial.fg ||
+    label !== initial.label ||
+    stripUrl !== initial.stripUrl;
 
   // A strip that is already saved: read its tone once, so "use the photo colour
   // again" works on a card the owner set up before this existed.
@@ -291,27 +300,34 @@ export function WalletDesignForm({
     </>
   );
 
+  // One Save, styled like every other primary button in the app.
   const saveButton = (extra: string) => (
     <button
       type="button"
       onClick={() => void save()}
-      disabled={saving || blocked}
-      className={`h-[52px] rounded-[16px] bg-[#1C1917] text-white text-[16px] font-semibold disabled:opacity-60 ${extra}`}
+      disabled={saving || blocked || !dirty}
+      className={`h-[44px] rounded-[14px] bg-[#A8532A] hover:bg-[#934621] text-white text-[15px] font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${extra}`}
     >
-      {saving ? t.saving : t.save}
+      {saving ? t.saving : dirty ? t.save : t.savedShort}
     </button>
   );
 
   return (
     <div dir={ar ? "rtl" : "ltr"}>
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+      {/* One Save, in a bar that stays put: reachable at the top of the page and
+          while scrolling on a phone, instead of one here and one at the end. */}
+      <div className="sticky top-0 z-20 -mx-4 mb-4 flex items-center justify-between gap-3 border-b border-[#EFE9E1] bg-[#FBF8F4]/95 px-4 py-2 backdrop-blur-sm">
+        <span className="text-[13px] font-semibold text-[#8A817A]">{t.controlsTitle}</span>
+        {saveButton("px-5")}
+      </div>
+
+      <div className="mb-5">
         <div className="max-w-[56ch]">
           <h1 className="font-display text-[22px] md:text-[26px] font-bold tracking-[-0.02em] text-[#1C1917]">
             {t.controlsTitle}
           </h1>
           <p className="mt-1 text-[13px] leading-relaxed text-[#8A817A]">{t.intro}</p>
         </div>
-        {saveButton("px-6 hidden lg:inline-flex")}
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] lg:items-start">
@@ -515,7 +531,7 @@ export function WalletDesignForm({
                     {t.openSettings}
                   </a>
                 </p>
-                {saveButton("w-full md:w-auto md:px-8")}
+
               </div>
             </div>
           </div>

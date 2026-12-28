@@ -1,4 +1,5 @@
 import { contrastRatio, darkenHex, mixHex, textOnBrand } from "@/lib/color";
+import { unitWord } from "@/lib/card-messages";
 
 /**
  * The Apple Wallet storeCard, measured once.
@@ -91,7 +92,6 @@ export function walletCardText(input: {
   lang?: "en" | "ar";
 }) {
   const ar = input.lang === "ar";
-  const unit = input.mode === "points" ? (ar ? "نقطة" : "points") : ar ? "ختم" : "stamps";
   return {
     counterLabel: ar
       ? input.mode === "points" ? "نقاط" : "أختام"
@@ -102,7 +102,7 @@ export function walletCardText(input: {
     // not, because the unit stays singular after a number above two.
     progressValue: ar
       ? `${input.count} من ${input.target}`
-      : `${input.count} / ${input.target} ${unit}`,
+      : `${input.count} / ${input.target} ${unitWord(input.target, input.mode)}`,
     rewardLabel: ar ? "المكافأة" : "REWARD",
     rewardValue: input.rewardLabel,
   };
@@ -153,7 +153,6 @@ export function googleCardText(input: {
   /** The language of the labels. Our own pass writes them in Arabic. */
   lang?: "en" | "ar";
 }) {
-  const unit = input.mode === "points" ? "points" : "stamps";
   // What Google actually renders for us, field for field: the balance is the
   // count on its own, and the one text row says what is left and what it buys.
   // There is no second line repeating the count.
@@ -173,6 +172,6 @@ export function googleCardText(input: {
         : `باقي ${remaining} على ${input.rewardLabel}`
       : remaining === 0
         ? "Your reward is ready"
-        : `${remaining} more ${unit} for ${input.rewardLabel}`,
+        : `${remaining} more ${unitWord(remaining, input.mode)} for ${input.rewardLabel}`,
   };
 }
