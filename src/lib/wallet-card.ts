@@ -98,7 +98,11 @@ export function walletCardText(input: {
       : input.mode === "points" ? "POINTS" : "STAMPS",
     count: String(input.count),
     progressLabel: ar ? "التقدم" : "PROGRESS",
-    progressValue: `${input.count} / ${input.target} ${unit}`,
+    // Arabic counts a bare number with "من": "6 من 8" reads; "6 / 8 ختم" does
+    // not, because the unit stays singular after a number above two.
+    progressValue: ar
+      ? `${input.count} من ${input.target}`
+      : `${input.count} / ${input.target} ${unit}`,
     rewardLabel: ar ? "المكافأة" : "REWARD",
     rewardValue: input.rewardLabel,
   };

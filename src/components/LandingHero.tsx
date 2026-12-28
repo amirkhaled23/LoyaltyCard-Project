@@ -291,11 +291,11 @@ function PhoneFrame({
     <div className="relative rounded-[42px] bg-[#1C1917] p-[9px] shadow-[0_20px_50px_rgba(28,25,23,0.22)]">
       <div className="relative rounded-[34px] overflow-hidden bg-[#111111]">
         {/* Status bar */}
+        {/* iOS never mirrors the status bar: the clock stays left and the
+            signal and battery stay right, in Arabic as in English. */}
         <div
           dir="ltr"
-          className={`relative h-10 px-5 flex items-center justify-between text-white ${
-            lang === "ar" ? "flex-row-reverse" : ""
-          }`}
+          className="relative h-10 px-5 flex items-center justify-between text-white"
         >
           <span className="absolute left-1/2 -translate-x-1/2 top-1.5 w-[84px] h-[22px] rounded-full bg-black" />
           <span className="text-[11px] font-semibold tabular-nums">9:41</span>

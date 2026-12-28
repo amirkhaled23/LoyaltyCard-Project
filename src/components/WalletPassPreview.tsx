@@ -211,7 +211,7 @@ export function WalletPassPreview({
       <div style={{ position: "absolute", left: pt(G.paddingPt), top: pt(G.progress.labelPt) }}>
         <div style={labelStyle}>{text.progressLabel}</div>
         <div
-          dir="ltr"
+          dir={lang === "ar" ? "rtl" : "ltr"}
           style={{
             fontSize: pt(G.field.valuePt),
             fontWeight: 600,
