@@ -1,6 +1,7 @@
 "use client";
 
-import { cqw, stripDeep, WALLET_GEOMETRY as G, walletCardText } from "@/lib/wallet-card";
+import { pt, stripDeep, WALLET_GEOMETRY as G, walletCardText } from "@/lib/wallet-card";
+import { CardScaler } from "@/components/CardScaler";
 
 export interface WalletPassPreviewProps {
   shopName: string;
@@ -49,8 +50,8 @@ export function WalletPassPreview({
 }: WalletPassPreviewProps) {
   const text = walletCardText({ mode, count, target, rewardLabel });
   const labelStyle = {
-    fontSize: cqw(G.field.labelPt),
-    letterSpacing: cqw(1.1),
+    fontSize: pt(G.field.labelPt),
+    letterSpacing: pt(1.1),
     fontWeight: 600,
     color: labelColor,
     textTransform: "uppercase" as const,
@@ -58,17 +59,17 @@ export function WalletPassPreview({
   };
 
   return (
+    <CardScaler widthPt={G.widthPt} heightPt={G.heightPt}>
     <div
       dir="ltr"
       style={{
         position: "relative",
         width: "100%",
-        aspectRatio: `${G.widthPt} / ${G.heightPt}`,
+        height: "100%",
         backgroundColor: bg,
         color: fg,
-        borderRadius: cqw(G.radiusPt),
+        borderRadius: pt(G.radiusPt),
         overflow: "hidden",
-        containerType: "inline-size",
         boxShadow: "0 18px 40px -26px rgba(28,25,23,0.55)",
       }}
     >
@@ -76,11 +77,11 @@ export function WalletPassPreview({
       <div
         style={{
           position: "absolute",
-          left: cqw(G.paddingPt),
-          top: cqw(G.header.topPt),
-          width: cqw(G.header.logoPt),
-          height: cqw(G.header.logoPt),
-          borderRadius: cqw(9),
+          left: pt(G.paddingPt),
+          top: pt(G.header.topPt),
+          width: pt(G.header.logoPt),
+          height: pt(G.header.logoPt),
+          borderRadius: pt(9),
           overflow: "hidden",
           backgroundColor: logoUrl ? "#FFFFFF" : stripDeep(bg),
           display: "flex",
@@ -96,7 +97,7 @@ export function WalletPassPreview({
             style={{ width: "100%", height: "100%", objectFit: logoFit }}
           />
         ) : (
-          <span style={{ color: fg, fontSize: cqw(20), fontWeight: 700 }}>
+          <span style={{ color: fg, fontSize: pt(20), fontWeight: 700 }}>
             {(shopName || "?").trim().charAt(0).toUpperCase()}
           </span>
         )}
@@ -106,18 +107,18 @@ export function WalletPassPreview({
       <div
         style={{
           position: "absolute",
-          left: cqw(G.paddingPt + G.header.logoPt + G.header.gapPt),
-          top: cqw(G.header.topPt),
-          height: cqw(G.header.logoPt),
+          left: pt(G.paddingPt + G.header.logoPt + G.header.gapPt),
+          top: pt(G.header.topPt),
+          height: pt(G.header.logoPt),
           display: "flex",
           alignItems: "center",
-          maxWidth: cqw(375 - G.paddingPt - 20 - G.header.logoPt - G.header.gapPt - 74),
+          maxWidth: pt(375 - G.paddingPt - 20 - G.header.logoPt - G.header.gapPt - 74),
         }}
       >
         <span
           dir="auto"
           style={{
-            fontSize: cqw(G.header.namePt),
+            fontSize: pt(G.header.namePt),
             fontWeight: 600,
             whiteSpace: "nowrap",
             overflow: "hidden",
@@ -133,18 +134,18 @@ export function WalletPassPreview({
       <div
         style={{
           position: "absolute",
-          right: cqw(20),
-          top: cqw(16),
+          right: pt(20),
+          top: pt(16),
           textAlign: "right",
         }}
       >
         <div style={labelStyle}>{text.counterLabel}</div>
         <div
           style={{
-            fontSize: cqw(G.header.countPt),
+            fontSize: pt(G.header.countPt),
             fontWeight: 700,
             lineHeight: 1.05,
-            marginTop: cqw(2),
+            marginTop: pt(2),
             fontVariantNumeric: "tabular-nums",
           }}
         >
@@ -156,10 +157,10 @@ export function WalletPassPreview({
       <div
         style={{
           position: "absolute",
-          top: cqw(G.strip.topPt),
+          top: pt(G.strip.topPt),
           left: 0,
           right: 0,
-          height: cqw(G.strip.heightPt),
+          height: pt(G.strip.heightPt),
           overflow: "hidden",
         }}
       >
@@ -179,14 +180,14 @@ export function WalletPassPreview({
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              padding: `0 ${cqw(24)}`,
+              padding: `0 ${pt(24)}`,
               boxSizing: "border-box",
             }}
           >
             <span
               dir="auto"
               style={{
-                fontSize: cqw(24),
+                fontSize: pt(24),
                 fontWeight: 700,
                 lineHeight: 1.15,
                 textAlign: "center",
@@ -204,14 +205,14 @@ export function WalletPassPreview({
       </div>
 
       {/* progress */}
-      <div style={{ position: "absolute", left: cqw(G.paddingPt), top: cqw(G.progress.labelPt) }}>
+      <div style={{ position: "absolute", left: pt(G.paddingPt), top: pt(G.progress.labelPt) }}>
         <div style={labelStyle}>{text.progressLabel}</div>
         <div
           dir="auto"
           style={{
-            fontSize: cqw(G.field.valuePt),
+            fontSize: pt(G.field.valuePt),
             fontWeight: 600,
-            marginTop: cqw(3),
+            marginTop: pt(3),
             fontVariantNumeric: "tabular-nums",
           }}
         >
@@ -220,15 +221,15 @@ export function WalletPassPreview({
       </div>
 
       {/* reward */}
-      <div style={{ position: "absolute", left: cqw(G.paddingPt), top: cqw(G.reward.labelPt) }}>
+      <div style={{ position: "absolute", left: pt(G.paddingPt), top: pt(G.reward.labelPt) }}>
         <div style={labelStyle}>{text.rewardLabel}</div>
         <div
           dir="auto"
           style={{
-            fontSize: cqw(G.field.valuePt),
+            fontSize: pt(G.field.valuePt),
             fontWeight: 600,
-            marginTop: cqw(3),
-            maxWidth: cqw(375 - G.paddingPt * 2),
+            marginTop: pt(3),
+            maxWidth: pt(375 - G.paddingPt * 2),
             whiteSpace: "nowrap",
             overflow: "hidden",
             textOverflow: "ellipsis",
@@ -244,12 +245,12 @@ export function WalletPassPreview({
           position: "absolute",
           left: "50%",
           transform: "translateX(-50%)",
-          top: cqw(G.qr.topPt),
-          width: cqw(G.qr.tilePt),
-          height: cqw(G.qr.tilePt),
+          top: pt(G.qr.topPt),
+          width: pt(G.qr.tilePt),
+          height: pt(G.qr.tilePt),
           backgroundColor: "#FFFFFF",
-          borderRadius: cqw(G.qr.radiusPt),
-          padding: cqw((G.qr.tilePt - G.qr.sizePt) / 2),
+          borderRadius: pt(G.qr.radiusPt),
+          padding: pt((G.qr.tilePt - G.qr.sizePt) / 2),
           boxSizing: "border-box",
         }}
       >
@@ -273,12 +274,12 @@ export function WalletPassPreview({
       <div
         style={{
           position: "absolute",
-          top: cqw(G.code.topPt),
+          top: pt(G.code.topPt),
           left: 0,
           right: 0,
           textAlign: "center",
-          fontSize: cqw(G.code.sizePt),
-          letterSpacing: cqw(0.9),
+          fontSize: pt(G.code.sizePt),
+          letterSpacing: pt(0.9),
           color: labelColor,
           fontVariantNumeric: "tabular-nums",
         }}
@@ -286,5 +287,6 @@ export function WalletPassPreview({
         {code}
       </div>
     </div>
+    </CardScaler>
   );
 }

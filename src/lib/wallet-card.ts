@@ -22,9 +22,17 @@ export const WALLET_GEOMETRY = {
   field: { labelPt: 10, valuePt: 16 },
 } as const;
 
-/** Points on the card as container-query units, for the DOM preview. */
-export function cqw(pt: number): string {
-  return `${(pt / 375) * 100}cqw`;
+/**
+ * A point on the card, as pixels.
+ *
+ * The preview draws the card at its true design size (375 points wide) and then
+ * scales the whole thing as one unit to fit its container. That is why this
+ * returns plain pixels rather than container units: on a fixed canvas nothing
+ * inside can overflow its own layout, and the corner radius keeps the same
+ * relationship to the type at every width.
+ */
+export function pt(points: number): string {
+  return `${points}px`;
 }
 
 export interface WalletDesign {
