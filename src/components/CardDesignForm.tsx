@@ -663,6 +663,68 @@ export function CardDesignForm({
               );
             })}
           </div>
+          {/* A stamp card has circles to draw in; a points card has none, so the
+              control only exists in stamps mode. */}
+          {mode === "stamps" && (
+          <div className="pt-2 space-y-1.5">
+            <label className="block text-[13px] font-medium text-[#57534E]">
+              {t.stampShape}
+            </label>
+            <button
+              type="button"
+              onClick={() => setShapeOpen((open) => !open)}
+              aria-expanded={shapeOpen}
+              aria-label={t.stampShape}
+              className="w-full h-[44px] px-3.5 rounded-[12px] border bg-[#FBF8F4] flex items-center justify-between gap-2"
+              style={{ borderColor: shapeOpen ? brandColor : "#EAE4DC" }}
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <RewardIcon id={stampShape} size={18} color={brandColor} />
+                <span className="text-[14px] text-[#1C1917] truncate">
+                  {(() => {
+                    const icon = REWARD_ICONS.find((item) => item.id === stampShape);
+                    if (!icon) return t.stampShape;
+                    return lang === "ar" ? icon.labelAr : icon.label;
+                  })()}
+                </span>
+              </span>
+              <span className="text-[11px] text-[#A8A29E]" aria-hidden="true">
+                {shapeOpen ? "▲" : "▼"}
+              </span>
+            </button>
+            {shapeOpen && (
+              <div className="mt-2 grid grid-cols-7 gap-1.5 rounded-[12px] border border-[#EAE4DC] bg-white p-2">
+                {REWARD_ICONS.map((icon) => {
+                  const active = stampShape === icon.id;
+                  return (
+                    <button
+                      key={icon.id}
+                      type="button"
+                      title={lang === "ar" ? icon.labelAr : icon.label}
+                      aria-label={lang === "ar" ? icon.labelAr : icon.label}
+                      aria-pressed={active}
+                      onClick={() => {
+                        setStampShape(icon.id);
+                        setShapeOpen(false);
+                      }}
+                      className="h-9 rounded-[8px] border flex items-center justify-center"
+                      style={{
+                        borderColor: active ? brandColor : "#EAE4DC",
+                        backgroundColor: active ? "#FBF8F4" : "#FFFFFF",
+                      }}
+                    >
+                      <RewardIcon
+                        id={icon.id}
+                        size={16}
+                        color={active ? brandColor : "#57534E"}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+          )}
           {mode !== "stamps" && (
             <div className="grid grid-cols-2 gap-3 pt-1">
               <div>
@@ -733,65 +795,6 @@ export function CardDesignForm({
               </div>
             ))}
           </div>
-          {/* A stamp card has circles to draw in; a points card has none, so the
-              control only exists in stamps mode. */}
-          {mode === "stamps" && (
-          <div className="pt-2">
-            <button
-              type="button"
-              onClick={() => setShapeOpen((open) => !open)}
-              aria-expanded={shapeOpen}
-              aria-label={t.stampShape}
-              className="w-full h-[44px] px-3.5 rounded-[12px] border bg-[#FBF8F4] flex items-center justify-between gap-2"
-              style={{ borderColor: shapeOpen ? brandColor : "#EAE4DC" }}
-            >
-              <span className="flex items-center gap-2 min-w-0">
-                <RewardIcon id={stampShape} size={18} color={brandColor} />
-                <span className="text-[14px] text-[#1C1917] truncate">
-                  {(() => {
-                    const icon = REWARD_ICONS.find((item) => item.id === stampShape);
-                    if (!icon) return t.stampShape;
-                    return lang === "ar" ? icon.labelAr : icon.label;
-                  })()}
-                </span>
-              </span>
-              <span className="text-[11px] text-[#A8A29E]" aria-hidden="true">
-                {shapeOpen ? "▲" : "▼"}
-              </span>
-            </button>
-            {shapeOpen && (
-              <div className="mt-2 grid grid-cols-7 gap-1.5 rounded-[12px] border border-[#EAE4DC] bg-white p-2">
-                {REWARD_ICONS.map((icon) => {
-                  const active = stampShape === icon.id;
-                  return (
-                    <button
-                      key={icon.id}
-                      type="button"
-                      title={lang === "ar" ? icon.labelAr : icon.label}
-                      aria-label={lang === "ar" ? icon.labelAr : icon.label}
-                      aria-pressed={active}
-                      onClick={() => {
-                        setStampShape(icon.id);
-                        setShapeOpen(false);
-                      }}
-                      className="h-9 rounded-[8px] border flex items-center justify-center"
-                      style={{
-                        borderColor: active ? brandColor : "#EAE4DC",
-                        backgroundColor: active ? "#FBF8F4" : "#FFFFFF",
-                      }}
-                    >
-                      <RewardIcon
-                        id={icon.id}
-                        size={16}
-                        color={active ? brandColor : "#57534E"}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-          )}
         </div>
       {msg && (
           <p
