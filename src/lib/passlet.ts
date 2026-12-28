@@ -193,8 +193,11 @@ export function passVariables(
   return {
     shopName: String(shop.name),
     memberName: String(member.name),
-    // Numeric, so the pass reads the same in English and Arabic.
-    stampLine: `${clampStamps(member.stamps, shop.reward_target)} / ${shop.reward_target}`,
+    // Numeric, so the pass reads the same in English and Arabic - but a bare
+    // "0 / 6" is direction-neutral, and a wallet laying the field out
+    // right-to-left (an Arabic phone) flips it to "6 / 0". The isolates pin the
+    // run left-to-right so the current count always comes first.
+    stampLine: `\u2066${clampStamps(member.stamps, shop.reward_target)} / ${shop.reward_target}\u2069`,
     // Under the card's REWARD label this is the reward itself, not the
     // progress: stampLine already says how many stamps are left.
     rewardLine: String(shop.reward_label),
