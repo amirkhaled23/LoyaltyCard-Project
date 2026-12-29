@@ -242,10 +242,11 @@ export default function OnboardingPage() {
             </h2>
 
             <div>
-              <label className="block text-[14px] font-medium mb-1">
+              <label htmlFor="onboard-name" className="block text-[14px] font-medium mb-1">
                 {t.shopName}
               </label>
               <input
+                id="onboard-name"
                 ref={nameRef}
                 type="text"
                 required
@@ -260,9 +261,10 @@ export default function OnboardingPage() {
                 className="w-full h-[52px] px-4 rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4]"
                 placeholder={t.shopNamePlaceholder}
                 aria-invalid={nameError ? true : undefined}
+                aria-describedby={nameError ? "onboard-name-error" : undefined}
               />
               {nameError && (
-                <p className="mt-1 text-[13px] font-medium text-[#C0362C]" role="alert">
+                <p id="onboard-name-error" className="mt-1 text-[13px] font-medium text-[#C0362C]" role="alert">
                   {nameError}
                 </p>
               )}
@@ -270,10 +272,11 @@ export default function OnboardingPage() {
               {/* The link follows the name, and stays editable in one small line. */}
               <div className="mt-2 flex items-center gap-1.5 text-[13px]">
                 <span className="text-[#57534E] shrink-0">{t.yourLink}:</span>
-                <span className="text-[#A8A29E] shrink-0" dir="ltr">
+                <span className="text-[#57534E] shrink-0" dir="ltr">
                   /j/
                 </span>
                 <input
+                  id="onboard-slug"
                   ref={slugRef}
                   type="text"
                   dir="ltr"
@@ -284,24 +287,27 @@ export default function OnboardingPage() {
                     if (slugError) setSlugError(null);
                     if (missing) setMissing(null);
                   }}
-                  className="min-w-0 flex-1 h-8 px-2 rounded-[8px] border border-[#EAE4DC] bg-white font-mono text-[13px] text-[#1C1917]"
+                  className="min-w-0 flex-1 h-11 px-3 rounded-[10px] border border-[#EAE4DC] bg-white font-mono text-[13px] text-[#1C1917]"
                   placeholder="nakhla-cafe"
                   aria-label={t.yourLink}
+                  aria-invalid={slugError ? true : undefined}
+                  aria-describedby={slugError ? "onboard-slug-error" : "onboard-slug-hint"}
                 />
               </div>
-              <p className="mt-1 text-[12px] text-[#57534E]">{t.shopSlugHint}</p>
+              <p id="onboard-slug-hint" className="mt-1 text-[12px] text-[#57534E]">{t.shopSlugHint}</p>
               {slugError && (
-                <p className="mt-1 text-[13px] font-medium text-[#C0362C]" role="alert">
+                <p id="onboard-slug-error" className="mt-1 text-[13px] font-medium text-[#C0362C]" role="alert">
                   {slugError}
                 </p>
               )}
             </div>
 
             <div>
-              <label className="block text-[14px] font-medium mb-1">
+              <label htmlFor="onboard-pin" className="block text-[14px] font-medium mb-1">
                 {t.staffPin}
               </label>
               <input
+                id="onboard-pin"
                 ref={pinRef}
                 type="tel"
                 inputMode="numeric"
@@ -316,13 +322,14 @@ export default function OnboardingPage() {
                 className="w-full h-[52px] px-4 rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
                 placeholder="1234"
                 aria-invalid={pinError ? true : undefined}
+                aria-describedby={pinError ? "onboard-pin-error" : "onboard-pin-hint"}
               />
               {pinError ? (
-                <p className="mt-1 text-[13px] font-medium text-[#C0362C]" role="alert">
+                <p id="onboard-pin-error" className="mt-1 text-[13px] font-medium text-[#C0362C]" role="alert">
                   {pinError}
                 </p>
               ) : (
-                <p className="mt-1 text-[12px] text-[#57534E]">{t.staffPinHint}</p>
+                <p id="onboard-pin-hint" className="mt-1 text-[12px] text-[#57534E]">{t.staffPinHint}</p>
               )}
             </div>
           </section>

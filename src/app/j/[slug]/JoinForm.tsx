@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage, type Language } from "@/lib/i18n";
 import { normalizePhone } from "@/lib/phone";
+import { textOnBrand } from "@/lib/color";
 
 interface JoinFormProps {
   slug: string;
@@ -31,7 +32,8 @@ const copy: Record<
     loading: string;
     submitWallet: string;
     submitBrowser: string;
-    askStaff: string;
+    tryAnotherNumber: string;
+    walletHint: string;
     alreadyTitle: string;
     alreadyBody: string;
     consent: string;
@@ -54,10 +56,11 @@ const copy: Record<
     loading: "One moment…",
     submitWallet: "Create my card",
     submitBrowser: "Open my card",
-    askStaff: "Open my card at the counter",
+    tryAnotherNumber: "Try another number",
+    walletHint: "Works with Apple Wallet & Google Wallet — no app needed",
     alreadyTitle: "You're already a member here",
     alreadyBody:
-      "Your card is still yours. Open it from Apple or Google Wallet, or ask the staff to open it for you at the counter.",
+      "Your card is still yours. Open it from Apple or Google Wallet, or show your mobile number to staff at the counter to reopen it.",
     consent: "By joining, this shop keeps your name, number and visits. Details in",
     cardTypeLabel: "Which card do you want?",
     stampsCard: "Stamp card",
@@ -78,10 +81,11 @@ const copy: Record<
     loading: "لحظة...",
     submitWallet: "اعمل كارتك",
     submitBrowser: "افتح الكارت",
-    askStaff: "افتح كارتك من الكاشير",
+    tryAnotherNumber: "جرّب رقم تاني",
+    walletHint: "شغال مع Apple Wallet وGoogle Wallet — من غير تطبيق",
     alreadyTitle: "انت مسجل عندنا بالفعل",
     alreadyBody:
-      "كارتك زي ما هو. افتحه من محفظة Apple أو Google، أو اطلب من الموظف يفتحهولك من الكاشير.",
+      "كارتك زي ما هو. افتحه من محفظة Apple أو Google، أو قول رقم موبايلك للموظف عند الكاشير يفتحهولك.",
     consent: "بالتسجيل، المحل ده بيحتفظ باسمك ورقمك وزياراتك. التفاصيل في",
     cardTypeLabel: "عايز أنهي كارت؟",
     stampsCard: "كارت الستامبس",
@@ -112,23 +116,33 @@ export function JoinForm({
   // The card type is settled here once, outside the submit.
   const cardProgram: "stamps" | "points" = mode === "both" ? picked : mode;
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    name?: string;
+    phone?: string;
+    form?: string;
+  }>({});
+  const nameRef = useRef<HTMLInputElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
   // The number typed already belongs to a member: say so, and never hand the
   // card over from here. Proving the number is the counter's job.
   const [alreadyMember, setAlreadyMember] = useState(false);
+  const onBrand = textOnBrand(brandColor);
 
   async function handleSubmit() {
-    setError(null);
+    setFieldErrors({});
     if (!name.trim()) {
-      setError(t.errName);
+      setFieldErrors({ name: t.errName });
+      nameRef.current?.focus();
       return;
     }
     if (!phone.trim()) {
-      setError(t.errPhone);
+      setFieldErrors({ phone: t.errPhone });
+      phoneRef.current?.focus();
       return;
     }
     if (!normalizePhone(phone.trim())) {
-      setError(t.errPhoneInvalid);
+      setFieldErrors({ phone: t.errPhoneInvalid });
+      phoneRef.current?.focus();
       return;
     }
 
@@ -169,11 +183,13 @@ export function JoinForm({
 
       if (!res.ok || !data.cardPath) {
         if (data.code === "invalid_phone" || data.field === "phone") {
-          setError(t.errPhoneInvalid);
+          setFieldErrors({ phone: t.errPhoneInvalid });
+          phoneRef.current?.focus();
         } else if (data.code === "invalid_name" || data.field === "name") {
-          setError(t.errName);
+          setFieldErrors({ name: t.errName });
+          nameRef.current?.focus();
         } else {
-          setError(data.error || t.errGeneric);
+          setFieldErrors({ form: data.error || t.errGeneric });
         }
         setLoading(false);
         return;
@@ -183,7 +199,7 @@ export function JoinForm({
       // button for this device and the card underneath it.
       router.push(data.cardPath);
     } catch {
-      setError(t.errNetwork);
+      setFieldErrors({ form: t.errNetwork });
       setLoading(false);
     }
   }
@@ -197,15 +213,17 @@ export function JoinForm({
         <p className="text-[15px] leading-relaxed text-[#57534E]">
           {t.alreadyBody}
         </p>
-        {/* A real way out: the counter can open the card for whoever owns the
-            number, which is the only place the number can be proven. */}
-        <a
-          href={`/s/${slug}`}
-          className="w-full h-[52px] rounded-[14px] flex items-center justify-center text-white text-[16px] font-semibold"
-          style={{ backgroundColor: brandColor }}
+        <button
+          type="button"
+          onClick={() => {
+            setAlreadyMember(false);
+            setFieldErrors({});
+            setTimeout(() => phoneRef.current?.focus(), 0);
+          }}
+          className="w-full h-[52px] rounded-[14px] flex items-center justify-center text-[16px] font-semibold border border-[#EAE4DC] bg-[#FBF8F4] text-[#1C1917] hover:bg-[#EAE4DC]/60 transition-colors cursor-pointer"
         >
-          {t.askStaff}
-        </a>
+          {t.tryAnotherNumber}
+        </button>
       </div>
     );
   }
@@ -265,14 +283,28 @@ export function JoinForm({
           {t.nameLabel}
         </label>
         <input
+          ref={nameRef}
           id="join-name"
           type="text"
+          autoComplete="name"
           required
           value={name}
-          onChange={(e) => setName(e.target.value)}
-          className="w-full h-[52px] px-4 rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] text-[16px] text-[#1C1917] focus:outline-2 focus:outline-[#A8532A]"
+          aria-invalid={fieldErrors.name ? true : undefined}
+          aria-describedby={fieldErrors.name ? "join-name-error" : undefined}
+          onChange={(e) => {
+            setName(e.target.value);
+            if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: undefined }));
+          }}
+          className={`w-full h-[52px] px-4 rounded-[16px] border bg-[#FBF8F4] text-[16px] text-[#1C1917] focus:outline-2 focus:outline-[#A8532A] ${
+            fieldErrors.name ? "border-[#C0362C]" : "border-[#EAE4DC]"
+          }`}
           placeholder={t.namePlaceholder}
         />
+        {fieldErrors.name && (
+          <p id="join-name-error" className="mt-1.5 text-[13px] text-[#C0362C] font-medium" role="alert">
+            {fieldErrors.name}
+          </p>
+        )}
       </div>
 
       <div>
@@ -283,6 +315,7 @@ export function JoinForm({
           {t.phoneLabel}
         </label>
         <input
+          ref={phoneRef}
           id="join-phone"
           type="tel"
           inputMode="numeric"
@@ -290,38 +323,52 @@ export function JoinForm({
           required
           dir="ltr"
           value={phone}
-          onChange={(e) => setPhone(e.target.value)}
+          aria-invalid={fieldErrors.phone ? true : undefined}
+          aria-describedby={fieldErrors.phone ? "join-phone-error" : undefined}
+          onChange={(e) => {
+            setPhone(e.target.value);
+            if (fieldErrors.phone) setFieldErrors((prev) => ({ ...prev, phone: undefined }));
+          }}
           // The digits stay left-to-right, but the number starts under its own
           // label: on the right in Arabic, on the left in English.
-          className={`w-full h-[52px] px-4 rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] text-[16px] text-[#1C1917] tabular-nums focus:outline-2 focus:outline-[#A8532A] ${
-            lang === "ar" ? "text-right" : "text-left"
-          }`}
+          className={`w-full h-[52px] px-4 rounded-[16px] border bg-[#FBF8F4] text-[16px] text-[#1C1917] tabular-nums focus:outline-2 focus:outline-[#A8532A] ${
+            fieldErrors.phone ? "border-[#C0362C]" : "border-[#EAE4DC]"
+          } ${lang === "ar" ? "text-right" : "text-left"}`}
           placeholder="01012345678"
         />
+        {fieldErrors.phone && (
+          <p id="join-phone-error" className="mt-1.5 text-[13px] text-[#C0362C] font-medium" role="alert">
+            {fieldErrors.phone}
+          </p>
+        )}
       </div>
 
-      {error && (
+      {fieldErrors.form && (
         <p className="text-[14px] text-[#C0362C] font-medium" role="alert">
-          {error}
+          {fieldErrors.form}
         </p>
       )}
 
       <button
         type="submit"
         disabled={loading}
-        className="w-full h-[56px] rounded-[16px] text-white text-[17px] font-semibold transition-opacity duration-150 ease-out disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2"
-        style={{ backgroundColor: brandColor }}
+        className="w-full h-[56px] rounded-[16px] text-[17px] font-semibold transition-opacity duration-150 ease-out disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
+        style={{ backgroundColor: brandColor, color: onBrand }}
       >
         {loading ? t.loading : walletEnabled ? t.submitWallet : t.submitBrowser}
       </button>
 
-      <p className="text-[11.5px] leading-relaxed text-[#8C8780] text-center">
+      <p className="text-[12.5px] leading-snug text-[#57534E] text-center">
+        {t.walletHint}
+      </p>
+
+      <p className="text-[12px] leading-relaxed text-[#57534E] text-center">
         {t.consent}{" "}
-        <a href="/privacy" className="underline underline-offset-2">
+        <a href="/privacy" className="inline-flex items-center min-h-[44px] px-1 underline underline-offset-2 text-[#1C1917]">
           {lang === "ar" ? "الخصوصية" : "Privacy"}
         </a>
         {" · "}
-        <a href="/terms" className="underline underline-offset-2">
+        <a href="/terms" className="inline-flex items-center min-h-[44px] px-1 underline underline-offset-2 text-[#1C1917]">
           {lang === "ar" ? "الشروط" : "Terms"}
         </a>
       </p>

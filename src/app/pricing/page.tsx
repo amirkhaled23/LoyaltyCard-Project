@@ -51,7 +51,7 @@ export default function PricingPage() {
             <LanguageToggle />
             <Link
               href="/login"
-              className="h-9 px-4 inline-flex items-center rounded-full bg-[#A8532A] text-white text-[13px] font-semibold"
+              className="h-11 px-4 inline-flex items-center rounded-full bg-[#A8532A] hover:bg-[#934621] text-white text-[13px] font-semibold transition-colors"
             >
               {lang === "ar" ? "دخول" : "Sign in"}
             </Link>
@@ -61,12 +61,15 @@ export default function PricingPage() {
 
       <main className="max-w-5xl mx-auto px-5 md:px-8 pt-10 md:pt-14 pb-14 space-y-10">
         <div className="max-w-2xl space-y-3">
-          <span className="inline-block px-3.5 py-1 rounded-full bg-[#A8532A]/10 text-[#A8532A] text-[13px] font-semibold">
+          <span className="inline-block px-3.5 py-1 rounded-full bg-[#A8532A]/10 text-[#8B411F] text-[13px] font-semibold">
             {t.badge}
           </span>
           <h1 className="font-display text-[32px] font-bold leading-[1.35] pb-1">
             {t.title}
           </h1>
+          <h2 className="sr-only">
+            {lang === "ar" ? "مقارنة الباقات" : "Compare plans"}
+          </h2>
         </div>
 
         <div

@@ -105,7 +105,14 @@ export default function LoginPage() {
   const [staffPin, setStaffPin] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    email?: string;
+    password?: string;
+    slug?: string;
+    pin?: string;
+  }>({});
   const [info, setInfo] = useState<string | null>(null);
   const [awaitingConfirm, setAwaitingConfirm] = useState(false);
   const [showResend, setShowResend] = useState(false);
@@ -201,20 +208,21 @@ export default function LoginPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setFieldErrors({});
     setInfo(null);
     setShowResend(false);
 
     const cleanEmail = email.trim();
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setError(t.errEmailRequired);
+      setFieldErrors({ email: t.errEmailRequired });
       return;
     }
     if (mode === "signup" && password.length < 8) {
-      setError(t.errPasswordMin);
+      setFieldErrors({ password: t.errPasswordMin });
       return;
     }
     if (mode === "login" && password.length === 0) {
-      setError(t.errPasswordRequired);
+      setFieldErrors({ password: t.errPasswordRequired });
       return;
     }
 
@@ -269,16 +277,17 @@ export default function LoginPage() {
   async function handleStaffSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setFieldErrors({});
     setInfo(null);
 
     const cleanSlug = shopSlug.trim();
     const cleanPin = staffPin.trim();
     if (!cleanSlug) {
-      setError(t.errShopCodeRequired);
+      setFieldErrors({ slug: t.errShopCodeRequired });
       return;
     }
     if (cleanPin.length < 4 || cleanPin.length > 12) {
-      setError(t.errPinRequired);
+      setFieldErrors({ pin: t.errPinRequired });
       return;
     }
 
@@ -328,15 +337,18 @@ export default function LoginPage() {
       <main className="flex-1 flex items-center justify-center p-5">
         <div className="w-full max-w-[420px] bg-white rounded-[24px] p-7 border border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,.06),0_12px_32px_rgba(28,25,23,.07)] space-y-5">
           {/* Owner / Staff Switcher */}
-          <div className="grid grid-cols-2 p-1 rounded-[14px] bg-[#FBF8F4] border border-[#EAE4DC]">
+          <div className="grid grid-cols-2 p-1 rounded-[14px] bg-[#FBF8F4] border border-[#EAE4DC]" role="tablist" aria-label={lang === "ar" ? "نوع الحساب" : "Account type"}>
             <button
               type="button"
+              role="tab"
+              aria-selected={role === "owner"}
               onClick={() => {
                 setRole("owner");
                 setError(null);
+                setFieldErrors({});
                 setInfo(null);
               }}
-              className={`h-9 rounded-[10px] text-[13px] font-semibold transition-colors cursor-pointer ${
+              className={`h-11 rounded-[10px] text-[13px] font-semibold transition-colors cursor-pointer ${
                 role === "owner"
                   ? "bg-white text-[#1C1917] shadow-[0_1px_2px_rgba(28,25,23,0.06)]"
                   : "text-[#57534E] hover:text-[#1C1917]"
@@ -346,12 +358,15 @@ export default function LoginPage() {
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={role === "staff"}
               onClick={() => {
                 setRole("staff");
                 setError(null);
+                setFieldErrors({});
                 setInfo(null);
               }}
-              className={`h-9 rounded-[10px] text-[13px] font-semibold transition-colors cursor-pointer ${
+              className={`h-11 rounded-[10px] text-[13px] font-semibold transition-colors cursor-pointer ${
                 role === "staff"
                   ? "bg-white text-[#1C1917] shadow-[0_1px_2px_rgba(28,25,23,0.06)]"
                   : "text-[#57534E] hover:text-[#1C1917]"
@@ -383,13 +398,26 @@ export default function LoginPage() {
                     type="text"
                     dir="ltr"
                     value={shopSlug}
-                    onChange={(e) => setShopSlug(e.target.value)}
+                    aria-invalid={fieldErrors.slug ? true : undefined}
+                    aria-describedby={fieldErrors.slug ? "staff-slug-error" : "staff-slug-hint"}
+                    onChange={(e) => {
+                      setShopSlug(e.target.value);
+                      if (fieldErrors.slug) setFieldErrors((p) => ({ ...p, slug: undefined }));
+                    }}
                     placeholder={t.shopSlugPlaceholder}
-                    className="w-full h-[48px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] text-[15px] text-[#1C1917] placeholder:text-[#57534E]/50 focus:outline-2 focus:outline-[#A8532A]"
+                    className={`w-full h-[48px] px-4 rounded-[14px] border bg-[#FBF8F4] text-[15px] text-[#1C1917] placeholder:text-[#6B6560] focus:outline-2 focus:outline-[#A8532A] ${
+                      fieldErrors.slug ? "border-[#C0362C]" : "border-[#EAE4DC]"
+                    }`}
                   />
-                  <p className="mt-1 text-[12px] text-[#57534E]">
-                    {t.shopSlugHint}
-                  </p>
+                  {fieldErrors.slug ? (
+                    <p id="staff-slug-error" className="mt-1.5 text-[13px] font-medium text-[#C0362C]" role="alert">
+                      {fieldErrors.slug}
+                    </p>
+                  ) : (
+                    <p id="staff-slug-hint" className="mt-1 text-[12px] text-[#57534E]">
+                      {t.shopSlugHint}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -405,10 +433,22 @@ export default function LoginPage() {
                     inputMode="numeric"
                     dir="ltr"
                     value={staffPin}
-                    onChange={(e) => setStaffPin(e.target.value)}
+                    aria-invalid={fieldErrors.pin ? true : undefined}
+                    aria-describedby={fieldErrors.pin ? "staff-pin-error" : undefined}
+                    onChange={(e) => {
+                      setStaffPin(e.target.value);
+                      if (fieldErrors.pin) setFieldErrors((p) => ({ ...p, pin: undefined }));
+                    }}
                     placeholder="••••"
-                    className="w-full h-[48px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] text-[15px] text-[#1C1917] placeholder:text-[#57534E]/50 focus:outline-2 focus:outline-[#A8532A]"
+                    className={`w-full h-[48px] px-4 rounded-[14px] border bg-[#FBF8F4] text-[15px] text-[#1C1917] placeholder:text-[#6B6560] focus:outline-2 focus:outline-[#A8532A] ${
+                      fieldErrors.pin ? "border-[#C0362C]" : "border-[#EAE4DC]"
+                    }`}
                   />
+                  {fieldErrors.pin && (
+                    <p id="staff-pin-error" className="mt-1.5 text-[13px] font-medium text-[#C0362C]" role="alert">
+                      {fieldErrors.pin}
+                    </p>
+                  )}
                 </div>
 
                 {error && (
@@ -501,12 +541,25 @@ export default function LoginPage() {
                   <input
                     id="auth-email"
                     type="email"
+                    autoComplete="email"
                     dir="ltr"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    aria-invalid={fieldErrors.email ? true : undefined}
+                    aria-describedby={fieldErrors.email ? "auth-email-error" : undefined}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: undefined }));
+                    }}
                     placeholder="you@example.com"
-                    className="w-full h-[48px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] text-[15px] text-[#1C1917] placeholder:text-[#57534E]/50 focus:outline-2 focus:outline-[#A8532A]"
+                    className={`w-full h-[48px] px-4 rounded-[14px] border bg-[#FBF8F4] text-[15px] text-[#1C1917] placeholder:text-[#6B6560] focus:outline-2 focus:outline-[#A8532A] ${
+                      fieldErrors.email ? "border-[#C0362C]" : "border-[#EAE4DC]"
+                    }`}
                   />
+                  {fieldErrors.email && (
+                    <p id="auth-email-error" className="mt-1.5 text-[13px] font-medium text-[#C0362C]" role="alert">
+                      {fieldErrors.email}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -516,15 +569,53 @@ export default function LoginPage() {
                   >
                     {t.passwordLabel}
                   </label>
-                  <input
-                    id="auth-password"
-                    type="password"
-                    dir="ltr"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full h-[48px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] text-[15px] text-[#1C1917] placeholder:text-[#57534E]/50 focus:outline-2 focus:outline-[#A8532A]"
-                  />
+                  <div className="relative">
+                    <input
+                      id="auth-password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete={mode === "login" ? "current-password" : "new-password"}
+                      dir="ltr"
+                      value={password}
+                      aria-invalid={fieldErrors.password ? true : undefined}
+                      aria-describedby={fieldErrors.password ? "auth-password-error" : undefined}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: undefined }));
+                      }}
+                      placeholder="••••••••"
+                      className={`w-full h-[48px] ps-4 pe-12 rounded-[14px] border bg-[#FBF8F4] text-[15px] text-[#1C1917] placeholder:text-[#6B6560] focus:outline-2 focus:outline-[#A8532A] ${
+                        fieldErrors.password ? "border-[#C0362C]" : "border-[#EAE4DC]"
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={
+                        showPassword
+                          ? lang === "ar" ? "إخفاء كلمة السر" : "Hide password"
+                          : lang === "ar" ? "إظهار كلمة السر" : "Show password"
+                      }
+                      className="absolute inset-y-0 end-0 w-11 h-12 inline-flex items-center justify-center text-[#57534E] hover:text-[#1C1917] cursor-pointer"
+                    >
+                      {showPassword ? (
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                          <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                          <line x1="1" y1="1" x2="23" y2="23" />
+                        </svg>
+                      ) : (
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                          <circle cx="12" cy="12" r="3" />
+                        </svg>
+                      )}
+                    </button>
+                  </div>
+                  {fieldErrors.password && (
+                    <p id="auth-password-error" className="mt-1.5 text-[13px] font-medium text-[#C0362C]" role="alert">
+                      {fieldErrors.password}
+                    </p>
+                  )}
                 </div>
 
                 {info && (
@@ -612,17 +703,18 @@ export default function LoginPage() {
                 onClick={() => {
                   setMode(mode === "login" ? "signup" : "login");
                   setError(null);
+                  setFieldErrors({});
                   setInfo(null);
                   setShowResend(false);
                 }}
-                className="w-full text-center text-[14px] font-medium text-[#57534E] hover:text-[#1C1917] transition-colors pt-1 cursor-pointer"
+                className="w-full min-h-[44px] inline-flex items-center justify-center text-[14px] font-medium text-[#57534E] hover:text-[#1C1917] transition-colors cursor-pointer"
               >
                 {mode === "login" ? t.switchToSignup : t.switchToLogin}
               </button>
               {mode === "login" && (
                 <Link
                   href="/forgot-password"
-                  className="block w-full text-center text-[13px] font-medium text-[#A8532A] hover:underline"
+                  className="w-full min-h-[44px] inline-flex items-center justify-center text-[13px] font-medium text-[#8B411F] hover:underline"
                 >
                   {t.forgotPassword}
                 </Link>
