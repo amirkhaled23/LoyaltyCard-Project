@@ -661,11 +661,12 @@ export function StaffClient({
         );
         if (!res.ok || !active) return;
         const data = (await res.json()) as { gifts_taken?: number[] };
-        if (active && Array.isArray(data.gifts_taken)) setGiftsTaken(data.gifts_taken);
+        if (active && Array.isArray(data.gifts_taken)) {
+          setGiftsTaken(data.gifts_taken);
+          setGiftsLoaded(true);
+        }
       } catch {
         // No gift state: the panel simply offers no gift, never a wrong one.
-      } finally {
-        if (active) setGiftsLoaded(true);
       }
     })();
     return () => {
