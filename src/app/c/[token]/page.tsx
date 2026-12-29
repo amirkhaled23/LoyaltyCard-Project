@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { getSiteUrl, getMissingEnvVars } from "@/lib/env";
 import { assertCleanUrl } from "@/lib/links";
 import { parseMode, parseProgram, parsePointsTarget } from "@/lib/loyalty";
+import { readGiftsTaken } from "@/lib/gifts";
 import { CARD_LANG_COOKIE, LanguageProvider, type Language } from "@/lib/i18n";
 import { walletReadyForShop } from "@/lib/passlet";
 import { SetupScreen } from "@/components/SetupScreen";
@@ -115,7 +116,7 @@ export default async function CardPage({
   ] = await Promise.all([
     admin.rpc("card_state", { p_token: token }),
     admin.from("members").select("phone, shops(*)").eq("card_token", token).maybeSingle(),
-    admin.from("members").select("program, points").eq("card_token", token).maybeSingle(),
+    admin.from("members").select("id, program, points").eq("card_token", token).maybeSingle(),
   ]);
 
   if (error || !data || data.length === 0) {
@@ -155,6 +156,11 @@ export default async function CardPage({
   const pointsTarget = parsePointsTarget(
     (shopRow as { points_target?: unknown }).points_target
   );
+  // The gifts along the way this member already took in the current cycle.
+  // Both card types have them.
+  const giftsTaken = programRow?.id
+    ? await readGiftsTaken(String(programRow.id))
+    : [];
 
   const shopAddress = (shopRow.address || shopRow.location_message || "").trim();
   const rewardTiers = parseTiers(shopRow.reward_tiers);
@@ -219,6 +225,7 @@ export default async function CardPage({
       program={program}
       points={points}
       pointsTarget={pointsTarget}
+      giftsTaken={giftsTaken}
     />
     </LanguageProvider>
   );

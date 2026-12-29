@@ -20,6 +20,7 @@ interface CardState {
   build?: string | null;
   program?: string | null;
   points?: number | null;
+  gifts_taken?: number[] | null;
   shop_name: string;
   brand_color: string;
   logo_url: string | null;
@@ -189,11 +190,14 @@ export function CardView({
   program,
   points,
   pointsTarget,
+  giftsTaken = [],
 }: {
   token: string;
   program: "stamps" | "points";
   points: number;
   pointsTarget: number;
+  /** Gifts along the way this member already took in the current cycle. */
+  giftsTaken?: number[];
   build: string | null;
   initialState: CardState;
   qrSvg: string;
@@ -215,6 +219,8 @@ export function CardView({
   // Points live in their own state: the card API keeps them fresh the same way
   // it keeps stamps fresh.
   const [livePoints, setLivePoints] = useState(points);
+  // The gifts already handed over this cycle, kept fresh the same way.
+  const [liveGifts, setLiveGifts] = useState<number[]>(giftsTaken);
   const [offline, setOffline] = useState(false);
   const [toast, setToast] = useState<{ text: string; tone: "ok" | "redeem" } | null>(
     null
@@ -324,6 +330,7 @@ export function CardView({
           setOffline(false);
           const next = (await res.json()) as CardState;
           if (typeof next.points === "number") setLivePoints(next.points);
+          if (Array.isArray(next.gifts_taken)) setLiveGifts(next.gifts_taken);
           // A card can sit open on a phone for days. When the site is rebuilt,
           // the page reloads itself once and picks up the new bundle instead of
           // showing last deploy's words forever.
@@ -482,6 +489,7 @@ export function CardView({
           stamps={state.stamps}
           program={program}
           points={livePoints}
+          giftsTaken={liveGifts}
           rewardTarget={program === "points" ? pointsTarget : state.reward_target}
           rewardLabel={state.reward_label}
           qrSvg={qrSvg}

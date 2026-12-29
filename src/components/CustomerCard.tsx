@@ -85,6 +85,8 @@ const copy = {
     stampsUnit: (n: number) => (n === 1 ? "stamp" : "stamps"),
     pointsUnit: (n: number) => (n === 1 ? "point" : "points"),
     showCode: "Show this code to staff",
+    giftReady: "Ready",
+    giftTaken: "Taken",
     switchTo: "عربي",
     switchLabel: "Switch to Arabic",
     directions: "Directions",
@@ -113,6 +115,8 @@ const copy = {
       return "نقطة";
     },
     showCode: "ورّي الكود للموظف",
+    giftReady: "جاهزة",
+    giftTaken: "اتسلّمت",
     switchTo: "EN",
     switchLabel: "Switch to English",
     directions: "الاتجاهات",
@@ -141,6 +145,8 @@ export interface CustomerCardProps {
   shopHours?: string;
   /** Rungs of the reward ladder. Fewer than two means no ladder at all. */
   rewardTiers?: RewardTier[];
+  /** Gifts along the way this member already took in the current cycle. */
+  giftsTaken?: number[];
   /** The shape drawn in every stamp circle; the library's neutral one when unset. */
   stampShape?: string;
   /** Lines the shop wrote for itself, if any. */
@@ -177,6 +183,7 @@ export function CustomerCard({
   shopHours,
   rewardTiers,
   stampShape,
+  giftsTaken = [],
   qrPulse = false,
   flourish = false,
   onToggleLang,
@@ -456,6 +463,13 @@ export function CustomerCard({
             {ladder.map((tier) => {
               const reached = shown >= tier.at;
               const isNext = nextTier?.at === tier.at;
+              // A rung below the target is a gift along the way: it is handed
+              // over once per cycle and costs the member nothing. The rung on
+              // the target is the cycle reward itself. The same rule for a
+              // stamp card and a points card.
+              const isGift = tier.at < rewardTarget;
+              const taken = isGift && giftsTaken.includes(tier.at);
+              const giftReady = isGift && reached && !taken;
               return (
                 <div
                   key={`${tier.at}-${tier.label}`}
@@ -465,7 +479,7 @@ export function CustomerCard({
                     padding: "6px 8px",
                     borderRadius: 10,
                     background: isNext ? hexWithAlpha(on, 0.12) : "transparent",
-                    opacity: reached || isNext ? 1 : 0.6,
+                    opacity: taken ? 0.72 : reached || isNext ? 1 : 0.6,
                   }}
                 >
                   <span
@@ -504,6 +518,24 @@ export function CustomerCard({
                       {tier.label.trim() ? withFigureRuns(tier.label.trim()) : ""}
                     </span>
                   </span>
+                  {(giftReady || taken) && (
+                    <span
+                      className="shrink-0"
+                      style={{
+                        fontSize: 9.5,
+                        fontWeight: 700,
+                        letterSpacing: "0.04em",
+                        padding: "2px 6px",
+                        borderRadius: 999,
+                        background: giftReady ? on : "transparent",
+                        color: giftReady ? brand : on,
+                        border: giftReady ? "none" : `1px solid ${hexWithAlpha(on, 0.4)}`,
+                        opacity: giftReady ? 1 : 0.8,
+                      }}
+                    >
+                      {giftReady ? t.giftReady : t.giftTaken}
+                    </span>
+                  )}
                   <span
                     dir={lang === "ar" ? "rtl" : "ltr"}
                     className="tabular-nums shrink-0"

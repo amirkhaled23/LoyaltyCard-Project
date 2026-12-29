@@ -79,7 +79,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const next = current - pointsTarget;
+    // The reward at the target ends the cycle: it is handed over and the card
+    // starts again from zero. That reset is also what re-arms the gifts along
+    // the way, so the member begins the next run with every rung open.
+    const next = 0;
     const { error: pointsError } = await admin
       .from("members")
       .update({ points: next })

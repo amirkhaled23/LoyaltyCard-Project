@@ -89,6 +89,14 @@ const copy: Record<
     amountTooSmall: string;
     pointsAlready: string;
     openCard: string;
+    giftGive: string;
+    giftAt: (n: number, unit: string) => string;
+    giftTaken: string;
+    giftConfirmTitle: string;
+    giftConfirmBody: (label: string, name: string) => string;
+    yesGift: string;
+    giftFailed: string;
+    giftGiven: (label: string, name: string) => string;
   }
 > = {
   en: {
@@ -153,6 +161,15 @@ const copy: Record<
     amountTooSmall: "That amount is less than one point",
     pointsAlready: "Already counted — nothing added twice",
     openCard: "Open the customer's card",
+    giftGive: "Hand over",
+    giftAt: (n, unit) => `${n} ${unit}`,
+    giftTaken: "Taken this cycle",
+    giftConfirmTitle: "Confirm gift",
+    giftConfirmBody: (label, name) =>
+      `Hand over “${label}” to ${name}? Nothing comes off their balance.`,
+    yesGift: "Yes, hand it over",
+    giftFailed: "Couldn't record the gift — try again",
+    giftGiven: (label, name) => `Handed over “${label}” to ${name}`,
   },
   ar: {
     dashboard: "لوحة التحكم",
@@ -217,6 +234,15 @@ const copy: Record<
     amountTooSmall: "المبلغ ده أقل من نقطة واحدة",
     pointsAlready: "اتحسبت خلاص — مفيش حاجة اتضافت مرتين",
     openCard: "افتح كارت العميل",
+    giftGive: "سلّمها",
+    giftAt: (n, unit) => `${n} ${unit}`,
+    giftTaken: "اتسلّمت في الدورة دي",
+    giftConfirmTitle: "تأكيد تسليم الهدية",
+    giftConfirmBody: (label, name) =>
+      `هتسلّم «${label}» لـ ${name}؟ مفيش حاجة هتتخصم من رصيده.`,
+    yesGift: "أيوة، سلّمها",
+    giftFailed: "مقدرناش نسجل الهدية — جرّب تاني",
+    giftGiven: (label, name) => `اتسلّمت «${label}» لـ ${name}`,
   },
 };
 
@@ -261,6 +287,12 @@ export function StaffClient({
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const [redeemConfirm, setRedeemConfirm] = useState(false);
+  // The gifts along the way this member already took this cycle, and the one
+  // waiting for a yes on the confirm sheet.
+  const [giftsTaken, setGiftsTaken] = useState<number[]>([]);
+  const [giftConfirm, setGiftConfirm] = useState<{ at: number; label: string } | null>(
+    null
+  );
   const [loading, setLoading] = useState(true);
   const [goalBurst, setGoalBurst] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -606,6 +638,27 @@ export function StaffClient({
   // every new member.
   useEffect(() => {
     setAmount("");
+    setGiftConfirm(null);
+    setGiftsTaken([]);
+    const memberId = selected?.id;
+    if (!memberId) return;
+    let active = true;
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/staff/gifts?memberId=${encodeURIComponent(memberId)}`,
+          { cache: "no-store" }
+        );
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as { gifts_taken?: number[] };
+        if (active && Array.isArray(data.gifts_taken)) setGiftsTaken(data.gifts_taken);
+      } catch {
+        // No gift state: the panel simply offers no gift, never a wrong one.
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, [selected?.id]);
 
   async function handleAddPoints() {
@@ -685,6 +738,37 @@ export function StaffClient({
   function requestRedeem() {
     if (!selected || busy) return;
     setRedeemConfirm(true);
+  }
+
+  async function handleGift() {
+    if (!selected || !giftConfirm || busy) return;
+    const target = selected;
+    const gift = giftConfirm;
+    const uuid = crypto.randomUUID();
+    setBusy(true);
+    setGiftConfirm(null);
+    try {
+      const res = await fetch("/api/staff/gift", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ memberId: target.id, at: gift.at, idempotencyKey: uuid }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        applied?: boolean;
+        gifts_taken?: number[];
+        error?: string;
+      };
+      if (Array.isArray(data.gifts_taken)) setGiftsTaken(data.gifts_taken);
+      if (!res.ok || !data.applied) {
+        showToast(data.error || t.giftFailed, "error");
+        return;
+      }
+      showToast(t.giftGiven(gift.label, target.name));
+    } catch {
+      showToast(t.network, "error");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleRedeem() {
@@ -1062,6 +1146,39 @@ export function StaffClient({
     return countOf(m) >= targetOf(m);
   }
 
+  /** The rungs below the card's target: gifts along the way, not the cycle reward. */
+  function milestonesOf(m: CachedMember): { at: number; label: string }[] {
+    const target = targetOf(m);
+    return [...(shop.rewardTiers || [])]
+      .filter(
+        (tier) =>
+          Number.isFinite(tier?.at) &&
+          Math.round(tier.at) > 0 &&
+          Math.round(tier.at) < target
+      )
+      .map((tier) => ({ at: Math.round(tier.at), label: String(tier.label ?? "").trim() }))
+      .sort((a, b) => a.at - b.at);
+  }
+
+  /** "4 stamps" / "188 points", in the card's own unit and language. */
+  function giftUnit(m: CachedMember): string {
+    if (onPointsCard(m)) return lang === "ar" ? "نقطة" : "points";
+    return lang === "ar" ? "ختم" : "stamps";
+  }
+
+  /**
+   * The name of the reward the panel is about to hand over. One name for the
+   * line and for the confirmation: the two used to disagree, because the line
+   * took the top rung while the confirm took the shop's own label.
+   */
+  function rewardNameFor(m: CachedMember): string {
+    const target = targetOf(m);
+    const tiers = [...(shop.rewardTiers || [])].sort((a, b) => a.at - b.at);
+    const top = tiers.length > 0 ? tiers[tiers.length - 1] : null;
+    const label = top ? String(top.label ?? "").trim() : "";
+    return top && Math.round(top.at) === target && label ? label : shop.rewardLabel;
+  }
+
   const sortedMembers = [...members].sort((a, b) => {
     const aReady = readyOf(a) ? 1 : 0;
     const bReady = readyOf(b) ? 1 : 0;
@@ -1260,25 +1377,7 @@ export function StaffClient({
                   </a>
                 )}
                 <p className="text-[13px] text-[#57534E] mt-1">
-                  {t.rewardLine(
-                    (() => {
-                      const tiers = [...(shop.rewardTiers || [])].sort(
-                        (a, b) => a.at - b.at
-                      );
-                      const top = tiers.length > 0 ? tiers[tiers.length - 1] : null;
-                      const balance =
-                        shop.loyaltyMode === "points"
-                          ? Number(selected.points ?? 0)
-                          : Number(selected.stamps ?? 0);
-                      const goal =
-                        shop.loyaltyMode === "points"
-                          ? shop.pointsTarget
-                          : shop.rewardTarget;
-                      return balance >= goal && top && top.label
-                        ? top.label
-                        : shop.rewardLabel;
-                    })()
-                  )}
+                  {t.rewardLine(rewardNameFor(selected))}
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -1306,6 +1405,71 @@ export function StaffClient({
                 </button>
               </div>
             </div>
+
+            {/* The gifts along the way: a member who reached a rung takes it
+                once, and it costs him nothing. Shown only when one is within
+                reach or already taken, so the panel stays short. */}
+            {milestonesOf(selected).filter(
+              (tier) => countOf(selected) >= tier.at || giftsTaken.includes(tier.at)
+            ).length > 0 && (
+              <div className="space-y-2">
+                {milestonesOf(selected)
+                  .filter(
+                    (tier) =>
+                      countOf(selected) >= tier.at || giftsTaken.includes(tier.at)
+                  )
+                  .map((tier) => {
+                    const taken = giftsTaken.includes(tier.at);
+                    return (
+                      <div
+                        key={tier.at}
+                        className="flex items-center justify-between gap-3 rounded-[14px] border border-[#EAE4DC] bg-white px-4 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-[15px] font-semibold text-[#1C1917] truncate">
+                            {tier.label || shop.rewardLabel}
+                          </p>
+                          <p className="text-[12px] text-[#78716C] tabular-nums">
+                            {taken
+                              ? t.giftTaken
+                              : t.giftAt(tier.at, giftUnit(selected))}
+                          </p>
+                        </div>
+                        {taken ? (
+                          <span className="shrink-0 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#78716C]">
+                            <svg
+                              width="14"
+                              height="14"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.6"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="m4 12.5 5.2 5.2L20 7" />
+                            </svg>
+                            {t.giftTaken}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              setGiftConfirm({ at: tier.at, label: tier.label })
+                            }
+                            className="shrink-0 h-[40px] px-4 rounded-[12px] text-[14px] font-semibold text-white disabled:opacity-60"
+                            style={{ backgroundColor: shop.brandColor }}
+                          >
+                            {t.giftGive}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
 
             {onPointsCard(selected) ? (
               countOf(selected) >= targetOf(selected) ? null : (
@@ -1345,17 +1509,51 @@ export function StaffClient({
               />
             )}
 
-            {redeemConfirm ? (
+            {giftConfirm ? (
+              <div className="space-y-3 pt-2">
+                <p className="text-[16px] font-semibold text-[#1C1917]">
+                  {t.giftConfirmTitle}
+                </p>
+                <p className="text-[14px] text-[#57534E] leading-relaxed">
+                  {t.giftConfirmBody(
+                    giftConfirm.label || shop.rewardLabel,
+                    selected.name
+                  )}
+                </p>
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleGift()}
+                    className="flex-1 h-[56px] rounded-[16px] text-white text-[17px] font-semibold disabled:opacity-60"
+                    style={{ backgroundColor: shop.brandColor }}
+                  >
+                    {t.yesGift}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGiftConfirm(null)}
+                    className="flex-1 h-[56px] rounded-[16px] border border-[#EAE4DC] text-[17px] font-semibold text-[#1C1917]"
+                  >
+                    {t.no}
+                  </button>
+                </div>
+              </div>
+            ) : redeemConfirm ? (
               <div className="space-y-3 pt-2">
                 <p className="text-[16px] font-semibold text-[#1C1917]">
                   {t.confirmRedeem}
                 </p>
                 <p className="text-[14px] text-[#57534E] leading-relaxed">
                   {t.confirmBody(
-                    shop.rewardLabel,
+                    rewardNameFor(selected),
                     selected.name,
                     targetOf(selected),
-                    Math.max(0, countOf(selected) - targetOf(selected))
+                    // A points card starts again from zero, so there is no
+                    // remainder to report; a stamp card keeps the overshoot.
+                    onPointsCard(selected)
+                      ? 0
+                      : Math.max(0, countOf(selected) - targetOf(selected))
                   )}
                 </p>
                 <div className="flex gap-3">
