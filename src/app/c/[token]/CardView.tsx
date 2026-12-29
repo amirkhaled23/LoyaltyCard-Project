@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import type { StripCrop } from "@/lib/wallet-card";
 import {
   CustomerCard,
   formatMemberSince,
@@ -183,6 +184,8 @@ export function CardView({
   rewardTiers,
   stampShape,
   logoShape,
+  stripUrl,
+  stripCrop,
   wallet,
   walletNotice,
   build,
@@ -203,6 +206,8 @@ export function CardView({
   rewardTiers: RewardTier[];
   stampShape?: string;
   logoShape?: string;
+  stripUrl?: string | null;
+  stripCrop?: StripCrop;
   wallet: { configured: boolean; appleUrl: string | null; googleUrl: string | null };
   /** Which wallet the pass could not be added to, when the last try failed. */
   walletNotice?: "apple" | "google" | null;
@@ -490,6 +495,8 @@ export function CardView({
           shopHours={shopHours}
           rewardTiers={rewardTiers}
           stampShape={stampShape}
+          stripUrl={stripUrl ?? null}
+          stripCrop={stripCrop}
           qrPulse={qrPulse}
           flourish={flourish}
           onToggleLang={toggleLang}

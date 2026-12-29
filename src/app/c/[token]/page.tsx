@@ -8,6 +8,7 @@ import { assertCleanUrl } from "@/lib/links";
 import { parseMode, parseProgram, parsePointsTarget } from "@/lib/loyalty";
 import { CARD_LANG_COOKIE, LanguageProvider, type Language } from "@/lib/i18n";
 import { walletReadyForShop } from "@/lib/passlet";
+import { stripCropFrom } from "@/lib/wallet-card";
 import { SetupScreen } from "@/components/SetupScreen";
 import { CardView } from "./CardView";
 
@@ -160,6 +161,18 @@ export default async function CardPage({
 
   const shopAddress = (shopRow.address || shopRow.location_message || "").trim();
   const rewardTiers = parseTiers(shopRow.reward_tiers);
+  // The shop's own picture and the part of it the card shows. The same three
+  // columns the wallet page writes, read here so the member sees the photo the
+  // owner framed instead of only ever seeing it on the design screen.
+  const stripRow = shopRow as {
+    wallet_strip_url?: string | null;
+    strip_focus_x?: number | null;
+    strip_focus_y?: number | null;
+    strip_zoom?: number | null;
+  };
+  const stripUrl = (stripRow.wallet_strip_url || "").trim() || null;
+  const stripCrop = stripCropFrom(stripRow);
+
   const logoShape =
     typeof (shopRow as { logo_shape?: unknown }).logo_shape === "string"
       ? String((shopRow as { logo_shape?: unknown }).logo_shape)
@@ -212,6 +225,8 @@ export default async function CardPage({
       rewardTiers={rewardTiers}
       stampShape={stampShape}
       logoShape={logoShape}
+      stripUrl={stripUrl}
+      stripCrop={stripCrop}
       wallet={{
         configured: passletConfigured,
         appleUrl: null,

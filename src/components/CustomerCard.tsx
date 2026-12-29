@@ -1,6 +1,7 @@
 "use client";
 
 import { logoRadius, parseLogoShape, type LogoShape } from "@/lib/logo-shape";
+import { cropStyle, FULL_STRIP, type StripCrop } from "@/lib/wallet-card";
 import { hexWithAlpha, textOnBrand } from "@/lib/color";
 import { GiftIcon, StampGrid } from "@/components/StampGrid";
 import { RewardIcon } from "@/lib/reward-icons";
@@ -142,6 +143,9 @@ export interface CustomerCardProps {
   rewardTiers?: RewardTier[];
   /** The shape drawn in every stamp circle; the library's neutral one when unset. */
   stampShape?: string;
+  /** The shop's own picture, and the part of it the card shows. */
+  stripUrl?: string | null;
+  stripCrop?: StripCrop;
   /** Lines the shop wrote for itself, if any. */
   qrPulse?: boolean;
   flourish?: boolean;
@@ -176,6 +180,8 @@ export function CustomerCard({
   shopHours,
   rewardTiers,
   stampShape,
+  stripUrl,
+  stripCrop = FULL_STRIP,
   qrPulse = false,
   flourish = false,
   onToggleLang,
@@ -287,6 +293,30 @@ export function CustomerCard({
           </button>
         )}
       </div>
+
+      {/* The shop's picture, in the same band Apple puts it: full width, the
+          card's own 375 x 144 shape, showing the part the owner picked. The
+          same crop value draws it here, in the dashboard preview and in the
+          wallet preview, so the three cannot disagree. */}
+      {stripUrl ? (
+        <div
+          style={{
+            position: "relative",
+            width: "100%",
+            aspectRatio: "375 / 144",
+            marginTop: 14,
+            overflow: "hidden",
+            background: brand,
+          }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={stripUrl}
+            alt=""
+            style={{ width: "100%", height: "100%", display: "block", ...cropStyle(stripCrop ?? FULL_STRIP) }}
+          />
+        </div>
+      ) : null}
 
       {/* The member. */}
       <div style={{ padding: "18px 16px 0" }}>
