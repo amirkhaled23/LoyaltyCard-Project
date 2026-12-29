@@ -53,6 +53,7 @@ const copy: Record<
     rewardReady: string;
     of: (n: number, target: number) => string;
     rewardLine: (label: string) => string;
+    nextRewardLine: (label: string) => string;
     close: string;
     confirmRedeem: string;
     confirmBody: (reward: string, name: string, spend: number, left: number) => string;
@@ -122,6 +123,7 @@ const copy: Record<
     rewardReady: "Reward ready",
     of: (n, target) => `${n} of ${target}`,
     rewardLine: (label) => `Reward: ${label}`,
+    nextRewardLine: (label) => `Next reward: ${label}`,
     close: "Close",
     confirmRedeem: "Confirm redemption",
     confirmBody: (reward, name, spend, left) =>
@@ -197,6 +199,7 @@ const copy: Record<
     rewardReady: "مكافأة جاهزة",
     of: (n, target) => `${n} من ${target}`,
     rewardLine: (label) => `المكافأة: ${label}`,
+    nextRewardLine: (label) => `المكافأة الجاية: ${label}`,
     close: "إغلاق",
     confirmRedeem: "تأكيد صرف المكافأة",
     confirmBody: (reward, name, spend, left) =>
@@ -1421,7 +1424,9 @@ export function StaffClient({
                   </a>
                 )}
                 <p className="text-[13px] text-[#57534E] mt-1">
-                  {t.rewardLine(rewardNameFor(selected))}
+                  {readyOf(selected)
+                    ? t.rewardLine(rewardNameFor(selected))
+                    : t.nextRewardLine(rewardNameFor(selected))}
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
