@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getStaffSession } from "@/lib/staff-session";
+import { patchGoogleLoyaltyObject } from "@/lib/google-wallet";
 import { recordVisit } from "@/lib/visits";
 
 const undoSchema = z.object({
@@ -31,7 +32,9 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   const { data: member } = await admin
     .from("members")
-    .select("id, shop_id, stamps")
+    .select(
+      "id, shop_id, name, phone, stamps, points, program, card_token, shops!inner(id, name, slug, brand_color, logo_url, reward_target, reward_label, reward_tiers, loyalty_mode, points_target)"
+    )
     .eq("id", parsed.data.memberId)
     .eq("shop_id", session.shopId)
     .single();
@@ -79,6 +82,32 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "حصلت مشكلة، جرّب تاني" }, { status: 500 });
     }
     stamps = updated.stamps;
+    const shopRow = Array.isArray(member.shops) ? member.shops[0] : member.shops;
+    after(() =>
+      patchGoogleLoyaltyObject(
+        {
+          id: member.id,
+          name: member.name,
+          phone: member.phone,
+          stamps,
+          points: Number(member.points ?? 0) || 0,
+          program: member.program,
+          card_token: member.card_token,
+        },
+        {
+          id: shopRow.id,
+          name: shopRow.name,
+          slug: shopRow.slug,
+          brand_color: shopRow.brand_color,
+          logo_url: shopRow.logo_url,
+          reward_target: shopRow.reward_target,
+          reward_label: shopRow.reward_label,
+          reward_tiers: shopRow.reward_tiers,
+          loyalty_mode: shopRow.loyalty_mode,
+          points_target: shopRow.points_target,
+        }
+      ).catch(() => {})
+    );
     await recordVisit({
       shopId: member.shop_id,
       memberId: member.id,

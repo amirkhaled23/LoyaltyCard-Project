@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getStaffSession } from "@/lib/staff-session";
 import { patchLoyaltyObjectInBackground } from "@/lib/wallet";
+import { patchGoogleLoyaltyObject } from "@/lib/google-wallet";
 import { syncPass } from "@/lib/passlet";
 import { recordVisit } from "@/lib/visits";
 import { resolveProgram, parseProgram, parsePointsTarget } from "@/lib/loyalty";
@@ -34,7 +35,7 @@ export async function POST(request: Request) {
   const { data: member } = await admin
     .from("members")
     .select(
-      "id, shop_id, name, stamps, card_token, created_at, passlet_pass_id, passlet_revision, shops!inner(id, name, slug, brand_color, logo_url, reward_target, reward_label)"
+      "id, shop_id, name, phone, stamps, card_token, created_at, passlet_pass_id, passlet_revision, shops!inner(id, name, slug, brand_color, logo_url, reward_target, reward_label, reward_tiers)"
     )
     .eq("id", parsed.data.memberId)
     .eq("shop_id", session.shopId)
@@ -113,6 +114,32 @@ export async function POST(request: Request) {
       staff_label: "staff",
     });
 
+    after(() =>
+      patchGoogleLoyaltyObject(
+        {
+          id: member.id,
+          name: member.name,
+          phone: member.phone,
+          stamps: member.stamps,
+          points: next,
+          program: "points",
+          card_token: member.card_token,
+        },
+        {
+          id: shopRow.id,
+          name: shopRow.name,
+          slug: shopRow.slug,
+          brand_color: shopRow.brand_color,
+          logo_url: shopRow.logo_url,
+          reward_target: shopRow.reward_target,
+          reward_label: shopRow.reward_label,
+          reward_tiers: shopRow.reward_tiers,
+          loyalty_mode: "points",
+          points_target: pointsTarget,
+        }
+      ).catch(() => {})
+    );
+
     try {
       await syncPass(
         {
@@ -178,6 +205,31 @@ export async function POST(request: Request) {
       rewardTarget: shop?.reward_target || 8,
       rewardLabel: shop?.reward_label || "قهوة مجانية",
     });
+
+    after(() =>
+      patchGoogleLoyaltyObject(
+        {
+          id: member.id,
+          name: member.name,
+          phone: member.phone,
+          stamps: result.stamps,
+          points: Math.max(0, Number(redeemExtras?.points ?? 0) || 0),
+          program: "stamps",
+          card_token: member.card_token,
+        },
+        {
+          id: shop.id,
+          name: shop.name,
+          slug: shop.slug,
+          brand_color: shop.brand_color,
+          logo_url: shop.logo_url,
+          reward_target: shop?.reward_target || 8,
+          reward_label: shop?.reward_label || "قهوة مجانية",
+          reward_tiers: shop?.reward_tiers,
+          loyalty_mode: redeemMode?.loyalty_mode ?? "stamps",
+        }
+      ).catch(() => {})
+    );
 
     try {
       await syncPass(

@@ -3,6 +3,10 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getStaffSession } from "@/lib/staff-session";
 import { patchLoyaltyObjectInBackground } from "@/lib/wallet";
+import {
+  detectUnlockedReward,
+  patchGoogleLoyaltyObject,
+} from "@/lib/google-wallet";
 import { syncPass } from "@/lib/passlet";
 import { recordVisit } from "@/lib/visits";
 import {
@@ -42,7 +46,7 @@ export async function POST(request: Request) {
   const { data: member } = await admin
     .from("members")
     .select(
-      "id, shop_id, name, stamps, card_token, created_at, passlet_pass_id, passlet_revision, shops!inner(id, name, slug, brand_color, logo_url, reward_target, reward_label)"
+      "id, shop_id, name, phone, stamps, card_token, created_at, passlet_pass_id, passlet_revision, shops!inner(id, name, slug, brand_color, logo_url, reward_target, reward_label, reward_tiers)"
     )
     .eq("id", parsed.data.memberId)
     .eq("shop_id", session.shopId)
@@ -195,6 +199,40 @@ export async function POST(request: Request) {
       }).catch(() => {})
     );
 
+    const unlockedRewardLabel = detectUnlockedReward({
+      prevCount: base,
+      nextCount: next,
+      target: pointsTarget,
+      rewardLabel: shopRow.reward_label,
+      rewardTiers: shopRow.reward_tiers,
+    });
+    after(() =>
+      patchGoogleLoyaltyObject(
+        {
+          id: member.id,
+          name: member.name,
+          phone: member.phone,
+          stamps: member.stamps,
+          points: next,
+          program: "points",
+          card_token: member.card_token,
+        },
+        {
+          id: shopRow.id,
+          name: shopRow.name,
+          slug: shopRow.slug,
+          brand_color: shopRow.brand_color,
+          logo_url: shopRow.logo_url,
+          reward_target: rewardTarget,
+          reward_label: shopRow.reward_label,
+          reward_tiers: shopRow.reward_tiers,
+          loyalty_mode: shopMode,
+          points_target: pointsTarget,
+        },
+        { unlockedRewardLabel }
+      ).catch(() => {})
+    );
+
     // The pass counts points too, in the shop's own unit: POINTS 333 / 500.
     // It is refreshed after the reply, so the counter waits for the balance
     // and not for Passlet: that round trip was most of the old wait.
@@ -297,6 +335,39 @@ export async function POST(request: Request) {
       rewardTarget: result.reward_target,
       rewardLabel: shop?.reward_label || "قهوة مجانية",
     });
+
+    const unlockedRewardLabel = detectUnlockedReward({
+      prevCount: stampsNow,
+      nextCount: result.stamps,
+      target: result.reward_target,
+      rewardLabel: shop.reward_label,
+      rewardTiers: shop.reward_tiers,
+    });
+    after(() =>
+      patchGoogleLoyaltyObject(
+        {
+          id: member.id,
+          name: member.name,
+          phone: member.phone,
+          stamps: result.stamps,
+          points: Math.max(0, Number(memberExtras?.points ?? 0) || 0),
+          program: "stamps",
+          card_token: member.card_token,
+        },
+        {
+          id: shop.id,
+          name: shop.name,
+          slug: shop.slug,
+          brand_color: shop.brand_color,
+          logo_url: shop.logo_url,
+          reward_target: result.reward_target,
+          reward_label: shop.reward_label,
+          reward_tiers: shop.reward_tiers,
+          loyalty_mode: shopMode,
+        },
+        { unlockedRewardLabel }
+      ).catch(() => {})
+    );
 
     after(async () => {
       try {
