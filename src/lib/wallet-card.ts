@@ -11,19 +11,21 @@ import { unitWord } from "@/lib/card-messages";
  */
 export const WALLET_GEOMETRY = {
   widthPt: 375,
-  heightPt: 495,
+  /**
+   * Measured from a real store card (his own pass, 590 px for a 390 pt screen,
+   * 1.5128 px per pt, scaled to a 375 pt card): header fields at the top right,
+   * the photo as a large centred block, one row of two fields, then the code in
+   * a square white panel near the bottom edge.
+   */
+  heightPt: 545,
   radiusPt: 12,
   paddingPt: 16,
-  header: { topPt: 13, logoPt: 40, gapPt: 9, namePt: 17, labelPt: 10, countPt: 28 },
-  strip: { topPt: 65, heightPt: 144 },
-  progress: { labelPt: 223, valuePt: 236 },
-  reward: { labelPt: 259, valuePt: 272 },
-  // Measured from a real store card at 1.5128 px/pt (his own pass, 590 px for
-  // a 390 pt screen): the code sits in a square white panel 135 pt on a side,
-  // centred, 18 pt above the card's bottom edge.
-  qr: { topPt: 342, sizePt: 108, tilePt: 135, radiusPt: 14 },
-  code: { topPt: 456, sizePt: 12 },
-  field: { labelPt: 10, valuePt: 16 },
+  header: { topPt: 14, labelPt: 11, countPt: 24 },
+  /** The photo block: 288 x 172 pt, centred. Its shape is the crop's shape. */
+  photo: { topPt: 44, widthPt: 288, heightPt: 172 },
+  fields: { labelPt: 240, valuePt: 258, labelSizePt: 11, valueSizePt: 17 },
+  qr: { topPt: 381, sizePt: 113, tilePt: 145, radiusPt: 14 },
+  field: { labelPt: 11, valuePt: 17 },
 } as const;
 
 /**
@@ -64,8 +66,12 @@ export interface StripCrop {
   width: number;
 }
 
-/** The card's strip shape: Apple's 375 x 144 store card band. */
-export const STRIP_ASPECT = 375 / 144;
+/**
+ * The card's picture shape: the block Apple draws on a store card, 288 x 172 pt.
+ * The crop window is locked to it, so the window the owner drags is exactly the
+ * shape the card shows - on Apple and, through the same window, on Google.
+ */
+export const STRIP_ASPECT = 288 / 172;
 
 /** A shop that has never framed its picture: the whole cover, centred. */
 export const FULL_STRIP: StripCrop = { left: 0, top: 0, width: 100 };
@@ -238,11 +244,11 @@ export function stripDeep(bg: string): string {
  */
 export const GOOGLE_GEOMETRY = {
   widthPt: 375,
-  heightPt: 392,
+  heightPt: 498,
   radiusPt: 16,
   paddingPt: 16,
   header: { topPt: 14, logoPt: 40, gapPt: 10, issuerPt: 9, programPt: 15 },
-  hero: { topPt: 64, heightPt: 118 },
+  hero: { topPt: 64, heightPt: 224 },
   points: { sizePt: 26 },
   barcode: { heightPt: 108, sizePt: 72 },
 } as const;

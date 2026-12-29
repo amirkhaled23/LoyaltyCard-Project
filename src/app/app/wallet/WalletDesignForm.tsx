@@ -846,6 +846,7 @@ export function WalletDesignForm({
                     logoUrl={shop.logoUrl}
                     stripUrl={stripUrl}
                     rewardLabel={shop.rewardLabel}
+                    memberName={preview.memberName}
                     count={preview.count}
                     target={preview.target}
                     mode={shop.mode}
