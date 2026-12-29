@@ -103,7 +103,11 @@ export default function PricingPage() {
                   const el = document.getElementById(`plan-${next.id}`);
                   el?.focus();
                 }}
-                ctaHref={p.id === "trial" ? "/login" : `/login?plan=${p.id}`}
+                ctaHref={
+                  p.id === "trial"
+                    ? "/login?mode=signup"
+                    : `/login?mode=signup&plan=${p.id}`
+                }
               />
             );
           })}

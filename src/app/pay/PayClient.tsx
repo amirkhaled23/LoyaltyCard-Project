@@ -63,6 +63,10 @@ const copy = {
     noHistory: "No invoices yet.",
     noCardNotice:
       "Manual transfer only — no credit card required and no automatic charges.",
+    cardNotice: "Secure card checkout via Paymob · Instant activation",
+    stepAccount: "Account",
+    stepShop: "Your shop",
+    stepPayment: "Payment",
   },
   ar: {
     backDashboard: "← لوحة التحكم",
@@ -104,6 +108,10 @@ const copy = {
     historyTitle: "الفواتير السابقة",
     noHistory: "لسه مفيش فواتير.",
     noCardNotice: "دفع يدوي فقط — مفيش كارت بنكي ومفيش خصم تلقائي.",
+    cardNotice: "دفع آمن بالكارت عن طريق Paymob · تفعيل فوري",
+    stepAccount: "الحساب",
+    stepShop: "محلك",
+    stepPayment: "الدفع",
   },
 } as const;
 
@@ -146,18 +154,26 @@ export function PayClient({
       };
       if (!res.ok || !data.checkout_url) {
         setCardError(
-          lang === "ar"
-            ? "الدفع بالكارت مش متاح دلوقتي، جرّب التحويل."
-            : "Card payment is not available right now, use the transfer below."
+          showManual
+            ? lang === "ar"
+              ? "الدفع بالكارت مش متاح دلوقتي، جرّب التحويل تحت."
+              : "Card payment is not available right now, use the transfer below."
+            : lang === "ar"
+            ? "الدفع بالكارت مش متاح دلوقتي، جرّب تاني بعد شوية."
+            : "Card payment is not available right now. Please try again shortly."
         );
         return;
       }
       window.location.href = data.checkout_url;
     } catch {
       setCardError(
-        lang === "ar"
-          ? "الدفع بالكارت مش متاح دلوقتي، جرّب التحويل."
-          : "Card payment is not available right now, use the transfer below."
+        showManual
+          ? lang === "ar"
+            ? "الدفع بالكارت مش متاح دلوقتي، جرّب التحويل تحت."
+            : "Card payment is not available right now, use the transfer below."
+          : lang === "ar"
+          ? "الدفع بالكارت مش متاح دلوقتي، جرّب تاني بعد شوية."
+          : "Card payment is not available right now. Please try again shortly."
       );
     } finally {
       setCardBusy(false);
@@ -258,6 +274,26 @@ export function PayClient({
       </header>
 
       <main className="max-w-xl mx-auto px-5 py-8 space-y-6">
+        <nav
+          aria-label={lang === "ar" ? "خطوات الاشتراك" : "Subscription steps"}
+          className="inline-flex flex-wrap items-center gap-2 rounded-full border border-[#EAE4DC] bg-white px-3.5 py-2 text-[12px] font-semibold"
+        >
+          <span className="inline-flex items-center gap-1.5 text-emerald-700">
+            <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 inline-flex items-center justify-center text-[11px]" aria-hidden="true">✓</span>
+            {t.stepAccount}
+          </span>
+          <span className="text-[#EAE4DC]" aria-hidden="true">→</span>
+          <span className="inline-flex items-center gap-1.5 text-emerald-700">
+            <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 inline-flex items-center justify-center text-[11px]" aria-hidden="true">✓</span>
+            {t.stepShop}
+          </span>
+          <span className="text-[#EAE4DC]" aria-hidden="true">→</span>
+          <span className="inline-flex items-center gap-1.5 text-[#A8532A]">
+            <span className="w-5 h-5 rounded-full bg-[#A8532A] text-white inline-flex items-center justify-center text-[11px] tabular-nums">3</span>
+            {t.stepPayment}
+          </span>
+        </nav>
+
         <div className="bg-white rounded-[24px] p-6 border border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,0.04)] space-y-5">
           <div>
             <h1 className="font-display text-[22px] font-bold text-[#1C1917]">
@@ -312,7 +348,7 @@ export function PayClient({
                 type="button"
                 disabled={loading}
                 onClick={() => setMethod("instapay")}
-                className={`h-9 rounded-[10px] text-[13px] font-semibold cursor-pointer ${
+                className={`min-h-[44px] rounded-[10px] text-[13px] font-semibold cursor-pointer ${
                   method === "instapay"
                     ? "bg-white text-[#1C1917] shadow-sm"
                     : "text-[#57534E]"
@@ -324,7 +360,7 @@ export function PayClient({
                 type="button"
                 disabled={loading}
                 onClick={() => setMethod("vodafone_cash")}
-                className={`h-9 rounded-[10px] text-[13px] font-semibold cursor-pointer ${
+                className={`min-h-[44px] rounded-[10px] text-[13px] font-semibold cursor-pointer ${
                   method === "vodafone_cash"
                     ? "bg-white text-[#1C1917] shadow-sm"
                     : "text-[#57534E]"
@@ -358,7 +394,7 @@ export function PayClient({
                       setCopiedRef(true);
                       setTimeout(() => setCopiedRef(false), 1800);
                     }}
-                    className="h-6 px-2 rounded-md border border-[#EAE4DC] bg-white text-[11px] font-semibold cursor-pointer"
+                    className="min-h-[44px] px-3 rounded-md border border-[#EAE4DC] bg-white text-[12px] font-semibold cursor-pointer"
                   >
                     {copiedRef ? t.copied : t.copyRef}
                   </button>
@@ -400,11 +436,15 @@ export function PayClient({
 
             {showManual && invoice && invoice.status !== "paid" && (
               <div className="pt-3 border-t border-[#EAE4DC] space-y-2">
-                <label className="block text-[13px] font-semibold text-[#1C1917]">
+                <label
+                  htmlFor="transfer-reference"
+                  className="block text-[13px] font-semibold text-[#1C1917]"
+                >
                   {lang === "ar" ? "بعد ما تحوّل، اكتب رقم العملية" : "After you transfer, type the reference"}
                 </label>
                 <div className="flex gap-2">
                   <input
+                    id="transfer-reference"
                     type="text"
                     value={reference}
                     onChange={(e) => {
@@ -412,13 +452,13 @@ export function PayClient({
                       setRefSaved(false);
                     }}
                     placeholder={lang === "ar" ? "مثال: 784512" : "e.g. 784512"}
-                    className="flex-1 min-w-0 h-10 px-3 rounded-[10px] border border-[#EAE4DC] bg-white text-[14px]"
+                    className="flex-1 min-w-0 min-h-[44px] px-3 rounded-[10px] border border-[#EAE4DC] bg-white text-[14px]"
                   />
                   <button
                     type="button"
                     disabled={refBusy}
                     onClick={() => void saveReference()}
-                    className="h-10 px-4 rounded-[10px] bg-[#1C1917] text-white text-[13px] font-semibold disabled:opacity-60"
+                    className="min-h-[44px] px-4 rounded-[10px] bg-[#1C1917] text-white text-[13px] font-semibold disabled:opacity-60"
                   >
                     {refBusy
                       ? lang === "ar" ? "بنحفظ…" : "Saving…"
@@ -534,7 +574,7 @@ export function PayClient({
           </Link>
 
           <p className="text-center text-[12px] text-[#57534E]">
-            {t.noCardNotice}
+            {cardEnabled ? t.cardNotice : t.noCardNotice}
           </p>
         </div>
 

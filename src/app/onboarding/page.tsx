@@ -10,6 +10,9 @@ const copy = {
   en: {
     title: "Set up your shop in 1 minute",
     lead: "One page: your shop, then the card your customers will see.",
+    stepAccount: "Account",
+    stepShop: "Your shop",
+    stepPayment: "Payment",
     shopSection: "Your shop",
     shopName: "Shop name",
     shopNamePlaceholder: "e.g. Nakhla Cafe",
@@ -29,6 +32,9 @@ const copy = {
   ar: {
     title: "محلك في دقيقة",
     lead: "صفحة واحدة: محلك، وبعدها الكارت اللي العميل هيشوفه.",
+    stepAccount: "الحساب",
+    stepShop: "محلك",
+    stepPayment: "الدفع",
     shopSection: "محلك",
     shopName: "اسم المحل",
     shopNamePlaceholder: "مثال: كافيه النخلة",
@@ -211,9 +217,9 @@ export default function OnboardingPage() {
         });
       }
 
-      // A new owner is not a customer: the next step is paying for the plan
-      // they picked, and the dashboard after that.
-      router.push(plan ? `/pay?plan=${plan}` : "/pay");
+      // Paid plans go straight to checkout; Free Trial goes directly to the
+      // dashboard with no card step in the way.
+      router.push(plan ? `/pay?plan=${plan}` : "/app");
       router.refresh();
     } catch {
       setError(t.errNetwork);
@@ -233,6 +239,30 @@ export default function OnboardingPage() {
           </div>
           <LanguageToggle />
         </div>
+
+        <nav
+          aria-label={lang === "ar" ? "خطوات الإعداد" : "Setup steps"}
+          className="inline-flex flex-wrap items-center gap-2 rounded-full border border-[#EAE4DC] bg-white px-3.5 py-2 text-[12px] font-semibold"
+        >
+          <span className="inline-flex items-center gap-1.5 text-emerald-700">
+            <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 inline-flex items-center justify-center text-[11px]" aria-hidden="true">✓</span>
+            {t.stepAccount}
+          </span>
+          <span className="text-[#EAE4DC]" aria-hidden="true">→</span>
+          <span className="inline-flex items-center gap-1.5 text-[#A8532A]">
+            <span className="w-5 h-5 rounded-full bg-[#A8532A] text-white inline-flex items-center justify-center text-[11px] tabular-nums">2</span>
+            {t.stepShop}
+          </span>
+          {plan && (
+            <>
+              <span className="text-[#EAE4DC]" aria-hidden="true">→</span>
+              <span className="inline-flex items-center gap-1.5 text-[#57534E]">
+                <span className="w-5 h-5 rounded-full bg-[#FBF8F4] border border-[#EAE4DC] text-[#57534E] inline-flex items-center justify-center text-[11px] tabular-nums">3</span>
+                {t.stepPayment}
+              </span>
+            </>
+          )}
+        </nav>
 
         {/* One form, top to bottom: the shop, the card, then the one button. */}
         <form onSubmit={handleSubmit} noValidate className="space-y-5">

@@ -186,7 +186,7 @@ export function HomeClient() {
               {t.signIn}
             </Link>
             <Link
-              href="/login"
+              href="/login?mode=signup"
               className="hidden sm:inline-flex h-11 px-4 items-center rounded-full bg-[#A8532A] text-white text-[14px] font-semibold shadow-[0_1px_2px_rgba(168,83,42,0.25)] hover:bg-[#934621] transition-colors"
             >
               {t.getStarted}
@@ -251,7 +251,11 @@ export function HomeClient() {
                   plan={plan}
                   lang={lang}
                   showExcluded={false}
-                  ctaHref={plan.id === "trial" ? "/login" : `/login?plan=${plan.id}`}
+                  ctaHref={
+                    plan.id === "trial"
+                      ? "/login?mode=signup"
+                      : `/login?mode=signup&plan=${plan.id}`
+                  }
                 />
               ))}
             </div>
@@ -287,7 +291,7 @@ export function HomeClient() {
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <Link
-                href="/login"
+                href="/login?mode=signup"
                 className="inline-flex items-center justify-center h-[50px] px-7 rounded-[14px] bg-[#A8532A] text-white text-[16px] font-semibold hover:bg-[#934621] transition-colors"
               >
                 {t.ctaPrimary}
@@ -316,7 +320,7 @@ export function HomeClient() {
             {t.ctaSecondary}
           </a>
           <Link
-            href="/login"
+            href="/login?mode=signup"
             className="inline-flex flex-[1.2] items-center justify-center h-11 rounded-[12px] bg-[#A8532A] text-white text-[15px] font-semibold shadow-[0_4px_14px_rgba(168,83,42,0.24)]"
           >
             {t.ctaPrimary}
@@ -353,7 +357,7 @@ export function HomeClient() {
                 {t.footerStart}
               </p>
               <ul className="text-[13.5px]">
-                <li><Link href="/login" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.ctaPrimary}</Link></li>
+                <li><Link href="/login?mode=signup" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.ctaPrimary}</Link></li>
                 <li><Link href="/login" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerSignIn}</Link></li>
               </ul>
             </div>

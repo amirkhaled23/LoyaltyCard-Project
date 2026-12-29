@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LanguageToggle, useLanguage } from "@/lib/i18n";
 import { SealMark } from "@/components/SealMark";
+import { PLANS } from "@/lib/plans";
 import {
   isEmailNotConfirmedError,
   mapAuthError,
@@ -49,6 +50,9 @@ const copy = {
     errStaffInvalid: "Invalid shop code or staff PIN",
     errNetwork: "Network error, please try again",
     errCallback: "Could not complete sign-in. Please try again.",
+    selectedPlanLabel: "Selected plan",
+    changePlan: "Change plan",
+    signInWithEmail: "Sign in with this email",
   },
   ar: {
     brand: "سيل",
@@ -88,6 +92,9 @@ const copy = {
     errStaffInvalid: "بيانات الدخول غير صحيحة",
     errNetwork: "في مشكلة في الإنترنت، جرّب تاني",
     errCallback: "تعذّر إكمال تسجيل الدخول — جرّب تاني",
+    selectedPlanLabel: "الباقة المختارة",
+    changePlan: "غيّر الباقة",
+    signInWithEmail: "سجّل دخول بالإيميل ده",
   },
 } as const;
 
@@ -114,17 +121,46 @@ export default function LoginPage() {
   }>({});
   const [info, setInfo] = useState<string | null>(null);
   const [awaitingConfirm, setAwaitingConfirm] = useState(false);
+  const [duplicateEmail, setDuplicateEmail] = useState(false);
   const [showResend, setShowResend] = useState(false);
   const [resending, setResending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  // A plan picked on /pricing arrives as ?plan=monthly or ?plan=yearly. It
+  // has to survive sign-in and onboarding, or the owner is asked to choose the
+  // same thing twice and /pay opens on the wrong one.
+  const [planParam, setPlanParam] = useState<"monthly" | "yearly" | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("error") === "auth_callback_failed") {
       setError(t.errCallback);
     }
+    const rawPlan = params.get("plan");
+    const hasPaidPlan = rawPlan === "monthly" || rawPlan === "yearly";
+    if (hasPaidPlan) setPlanParam(rawPlan);
+
+    const rawMode = params.get("mode");
+    if (rawMode === "signup") {
+      setMode("signup");
+    } else if (rawMode === "login") {
+      setMode("login");
+    } else if (hasPaidPlan) {
+      setMode("signup");
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  function authCallbackUrl(intent: "login" | "signup"): string {
+    const next =
+      intent === "signup"
+        ? planParam
+          ? `/onboarding?plan=${planParam}`
+          : "/onboarding"
+        : planParam
+        ? `/pay?plan=${planParam}`
+        : "/app";
+    return `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
+  }
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -152,7 +188,7 @@ export default function LoginPage() {
         type: "signup",
         email: cleanEmail,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          emailRedirectTo: authCallbackUrl("signup"),
         },
       });
       if (err) {
@@ -168,18 +204,10 @@ export default function LoginPage() {
     }
   }
 
-  // A plan picked on /pricing arrives as ?plan=monthly or ?plan=yearly. It
-  // has to survive sign-in and onboarding, or the owner is asked to choose the
-  // same thing twice and /pay opens on the wrong one.
-  const [planParam, setPlanParam] = useState<"monthly" | "yearly" | null>(null);
-  useEffect(() => {
-    const raw = new URLSearchParams(window.location.search).get("plan");
-    if (raw === "monthly" || raw === "yearly") setPlanParam(raw);
-  }, []);
-
   async function handleGoogleLogin() {
     setError(null);
     setInfo(null);
+    setDuplicateEmail(false);
     setGoogleLoading(true);
     try {
       const { createClient } = await import("@/lib/supabase/client");
@@ -187,7 +215,7 @@ export default function LoginPage() {
       const { data, error: err } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: authCallbackUrl(mode),
         },
       });
       if (err) {
@@ -212,6 +240,7 @@ export default function LoginPage() {
     setFieldErrors({});
     setInfo(null);
     setShowResend(false);
+    setDuplicateEmail(false);
 
     const cleanEmail = email.trim();
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
@@ -251,11 +280,26 @@ export default function LoginPage() {
           email: cleanEmail,
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/auth/callback`,
+            emailRedirectTo: authCallbackUrl("signup"),
           },
         });
         if (err) {
+          if (/already registered|already been registered|already exists|email address is already/i.test(err.message)) {
+            setDuplicateEmail(true);
+          }
           setError(mapAuthError(err.message, lang));
+          setLoading(false);
+          return;
+        }
+        // Supabase returns an empty identities array instead of an error for
+        // existing confirmed accounts when email confirmation is enabled.
+        if (
+          data?.user &&
+          Array.isArray(data.user.identities) &&
+          data.user.identities.length === 0
+        ) {
+          setDuplicateEmail(true);
+          setError(mapAuthError("user already registered", lang));
           setLoading(false);
           return;
         }
@@ -322,6 +366,8 @@ export default function LoginPage() {
   }
 
   const isBusy = loading || googleLoading;
+  const selectedPlanSpec =
+    PLANS.find((p) => p.id === (planParam ?? "trial")) ?? PLANS[0];
 
   return (
     <div className="min-h-dvh flex flex-col bg-[#FBF8F4]">
@@ -531,6 +577,31 @@ export default function LoginPage() {
                 <p className="text-[14px] text-[#57534E]">{t.subtitle}</p>
               </div>
 
+              {mode === "signup" && (
+                <div className="flex items-center justify-between gap-2 rounded-[14px] border border-[#A8532A]/25 bg-[#A8532A]/6 px-3.5 py-2.5 text-[13px]">
+                  <div className="min-w-0">
+                    <span className="block text-[11px] font-semibold uppercase tracking-wide text-[#8B411F]">
+                      {t.selectedPlanLabel}
+                    </span>
+                    <span className="font-semibold text-[#1C1917] tabular-nums">
+                      {lang === "ar" ? selectedPlanSpec.nameAr : selectedPlanSpec.nameEn}
+                      {" · "}
+                      {selectedPlanSpec.priceEgp === 0
+                        ? lang === "ar"
+                          ? "14 يوم مجانًا"
+                          : "14 days free"
+                        : `${selectedPlanSpec.priceEgp} ${lang === "ar" ? "ج.م" : "EGP"}`}
+                    </span>
+                  </div>
+                  <Link
+                    href="/pricing"
+                    className="shrink-0 min-h-[44px] inline-flex items-center px-2 font-semibold text-[#8B411F] hover:underline"
+                  >
+                    {t.changePlan}
+                  </Link>
+                </div>
+              )}
+
               <form onSubmit={handleSubmit} noValidate className="space-y-4">
                 <div>
                   <label
@@ -550,6 +621,7 @@ export default function LoginPage() {
                     onChange={(e) => {
                       setEmail(e.target.value);
                       if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: undefined }));
+                      if (duplicateEmail) setDuplicateEmail(false);
                     }}
                     placeholder="you@example.com"
                     className={`w-full h-[48px] px-4 rounded-[14px] border bg-[#FBF8F4] text-[15px] text-[#1C1917] placeholder:text-[#6B6560] focus:outline-2 focus:outline-[#A8532A] ${
@@ -633,6 +705,24 @@ export default function LoginPage() {
                     >
                       {error}
                     </p>
+                    {duplicateEmail && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMode("login");
+                          setDuplicateEmail(false);
+                          setError(null);
+                          setInfo(null);
+                          setShowResend(false);
+                          window.requestAnimationFrame(() => {
+                            document.getElementById("auth-password")?.focus();
+                          });
+                        }}
+                        className="w-full min-h-[44px] rounded-[12px] border border-[#A8532A]/40 bg-[#FBF8F4] text-[#8B411F] text-[13px] font-semibold hover:bg-[#A8532A]/10 transition-colors cursor-pointer"
+                      >
+                        {t.signInWithEmail}
+                      </button>
+                    )}
                     {showResend && (
                       <button
                         type="button"
@@ -707,6 +797,7 @@ export default function LoginPage() {
                   setFieldErrors({});
                   setInfo(null);
                   setShowResend(false);
+                  setDuplicateEmail(false);
                 }}
                 className="w-full min-h-[44px] inline-flex items-center justify-center text-[14px] font-medium text-[#57534E] hover:text-[#1C1917] transition-colors cursor-pointer"
               >

@@ -6,7 +6,11 @@ import { BillingClient } from "./BillingClient";
 
 export const dynamic = "force-dynamic";
 
-export default async function BillingPage() {
+export default async function BillingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ paid?: string; reason?: string }>;
+}) {
   const supabase = await createClient();
   const viewer = await getViewer();
 
@@ -17,6 +21,13 @@ export default async function BillingPage() {
   if (!shop) redirect("/onboarding");
 
   const subscription = getShopSubscription(shop);
+  const { paid, reason } = await searchParams;
+  const paymentNotice =
+    paid === "1"
+      ? ({ kind: "paid" } as const)
+      : paid === "0"
+      ? ({ kind: reason === "declined" ? "declined" : "unverified" } as const)
+      : null;
 
   const admin = createAdminClient();
   const { data: invoices } = await admin
@@ -32,6 +43,7 @@ export default async function BillingPage() {
       shopName={shop.name}
       subscription={subscription}
       invoices={(invoices as InvoiceRecord[]) ?? []}
+      paymentNotice={paymentNotice}
     />
   );
 }

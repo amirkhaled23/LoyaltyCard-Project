@@ -199,7 +199,7 @@ export function LandingHero() {
 
         <div id="hero-cta" className="mt-7 flex flex-wrap items-center gap-3">
           <Link
-            href="/login"
+            href="/login?mode=signup"
             className="inline-flex items-center justify-center h-[50px] px-7 rounded-[14px] bg-[#A8532A] text-white text-[16px] font-semibold shadow-[0_4px_14px_rgba(168,83,42,0.28)] hover:bg-[#934621] transition-all"
           >
             {t.primary}
