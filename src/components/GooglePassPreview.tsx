@@ -199,9 +199,16 @@ export function GooglePassPreview({
             }}
           >
             {text.pointsLabel}{" "}
-            <bdi dir="ltr">
-              {count} / {target}
-            </bdi>
+            <span
+              dir="ltr"
+              style={{
+                display: "inline-block",
+                direction: "ltr",
+                unicodeBidi: "isolate",
+              }}
+            >
+              {`${count} / ${target}`}
+            </span>
           </div>
           <div style={{ minWidth: 0, textAlign: "end", flex: 1 }}>
             <div
