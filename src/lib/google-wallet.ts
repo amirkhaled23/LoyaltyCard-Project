@@ -573,29 +573,24 @@ export async function createGoogleWalletSaveUrl(
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   if (createObjRes.status === 409) {
-    const patchObjRes = await fetch(
+    // Use PUT (full replace) instead of PATCH so switching from balance.int to
+    // balance.string and dropping legacy text modules succeeds cleanly.
+    const putObjRes = await fetch(
       `${WALLET_API_BASE}/loyaltyObject/${encodeURIComponent(loyaltyObject.id)}`,
       {
-        method: "PATCH",
+        method: "PUT",
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          state: loyaltyObject.state,
-          accountName: loyaltyObject.accountName,
-          accountId: loyaltyObject.accountId,
-          barcode: loyaltyObject.barcode,
-          loyaltyPoints: loyaltyObject.loyaltyPoints,
-          textModulesData: loyaltyObject.textModulesData,
-        }),
+        body: JSON.stringify(loyaltyObject),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       }
     );
-    if (!patchObjRes.ok) {
-      const msg = await readGoogleErrorMessage(patchObjRes);
+    if (!putObjRes.ok) {
+      const msg = await readGoogleErrorMessage(putObjRes);
       throw new Error(
-        `Google Wallet loyaltyObject PATCH failed (${patchObjRes.status})${
+        `Google Wallet loyaltyObject PUT failed (${putObjRes.status})${
           msg ? `: ${msg}` : ""
         }`
       );
@@ -789,24 +784,18 @@ export async function patchGoogleLoyaltyObject(
   const loyaltyObject = buildLoyaltyObject(customer, shop);
   const objectId = loyaltyObject.id;
 
-  const patchOnce = async (): Promise<Response> => {
+  const updateOnce = async (): Promise<Response> => {
     const token = await getAccessToken(cfg);
     return fetch(
       `${WALLET_API_BASE}/loyaltyObject/${encodeURIComponent(objectId)}`,
       {
-        method: "PATCH",
+        // Use PUT so objects created with balance.int migrate cleanly to balance.string.
+        method: "PUT",
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          state: loyaltyObject.state,
-          accountName: loyaltyObject.accountName,
-          accountId: loyaltyObject.accountId,
-          barcode: loyaltyObject.barcode,
-          loyaltyPoints: loyaltyObject.loyaltyPoints,
-          textModulesData: loyaltyObject.textModulesData,
-        }),
+        body: JSON.stringify(loyaltyObject),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       }
     );
@@ -815,12 +804,12 @@ export async function patchGoogleLoyaltyObject(
   try {
     let res: Response;
     try {
-      res = await patchOnce();
+      res = await updateOnce();
       if (res.status >= 500) {
-        res = await patchOnce();
+        res = await updateOnce();
       }
     } catch {
-      res = await patchOnce();
+      res = await updateOnce();
     }
 
     if (res.status === 404) {
