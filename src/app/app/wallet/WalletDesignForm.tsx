@@ -167,7 +167,7 @@ const copy = {
     contrastOk: (ratio: number) => `Contrast ${ratio.toFixed(1)}:1 — readable.`,
     stripTitle: "Card picture",
     stripHint:
-      "The shop's picture on the card. It is drawn 288 × 172. Leave it empty and we draw your name on the card colour instead.",
+      "The shop's picture on the card. It is drawn 285 × 170. Leave it empty and we draw your name on the card colour instead.",
     frameHint: "Drag the picture to move it inside the frame, and zoom until it sits the way you want.",
     frameZoom: "Zoom",
     cropHint:
@@ -205,7 +205,7 @@ const copy = {
     photoColor: "The background came from your picture.",
     usePhotoColor: "Use the photo colour again",
     photoNone: "Upload a picture and the background is taken from it automatically.",
-    stripGuide: "288 × 172 on the card. The box above is that exact shape, so nothing is cropped off it.",
+    stripGuide: "285 × 170 on the card. The box above is that exact shape, so nothing is cropped off it.",
     blockedSave: "Pick a text colour that reads on this background before saving.",
   },
   ar: {

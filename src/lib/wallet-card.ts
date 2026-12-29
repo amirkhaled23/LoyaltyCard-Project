@@ -75,7 +75,7 @@ export interface StripCrop {
 }
 
 /**
- * The card's picture shape: the block Apple draws on a store card, 288 x 172 pt.
+ * The card's picture shape: the block Apple draws on a store card, 285 x 170 pt.
  * The crop window is locked to it, so the window the owner drags is exactly the
  * shape the card shows - on Apple and, through the same window, on Google.
  */
