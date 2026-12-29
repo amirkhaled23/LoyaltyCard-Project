@@ -50,6 +50,7 @@ const copy = {
     footerLegal: "Legal",
     footerHow: "How it works",
     footerPricing: "Pricing",
+    footerCompare: "Compare plans",
     footerSignIn: "Sign in",
     footerPrivacy: "Privacy",
     footerTerms: "Terms",
@@ -99,6 +100,7 @@ const copy = {
     footerLegal: "قانوني",
     footerHow: "بيشتغل إزاي؟",
     footerPricing: "الباقات",
+    footerCompare: "قارن الباقات",
     footerSignIn: "دخول",
     footerPrivacy: "الخصوصية",
     footerTerms: "الشروط",
@@ -119,13 +121,25 @@ export function HomeClient() {
   const [ctaOffscreen, setCtaOffscreen] = useState(false);
 
   useEffect(() => {
+    document.title =
+      lang === "ar"
+        ? "سيل — بطاقات ولاء رقمية لمحلك"
+        : "Seal — Digital Loyalty Cards for Your Shop";
+  }, [lang]);
+
+  useEffect(() => {
     let frame = 0;
     const check = () => {
       frame = 0;
-      const el = document.getElementById("hero-cta");
-      if (!el) return;
-      const top = el.getBoundingClientRect().bottom;
-      setCtaOffscreen(top < 56);
+      const heroEl = document.getElementById("hero-cta");
+      const closeEl = document.getElementById("close-cta");
+      if (!heroEl) return;
+      const heroPast = heroEl.getBoundingClientRect().bottom < 56;
+      const closeVisible = closeEl
+        ? closeEl.getBoundingClientRect().top < window.innerHeight &&
+          closeEl.getBoundingClientRect().bottom > 0
+        : false;
+      setCtaOffscreen(heroPast && !closeVisible);
     };
     const onScroll = () => {
       if (frame) return;
@@ -261,7 +275,7 @@ export function HomeClient() {
         </section>
 
         {/* The end of the page still has somewhere to go. */}
-        <section className="bg-[#1C1917] text-white py-16 md:py-24">
+        <section id="close-cta" className="bg-[#1C1917] text-white py-16 md:py-24">
           <div className="max-w-5xl mx-auto px-5 md:px-8 flex flex-col md:flex-row md:items-end md:justify-between gap-8">
             <div className="max-w-xl">
               <h2 className="font-display text-[28px] md:text-[38px] font-bold tracking-[-0.02em] leading-[1.1]">
@@ -329,8 +343,8 @@ export function HomeClient() {
               </p>
               <ul className="text-[13.5px]">
                 <li><a href="#how-it-works" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerHow}</a></li>
-                <li><a href="#pricing" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerPricing}</a></li>
-                <li><Link href="/login" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerSignIn}</Link></li>
+                <li><Link href="/pricing" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerPricing}</Link></li>
+                <li><Link href="/compare" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerCompare}</Link></li>
               </ul>
             </div>
 
@@ -340,7 +354,7 @@ export function HomeClient() {
               </p>
               <ul className="text-[13.5px]">
                 <li><Link href="/login" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.ctaPrimary}</Link></li>
-                <li><Link href="/pricing" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerPricing}</Link></li>
+                <li><Link href="/login" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerSignIn}</Link></li>
               </ul>
             </div>
 

@@ -38,6 +38,7 @@ const SHOPS = [
     en: "Coffee",
     ar: "كافيه",
     shopName: "Roast & Co.",
+    shopNameAr: "روست آند كو",
     memberName: "Mariam",
     memberNameAr: "مريم",
     rewardLabel: "Free coffee",
@@ -52,6 +53,7 @@ const SHOPS = [
     en: "Salon",
     ar: "صالون",
     shopName: "Nakhla Salon",
+    shopNameAr: "صالون نخلة",
     memberName: "Youssef",
     memberNameAr: "يوسف",
     rewardLabel: "Free trim",
@@ -66,6 +68,7 @@ const SHOPS = [
     en: "Restaurant",
     ar: "مطعم",
     shopName: "Zeit & Zaatar",
+    shopNameAr: "زيت وزعتر",
     memberName: "Hana",
     memberNameAr: "هناء",
     rewardLabel: "Free mezze",
@@ -116,7 +119,7 @@ const copy = {
       "كافيهات وصالونات ومطاعم",
     ],
     primary: "ابدأ مجانًا",
-    secondary: "شوف إزاي بيشتغل",
+    secondary: "شوف بيشتغل إزاي",
     tabLabel: "كارت لـ",
     notifTitle: "المحفظة",
     notifBody: (n: number, total: number) => `أضاف ختم · ${n} من ${total}`,
@@ -212,12 +215,9 @@ export function LandingHero() {
 
       <div className="md:col-span-5">
         <div className="mx-auto w-full max-w-[232px] sm:max-w-[280px] md:max-w-[340px]">
-          <PhoneFrame lang={lang}>
+          <PhoneFrame lang={lang} platform={walletPlatform}>
             <div className="relative px-2.5 pb-3 pt-1">
-              {/* A wallet notification, the way iOS shows one: it drops from the
-                  top of the screen. It is the pass announcing its own change,
-                  and it is removed entirely for anyone who asked for less
-                  motion. */}
+              {/* A wallet notification: adapts title to the active platform. */}
               <div key={notifKey} className="seal-notif z-10 mb-2">
                 <div className="flex items-start gap-2.5 rounded-[16px] bg-white/95 backdrop-blur px-3 py-2.5 shadow-[0_6px_18px_rgba(0,0,0,0.35)]">
                   <span className="mt-0.5 w-6 h-6 rounded-[7px] bg-[#A8532A] text-white inline-flex items-center justify-center shrink-0">
@@ -227,7 +227,7 @@ export function LandingHero() {
                   </span>
                   <div className="min-w-0">
                     <p className="text-[11px] font-semibold text-[#1C1917] leading-tight">
-                      {t.notifTitle}
+                      {walletPlatform === "apple" ? "Apple Wallet" : "Google Wallet"}
                     </p>
                     <p className="text-[11px] text-[#57534E] leading-tight tabular-nums">
                       {isReady
@@ -244,7 +244,7 @@ export function LandingHero() {
               {walletPlatform === "apple" ? (
                 <WalletPassPreview
                   key={`apple-${shop.id}`}
-                  shopName={shop.shopName}
+                  shopName={lang === "ar" ? shop.shopNameAr : shop.shopName}
                   logoUrl={null}
                   stripUrl={shop.strip}
                   memberName={lang === "ar" ? shop.memberNameAr : shop.memberName}
@@ -263,7 +263,7 @@ export function LandingHero() {
                 <div className="py-5">
                   <GooglePassPreview
                     key={`google-${shop.id}`}
-                    shopName={shop.shopName}
+                    shopName={lang === "ar" ? shop.shopNameAr : shop.shopName}
                     logoUrl={null}
                     stripUrl={shop.strip}
                     memberName={lang === "ar" ? shop.memberNameAr : shop.memberName}
@@ -397,14 +397,20 @@ export function LandingHero() {
  */
 function PhoneFrame({
   lang,
+  platform,
   children,
 }: {
   lang: "en" | "ar";
+  platform: "apple" | "google";
   children: React.ReactNode;
 }) {
   return (
     <div className="relative rounded-[42px] bg-[#1C1917] p-[9px] shadow-[0_20px_50px_rgba(28,25,23,0.22)]">
-      <div className="relative rounded-[34px] overflow-hidden bg-[#111111]">
+      <div
+        className={`relative rounded-[34px] overflow-hidden ${
+          platform === "google" ? "bg-[#3C4043]" : "bg-[#111111]"
+        }`}
+      >
         {/* Status bar */}
         {/* iOS never mirrors the status bar: the clock stays left and the
             signal and battery stay right, in Arabic as in English. */}
@@ -435,29 +441,52 @@ function PhoneFrame({
           </span>
         </div>
 
-        {/* Wallet chrome above the pass: back, then the two controls Apple shows */}
-        <div
-          dir="ltr"
-          className={`h-9 px-4 flex items-center justify-between text-white/90 ${
-            lang === "ar" ? "flex-row-reverse" : ""
-          }`}
-        >
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={lang === "ar" ? "rotate-180" : ""}>
-            <path d="M15 18l-6-6 6-6" />
-          </svg>
-          <span className="inline-flex items-center gap-4">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <circle cx="5" cy="12" r="1.7" />
-              <circle cx="12" cy="12" r="1.7" />
-              <circle cx="19" cy="12" r="1.7" />
+        {/* Wallet chrome above the pass: adapts to Apple Wallet vs Google Wallet */}
+        {platform === "google" ? (
+          <div
+            dir="ltr"
+            className={`h-9 px-4 flex items-center justify-between text-white/90 ${
+              lang === "ar" ? "flex-row-reverse" : ""
+            }`}
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={lang === "ar" ? "rotate-180" : ""}>
+              <path d="M19 12H5M12 19l-7-7 7-7" />
             </svg>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 16V4" />
-              <path d="M8 8l4-4 4 4" />
-              <path d="M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5" />
+            <span className="inline-flex items-center gap-4">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+              </svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="12" cy="5" r="1.8" />
+                <circle cx="12" cy="12" r="1.8" />
+                <circle cx="12" cy="19" r="1.8" />
+              </svg>
+            </span>
+          </div>
+        ) : (
+          <div
+            dir="ltr"
+            className={`h-9 px-4 flex items-center justify-between text-white/90 ${
+              lang === "ar" ? "flex-row-reverse" : ""
+            }`}
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={lang === "ar" ? "rotate-180" : ""}>
+              <path d="M15 18l-6-6 6-6" />
             </svg>
-          </span>
-        </div>
+            <span className="inline-flex items-center gap-4">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="5" cy="12" r="1.7" />
+                <circle cx="12" cy="12" r="1.7" />
+                <circle cx="19" cy="12" r="1.7" />
+              </svg>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 16V4" />
+                <path d="M8 8l4-4 4 4" />
+                <path d="M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5" />
+              </svg>
+            </span>
+          </div>
+        )}
 
         {children}
 

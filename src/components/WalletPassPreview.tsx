@@ -83,7 +83,7 @@ export function WalletPassPreview({
   return (
     <CardScaler widthPt={G.widthPt} heightPt={G.heightPt}>
       <div
-        dir="ltr"
+        dir={lang === "ar" ? "rtl" : "ltr"}
         style={{
           position: "relative",
           width: "100%",
@@ -148,7 +148,7 @@ export function WalletPassPreview({
               {shopName}
             </span>
           </div>
-          <div style={{ flexShrink: 0, textAlign: "right" }}>
+          <div style={{ flexShrink: 0, textAlign: "end" }}>
             <div style={labelStyle}>{text.counterLabel}</div>
             <div
               style={{
@@ -159,7 +159,9 @@ export function WalletPassPreview({
                 fontVariantNumeric: "tabular-nums",
               }}
             >
-              {text.count} <span style={{ opacity: 0.55 }}>/</span> {target}
+              <bdi dir="ltr">
+                {text.count} <span style={{ opacity: 0.55 }}>/</span> {target}
+              </bdi>
             </div>
           </div>
         </div>
@@ -211,10 +213,9 @@ export function WalletPassPreview({
             gap: pt(16),
           }}
         >
-          <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ minWidth: 0, flex: 1, textAlign: "start" }}>
             <div style={labelStyle}>{lang === "ar" ? "العضو" : "MEMBER"}</div>
             <div
-              dir="auto"
               style={{
                 fontSize: pt(G.fields.valueSizePt),
                 fontWeight: 500,
@@ -222,15 +223,15 @@ export function WalletPassPreview({
                 whiteSpace: "nowrap",
                 overflow: "hidden",
                 textOverflow: "ellipsis",
+                textAlign: "start",
               }}
             >
               {memberName}
             </div>
           </div>
-          <div style={{ minWidth: 0, flex: 1, textAlign: "right" }}>
+          <div style={{ minWidth: 0, flex: 1, textAlign: "end" }}>
             <div style={labelStyle}>{text.rewardLabel}</div>
             <div
-              dir="auto"
               style={{
                 fontSize: pt(G.fields.valueSizePt),
                 fontWeight: 500,
@@ -238,6 +239,7 @@ export function WalletPassPreview({
                 whiteSpace: "nowrap",
                 overflow: "hidden",
                 textOverflow: "ellipsis",
+                textAlign: "end",
               }}
             >
               {text.rewardValue}

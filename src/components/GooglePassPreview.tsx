@@ -198,7 +198,10 @@ export function GooglePassPreview({
               whiteSpace: "nowrap",
             }}
           >
-            {text.pointsLabel} {`\u2066${count} / ${target}\u2069`}
+            {text.pointsLabel}{" "}
+            <bdi dir="ltr">
+              {count} / {target}
+            </bdi>
           </div>
           <div style={{ minWidth: 0, textAlign: "end", flex: 1 }}>
             <div
