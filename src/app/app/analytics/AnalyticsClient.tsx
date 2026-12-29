@@ -1,90 +1,167 @@
 "use client";
 
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
 import { useLanguage } from "@/lib/i18n";
-import { shiftKey, type Summary } from "@/lib/analytics";
+import {
+  shiftKey,
+  type AnalyticsMetric,
+  type CardFilter,
+  type Summary,
+} from "@/lib/analytics";
 
 const ACCENT = "#A8532A";
+const INK = "#1C1917";
 const HAIRLINE = "#E9E5DF";
 const MUTED = "#57534E";
+const AR_LOCALE = "ar-EG-u-nu-latn";
 
 const copy = {
   en: {
+    pageTitle: "Analytics — Seal",
+    rangeLabel: "Date range",
+    from: "From",
+    to: "To",
     today: "Today",
-    yesterday: "Yesterday",
-    last7: "7 days",
-    last30: "30 days",
-    all: "All time",
-    totalCustomers: "Total customers",
-    activeCards: "Customers who visited",
-    scansToday: "Scans today",
-    visitsToday: "Visits today",
-    rewardsRedeemed: "Rewards redeemed",
-    vsPrevious: "vs previous",
-    noChange: "no change",
-    activity: "Live activity",
+    last7: "7D",
+    last30: "30D",
+    last90: "90D",
+    all: "All",
+    cardLabel: "Card",
+    allCards: "All cards",
+    stampCard: "Stamp card",
+    pointsCard: "Points card",
+    metricLabel: "Metric",
+    metricVisits: "Visits",
+    metricNew: "New customers",
+    metricEarnedStamps: "Stamps issued",
+    metricEarnedPoints: "Points issued",
+    metricEarnedMixed: "Issued",
+    metricRewards: "Rewards",
+    visitsSub: (repeat: number, todayN: number) =>
+      `${repeat}% repeat · Today: ${todayN}`,
+    newSub: (total: number) => `${total} total customers`,
+    issuedSubAvg: (avg: number, target: number) => `Avg balance ${avg} / ${target}`,
+    issuedSubEgp: (egp: number) => `≈ ${egp.toLocaleString("en-US")} EGP spend`,
+    rewardsSub: (ready: number) => `${ready} ready to redeem`,
+    daily: "Daily",
+    weekly: "Weekly",
+    total: "Total",
+    peak: "Peak",
+    average: "Avg",
+    chartEmpty: "No activity recorded in this period yet.",
+    openStaff: "Open staff screen",
+    customersLabel: (n: number) => `${n} ${n === 1 ? "customer" : "customers"}`,
+    funnelTitle: "Customer journey",
+    funnelSub: "Where your customers sit on the reward ladder right now.",
+    starting: "0–24% · Starting",
+    building: "25–74% · Building",
+    almost: "75–99% · Almost there",
+    ready: "100%+ · Reward ready",
+    retentionTitle: "Returning vs first-time visits",
+    returning: "Returning",
+    firstTime: "First-time",
+    awayLabel: "Away 21+ days",
+    nearLabel: "Close to reward",
+    nudgeCta: "Nudge customers",
+    weekdayTitle: "Busiest days of the week",
+    weekdaySub: "Distinct customer visits by Cairo weekday.",
+    peakDay: (day: string) => `Peak: ${day}`,
+    activityTitle: "Live activity",
     noActivity: "Nothing yet in this period.",
-    earnedStamp: "earned a stamp",
-    earnedPoints: "earned points",
+    earnedStamp: "earned +1 stamp",
     redeemed: "redeemed a reward",
-    program: "Program",
-    balance: "Average balance",
-    members: "members",
-    toGo: (n: number, unit: string) => `${n} ${unit} to the next reward`,
-    ready: "ready for a reward",
-    pointsUnit: "points",
-    stampsUnit: "stamps",
-    customers: "Customers in this period",
-    name: "Customer",
-    phone: "Mobile",
-    visits: "Visits",
-    type: "Type",
-    back: "came back",
-    first: "first visit",
-    empty: "No visits in this period.",
-    note: "Counted from your own visit log. A customer who comes twice in one day counts once that day.",
-    capped: "Your history is long, so the oldest visits were not read for this page.",
+    tableTitle: "Active customers in this period",
+    tableCount: (n: number) => `${n} returning`,
+    colCustomer: "Customer",
+    colCard: "Card",
+    colBalance: "Balance",
+    colVisits: "Visits",
+    colStatus: "Status",
+    pillStamp: "Stamp",
+    pillPoints: "Points",
+    statusReturning: "Returning",
+    statusFirst: "First visit",
+    emptyTable: "No visits in this period.",
+    footnote:
+      "Each customer counts as one visit per calendar day (Africa/Cairo). Points shops show estimated EGP spend from your shop rate.",
+    capped:
+      "Your history is long, so the oldest events were not included on this screen.",
+    daysShort: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   },
   ar: {
-    today: "النهاردة",
-    yesterday: "امبارح",
-    last7: "٧ أيام",
-    last30: "٣٠ يوم",
-    all: "من الأول",
-    totalCustomers: "إجمالي العملاء",
-    activeCards: "عملاء زاروا",
-    scansToday: "مسح النهاردة",
-    visitsToday: "زيارات النهاردة",
-    rewardsRedeemed: "مكافآت اتاخدت",
-    vsPrevious: "عن اللي قبلها",
-    noChange: "زي ما هو",
-    activity: "آخر اللي حصل",
-    noActivity: "مفيش حاجة في الفترة دي.",
-    earnedStamp: "خد ختم",
-    earnedPoints: "خد نقاط",
-    redeemed: "خد مكافأة",
-    program: "البرنامج",
-    balance: "متوسط الرصيد",
-    members: "عميل",
-    toGo: (n: number, unit: string) => `فاضل ${n} ${unit} للمكافأة الجاية`,
-    ready: "جاهز لمكافأة",
-    pointsUnit: "نقطة",
-    stampsUnit: "ختم",
-    customers: "عملاء الفترة دي",
-    name: "العميل",
-    phone: "الموبايل",
-    visits: "زيارات",
-    type: "النوع",
-    back: "رجع تاني",
-    first: "أول زيارة",
-    empty: "مفيش زيارات في الفترة دي.",
-    note: "محسوبة من سجل الزيارات بتاعك. العميل اللي بيجي مرتين في يوم بيتحسب مرة واحدة.",
-    capped: "تاريخك طويل، فالزيارات القديم خالص ماتقريتش للصفحة دي.",
+    pageTitle: "التحليلات — سيل",
+    rangeLabel: "الفترة",
+    from: "من",
+    to: "إلى",
+    today: "اليوم",
+    last7: "7 أيام",
+    last30: "30 يوم",
+    last90: "90 يوم",
+    all: "الكل",
+    cardLabel: "الكارت",
+    allCards: "كل الكروت",
+    stampCard: "الأختام",
+    pointsCard: "النقاط",
+    metricLabel: "المؤشر",
+    metricVisits: "الزيارات",
+    metricNew: "عملاء جدد",
+    metricEarnedStamps: "أختام مضافة",
+    metricEarnedPoints: "نقاط مضافة",
+    metricEarnedMixed: "إضافات",
+    metricRewards: "مكافآت",
+    visitsSub: (repeat: number, todayN: number) =>
+      `${repeat}% متكررة · اليوم: ${todayN}`,
+    newSub: (total: number) => `${total} إجمالي العملاء`,
+    issuedSubAvg: (avg: number, target: number) => `متوسط الرصيد ${avg} / ${target}`,
+    issuedSubEgp: (egp: number) => `≈ ${egp.toLocaleString("en-US")} ج.م مبيعات`,
+    rewardsSub: (ready: number) => `${ready} جاهز للاستلام`,
+    daily: "يومي",
+    weekly: "أسبوعي",
+    total: "الإجمالي",
+    peak: "الأعلى",
+    average: "المتوسط",
+    chartEmpty: "لسه مفيش نشاط مسجل في الفترة دي.",
+    openStaff: "افتح شاشة الكاشير",
+    customersLabel: (n: number) => (n === 1 ? "عميل واحد" : `${n} عملاء`),
+    funnelTitle: "رحلة العملاء نحو المكافأة",
+    funnelSub: "توزيع عملائك حسب تقدمهم الحالي على الكارت.",
+    starting: "0–24% · بداية",
+    building: "25–74% · بيتقدم",
+    almost: "75–99% · قريب جدًا",
+    ready: "100%+ · جاهز",
+    retentionTitle: "الزيارات المتكررة مقابل الأولى",
+    returning: "متكررة",
+    firstTime: "أول زيارة",
+    awayLabel: "غابوا 21+ يوم",
+    nearLabel: "قريبين من المكافأة",
+    nudgeCta: "ابعت رسالة للعملاء",
+    weekdayTitle: "أكثر أيام الأسبوع نشاطًا",
+    weekdaySub: "عدد الزيارات الفريدة حسب اليوم بتوقيت القاهرة.",
+    peakDay: (day: string) => `الذروة: ${day}`,
+    activityTitle: "آخر النشاطات",
+    noActivity: "مفيش نشاط في الفترة دي.",
+    earnedStamp: "خد +1 ختم",
+    redeemed: "استلم مكافأة",
+    tableTitle: "العملاء النشطين في الفترة دي",
+    tableCount: (n: number) => `${n} عميل راجع`,
+    colCustomer: "العميل",
+    colCard: "الكارت",
+    colBalance: "الرصيد",
+    colVisits: "الزيارات",
+    colStatus: "الحالة",
+    pillStamp: "أختام",
+    pillPoints: "نقاط",
+    statusReturning: "متكرر",
+    statusFirst: "أول زيارة",
+    emptyTable: "مفيش زيارات في الفترة دي.",
+    footnote:
+      "كل عميل بيتحسب زيارة واحدة في اليوم الواحد بتوقيت القاهرة. كروت النقاط بتعرض القيمة التقديرية بالجنيه.",
+    capped: "السجل طويل جدًا، فأقدم الأحداث مش داخلة في الحساب.",
+    daysShort: ["أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"],
   },
-};
-
-const AR_LOCALE = "ar-EG-u-nu-latn";
+} as const;
 
 function dateLabel(key: string, lang: "en" | "ar"): string {
   const date = new Date(`${key}T12:00:00Z`);
@@ -96,71 +173,29 @@ function dateLabel(key: string, lang: "en" | "ar"): string {
   }).format(date);
 }
 
-/** "3 minutes ago", in the shop's own words. */
+function shortTick(key: string, lang: "en" | "ar"): string {
+  const date = new Date(`${key}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) return key;
+  return new Intl.DateTimeFormat(lang === "ar" ? AR_LOCALE : "en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(date);
+}
+
 function ago(iso: string, lang: "en" | "ar"): string {
   const then = new Date(iso).getTime();
   if (!Number.isFinite(then)) return "";
   const minutes = Math.max(0, Math.round((Date.now() - then) / 60000));
   const ar = lang === "ar";
   if (minutes < 1) return ar ? "الآن" : "just now";
-  if (minutes < 60) return ar ? `قبل ${minutes} دقيقة` : `${minutes} min ago`;
+  if (minutes < 60) return ar ? `قبل ${minutes} د` : `${minutes}m ago`;
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return ar ? `قبل ${hours} ساعة` : `${hours} h ago`;
+  if (hours < 24) return ar ? `قبل ${hours} س` : `${hours}h ago`;
   const days = Math.round(hours / 24);
   if (days === 1) return ar ? "امبارح" : "yesterday";
-  if (days < 30) return ar ? `قبل ${days} يوم` : `${days} d ago`;
+  if (days < 30) return ar ? `قبل ${days} يوم` : `${days}d ago`;
   return dateLabel(iso.slice(0, 10), lang);
-}
-
-function phoneLabel(phone: string | null): string {
-  const raw = (phone || "").replace(/[^\d]/g, "");
-  if (!raw) return "";
-  if (raw.startsWith("20") && raw.length === 12) return `0${raw.slice(2)}`;
-  return raw;
-}
-
-function Label({ children }: { children: React.ReactNode }) {
-  return (
-    <p
-      className="text-[11px] font-medium uppercase tracking-[0.08em]"
-      style={{ color: MUTED }}
-    >
-      {children}
-    </p>
-  );
-}
-
-function Card({
-  children,
-  className = "",
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <section
-      className={`bg-white rounded-[14px] border ${className}`}
-      style={{ borderColor: HAIRLINE }}
-    >
-      {children}
-    </section>
-  );
-}
-
-/** The small percent beside a figure. Green up, red down, grey flat. */
-function Delta({ value, label }: { value: number | null; label: string }) {
-  // No previous figure means no percentage: an empty space reads better than a
-  // label where a number should be.
-  if (value === null) return null;
-  return (
-    <span
-      className="text-[12px] font-semibold tabular-nums"
-      style={{ color: value > 0 ? "#1F7A4D" : value < 0 ? "#B4342A" : MUTED }}
-    >
-      {value > 0 ? "+" : ""}
-      {value}%
-    </span>
-  );
 }
 
 function percent(now: number, before: number): number | null {
@@ -168,285 +203,960 @@ function percent(now: number, before: number): number | null {
   return Math.round(((now - before) / before) * 100);
 }
 
+function Delta({ value }: { value: number | null }) {
+  if (value === null) return null;
+  const tone =
+    value > 0
+      ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+      : value < 0
+      ? "bg-red-50 text-[#B4342A] border-red-200"
+      : "bg-stone-100 text-[#57534E] border-stone-200";
+  return (
+    <span
+      dir="ltr"
+      className={`inline-flex items-center px-1.5 py-0.5 rounded-full border text-[11px] font-semibold tabular-nums ${tone}`}
+    >
+      {value > 0 ? `+${value}%` : `${value}%`}
+    </span>
+  );
+}
+
+function niceMax(rawMax: number): number {
+  if (rawMax <= 4) return Math.max(4, rawMax);
+  const step = Math.ceil(rawMax / 4);
+  return step * 4;
+}
+
 export function AnalyticsClient({
   summary,
   joinKey,
   today,
+  initialMetric = "visits",
+  shopName,
 }: {
   summary: Summary;
   joinKey: string;
   today: string;
+  initialMetric?: AnalyticsMetric;
+  shopName?: string;
 }) {
   const router = useRouter();
   const { lang } = useLanguage();
   const t = copy[lang];
   const [busy, setBusy] = useState(false);
+  const [metric, setMetric] = useState<AnalyticsMetric>(initialMetric);
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
-  function go(from: string, to: string) {
+  useEffect(() => {
+    setBusy(false);
+    setSelectedIndex(null);
+  }, [summary.from, summary.to, summary.activeCardFilter]);
+
+  useEffect(() => {
+    document.title = t.pageTitle;
+  }, [t.pageTitle]);
+
+  function navigate(nextFrom: string, nextTo: string, nextCard: CardFilter = summary.activeCardFilter) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(nextFrom) || !/^\d{4}-\d{2}-\d{2}$/.test(nextTo)) {
+      return;
+    }
+    const params = new URLSearchParams();
+    params.set("from", nextFrom);
+    params.set("to", nextTo);
+    if (nextCard !== "all") params.set("card", nextCard);
+    if (metric !== "visits") params.set("metric", metric);
     setBusy(true);
-    router.push(`/app/analytics?from=${from}&to=${to}`);
+    router.push(`/app/analytics?${params.toString()}`);
+  }
+
+  function selectMetric(nextMetric: AnalyticsMetric) {
+    setMetric(nextMetric);
+    setSelectedIndex(null);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (nextMetric === "visits") url.searchParams.delete("metric");
+      else url.searchParams.set("metric", nextMetric);
+      window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+    }
   }
 
   const presets = [
     { key: "today", label: t.today, from: today, to: today },
-    { key: "yesterday", label: t.yesterday, from: shiftKey(today, -1), to: shiftKey(today, -1) },
-    { key: "week", label: t.last7, from: shiftKey(today, -6), to: today },
-    { key: "month", label: t.last30, from: shiftKey(today, -29), to: today },
+    { key: "7d", label: t.last7, from: shiftKey(today, -6), to: today },
+    { key: "30d", label: t.last30, from: shiftKey(today, -29), to: today },
+    { key: "90d", label: t.last90, from: shiftKey(today, -89), to: today },
     { key: "all", label: t.all, from: joinKey, to: today },
   ];
-  const activePreset = presets.find((p) => p.from === summary.from && p.to === summary.to);
-  const unit = summary.program === "points" ? t.pointsUnit : t.stampsUnit;
-  const remaining = Math.max(0, summary.programTarget - summary.averageBalance);
-  const progress = Math.min(
-    100,
-    Math.round((summary.averageBalance / Math.max(1, summary.programTarget)) * 100)
+
+  const activePreset = presets.find(
+    (p) => p.from === summary.from && p.to === summary.to
   );
 
-  const kpis = [
+  const earnedLabel =
+    summary.activeCardFilter === "points"
+      ? t.metricEarnedPoints
+      : summary.activeCardFilter === "stamps"
+      ? t.metricEarnedStamps
+      : summary.cardCounts.points > 0 && summary.cardCounts.stamps > 0
+      ? t.metricEarnedMixed
+      : summary.program === "points"
+      ? t.metricEarnedPoints
+      : t.metricEarnedStamps;
+
+  const kpis: {
+    key: AnalyticsMetric;
+    label: string;
+    value: number;
+    delta: number | null;
+    sub: string;
+  }[] = [
     {
-      label: t.totalCustomers,
-      value: summary.totalMembers,
-      delta: null as number | null,
-      hint: `${summary.newMembers} ${lang === "ar" ? "جديد" : "new"}`,
+      key: "visits",
+      label: t.metricVisits,
+      value: summary.visits,
+      delta: percent(summary.visits, summary.previous.visits),
+      sub: t.visitsSub(summary.repeatRate, summary.todayVisits),
     },
     {
-      label: t.activeCards,
-      value: summary.customers,
-      delta: percent(summary.customers, summary.previous.customers),
-      hint: t.vsPrevious,
+      key: "newMembers",
+      label: t.metricNew,
+      value: summary.newMembers,
+      delta: percent(summary.newMembers, summary.previous.newMembers),
+      sub: t.newSub(summary.totalMembers),
     },
     {
-      // A points shop has no scan: the staff type an amount and the member
-      // earns points. The number is a count of visits either way, so it is
-      // called what it is rather than what the stamp card used to call it.
-      label: summary.program === "points" ? t.visitsToday : t.scansToday,
-      value: summary.todayVisits,
-      delta: percent(summary.todayVisits, summary.yesterdayVisits),
-      hint: lang === "ar" ? "عن امبارح" : "vs yesterday",
+      key: "earned",
+      label: earnedLabel,
+      value: summary.issued,
+      delta: percent(summary.issued, summary.previous.issued),
+      sub:
+        summary.activeCardFilter === "points" ||
+        (summary.activeCardFilter === "all" &&
+          summary.program === "points" &&
+          summary.cardCounts.stamps === 0)
+          ? t.issuedSubEgp(Math.round(summary.issued * summary.egpPerPoint))
+          : t.issuedSubAvg(summary.averageBalance, summary.programTarget),
     },
     {
-      label: t.rewardsRedeemed,
+      key: "rewards",
+      label: t.metricRewards,
       value: summary.rewardsTaken,
       delta: percent(summary.rewardsTaken, summary.previous.rewards),
-      hint: t.vsPrevious,
+      sub: t.rewardsSub(summary.progressBuckets.ready),
     },
   ];
 
+  const metricLabel =
+    metric === "visits"
+      ? t.metricVisits
+      : metric === "newMembers"
+      ? t.metricNew
+      : metric === "earned"
+      ? earnedLabel
+      : t.metricRewards;
+
+  const values = useMemo(() => {
+    return summary.series.map((p) => {
+      if (metric === "newMembers") return p.newMembers;
+      if (metric === "earned") return p.earned;
+      if (metric === "rewards") return p.rewards;
+      return p.visits;
+    });
+  }, [summary.series, metric]);
+
+  const seriesTotal = values.reduce((s, n) => s + n, 0);
+  const rawMax = values.reduce((m, n) => Math.max(m, n), 0);
+  const seriesAvg =
+    values.length > 0 ? Math.round((seriesTotal / values.length) * 10) / 10 : 0;
+  const chartMax = niceMax(rawMax);
+  const activePointIndex =
+    selectedIndex !== null && selectedIndex < summary.series.length
+      ? selectedIndex
+      : null;
+  const activePoint =
+    activePointIndex !== null ? summary.series[activePointIndex] : null;
+  const activePointValue =
+    activePointIndex !== null ? values[activePointIndex] : 0;
+
+  // SVG chart dimensions
+  const svgW = 720;
+  const svgH = 220;
+  const padL = 36;
+  const padR = 14;
+  const padT = 18;
+  const padB = 34;
+  const plotW = svgW - padL - padR;
+  const plotH = svgH - padT - padB;
+  const barCount = Math.max(1, summary.series.length);
+  const slotW = plotW / barCount;
+  const barW = Math.max(4, Math.min(34, slotW * 0.66));
+  const maxTicks = 6;
+  const tickStep = Math.max(1, Math.ceil(barCount / maxTicks));
+
+  // Weekday bar chart
+  const weekdayMax = summary.weekdayVisits.reduce(
+    (m, d) => Math.max(m, d.visits),
+    0
+  );
+  const peakWeekday =
+    weekdayMax > 0
+      ? summary.weekdayVisits.reduce((best, cur) =>
+          cur.visits > best.visits ? cur : best
+        )
+      : null;
+
+  // Funnel rows
+  const totalFunnel = Math.max(1, summary.totalMembers);
+  const funnelRows = [
+    {
+      label: t.starting,
+      count: summary.progressBuckets.starting,
+      color: "#D6CEC3",
+    },
+    {
+      label: t.building,
+      count: summary.progressBuckets.building,
+      color: "#C98963",
+    },
+    {
+      label: t.almost,
+      count: summary.progressBuckets.almost,
+      color: ACCENT,
+    },
+    {
+      label: t.ready,
+      count: summary.progressBuckets.ready,
+      color: "#1F7A4D",
+    },
+  ];
+
+  const totalSplitVisits = summary.returningVisits + summary.firstTimeVisits;
+  const returningPct =
+    totalSplitVisits > 0
+      ? Math.round((summary.returningVisits / totalSplitVisits) * 100)
+      : 0;
+
   return (
-    <div className="space-y-4">
-      {/* The period, kept quiet: small buttons, no card around them. */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[12px]" style={{ color: MUTED }}>
-          {dateLabel(summary.from, lang)} – {dateLabel(summary.to, lang)}
-        </p>
-        <div className="flex flex-wrap items-center gap-1">
-          {presets.map((preset) => {
-            const active = activePreset?.key === preset.key;
-            return (
-              <button
-                key={preset.key}
-                type="button"
-                disabled={busy}
-                onClick={() => go(preset.from, preset.to)}
-                aria-pressed={active}
-                className={`min-h-[44px] px-3 rounded-[10px] text-[13px] font-medium transition-colors disabled:opacity-60 cursor-pointer ${
-                  active
-                    ? "bg-[#F0EBE5] text-[#1C1917] font-semibold"
-                    : "text-[#57534E] hover:text-[#1C1917] hover:bg-[#F5F2EE]"
-                }`}
+    <div className="space-y-5 pb-10">
+      {/* Obvious Customisation Toolbar */}
+      <section
+        aria-label={lang === "ar" ? "تخصيص التحليلات" : "Analytics filters"}
+        className="bg-white rounded-[18px] border p-4 sm:p-5 space-y-4"
+        style={{ borderColor: HAIRLINE }}
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className="text-[11px] font-bold uppercase tracking-[0.08em]"
+                style={{ color: MUTED }}
               >
-                {preset.label}
-              </button>
-            );
-          })}
+                {t.rangeLabel}
+              </span>
+              {shopName && (
+                <span className="text-[12px] font-medium text-[#1C1917]">
+                  · {shopName}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {presets.map((preset) => {
+                const active = activePreset?.key === preset.key;
+                return (
+                  <button
+                    key={preset.key}
+                    type="button"
+                    disabled={busy}
+                    aria-pressed={active}
+                    onClick={() => navigate(preset.from, preset.to)}
+                    className={`min-h-[44px] px-3.5 rounded-[11px] text-[13px] font-semibold border transition-colors cursor-pointer disabled:opacity-60 ${
+                      active
+                        ? "bg-[#1C1917] text-white border-[#1C1917]"
+                        : "bg-[#FBF8F4] text-[#57534E] border-[#EAE4DC] hover:text-[#1C1917]"
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 sm:flex sm:items-end">
+            <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#57534E]">
+              <span>{t.from}</span>
+              <input
+                type="date"
+                dir="ltr"
+                max={summary.to}
+                value={summary.from}
+                disabled={busy}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val) navigate(val, summary.to);
+                }}
+                className="min-h-[44px] px-2.5 rounded-[11px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13px] font-medium text-[#1C1917] tabular-nums"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#57534E]">
+              <span>{t.to}</span>
+              <input
+                type="date"
+                dir="ltr"
+                min={summary.from}
+                max={today}
+                value={summary.to}
+                disabled={busy}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val) navigate(summary.from, val);
+                }}
+                className="min-h-[44px] px-2.5 rounded-[11px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13px] font-medium text-[#1C1917] tabular-nums"
+              />
+            </label>
+          </div>
         </div>
+
+        <div className="pt-3 border-t border-[#F0ECE6] grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Card selector */}
+          <div className="space-y-1.5">
+            <span
+              className="block text-[11px] font-bold uppercase tracking-[0.08em]"
+              style={{ color: MUTED }}
+            >
+              {t.cardLabel}
+            </span>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.cardLabel}>
+              {(
+                [
+                  ["all", `${t.allCards} (${summary.cardCounts.all})`],
+                  ["stamps", `${t.stampCard} (${summary.cardCounts.stamps})`],
+                  ["points", `${t.pointsCard} (${summary.cardCounts.points})`],
+                ] as const
+              ).map(([key, label]) => {
+                const active = summary.activeCardFilter === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    disabled={busy}
+                    aria-pressed={active}
+                    onClick={() => navigate(summary.from, summary.to, key)}
+                    className={`min-h-[44px] px-3 rounded-[11px] text-[12.5px] font-semibold border transition-colors cursor-pointer disabled:opacity-60 ${
+                      active
+                        ? "bg-[#1C1917] text-white border-[#1C1917]"
+                        : "bg-white text-[#57534E] border-[#EAE4DC] hover:text-[#1C1917]"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Metric selector */}
+          <div className="space-y-1.5">
+            <span
+              className="block text-[11px] font-bold uppercase tracking-[0.08em]"
+              style={{ color: MUTED }}
+            >
+              {t.metricLabel}
+            </span>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.metricLabel}>
+              {(
+                [
+                  ["visits", t.metricVisits],
+                  ["newMembers", t.metricNew],
+                  ["earned", earnedLabel],
+                  ["rewards", t.metricRewards],
+                ] as const
+              ).map(([key, label]) => {
+                const active = metric === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => selectMetric(key)}
+                    className={`min-h-[44px] px-3 rounded-[11px] text-[12.5px] font-semibold border transition-colors cursor-pointer ${
+                      active
+                        ? "bg-[#A8532A] text-white border-[#A8532A]"
+                        : "bg-white text-[#57534E] border-[#EAE4DC] hover:text-[#1C1917]"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Owner-first 4 KPI cards (clickable to focus chart metric) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {kpis.map((kpi) => {
+          const active = metric === kpi.key;
+          return (
+            <button
+              key={kpi.key}
+              type="button"
+              aria-pressed={active}
+              onClick={() => selectMetric(kpi.key)}
+              className={`text-start bg-white rounded-[16px] border p-4 transition-all cursor-pointer min-h-[112px] flex flex-col justify-between ${
+                active
+                  ? "border-[#A8532A] ring-1 ring-[#A8532A]/30 shadow-[0_4px_16px_rgba(168,83,42,0.08)]"
+                  : "border-[#E9E5DF] hover:border-[#C9B9A6]"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2 w-full">
+                <span
+                  className="text-[11px] font-bold uppercase tracking-[0.06em]"
+                  style={{ color: active ? ACCENT : MUTED }}
+                >
+                  {kpi.label}
+                </span>
+                <Delta value={kpi.delta} />
+              </div>
+              <div className="mt-2">
+                <p className="text-[30px] leading-none font-bold tabular-nums text-[#1C1917]">
+                  {kpi.value.toLocaleString("en-US")}
+                </p>
+                <p className="mt-1.5 text-[11.5px] font-medium" style={{ color: MUTED }}>
+                  {kpi.sub}
+                </p>
+              </div>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Four figures, each with its change beside it. */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {kpis.map((kpi) => (
-          <Card key={kpi.label} className="px-4 py-4">
-            <Label>{kpi.label}</Label>
-            <div className="mt-2 flex items-end justify-between gap-2">
-              <p className="text-[30px] leading-none font-semibold tabular-nums text-[#1C1917]">
-                {kpi.value}
-              </p>
-              <span className="mb-1 text-end">
-                <Delta value={kpi.delta} label={kpi.hint} />
+      {/* Primary Interactive Trend Chart */}
+      <section
+        className="bg-white rounded-[18px] border p-5 space-y-4"
+        style={{ borderColor: HAIRLINE }}
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-display text-[17px] font-bold text-[#1C1917]">
+                {metricLabel}
+              </h2>
+              <span className="px-2 py-0.5 rounded-full bg-[#F5F2EE] text-[11px] font-semibold text-[#57534E]">
+                {summary.granularity === "week" ? t.weekly : t.daily}
               </span>
             </div>
-          </Card>
-        ))}
-      </div>
-
-      {/* The feed, and the program beside it. */}
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <Card className="overflow-hidden">
-          <div className="px-5 py-3 flex items-baseline justify-between">
-            <p className="text-[13px] font-semibold text-[#1C1917]">{t.activity}</p>
-          </div>
-          {summary.activity.length === 0 ? (
-            <p className="px-5 pb-5 text-[13px]" style={{ color: MUTED }}>
-              {t.noActivity}
+            <p className="text-[12px] mt-0.5" style={{ color: MUTED }}>
+              {dateLabel(summary.from, lang)} – {dateLabel(summary.to, lang)}
             </p>
-          ) : (
-            <ul className="border-t" style={{ borderColor: HAIRLINE }}>
-              {summary.activity.map((item, index) => (
-                <li
-                  key={item.key}
-                  className="flex items-center gap-3 px-5 py-2.5"
-                  style={{ borderTop: index === 0 ? "none" : `1px solid #F4F1ED` }}
-                >
-                  <span
-                    className="shrink-0 inline-flex items-center justify-center rounded-full text-[11px] font-semibold"
-                    style={{
-                      width: 28,
-                      height: 28,
-                      backgroundColor: item.kind === "redeem" ? "#F3E7DF" : "#F1EFEB",
-                      color: item.kind === "redeem" ? ACCENT : "#57534E",
-                    }}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-[12px]">
+            <span className="px-2.5 py-1 rounded-[10px] bg-[#FBF8F4] border border-[#EAE4DC] tabular-nums">
+              <span style={{ color: MUTED }}>{t.total}: </span>
+              <strong className="text-[#1C1917]">{seriesTotal.toLocaleString("en-US")}</strong>
+            </span>
+            <span className="px-2.5 py-1 rounded-[10px] bg-[#FBF8F4] border border-[#EAE4DC] tabular-nums">
+              <span style={{ color: MUTED }}>{t.peak}: </span>
+              <strong className="text-[#1C1917]">{rawMax.toLocaleString("en-US")}</strong>
+            </span>
+            <span className="px-2.5 py-1 rounded-[10px] bg-[#FBF8F4] border border-[#EAE4DC] tabular-nums">
+              <span style={{ color: MUTED }}>{t.average}: </span>
+              <strong className="text-[#1C1917]">{seriesAvg.toLocaleString("en-US")}</strong>
+            </span>
+          </div>
+        </div>
+
+        {activePoint && (
+          <div
+            role="status"
+            className="inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-[10px] bg-[#1C1917] text-white text-[12.5px] font-medium tabular-nums"
+          >
+            <span>{dateLabel(activePoint.label, lang)}</span>
+            <span className="text-white/50">·</span>
+            <strong>
+              {activePointValue.toLocaleString("en-US")} {metricLabel}
+            </strong>
+            {metric === "visits" && (
+              <>
+                <span className="text-white/50">·</span>
+                <span className="text-white/85">
+                  {t.customersLabel(activePoint.customers)}
+                </span>
+              </>
+            )}
+          </div>
+        )}
+
+        {rawMax === 0 ? (
+          <div className="rounded-[14px] bg-[#FBF8F4] border border-dashed border-[#DFD8CE] py-10 px-4 text-center space-y-3">
+            <p className="text-[14px] font-medium" style={{ color: MUTED }}>
+              {t.chartEmpty}
+            </p>
+            <Link
+              href="/app/staff"
+              className="min-h-[44px] px-4 rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[13.5px] font-semibold inline-flex items-center transition-colors"
+            >
+              {t.openStaff}
+            </Link>
+          </div>
+        ) : (
+          <div className="w-full overflow-x-auto" dir="ltr">
+            <svg
+              viewBox={`0 0 ${svgW} ${svgH}`}
+              className="w-full min-w-[320px] h-auto block"
+              role="img"
+              aria-label={`${metricLabel} chart`}
+            >
+              {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
+                const y = padT + plotH - frac * plotH;
+                const val = Math.round(frac * chartMax);
+                return (
+                  <g key={frac}>
+                    <line
+                      x1={padL}
+                      x2={svgW - padR}
+                      y1={y}
+                      y2={y}
+                      stroke={frac === 0 ? "#D6CEC3" : "#EFEAE3"}
+                      strokeDasharray={frac === 0 ? undefined : "3 3"}
+                      strokeWidth="1"
+                    />
+                    <text
+                      x={padL - 8}
+                      y={y + 4}
+                      textAnchor="end"
+                      fontSize="10"
+                      fill={MUTED}
+                    >
+                      {val}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {summary.series.map((point, idx) => {
+                const val = values[idx];
+                const xCenter = padL + idx * slotW + slotW / 2;
+                const h = val > 0 ? Math.max(4, (val / chartMax) * plotH) : 0;
+                const y = padT + plotH - h;
+                const isPeak = val > 0 && val === rawMax;
+                const isActive = activePointIndex === idx;
+                const showTick =
+                  idx === 0 ||
+                  idx === summary.series.length - 1 ||
+                  idx % tickStep === 0;
+                return (
+                  <g
+                    key={point.key}
+                    className="cursor-pointer"
+                    onMouseEnter={() => setSelectedIndex(idx)}
+                    onClick={() =>
+                      setSelectedIndex((prev) => (prev === idx ? null : idx))
+                    }
                   >
-                    {item.name.trim().charAt(0) || "?"}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-[13px] text-[#1C1917]">
-                    {item.name}
-                    <span style={{ color: MUTED }}>
-                      {" · "}
-                      {(() => {
-                        if (item.kind === "redeem") {
-                          const spent = Math.abs(item.delta || 0);
-                          if (summary.program === "points" && spent > 0) {
-                            return lang === "ar"
-                              ? `${t.redeemed} (-${spent} نقطة)`
-                              : `${t.redeemed} (-${spent} pts)`;
-                          }
-                          return t.redeemed;
-                        }
-                        if (summary.program === "points") {
-                          const pts = Math.max(1, Math.abs(item.delta || 0) || 1);
-                          const egp = Math.round(pts * summary.egpPerPoint);
-                          return lang === "ar"
-                            ? `خد +${pts} نقطة (${egp} ج.م)`
-                            : `earned +${pts} ${pts === 1 ? "pt" : "pts"} (${egp} EGP)`;
-                        }
-                        const n = Math.max(1, Math.abs(item.delta || 0) || 1);
-                        if (lang === "ar") {
-                          return n > 1 ? `خد +${n} أختام` : `خد +1 ختم`;
-                        }
-                        return n > 1 ? `earned +${n} stamps` : t.earnedStamp;
-                      })()}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-[11.5px] tabular-nums" style={{ color: MUTED }}>
-                    {ago(item.when, lang)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
+                    <rect
+                      x={padL + idx * slotW}
+                      y={padT}
+                      width={slotW}
+                      height={plotH}
+                      fill={isActive ? "rgba(168,83,42,0.06)" : "transparent"}
+                    />
+                    {val > 0 ? (
+                      <rect
+                        x={xCenter - barW / 2}
+                        y={y}
+                        width={barW}
+                        height={h}
+                        rx={Math.min(6, barW / 2)}
+                        fill={isActive ? INK : isPeak ? ACCENT : "#C77D55"}
+                      />
+                    ) : (
+                      <rect
+                        x={xCenter - Math.min(barW / 2, 6)}
+                        y={padT + plotH - 2}
+                        width={Math.min(barW, 12)}
+                        height={2}
+                        rx={1}
+                        fill="#E5DED5"
+                      />
+                    )}
+                    {showTick && (
+                      <text
+                        x={xCenter}
+                        y={svgH - 10}
+                        textAnchor="middle"
+                        fontSize="10"
+                        fill={MUTED}
+                      >
+                        {shortTick(point.label, lang)}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+        )}
+      </section>
 
-        <Card className="overflow-hidden">
-          <div className="p-4" style={{ backgroundColor: ACCENT }}>
-            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-white/75">
-              {t.program}
+      {/* 2-Column Insights Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Customer Journey & Retention */}
+        <section
+          className="bg-white rounded-[18px] border p-5 space-y-5"
+          style={{ borderColor: HAIRLINE }}
+        >
+          <div>
+            <h2 className="font-display text-[16px] font-bold text-[#1C1917]">
+              {t.funnelTitle}
+            </h2>
+            <p className="text-[12px] mt-0.5" style={{ color: MUTED }}>
+              {t.funnelSub}
             </p>
-            <p className="mt-2 text-[13px] font-semibold text-white">
-              {summary.program === "points"
-                ? lang === "ar"
-                  ? "كارت النقاط"
-                  : "Points card"
-                : lang === "ar"
-                  ? "كارت الأختام"
-                  : "Stamp card"}
-            </p>
-            <p className="mt-3 text-[34px] leading-none font-semibold tabular-nums text-white">
-              {summary.averageBalance}
-              <span className="ms-1 text-[13px] font-medium text-white/80">{unit}</span>
-            </p>
-            <div className="mt-3 h-1.5 rounded-full bg-white/25 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-white"
-                style={{ width: `${progress}%` }}
-              />
+          </div>
+
+          <div className="space-y-3">
+            {funnelRows.map((row) => {
+              const pct =
+                summary.totalMembers > 0
+                  ? Math.round((row.count / totalFunnel) * 100)
+                  : 0;
+              return (
+                <div key={row.label} className="space-y-1">
+                  <div className="flex items-center justify-between gap-2 text-[12.5px]">
+                    <span className="font-medium text-[#1C1917]">{row.label}</span>
+                    <span className="tabular-nums font-semibold text-[#1C1917]">
+                      {row.count}{" "}
+                      <span className="font-normal" style={{ color: MUTED }}>
+                        ({pct}%)
+                      </span>
+                    </span>
+                  </div>
+                  <div className="h-2.5 rounded-full bg-[#F2EEE9] overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{
+                        width: `${row.count > 0 ? Math.max(4, pct) : 0}%`,
+                        backgroundColor: row.color,
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="pt-4 border-t border-[#F0ECE6] space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[13px] font-bold text-[#1C1917]">
+                {t.retentionTitle}
+              </h3>
+              <span className="text-[12px] font-semibold tabular-nums text-[#1F7A4D]">
+                {returningPct}% {t.returning}
+              </span>
             </div>
-            <p className="mt-2 text-[12px] text-white/85">
-              {remaining === 0 ? t.ready : t.toGo(remaining, unit)}
-            </p>
+            <div className="h-3 rounded-full bg-[#EAE4DC] overflow-hidden flex">
+              {totalSplitVisits > 0 && (
+                <>
+                  <div
+                    className="h-full"
+                    style={{
+                      width: `${returningPct}%`,
+                      backgroundColor: "#1F7A4D",
+                    }}
+                  />
+                  <div
+                    className="h-full"
+                    style={{
+                      width: `${100 - returningPct}%`,
+                      backgroundColor: "#C98963",
+                    }}
+                  />
+                </>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+              <span className="tabular-nums" style={{ color: MUTED }}>
+                {t.returning}: <strong className="text-[#1C1917]">{summary.returningVisits}</strong>
+                {" · "}
+                {t.firstTime}: <strong className="text-[#1C1917]">{summary.firstTimeVisits}</strong>
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <div className="rounded-[12px] bg-[#FBF8F4] border border-[#EAE4DC] p-3">
+                <p className="text-[11px] font-semibold" style={{ color: MUTED }}>
+                  {t.nearLabel}
+                </p>
+                <p className="text-[22px] font-bold tabular-nums text-[#1C1917] mt-0.5">
+                  {summary.oneAway}
+                </p>
+              </div>
+              <div className="rounded-[12px] bg-[#FBF8F4] border border-[#EAE4DC] p-3">
+                <p className="text-[11px] font-semibold" style={{ color: MUTED }}>
+                  {t.awayLabel}
+                </p>
+                <p className="text-[22px] font-bold tabular-nums text-[#1C1917] mt-0.5">
+                  {summary.lapsed}
+                </p>
+              </div>
+            </div>
+
+            <Link
+              href="/app/messages"
+              className="w-full min-h-[44px] px-4 rounded-[12px] border border-[#EAE4DC] bg-white hover:border-[#A8532A]/40 text-[13px] font-semibold text-[#A8532A] inline-flex items-center justify-center transition-colors"
+            >
+              {t.nudgeCta}
+            </Link>
           </div>
-          <div className="px-4 py-3 flex items-center justify-between">
-            <span className="text-[11.5px]" style={{ color: MUTED }}>
-              {t.balance}
-            </span>
-            <span className="text-[12.5px] font-semibold tabular-nums text-[#1C1917]">
-              {summary.averageBalance} · {summary.totalMembers} {t.members}
-            </span>
-          </div>
-        </Card>
+        </section>
+
+        {/* Busiest Days + Live Activity */}
+        <div className="space-y-4">
+          <section
+            className="bg-white rounded-[18px] border p-5 space-y-4"
+            style={{ borderColor: HAIRLINE }}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="font-display text-[16px] font-bold text-[#1C1917]">
+                  {t.weekdayTitle}
+                </h2>
+                <p className="text-[12px] mt-0.5" style={{ color: MUTED }}>
+                  {t.weekdaySub}
+                </p>
+              </div>
+              {peakWeekday && (
+                <span className="shrink-0 px-2.5 py-1 rounded-full bg-[#A8532A]/10 text-[#8B411F] text-[11px] font-semibold">
+                  {t.peakDay(t.daysShort[peakWeekday.day])}
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-7 gap-2 items-end h-[128px] pt-2">
+              {summary.weekdayVisits.map((item) => {
+                const pct =
+                  weekdayMax > 0 ? Math.round((item.visits / weekdayMax) * 100) : 0;
+                const isPeak = item.visits > 0 && item.visits === weekdayMax;
+                return (
+                  <div
+                    key={item.day}
+                    className="flex flex-col items-center justify-end h-full gap-1.5"
+                  >
+                    <span className="text-[11px] font-semibold tabular-nums text-[#57534E]">
+                      {item.visits}
+                    </span>
+                    <div className="w-full flex-1 flex items-end justify-center">
+                      <div
+                        className="w-full max-w-[34px] rounded-t-[7px] transition-all"
+                        style={{
+                          height: `${item.visits > 0 ? Math.max(10, pct) : 4}%`,
+                          backgroundColor: isPeak
+                            ? ACCENT
+                            : item.visits > 0
+                            ? "#D49B7B"
+                            : "#ECE7E0",
+                        }}
+                      />
+                    </div>
+                    <span className="text-[11px] font-medium text-[#57534E] whitespace-nowrap">
+                      {t.daysShort[item.day]}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          <section
+            className="bg-white rounded-[18px] border overflow-hidden"
+            style={{ borderColor: HAIRLINE }}
+          >
+            <div className="px-5 py-3.5 border-b border-[#F0ECE6]">
+              <h2 className="font-display text-[15px] font-bold text-[#1C1917]">
+                {t.activityTitle}
+              </h2>
+            </div>
+            {summary.activity.length === 0 ? (
+              <p className="px-5 py-5 text-[13px]" style={{ color: MUTED }}>
+                {t.noActivity}
+              </p>
+            ) : (
+              <ul className="divide-y divide-[#F4F1ED]">
+                {summary.activity.slice(0, 7).map((item) => (
+                  <li key={item.key}>
+                    <Link
+                      href={`/app/members/${item.memberId}`}
+                      className="flex items-center gap-3 px-5 py-2.5 min-h-[48px] hover:bg-[#FBF8F4]/80 transition-colors"
+                    >
+                      <span
+                        className="shrink-0 inline-flex items-center justify-center rounded-full text-[11px] font-bold"
+                        style={{
+                          width: 28,
+                          height: 28,
+                          backgroundColor:
+                            item.kind === "redeem" ? "#F3E7DF" : "#F1EFEB",
+                          color: item.kind === "redeem" ? ACCENT : MUTED,
+                        }}
+                      >
+                        {item.name.trim().charAt(0) || "?"}
+                      </span>
+                      <span className="min-w-0 flex-1 text-[13px] text-[#1C1917] truncate">
+                        <strong className="font-semibold">{item.name}</strong>
+                        <span style={{ color: MUTED }}>
+                          {" · "}
+                          {(() => {
+                            if (item.kind === "redeem") {
+                              const spent = Math.abs(item.delta || 0);
+                              if (item.program === "points" && spent > 0) {
+                                return lang === "ar"
+                                  ? `${t.redeemed} (-${spent} نقطة)`
+                                  : `${t.redeemed} (-${spent} pts)`;
+                              }
+                              return t.redeemed;
+                            }
+                            if (item.program === "points") {
+                              const pts = Math.max(1, Math.abs(item.delta || 0) || 1);
+                              const egp = Math.round(pts * summary.egpPerPoint);
+                              return lang === "ar"
+                                ? `خد +${pts} نقطة (${egp} ج.م)`
+                                : `earned +${pts} ${pts === 1 ? "pt" : "pts"} (${egp} EGP)`;
+                            }
+                            const n = Math.max(1, Math.abs(item.delta || 0) || 1);
+                            if (lang === "ar") {
+                              return n > 1 ? `خد +${n} أختام` : `خد +1 ختم`;
+                            }
+                            return n > 1 ? `earned +${n} stamps` : t.earnedStamp;
+                          })()}
+                        </span>
+                      </span>
+                      <span
+                        className="shrink-0 text-[11.5px] tabular-nums"
+                        style={{ color: MUTED }}
+                      >
+                        {ago(item.when, lang)}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
       </div>
 
-      {/* The table, under the feed: the thing a shop actually works from. */}
-      <Card className="overflow-hidden">
-        <div className="px-5 py-3 flex items-baseline justify-between gap-3">
-          <p className="text-[13px] font-semibold text-[#1C1917]">{t.customers}</p>
+      {/* Active Customers Table */}
+      <section
+        className="bg-white rounded-[18px] border overflow-hidden"
+        style={{ borderColor: HAIRLINE }}
+      >
+        <div className="px-5 py-3.5 flex items-baseline justify-between gap-3 border-b border-[#F0ECE6]">
+          <h2 className="font-display text-[15px] font-bold text-[#1C1917]">
+            {t.tableTitle}
+          </h2>
           {summary.rangeCustomers.length > 0 && (
-            <span className="text-[11px]" style={{ color: MUTED }}>
-              {summary.cameBackCount} {t.back}
+            <span className="text-[12px] font-medium" style={{ color: MUTED }}>
+              {t.tableCount(summary.cameBackCount)}
             </span>
           )}
         </div>
+
         {summary.rangeCustomers.length === 0 ? (
-          <p className="px-5 pb-5 text-[13px]" style={{ color: MUTED }}>
-            {t.empty}
+          <p className="px-5 py-5 text-[13px]" style={{ color: MUTED }}>
+            {t.emptyTable}
           </p>
         ) : (
-          <table className="w-full text-[13px] border-t" style={{ borderColor: HAIRLINE }}>
-            <thead>
-              <tr style={{ backgroundColor: "#FAF8F6" }}>
-                <th className="px-5 py-2 text-start text-[11px] font-medium uppercase tracking-[0.06em]" style={{ color: MUTED }}>
-                  {t.name}
-                </th>
-                <th className="px-3 py-2 text-start text-[11px] font-medium uppercase tracking-[0.06em]" style={{ color: MUTED }}>
-                  {t.phone}
-                </th>
-                <th className="px-3 py-2 text-end text-[11px] font-medium uppercase tracking-[0.06em]" style={{ color: MUTED }}>
-                  {t.visits}
-                </th>
-                <th className="px-5 py-2 text-end text-[11px] font-medium uppercase tracking-[0.06em]" style={{ color: MUTED }}>
-                  {t.type}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {summary.rangeCustomers.slice(0, 40).map((customer, index) => (
-                <tr
-                  key={customer.id}
-                  style={{
-                    borderTop: `1px solid #F4F1ED`,
-                    backgroundColor: index % 2 === 1 ? "#FCFBFA" : "#FFFFFF",
-                  }}
-                >
-                  <td className="px-5 py-2.5 font-medium text-[#1C1917] truncate max-w-[240px]">
-                    {customer.name}
-                  </td>
-                  <td className="px-3 py-2.5 tabular-nums" style={{ color: "#6B665F" }} dir="ltr">
-                    {phoneLabel(customer.phone)}
-                  </td>
-                  <td className="px-3 py-2.5 text-end tabular-nums font-semibold text-[#1C1917]">
-                    {customer.visits}
-                  </td>
-                  <td className="px-5 py-2.5 text-end text-[11px]" style={{ color: MUTED }}>
-                    {customer.cameBack ? t.back : t.first}
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-[13px] border-collapse">
+              <thead>
+                <tr style={{ backgroundColor: "#FAF8F6" }}>
+                  <th
+                    className="px-5 py-2.5 text-start text-[11px] font-semibold uppercase tracking-[0.06em]"
+                    style={{ color: MUTED }}
+                  >
+                    {t.colCustomer}
+                  </th>
+                  <th
+                    className="px-3 py-2.5 text-start text-[11px] font-semibold uppercase tracking-[0.06em]"
+                    style={{ color: MUTED }}
+                  >
+                    {t.colCard}
+                  </th>
+                  <th
+                    className="px-3 py-2.5 text-end text-[11px] font-semibold uppercase tracking-[0.06em]"
+                    style={{ color: MUTED }}
+                  >
+                    {t.colBalance}
+                  </th>
+                  <th
+                    className="px-3 py-2.5 text-end text-[11px] font-semibold uppercase tracking-[0.06em]"
+                    style={{ color: MUTED }}
+                  >
+                    {t.colVisits}
+                  </th>
+                  <th
+                    className="px-5 py-2.5 text-end text-[11px] font-semibold uppercase tracking-[0.06em]"
+                    style={{ color: MUTED }}
+                  >
+                    {t.colStatus}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-[#F4F1ED]">
+                {summary.rangeCustomers.slice(0, 40).map((customer) => (
+                  <tr
+                    key={customer.id}
+                    className="hover:bg-[#FBF8F4]/70 transition-colors"
+                  >
+                    <td className="px-5 py-3 font-medium text-[#1C1917] whitespace-nowrap">
+                      <Link
+                        href={`/app/members/${customer.id}`}
+                        className="hover:text-[#A8532A] hover:underline inline-flex items-center min-h-[28px]"
+                      >
+                        {customer.name}
+                      </Link>
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      <span
+                        className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                          customer.program === "points"
+                            ? "bg-amber-50 text-amber-800 border border-amber-200"
+                            : "bg-stone-100 text-[#57534E] border border-stone-200"
+                        }`}
+                      >
+                        {customer.program === "points" ? t.pillPoints : t.pillStamp}
+                      </span>
+                    </td>
+                    <td
+                      className="px-3 py-3 text-end tabular-nums text-[#1C1917] whitespace-nowrap"
+                      dir="ltr"
+                    >
+                      {customer.balance} / {customer.target}
+                    </td>
+                    <td className="px-3 py-3 text-end tabular-nums font-semibold text-[#1C1917]">
+                      {customer.visits}
+                    </td>
+                    <td className="px-5 py-3 text-end whitespace-nowrap">
+                      <span
+                        className={`text-[11.5px] font-semibold ${
+                          customer.cameBack ? "text-[#1F7A4D]" : "text-[#57534E]"
+                        }`}
+                      >
+                        {customer.cameBack ? t.statusReturning : t.statusFirst}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-      </Card>
+      </section>
 
-      <p className="text-[11px] leading-relaxed" style={{ color: MUTED }}>
-        {t.note}
+      <p className="text-[11.5px] leading-relaxed" style={{ color: MUTED }}>
+        {t.footnote}
         {summary.capped ? ` ${t.capped}` : ""}
       </p>
     </div>

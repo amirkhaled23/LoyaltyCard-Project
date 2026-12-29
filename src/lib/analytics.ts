@@ -5,9 +5,12 @@
  * a reader can trace back to an event.
  */
 
-import { isNearReward } from "@/lib/loyalty";
+import { isNearReward, resolveProgram } from "@/lib/loyalty";
 
 export const SHOP_TZ = "Africa/Cairo";
+
+export type CardFilter = "all" | "stamps" | "points";
+export type AnalyticsMetric = "visits" | "newMembers" | "earned" | "rewards";
 
 export interface EventRow {
   kind: string;
@@ -22,6 +25,8 @@ export interface MemberRow {
   name: string | null;
   phone: string | null;
   stamps: number;
+  /** The member's card program when the shop supports both. */
+  program?: string | null;
   /** The member's points, on a points shop. */
   points?: number | null;
   created_at: string | null;
@@ -69,11 +74,17 @@ export function shiftKey(from: string, days: number): string {
   return new Date(start.getTime() + days * 24 * 3600_000).toISOString().slice(0, 10);
 }
 
+/** Egypt week order: Saturday (6) through Friday (5). */
+const WEEK_ORDER = [6, 0, 1, 2, 3, 4, 5] as const;
+
 export interface SeriesPoint {
   key: string;
   label: string;
   visits: number;
   customers: number;
+  newMembers: number;
+  earned: number;
+  rewards: number;
 }
 
 export interface RangeCustomer {
@@ -82,11 +93,24 @@ export interface RangeCustomer {
   phone: string | null;
   visits: number;
   cameBack: boolean;
+  balance: number;
+  target: number;
+  program: "stamps" | "points";
 }
 
 export interface RecentVisit {
   key: string;
   name: string;
+  when: string;
+}
+
+export interface ActivityItem {
+  key: string;
+  memberId: string;
+  name: string;
+  kind: "stamp" | "redeem";
+  program: "stamps" | "points";
+  delta: number;
   when: string;
 }
 
@@ -98,19 +122,34 @@ export interface Summary {
   series: SeriesPoint[];
   customers: number;
   visits: number;
+  issued: number;
+  repeatRate: number;
+  returningVisits: number;
+  firstTimeVisits: number;
+  progressBuckets: {
+    starting: number;
+    building: number;
+    almost: number;
+    ready: number;
+  };
+  weekdayVisits: { day: number; visits: number }[];
+  cardCounts: { all: number; stamps: number; points: number };
+  activeCardFilter: CardFilter;
   /** The window of the same length immediately before this one. */
-  previous: { from: string; to: string; customers: number; visits: number; rewards: number };
+  previous: {
+    from: string;
+    to: string;
+    customers: number;
+    visits: number;
+    rewards: number;
+    newMembers: number;
+    issued: number;
+  };
   /** Visits today and yesterday, whatever the range is. */
   todayVisits: number;
   yesterdayVisits: number;
   /** The last few things that happened, newest first, with names and amounts. */
-  activity: {
-    key: string;
-    name: string;
-    kind: "stamp" | "redeem";
-    delta: number;
-    when: string;
-  }[];
+  activity: ActivityItem[];
   /** Which card this shop runs, and what its members hold. */
   program: "stamps" | "points";
   programTarget: number;
@@ -141,10 +180,20 @@ function weekKeyOf(key: string): string {
   return new Date(date.getTime() - day * 24 * 3600_000).toISOString().slice(0, 10);
 }
 
+function dayOfWeek(key: string): number {
+  const date = new Date(`${key}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) return 0;
+  return date.getUTCDay();
+}
+
 export function summarise(input: {
   members: MemberRow[] | null;
   events: EventRow[] | null;
   rewardTarget: number;
+  /** Raw shop loyalty mode (`stamps` | `points` | `both`) for per-member program resolution. */
+  shopMode?: string | null;
+  /** Active card filter pill. */
+  cardFilter?: CardFilter;
   /** The shop's card type and points target, when it runs points. */
   program?: "stamps" | "points";
   pointsTarget?: number;
@@ -157,9 +206,38 @@ export function summarise(input: {
   /** member id -> when the come-back message last went out, when it is known. */
   nudgedAt?: Record<string, string | null>;
 }): Summary {
-  const members = input.members || [];
+  const allMembers = input.members || [];
+  const shopMode = input.shopMode ?? input.program ?? "stamps";
+  const activeCardFilter: CardFilter =
+    input.cardFilter === "stamps" || input.cardFilter === "points"
+      ? input.cardFilter
+      : "all";
+
+  const programByMemberId = new Map<string, "stamps" | "points">();
+  let stampMemberCount = 0;
+  let pointsMemberCount = 0;
+  for (const m of allMembers) {
+    const resolved = resolveProgram(shopMode, m.program);
+    programByMemberId.set(m.id, resolved);
+    if (resolved === "points") pointsMemberCount += 1;
+    else stampMemberCount += 1;
+  }
+
+  const cardCounts = {
+    all: allMembers.length,
+    stamps: stampMemberCount,
+    points: pointsMemberCount,
+  };
+
+  const members =
+    activeCardFilter === "all"
+      ? allMembers
+      : allMembers.filter((m) => programByMemberId.get(m.id) === activeCardFilter);
+  const allowedMemberIds = new Set(members.map((m) => m.id));
+
   // Oldest first: the card-completion walk below depends on order.
   const events = (input.events || [])
+    .filter((e) => activeCardFilter === "all" || allowedMemberIds.has(e.member_id))
     .slice()
     .sort((a, b) => a.created_at.localeCompare(b.created_at));
 
@@ -167,6 +245,34 @@ export function summarise(input: {
   const to = input.to;
   const keys = dayKeysBetween(from, to);
   const inRange = (key: string) => key >= from && key <= to;
+
+  const pointsTarget = Math.max(1, Number(input.pointsTarget ?? 500) || 500);
+  const stampsTarget = Math.max(2, input.rewardTarget || 8);
+  const egpPerPoint =
+    Number.isFinite(Number(input.egpPerPoint)) && Number(input.egpPerPoint) >= 1
+      ? Number(input.egpPerPoint)
+      : 10;
+
+  const program: "stamps" | "points" =
+    activeCardFilter === "points"
+      ? "points"
+      : activeCardFilter === "stamps"
+      ? "stamps"
+      : input.program === "points"
+      ? "points"
+      : "stamps";
+  const programTarget = program === "points" ? pointsTarget : stampsTarget;
+
+  const memberProgramOf = (memberId: string): "stamps" | "points" =>
+    programByMemberId.get(memberId) ?? program;
+  const targetForProgram = (prog: "stamps" | "points") =>
+    prog === "points" ? pointsTarget : stampsTarget;
+  const balanceForMember = (m: MemberRow, prog?: "stamps" | "points") => {
+    const resolved = prog ?? memberProgramOf(m.id);
+    return resolved === "points"
+      ? Math.max(0, Number(m.points ?? 0) || 0)
+      : Math.max(0, Number(m.stamps ?? 0) || 0);
+  };
 
   const nameById = new Map(members.map((m) => [m.id, m]));
   // Only genuine positive earn events by staff count as visits; system clamps
@@ -179,7 +285,7 @@ export function summarise(input: {
   );
 
   // Deduplicate visits per (member_id, calendar day) so a customer stamped
-  // multiple times in one day counts as one visit, matching the footnote.
+  // multiple times in one day counts as one visit.
   const memberVisitDays = new Map<string, Set<string>>();
   for (const event of stampEvents) {
     const key = dayKey(event.created_at);
@@ -193,29 +299,56 @@ export function summarise(input: {
   }
 
   // Per member: distinct visit days inside the range, and the first day they
-  // ever came, which is what separates a return visit from a first one.
+  // ever came, which separates returning visits from first visits.
   let rangeVisits = 0;
+  let returningVisits = 0;
+  let firstTimeVisits = 0;
+  let repeatCustomers = 0;
+  const weekdayMap = new Map<number, number>();
+  for (const d of WEEK_ORDER) weekdayMap.set(d, 0);
+
   const rangeCustomers: RangeCustomer[] = [];
   for (const [id, daysSet] of memberVisitDays.entries()) {
     let visits = 0;
     let firstKey = "";
     for (const key of daysSet) {
       if (!firstKey || key < firstKey) firstKey = key;
-      if (inRange(key)) visits += 1;
     }
+    const sortedRangeDays = [...daysSet].filter(inRange).sort();
+    visits = sortedRangeDays.length;
     if (visits > 0) {
       rangeVisits += visits;
+      const visitedBeforeRange = Boolean(firstKey) && firstKey < from;
+      if (visitedBeforeRange || visits >= 2) repeatCustomers += 1;
+
+      for (let i = 0; i < sortedRangeDays.length; i += 1) {
+        const day = sortedRangeDays[i];
+        const wd = dayOfWeek(day);
+        weekdayMap.set(wd, (weekdayMap.get(wd) ?? 0) + 1);
+        if (visitedBeforeRange || i > 0) returningVisits += 1;
+        else firstTimeVisits += 1;
+      }
+
       const member = nameById.get(id);
+      const memberProg = memberProgramOf(id);
       rangeCustomers.push({
         id,
         name: member?.name || "—",
         phone: member?.phone || null,
         visits,
-        cameBack: Boolean(firstKey) && firstKey < from,
+        cameBack: visitedBeforeRange || visits >= 2,
+        balance: member ? balanceForMember(member, memberProg) : 0,
+        target: targetForProgram(memberProg),
+        program: memberProg,
       });
     }
   }
   rangeCustomers.sort((a, b) => b.visits - a.visits || a.name.localeCompare(b.name));
+
+  const repeatRate =
+    rangeCustomers.length > 0
+      ? Math.round((repeatCustomers / rangeCustomers.length) * 100)
+      : 0;
 
   let once = 0;
   let twice = 0;
@@ -226,38 +359,40 @@ export function summarise(input: {
     else once += 1;
   }
 
-  // Which card the shop runs, and what its members are holding on it. The card
-  // type belongs to the shop, so this is one number for the whole page.
-  const program: "stamps" | "points" = input.program === "points" ? "points" : "stamps";
-  const pointsTarget = Math.max(1, Number(input.pointsTarget ?? 500) || 500);
-  const egpPerPoint =
-    Number.isFinite(Number(input.egpPerPoint)) && Number(input.egpPerPoint) >= 1
-      ? Number(input.egpPerPoint)
-      : 10;
-  const programTarget =
-    program === "points" ? pointsTarget : Math.max(2, input.rewardTarget || 8);
-  const balanceOf = (m: MemberRow) =>
-    program === "points"
-      ? Math.max(0, Number(m.points ?? 0) || 0)
-      : Math.max(0, Number(m.stamps ?? 0) || 0);
+  // Loyalty journey progress distribution across all filtered members.
+  const progressBuckets = { starting: 0, building: 0, almost: 0, ready: 0 };
+  for (const m of members) {
+    const memberProg = memberProgramOf(m.id);
+    const bal = balanceForMember(m, memberProg);
+    const tgt = targetForProgram(memberProg);
+    const ratio = tgt > 0 ? bal / tgt : 0;
+    if (ratio >= 1) progressBuckets.ready += 1;
+    else if (ratio >= 0.75) progressBuckets.almost += 1;
+    else if (ratio >= 0.25) progressBuckets.building += 1;
+    else progressBuckets.starting += 1;
+  }
 
   // A card is complete the moment a run reaches the shop's target.
-  // Redeeming starts a new card; an undo takes back off.
-  const target = program === "points" ? programTarget : input.rewardTarget > 0 ? input.rewardTarget : 0;
   const run = new Map<string, number>();
   let completedCards = 0;
   let rewardsTaken = 0;
+  let issued = 0;
   const redeemers = new Set<string>();
   for (const event of events) {
     if (event.staff_label === "system") continue;
     const key = dayKey(event.created_at);
+    const memberProg = memberProgramOf(event.member_id);
+    const memberTarget = targetForProgram(memberProg);
     if (event.kind === "stamp") {
-      const amount = Math.max(1, Number(event.delta ?? 1) || 1);
       if (event.delta !== undefined && event.delta !== null && Number(event.delta) <= 0) {
         continue;
       }
-      const next = (run.get(event.member_id) ?? 0) + (program === "points" ? amount : 1);
-      if (target > 0 && next >= target) {
+      const amount = Math.max(1, Number(event.delta ?? 1) || 1);
+      if (inRange(key)) {
+        issued += memberProg === "points" ? amount : amount;
+      }
+      const next = (run.get(event.member_id) ?? 0) + (memberProg === "points" ? amount : amount);
+      if (memberTarget > 0 && next >= memberTarget) {
         if (inRange(key)) completedCards += 1;
         run.set(event.member_id, 0);
       } else {
@@ -279,14 +414,28 @@ export function summarise(input: {
     return inRange(dayKey(m.created_at));
   }).length;
 
-  // A range long enough to be unreadable as days becomes weeks. Each
-  // (member_id, day) counts once, and distinct customers are tracked per bucket.
+  // Build daily or weekly time-series buckets for all 4 metrics.
   const granularity: "day" | "week" = keys.length > 31 ? "week" : "day";
-  const seriesMap = new Map<string, { visits: number; customers: Set<string> }>();
+  const seriesMap = new Map<
+    string,
+    {
+      visits: number;
+      customers: Set<string>;
+      newMembers: number;
+      earned: number;
+      rewards: number;
+    }
+  >();
   for (const key of keys) {
     const bucketKey = granularity === "day" ? key : weekKeyOf(key);
     if (!seriesMap.has(bucketKey)) {
-      seriesMap.set(bucketKey, { visits: 0, customers: new Set<string>() });
+      seriesMap.set(bucketKey, {
+        visits: 0,
+        customers: new Set<string>(),
+        newMembers: 0,
+        earned: 0,
+        rewards: 0,
+      });
     }
   }
   for (const [memberId, daysSet] of memberVisitDays.entries()) {
@@ -299,11 +448,37 @@ export function summarise(input: {
       bucket.customers.add(memberId);
     }
   }
+  for (const m of members) {
+    if (!m.created_at) continue;
+    const key = dayKey(m.created_at);
+    if (!inRange(key)) continue;
+    const bucket = seriesMap.get(granularity === "day" ? key : weekKeyOf(key));
+    if (bucket) bucket.newMembers += 1;
+  }
+  for (const event of events) {
+    if (event.staff_label === "system") continue;
+    const key = dayKey(event.created_at);
+    if (!inRange(key)) continue;
+    const bucket = seriesMap.get(granularity === "day" ? key : weekKeyOf(key));
+    if (!bucket) continue;
+    if (
+      event.kind === "stamp" &&
+      (event.delta === undefined || event.delta === null || Number(event.delta) > 0)
+    ) {
+      bucket.earned += Math.max(1, Number(event.delta ?? 1) || 1);
+    } else if (event.kind === "redeem") {
+      bucket.rewards += 1;
+    }
+  }
+
   const series: SeriesPoint[] = [...seriesMap.entries()].map(([key, bucket]) => ({
     key,
     label: key,
     visits: bucket.visits,
     customers: bucket.customers.size,
+    newMembers: bucket.newMembers,
+    earned: bucket.earned,
+    rewards: bucket.rewards,
   }));
 
   const recent: RecentVisit[] = stampEvents
@@ -316,13 +491,16 @@ export function summarise(input: {
       when: event.created_at,
     }));
 
-  // The three counters the Numbers page used to own, carried over so folding
-  // that page in loses nothing.
   const nowMs = Date.now();
   const twentyOneDays = 21 * 24 * 3600_000;
-  const oneAway = members.filter((m) =>
-    isNearReward(balanceOf(m), programTarget, program)
-  ).length;
+  const oneAway = members.filter((m) => {
+    const memberProg = memberProgramOf(m.id);
+    return isNearReward(
+      balanceForMember(m, memberProg),
+      targetForProgram(memberProg),
+      memberProg
+    );
+  }).length;
   const lapsed = members.filter((m) => {
     const reference = m.last_visit_at || m.created_at;
     if (!reference) return false;
@@ -336,18 +514,21 @@ export function summarise(input: {
     return new Date(m.last_visit_at).getTime() > new Date(nudged).getTime();
   }).length;
 
-  const totalBalance = members.reduce((sum, m) => sum + balanceOf(m), 0);
+  const totalBalance = members.reduce(
+    (sum, m) => sum + balanceForMember(m, memberProgramOf(m.id)),
+    0
+  );
   const averageBalance =
     members.length > 0 ? Math.round(totalBalance / members.length) : 0;
 
-  // The window of the same length just before this one, so the page can say
-  // whether the period is up or down instead of showing a number in a vacuum.
+  // Previous window of equal length for delta comparisons.
   const spanDays = keys.length;
   const prevTo = shiftKey(from, -1);
   const prevFrom = shiftKey(prevTo, -(spanDays - 1));
   const prevCustomers = new Set<string>();
   let prevVisits = 0;
   let prevRewards = 0;
+  let prevIssued = 0;
   for (const [memberId, daysSet] of memberVisitDays.entries()) {
     for (const key of daysSet) {
       if (key >= prevFrom && key <= prevTo) {
@@ -357,12 +538,24 @@ export function summarise(input: {
     }
   }
   for (const event of events) {
-    if (event.kind !== "redeem" || event.staff_label === "system") continue;
+    if (event.staff_label === "system") continue;
     const key = dayKey(event.created_at);
-    if (key >= prevFrom && key <= prevTo) prevRewards += 1;
+    if (key < prevFrom || key > prevTo) continue;
+    if (event.kind === "redeem") prevRewards += 1;
+    else if (
+      event.kind === "stamp" &&
+      (event.delta === undefined || event.delta === null || Number(event.delta) > 0)
+    ) {
+      prevIssued += Math.max(1, Number(event.delta ?? 1) || 1);
+    }
   }
+  const prevNewMembers = members.filter((m) => {
+    if (!m.created_at) return false;
+    const key = dayKey(m.created_at);
+    return key >= prevFrom && key <= prevTo;
+  }).length;
 
-  // Today and yesterday, deduplicated by member day so each customer counts once.
+  // Today and yesterday, deduplicated by member day.
   const todayKeyValue = input.today || todayKey();
   const yesterdayKeyValue = shiftKey(todayKeyValue, -1);
   let todayVisits = 0;
@@ -380,17 +573,28 @@ export function summarise(input: {
     series,
     customers: rangeCustomers.length,
     visits: rangeVisits,
+    issued,
+    repeatRate,
+    returningVisits,
+    firstTimeVisits,
+    progressBuckets,
+    weekdayVisits: WEEK_ORDER.map((day) => ({
+      day,
+      visits: weekdayMap.get(day) ?? 0,
+    })),
+    cardCounts,
+    activeCardFilter,
     previous: {
       from: prevFrom,
       to: prevTo,
       customers: prevCustomers.size,
       visits: prevVisits,
       rewards: prevRewards,
+      newMembers: prevNewMembers,
+      issued: prevIssued,
     },
     todayVisits,
     yesterdayVisits,
-    // The feed is part of the page, so it obeys the period like the tiles do:
-    // a shop looking at today must not see yesterday's visits in the list.
     activity: events
       .filter(
         (event) =>
@@ -406,8 +610,10 @@ export function summarise(input: {
       .reverse()
       .map((event, index) => ({
         key: `${event.member_id}-${event.created_at}-${index}`,
+        memberId: event.member_id,
         name: nameById.get(event.member_id)?.name || "—",
         kind: event.kind === "redeem" ? ("redeem" as const) : ("stamp" as const),
+        program: memberProgramOf(event.member_id),
         delta: Number(event.delta ?? 0) || 0,
         when: event.created_at,
       })),
