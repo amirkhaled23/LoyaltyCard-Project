@@ -126,7 +126,13 @@ export default async function QrPrintPage() {
         </div>
       </section>
 
-      <QrActions joinUrl={joinUrl} pngDataUrl={qrPng} fileName={`stamp-qr-${shop.slug}.png`} />
+      <QrActions
+        joinUrl={joinUrl}
+        staffUrl={`${getSiteUrl()}/s/${shop.slug}`}
+        shopName={shop.name}
+        pngDataUrl={qrPng}
+        fileName={`stamp-qr-${shop.slug}.png`}
+      />
     </main>
   );
 }

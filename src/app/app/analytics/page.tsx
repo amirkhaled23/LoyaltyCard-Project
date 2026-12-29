@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerShop } from "@/lib/viewer-shop";
 import { AppSubHeader } from "@/components/AppSubHeader";
+import { LaunchChecklist } from "@/components/LaunchChecklist";
 import {
   dayKey,
   shiftKey,
@@ -118,9 +119,29 @@ export default async function AnalyticsPage({
     nudgedAt,
   });
 
+  const { data: walletExtras } = await supabase
+    .from("shops")
+    .select("wallet_bg_color, wallet_strip_url")
+    .eq("id", shop.id)
+    .maybeSingle();
+
+  const hasCustomCard = Boolean(
+    shop.logo_url ||
+      (shop.brand_color && shop.brand_color.toUpperCase() !== "#A8532A")
+  );
+  const hasWalletStyled = Boolean(
+    walletExtras?.wallet_bg_color || walletExtras?.wallet_strip_url
+  );
+
   return (
     <main className="min-h-dvh bg-[#F7F6F4] px-5 py-8 md:px-8 max-w-[980px] mx-auto space-y-6">
       <AppSubHeader titleEn="Analytics" titleAr="التحليلات" />
+      <LaunchChecklist
+        shopSlug={shop.slug}
+        hasCustomCard={hasCustomCard}
+        hasWalletStyled={hasWalletStyled}
+        memberCount={summary.totalMembers}
+      />
       <AnalyticsClient summary={summary} joinKey={joinKey} today={today} />
     </main>
   );

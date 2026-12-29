@@ -99,6 +99,9 @@ const copy = {
     walletToggleLabel: "Wallet platform preview",
     appleWallet: "Apple Wallet",
     googleWallet: "Google Wallet",
+    tryStamp: "+ Try adding a stamp",
+    resetDemo: "Reward ready! Reset demo",
+    notifReady: (reward: string) => `Reward ready: ${reward}`,
   },
   ar: {
     headline: ["كارت ولاء لمحلك", "عميلك بيحتفظ بيه", "جوّه محفظته."],
@@ -121,6 +124,9 @@ const copy = {
     walletToggleLabel: "معاينة المحفظة",
     appleWallet: "Apple Wallet",
     googleWallet: "Google Wallet",
+    tryStamp: "+ جرّب إضافة ختم",
+    resetDemo: "المكافأة جاهزة! إعادة التجربة",
+    notifReady: (reward: string) => `مكافأتك جاهزة: ${reward}`,
   },
 } as const;
 
@@ -129,7 +135,12 @@ export function LandingHero() {
   const t = copy[lang];
   const [active, setActive] = useState(0);
   const [walletPlatform, setWalletPlatform] = useState<"apple" | "google">("apple");
+  const [extraStamps, setExtraStamps] = useState(0);
+  const [notifKey, setNotifKey] = useState(0);
   const shop = SHOPS[active];
+  const currentCount = Math.min(shop.target, shop.count + extraStamps);
+  const isReady = currentCount >= shop.target;
+  const displayReward = lang === "ar" ? shop.rewardLabelAr : shop.rewardLabel;
 
   // The QR is drawn by the same encoder the pass uses, pointing to a real
   // working page on the live site.
@@ -207,7 +218,7 @@ export function LandingHero() {
                   top of the screen. It is the pass announcing its own change,
                   and it is removed entirely for anyone who asked for less
                   motion. */}
-              <div className="seal-notif z-10 mb-2">
+              <div key={notifKey} className="seal-notif z-10 mb-2">
                 <div className="flex items-start gap-2.5 rounded-[16px] bg-white/95 backdrop-blur px-3 py-2.5 shadow-[0_6px_18px_rgba(0,0,0,0.35)]">
                   <span className="mt-0.5 w-6 h-6 rounded-[7px] bg-[#A8532A] text-white inline-flex items-center justify-center shrink-0">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -219,7 +230,9 @@ export function LandingHero() {
                       {t.notifTitle}
                     </p>
                     <p className="text-[11px] text-[#57534E] leading-tight tabular-nums">
-                      {t.notifBody(shop.count, shop.target)}
+                      {isReady
+                        ? t.notifReady(displayReward)
+                        : t.notifBody(currentCount, shop.target)}
                     </p>
                   </div>
                   <span className="ms-auto text-[10px] text-[#57534E] shrink-0">
@@ -235,8 +248,8 @@ export function LandingHero() {
                   logoUrl={null}
                   stripUrl={shop.strip}
                   memberName={lang === "ar" ? shop.memberNameAr : shop.memberName}
-                  rewardLabel={lang === "ar" ? shop.rewardLabelAr : shop.rewardLabel}
-                  count={shop.count}
+                  rewardLabel={displayReward}
+                  count={currentCount}
                   target={shop.target}
                   mode="stamps"
                   bg={design.bg}
@@ -254,8 +267,8 @@ export function LandingHero() {
                     logoUrl={null}
                     stripUrl={shop.strip}
                     memberName={lang === "ar" ? shop.memberNameAr : shop.memberName}
-                    rewardLabel={lang === "ar" ? shop.rewardLabelAr : shop.rewardLabel}
-                    count={shop.count}
+                    rewardLabel={displayReward}
+                    count={currentCount}
                     target={shop.target}
                     mode="stamps"
                     bg={design.bg}
@@ -268,8 +281,27 @@ export function LandingHero() {
             </div>
           </PhoneFrame>
 
-          {/* Apple / Google wallet toggle + shop trade switcher */}
+          {/* Interactive stamp demo + Apple/Google toggle + shop trade switcher */}
           <div className="mt-4 flex flex-col items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                if (isReady) {
+                  setExtraStamps(0);
+                } else {
+                  setExtraStamps((n) => n + 1);
+                }
+                setNotifKey((k) => k + 1);
+              }}
+              className={`w-full max-w-[268px] h-11 px-4 rounded-full text-[13px] font-semibold transition-colors cursor-pointer ${
+                isReady
+                  ? "bg-[#1F7A4D] text-white hover:bg-[#19653F]"
+                  : "bg-[#A8532A] text-white hover:bg-[#934621]"
+              }`}
+            >
+              {isReady ? t.resetDemo : t.tryStamp}
+            </button>
+
             <div
               role="group"
               aria-label={t.walletToggleLabel}
@@ -301,7 +333,11 @@ export function LandingHero() {
                 <button
                   key={s.id}
                   type="button"
-                  onClick={() => setActive(i)}
+                  onClick={() => {
+                    setActive(i);
+                    setExtraStamps(0);
+                    setNotifKey((k) => k + 1);
+                  }}
                   aria-pressed={i === active}
                   className={`flex-1 h-11 px-2.5 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     i === active
