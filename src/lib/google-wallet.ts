@@ -294,6 +294,7 @@ export async function ensureLoyaltyClass(
 
   if (createRes.status === 409) {
     let existingReviewStatus = "";
+    let needsPatch = true;
     try {
       const getRes = await fetch(
         `${WALLET_API_BASE}/loyaltyClass/${encodeURIComponent(classId)}`,
@@ -303,45 +304,73 @@ export async function ensureLoyaltyClass(
         }
       );
       if (getRes.ok) {
-        const existing = (await getRes.json()) as { reviewStatus?: string };
+        const existing = (await getRes.json()) as {
+          reviewStatus?: string;
+          hexBackgroundColor?: string;
+          localizedIssuerName?: { defaultValue?: { value?: string } };
+          localizedProgramName?: { defaultValue?: { value?: string } };
+          programLogo?: { sourceUri?: { uri?: string } };
+          classTemplateInfo?: unknown;
+        };
         existingReviewStatus = String(existing.reviewStatus || "").toLowerCase();
+        const sameColor =
+          (existing.hexBackgroundColor || "").toUpperCase() === color;
+        const sameIssuer =
+          existing.localizedIssuerName?.defaultValue?.value === "Seal";
+        const sameProgram =
+          existing.localizedProgramName?.defaultValue?.value === shop.name;
+        const sameLogo =
+          existing.programLogo?.sourceUri?.uri === logoUri;
+        const hasTemplate = Boolean(existing.classTemplateInfo);
+        if (
+          existingReviewStatus !== "draft" &&
+          sameColor &&
+          sameIssuer &&
+          sameProgram &&
+          sameLogo &&
+          hasTemplate
+        ) {
+          needsPatch = false;
+        }
       }
     } catch {
-      // proceed without changing reviewStatus if lookup fails
+      // fall through to PATCH with UNDER_REVIEW
     }
 
-    const patchBody: Record<string, unknown> = {
-      issuerName: body.issuerName,
-      programName: body.programName,
-      localizedIssuerName: body.localizedIssuerName,
-      localizedProgramName: body.localizedProgramName,
-      hexBackgroundColor: body.hexBackgroundColor,
-      programLogo: body.programLogo,
-      classTemplateInfo: body.classTemplateInfo,
-    };
-    if (existingReviewStatus === "draft") {
-      patchBody.reviewStatus = "UNDER_REVIEW";
-    }
+    if (needsPatch) {
+      const patchBody: Record<string, unknown> = {
+        issuerName: body.issuerName,
+        programName: body.programName,
+        localizedIssuerName: body.localizedIssuerName,
+        localizedProgramName: body.localizedProgramName,
+        hexBackgroundColor: body.hexBackgroundColor,
+        programLogo: body.programLogo,
+        classTemplateInfo: body.classTemplateInfo,
+        // Google Wallet rejects PATCH on an APPROVED class unless reviewStatus
+        // is explicitly set to UNDER_REVIEW.
+        reviewStatus: "UNDER_REVIEW",
+      };
 
-    const patchRes = await fetch(
-      `${WALLET_API_BASE}/loyaltyClass/${encodeURIComponent(classId)}`,
-      {
-        method: "PATCH",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(patchBody),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      }
-    );
-    if (!patchRes.ok) {
-      const msg = await readGoogleErrorMessage(patchRes);
-      throw new Error(
-        `Google Wallet loyaltyClass PATCH failed (${patchRes.status})${
-          msg ? `: ${msg}` : ""
-        }`
+      const patchRes = await fetch(
+        `${WALLET_API_BASE}/loyaltyClass/${encodeURIComponent(classId)}`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(patchBody),
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        }
       );
+      if (!patchRes.ok) {
+        const msg = await readGoogleErrorMessage(patchRes);
+        throw new Error(
+          `Google Wallet loyaltyClass PATCH failed (${patchRes.status})${
+            msg ? `: ${msg}` : ""
+          }`
+        );
+      }
     }
   } else if (!createRes.ok) {
     const msg = await readGoogleErrorMessage(createRes);
