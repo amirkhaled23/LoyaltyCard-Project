@@ -114,6 +114,7 @@ export async function POST(request: Request) {
     shopId: session.shopId,
     memberId: member.id as string,
     at: rung.at,
+    key: parsed.data.idempotencyKey,
   });
   if (!written) {
     return NextResponse.json(

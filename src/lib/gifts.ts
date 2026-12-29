@@ -8,10 +8,11 @@ import { createAdminClient } from "@/lib/supabase/server";
  * nothing and the balance stays where it is. The rung at the target is the end
  * of the cycle: it is handed over once and the card starts again from zero.
  *
- * A gift is remembered in the visit log, which already records every stamp and
- * redemption. The last redemption that is not a gift is the cycle reset, so the
- * gifts logged after it are the ones taken in this cycle. No schema change, and
- * the rule re-arms itself exactly when the card resets.
+ * A gift is remembered in the event log every stamp and redemption already
+ * lands in: an adjustment of zero whose label carries the rung. The last
+ * redemption that is not a gift is the cycle reset, so the gifts logged after it
+ * are the ones taken in this cycle. No schema change, and the rule re-arms
+ * itself exactly when the card resets.
  */
 
 export interface LadderTier {
@@ -53,11 +54,12 @@ export function giftLabel(at: number): string {
 /** Which gifts this member already took in the current cycle. */
 export async function readGiftsTaken(memberId: string): Promise<number[]> {
   const admin = createAdminClient();
+  // The event log every stamp and redemption already lands in: the visits table
+  // this used first was never created on the live database.
   const { data, error } = await admin
-    .from("visits")
+    .from("stamp_events")
     .select("kind, staff_label")
     .eq("member_id", memberId)
-    .in("kind", ["gift", "redeem"])
     .order("created_at", { ascending: false })
     .limit(200);
 
@@ -70,15 +72,15 @@ export async function readGiftsTaken(memberId: string): Promise<number[]> {
   for (const row of data) {
     const kind = String(row.kind ?? "");
     const label = String(row.staff_label ?? "");
-    if (kind === "gift") {
-      if (!label.startsWith(GIFT_PREFIX)) continue;
+    const isGift = label.startsWith(GIFT_PREFIX);
+    if (kind === "adjust" && isGift) {
       const at = Number(label.slice(GIFT_PREFIX.length));
       if (Number.isFinite(at)) taken.push(Math.round(at));
       continue;
     }
     // The first redemption that is not a gift is the cycle reset: nothing older
     // than it counts for this cycle.
-    if (kind === "redeem" && !label.startsWith(GIFT_PREFIX)) break;
+    if (kind === "redeem" && !isGift) break;
   }
 
   return Array.from(new Set(taken));
@@ -89,12 +91,18 @@ export async function recordGift(input: {
   shopId: string;
   memberId: string;
   at: number;
+  key: string;
 }): Promise<boolean> {
   const admin = createAdminClient();
-  const { error } = await admin.from("visits").insert({
+  // A gift moves nothing, so it is logged as an adjustment of zero carrying the
+  // rung in its label. The event log's kind list has no room for a new value
+  // without a schema change.
+  const { error } = await admin.from("stamp_events").insert({
     shop_id: input.shopId,
     member_id: input.memberId,
-    kind: "gift",
+    kind: "adjust",
+    delta: 0,
+    idempotency_key: input.key,
     staff_label: giftLabel(input.at),
   });
   if (error) {

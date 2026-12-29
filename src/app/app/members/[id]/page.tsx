@@ -17,7 +17,17 @@ interface VisitRow {
 
 const HISTORY_LIMIT = 8;
 
-function visitLabel(kind: string, lang: "ar" | "en", unit: "points" | "stamps" = "stamps"): string {
+function visitLabel(
+  kind: string,
+  lang: "ar" | "en",
+  unit: "points" | "stamps" = "stamps",
+  staffLabel: string | null = null
+): string {
+  // A gift along the way is logged as a zero adjustment carrying the rung in
+  // its label, so the history says what actually happened.
+  if (kind === "adjust" && (staffLabel || "").startsWith("gift:")) {
+    return lang === "ar" ? "هدية اتسلّمت" : "Gift handed over";
+  }
   if (lang === "en") {
     switch (kind) {
       case "redeem":
@@ -48,6 +58,9 @@ function visitLabel(kind: string, lang: "ar" | "en", unit: "points" | "stamps" =
 
 function whoLabel(staffLabel: string | null, lang: "ar" | "en"): string {
   const who = (staffLabel || "").trim();
+  if (who.startsWith("gift:")) {
+    return lang === "ar" ? "الستاف" : "Staff";
+  }
   if (!who || who === "staff") {
     return lang === "ar" ? "الستاف" : "Staff";
   }
@@ -211,7 +224,7 @@ export default async function MemberDetailPage({
                 >
                   <div className="flex flex-col">
                     <span className="font-medium text-[#1C1917]">
-                      {visitLabel(v.kind, "ar", unit)}
+                      {visitLabel(v.kind, "ar", unit, v.staff_label)}
                     </span>
                     <span className="text-[12px] text-[#57534E]">
                       {whoLabel(v.staff_label, "ar")}
