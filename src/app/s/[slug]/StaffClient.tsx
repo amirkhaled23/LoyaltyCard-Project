@@ -1489,9 +1489,7 @@ export function StaffClient({
                           {tier.label || shop.rewardLabel}
                         </p>
                         <p className="text-[12px] text-[#78716C] tabular-nums">
-                          {taken
-                            ? t.giftTaken
-                            : t.giftAt(tier.at, giftUnit(selected))}
+                          {t.giftAt(tier.at, giftUnit(selected))}
                         </p>
                       </div>
                       {taken ? (
