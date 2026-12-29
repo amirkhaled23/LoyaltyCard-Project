@@ -223,7 +223,10 @@ export function cropBandStyle(crop: StripCrop, aspect: number, boxAspect: number
   const visibleH = visibleW / ab;
   const windowW = (Math.max(1, crop.width) / 100) * af;
   const zoom = Math.max(1, visibleW / windowW);
-  const windowCentreX = ((crop.left + crop.width / 2) / 100) * af;
+  // The frame sits in the middle of the picture, so its left edge is not the
+  // picture's left edge when the picture is wider than the card's shape.
+  const frameOffsetX = Math.max(0, (ai - af) / 2);
+  const windowCentreX = frameOffsetX + ((crop.left + crop.width / 2) / 100) * af;
   const windowCentreY = ((crop.top + crop.width / 2) / 100) * 1;
   const centreX = ((windowCentreX - (ai - visibleW) / 2) / visibleW) * 100;
   const centreY = ((windowCentreY - (1 - visibleH) / 2) / visibleH) * 100;
