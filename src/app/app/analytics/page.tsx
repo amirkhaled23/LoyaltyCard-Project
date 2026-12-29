@@ -63,14 +63,12 @@ export default async function AnalyticsPage({
   // in UTC is not cut off.
   const since = new Date(`${shiftKey(joinKey, -1)}T00:00:00Z`).toISOString();
 
-  // Four independent reads of the same shop's numbers: the roster, the event
-  // log, the come-back stamps and the card type. They used to run one after
-  // another, so the page cost four round trips before it could draw anything.
-  const [{ data: members }, { data: events }, { data: nudgeRows }, { data: loyalty }] =
+  // Three independent reads (merged comeback_nudged_at into members select).
+  const [{ data: membersWithNudge, error: membersErr }, { data: events }, { data: loyalty }] =
     await Promise.all([
       supabase
         .from("members")
-        .select("id, name, phone, stamps, points, created_at, last_visit_at")
+        .select("id, name, phone, stamps, points, created_at, last_visit_at, comeback_nudged_at")
         .eq("shop_id", shop.id),
       // The same event log the Numbers page reads, so the two pages cannot tell
       // different stories about the same visit.
@@ -81,12 +79,6 @@ export default async function AnalyticsPage({
         .gte("created_at", since)
         .order("created_at", { ascending: false })
         .limit(EVENT_CAP),
-      // Its own query: a shop whose database has no come-back column still
-      // opens the page, just without that one counter.
-      supabase
-        .from("members")
-        .select("id, comeback_nudged_at")
-        .eq("shop_id", shop.id),
       // The shop's card type, on its own query so a database without the
       // points migration still opens the page, on stamps.
       supabase
@@ -96,9 +88,20 @@ export default async function AnalyticsPage({
         .maybeSingle(),
     ]);
 
+  let members = membersWithNudge as (MemberRow & { comeback_nudged_at?: string | null })[] | null;
+  if (membersErr) {
+    const { data: fallbackMembers } = await supabase
+      .from("members")
+      .select("id, name, phone, stamps, points, created_at, last_visit_at")
+      .eq("shop_id", shop.id);
+    members = fallbackMembers as (MemberRow & { comeback_nudged_at?: string | null })[] | null;
+  }
+
   const nudgedAt: Record<string, string | null> = {};
-  for (const row of (nudgeRows as { id: string; comeback_nudged_at: string | null }[] | null) || []) {
-    nudgedAt[row.id] = row.comeback_nudged_at;
+  for (const row of members || []) {
+    if (row.comeback_nudged_at !== undefined) {
+      nudgedAt[row.id] = row.comeback_nudged_at;
+    }
   }
 
   const summary = summarise({

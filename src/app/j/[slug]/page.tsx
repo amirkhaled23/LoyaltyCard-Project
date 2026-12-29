@@ -77,51 +77,29 @@ export default async function JoinPage({
   const t = copy[lang];
 
   const admin = createAdminClient();
-  // Three reads of one row by the same slug, so they go together. Each keeps
-  // its own query, so a database without one of the newer columns still opens
-  // the join page on the default.
-  const [{ data: shop }, { data: loyalty }, { data: logoShapeRow }, { data: tiersRow }] =
-    await Promise.all([
-      admin
-        .from("shops")
-        .select(
-          "name, slug, logo_url, brand_color, reward_target, reward_label, plan_id, subscription_status, trial_ends_at, paid_until, created_at"
-        )
-        .eq("slug", slug)
-        .single(),
-      admin
-        .from("shops")
-        .select("loyalty_mode, egp_per_point, points_target")
-        .eq("slug", slug)
-        .maybeSingle(),
-      admin
-        .from("shops")
-        .select("logo_shape")
-        .eq("slug", slug)
-        .maybeSingle(),
-      admin
-        .from("shops")
-        .select("reward_tiers")
-        .eq("slug", slug)
-        .maybeSingle(),
-    ]);
+  // Single round trip for the full shop row.
+  const { data: shop } = await admin
+    .from("shops")
+    .select("*")
+    .eq("slug", slug)
+    .maybeSingle();
 
   if (!shop) {
     notFound();
   }
 
   const isExpired = getShopSubscription(shop).isExpired;
-  const logoShape = parseLogoShape(logoShapeRow?.logo_shape);
+  const logoShape = parseLogoShape(shop.logo_shape);
   const walletEnabled = isWalletConfigured();
-  const mode = parseMode(loyalty?.loyalty_mode);
-  const egpPerPoint = parseEgpPerPoint(loyalty?.egp_per_point);
-  const pointsTarget = parsePointsTarget(loyalty?.points_target);
+  const mode = parseMode(shop.loyalty_mode);
+  const egpPerPoint = parseEgpPerPoint(shop.egp_per_point);
+  const pointsTarget = parsePointsTarget(shop.points_target);
   const brandColor = shop.brand_color || "#A8532A";
   const onBrand = textOnBrand(brandColor);
   const displayReward =
     cardRewardLabel({
       rewardLabel: shop.reward_label,
-      rewardTiers: tiersRow?.reward_tiers,
+      rewardTiers: shop.reward_tiers,
       count: 0,
       target: mode === "points" ? pointsTarget : shop.reward_target,
     }) || shop.reward_label;

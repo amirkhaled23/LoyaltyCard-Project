@@ -40,24 +40,6 @@ type ShopRow = {
   radius_meters?: number | string | null;
 };
 
-/** A coordinate the card can trust, or null. Anything else is ignored. */
-function parseCoord(
-  raw: number | string | null | undefined,
-  min: number,
-  max: number
-): number | null {
-  const value = Number(raw);
-  if (!Number.isFinite(value) || value < min || value > max) return null;
-  return value;
-}
-
-/** How near counts as "at the shop", in metres. */
-function parseRadius(raw: number | string | null | undefined): number {
-  const value = Number(raw);
-  if (!Number.isFinite(value) || value < 50 || value > 20000) return 200;
-  return Math.round(value);
-}
-
 /** Reward ladder rows a shop defined. Anything malformed is simply dropped. */
 function parseTiers(raw: unknown): { at: number; label: string; icon?: string }[] {
   if (!Array.isArray(raw)) return [];
@@ -106,17 +88,14 @@ export default async function CardPage({
 
   const { token } = await params;
   const admin = createAdminClient();
-  // One round trip, not three: the state, the shop extras and the member's own
-  // program do not depend on each other, and a customer opening the card from a
-  // QR code at the counter feels every one of them.
-  const [
-    { data, error },
-    { data: extra },
-    { data: programRow },
-  ] = await Promise.all([
+  // Two reads in parallel: card_state RPC + one combined members/shops query.
+  const [{ data, error }, { data: memberRow }] = await Promise.all([
     admin.rpc("card_state", { p_token: token }),
-    admin.from("members").select("phone, shops(*)").eq("card_token", token).maybeSingle(),
-    admin.from("members").select("id, program, points").eq("card_token", token).maybeSingle(),
+    admin
+      .from("members")
+      .select("id, phone, program, points, shops(*)")
+      .eq("card_token", token)
+      .maybeSingle(),
   ]);
 
   if (error || !data || data.length === 0) {
@@ -134,9 +113,12 @@ export default async function CardPage({
     created_at: string;
   };
 
-  const extraRow = extra as
+  const extraRow = memberRow as
     | {
+        id?: string;
         phone?: string | null;
+        program?: string | null;
+        points?: number | null;
         shops?: ShopRow | ShopRow[] | null;
       }
     | null;
@@ -144,23 +126,21 @@ export default async function CardPage({
     ? extraRow?.shops[0] ?? {}
     : extraRow?.shops ?? {};
 
-  // Which card this member joined, and their points. Its own query, so a
-  // database without the points migration still opens every card.
   // The card type belongs to the shop: when the owner switches, every member
   // switches with him. A shop still stored as "both" keeps each member's own
   // choice as the tiebreak.
   const shopMode = parseMode((shopRow as { loyalty_mode?: unknown }).loyalty_mode);
   const program =
-    shopMode === "both" ? parseProgram(programRow?.program) : shopMode;
-  const points = Number(programRow?.points ?? 0) || 0;
+    shopMode === "both" ? parseProgram(extraRow?.program) : shopMode;
+  const points = Number(extraRow?.points ?? 0) || 0;
   const pointsTarget = parsePointsTarget(
     (shopRow as { points_target?: unknown }).points_target
   );
-  // The gifts along the way this member already took in the current cycle.
-  // Both card types have them.
-  const giftsTaken = programRow?.id
-    ? await readGiftsTaken(String(programRow.id))
-    : [];
+  // Read taken mid-cycle gifts and per-shop wallet readiness in parallel.
+  const [giftsTaken, passletConfigured] = await Promise.all([
+    extraRow?.id ? readGiftsTaken(String(extraRow.id)) : Promise.resolve([]),
+    walletReadyForShop(shopRow.id || "", shopRow.passlet_template_id ?? null),
+  ]);
 
   const shopAddress = (shopRow.address || shopRow.location_message || "").trim();
   const rewardTiers = parseTiers(shopRow.reward_tiers);
@@ -172,17 +152,6 @@ export default async function CardPage({
     typeof (shopRow as { stamp_shape?: unknown }).stamp_shape === "string"
       ? String((shopRow as { stamp_shape?: unknown }).stamp_shape)
       : undefined;
-
-  // The add-to-wallet button points at /api/wallet/<token>, which resolves the
-  // member's pass and redirects to it. Looking the hosted link up here instead
-  // put a Passlet round trip in front of every card open, for a button most
-  // customers never press.
-  // Per shop, not per product: the account is one, but a shop with no template
-  // of its own has nothing to issue from yet, and its button must say so.
-  const passletConfigured = await walletReadyForShop(
-    shopRow.id || "",
-    shopRow.passlet_template_id ?? null
-  );
 
   const cardUrl = `${getSiteUrl()}/c/${token}`;
   // A BOM or a stray space here would be encoded straight into the QR.

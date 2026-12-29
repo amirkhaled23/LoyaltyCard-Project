@@ -19,88 +19,38 @@ export async function loadShopSettings(supabase: Client, ownerId: string) {
   const shop = await getViewerShop(ownerId);
   if (!shop) return null;
 
-  // The optional groups were nine separate round trips, one after another, and
-  // that queue was most of the time a page took to open. They are independent
-  // reads of the same row, so they go together: one round trip instead of nine.
-  const [
-    { data: rewardExtras },
-    { data: locationExtras },
-    { data: comebackExtras },
-    { data: shapeExtras },
-    { data: logoShapeExtras },
-    { data: hoursExtras },
-    { data: templateExtras },
-    { data: loyaltyExtras },
-  ] = await Promise.all([
-    supabase
-      .from("shops")
-      .select("reward_tiers")
-      .eq("owner_id", ownerId)
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle(),
-    supabase
-      .from("shops")
-      .select("latitude, longitude, radius_meters")
-      .eq("owner_id", ownerId)
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle(),
-    supabase
-      .from("shops")
-      .select("comeback_enabled, comeback_days, comeback_message")
-      .eq("owner_id", ownerId)
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle(),
-    supabase
-      .from("shops")
-      .select("stamp_shape")
-      .eq("owner_id", ownerId)
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle(),
-    supabase
-      .from("shops")
-      .select("logo_shape")
-      .eq("owner_id", ownerId)
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle(),
-    supabase
-      .from("shops")
-      .select("hours")
-      .eq("owner_id", ownerId)
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle(),
-    supabase
-      .from("shops")
-      .select("passlet_template_id")
-      .eq("owner_id", ownerId)
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle(),
-    supabase
-      .from("shops")
-      .select("loyalty_mode, egp_per_point, points_target")
-      .eq("owner_id", ownerId)
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle(),
-  ]);
+  // Try a single row fetch first (1 round trip instead of 8). Fall back to
+  // per-group queries only if an older database is missing an optional column.
+  const { data: fullShop, error: fullError } = await supabase
+    .from("shops")
+    .select("*")
+    .eq("id", shop.id)
+    .maybeSingle();
 
-  // The preview QR is decoration: if drawing it ever fails, the page still has
-  // to open.
-  let previewQrSvg: string | null = null;
-  try {
-    previewQrSvg = qrSvgFor(buildJoinUrl(getSiteUrl(), String(shop.slug || "")));
-  } catch (err) {
-    console.error("[shop settings] preview QR failed:", err);
-  }
-
-  return {
-    shop: {
+  let mergedShop: Record<string, unknown>;
+  if (!fullError && fullShop) {
+    mergedShop = { ...shop, ...fullShop };
+  } else {
+    const [
+      { data: rewardExtras },
+      { data: locationExtras },
+      { data: comebackExtras },
+      { data: shapeExtras },
+      { data: logoShapeExtras },
+      { data: hoursExtras },
+      { data: templateExtras },
+      { data: loyaltyExtras },
+    ] = await Promise.all([
+      supabase.from("shops").select("reward_tiers").eq("id", shop.id).maybeSingle(),
+      supabase.from("shops").select("latitude, longitude, radius_meters").eq("id", shop.id).maybeSingle(),
+      supabase.from("shops").select("comeback_enabled, comeback_days, comeback_message").eq("id", shop.id).maybeSingle(),
+      supabase.from("shops").select("stamp_shape").eq("id", shop.id).maybeSingle(),
+      supabase.from("shops").select("logo_shape").eq("id", shop.id).maybeSingle(),
+      supabase.from("shops").select("hours").eq("id", shop.id).maybeSingle(),
+      supabase.from("shops").select("passlet_template_id").eq("id", shop.id).maybeSingle(),
+      supabase.from("shops").select("loyalty_mode, egp_per_point, points_target").eq("id", shop.id).maybeSingle(),
+    ]);
+    mergedShop = {
       ...shop,
       reward_tiers: rewardExtras?.reward_tiers ?? null,
       latitude: locationExtras?.latitude ?? null,
@@ -116,6 +66,48 @@ export async function loadShopSettings(supabase: Client, ownerId: string) {
       loyalty_mode: loyaltyExtras?.loyalty_mode ?? null,
       egp_per_point: loyaltyExtras?.egp_per_point ?? null,
       points_target: loyaltyExtras?.points_target ?? null,
+    };
+  }
+
+  // The preview QR is decoration: if drawing it ever fails, the page still has
+  // to open.
+  let previewQrSvg: string | null = null;
+  try {
+    previewQrSvg = qrSvgFor(buildJoinUrl(getSiteUrl(), String(shop.slug || "")));
+  } catch (err) {
+    console.error("[shop settings] preview QR failed:", err);
+  }
+
+  return {
+    shop: {
+      ...shop,
+      reward_tiers: (mergedShop.reward_tiers as unknown) ?? null,
+      latitude: (mergedShop.latitude as number | string | null) ?? null,
+      longitude: (mergedShop.longitude as number | string | null) ?? null,
+      radius_meters: (mergedShop.radius_meters as number | string | null) ?? null,
+      comeback_enabled: (mergedShop.comeback_enabled as boolean | null) ?? null,
+      comeback_days: (mergedShop.comeback_days as number | string | null) ?? null,
+      comeback_message: (mergedShop.comeback_message as string | null) ?? null,
+      stamp_shape: (mergedShop.stamp_shape as string | null) ?? null,
+      hours: (mergedShop.hours as string | null) ?? null,
+      logo_shape: (mergedShop.logo_shape as string | null) ?? null,
+      passlet_template_id: (mergedShop.passlet_template_id as string | null) ?? null,
+      loyalty_mode: (mergedShop.loyalty_mode as string | null) ?? null,
+      egp_per_point:
+        mergedShop.egp_per_point !== null && mergedShop.egp_per_point !== undefined
+          ? Number(mergedShop.egp_per_point)
+          : null,
+      points_target:
+        mergedShop.points_target !== null && mergedShop.points_target !== undefined
+          ? Number(mergedShop.points_target)
+          : null,
+      wallet_bg_color: (mergedShop.wallet_bg_color as string | null) ?? null,
+      wallet_fg_color: (mergedShop.wallet_fg_color as string | null) ?? null,
+      wallet_label_color: (mergedShop.wallet_label_color as string | null) ?? null,
+      wallet_strip_url: (mergedShop.wallet_strip_url as string | null) ?? null,
+      strip_focus_x: (mergedShop.strip_focus_x as number | null) ?? null,
+      strip_focus_y: (mergedShop.strip_focus_y as number | null) ?? null,
+      strip_zoom: (mergedShop.strip_zoom as number | null) ?? null,
     },
     previewQrSvg,
   };

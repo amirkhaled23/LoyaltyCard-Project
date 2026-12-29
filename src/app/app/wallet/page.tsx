@@ -31,30 +31,15 @@ export default async function WalletCardPage() {
   if (!loaded) redirect("/onboarding");
   const shop = loaded.shop;
 
-  // The four wallet columns are read on their own query: a database that has not
-  // had the migration still opens this page, on the defaults.
-  const { data: walletRow } = await supabase
-    .from("shops")
-    .select("wallet_bg_color, wallet_fg_color, wallet_label_color, wallet_strip_url")
-    .eq("owner_id", viewer.id)
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-
-  // The framing columns come from their own query for the same reason: an
-  // unmigrated database must still open this page with the colours it has.
-  const { data: cropRow } = await supabase
-    .from("shops")
-    .select("strip_focus_x, strip_focus_y, strip_zoom")
-    .eq("owner_id", viewer.id)
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-
   const design = walletDesign({
     brand_color: shop.brand_color,
-    ...(walletRow || {}),
-    ...(cropRow || {}),
+    wallet_bg_color: shop.wallet_bg_color,
+    wallet_fg_color: shop.wallet_fg_color,
+    wallet_label_color: shop.wallet_label_color,
+    wallet_strip_url: shop.wallet_strip_url,
+    strip_focus_x: shop.strip_focus_x,
+    strip_focus_y: shop.strip_focus_y,
+    strip_zoom: shop.strip_zoom,
   });
   const defaults = walletDesign({ brand_color: shop.brand_color });
 

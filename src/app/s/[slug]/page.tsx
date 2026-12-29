@@ -39,39 +39,16 @@ export default async function StaffPage({
 
   const { slug } = await params;
   const admin = createAdminClient();
-  // Four reads of the same shop row, keyed on the same slug: they go together,
-  // because a barista waiting at the counter pays for every round trip.
-  // Each optional group keeps its own query, so a database without one of the
-  // newer columns still opens the screen on the default.
-  const [{ data: shop }, { data: shapeRow }, { data: tiersRow }, { data: loyalty }] =
-    await Promise.all([
-      admin
-        .from("shops")
-        .select("id, owner_id, name, slug, brand_color, reward_target, reward_label")
-        .eq("slug", slug)
-        .single(),
-      admin
-        .from("shops")
-        .select("stamp_shape")
-        .eq("slug", slug)
-        .maybeSingle(),
-      admin
-        .from("shops")
-        .select("reward_tiers")
-        .eq("slug", slug)
-        .maybeSingle(),
-      admin
-        .from("shops")
-        .select("loyalty_mode, egp_per_point, points_target")
-        .eq("slug", slug)
-        .maybeSingle(),
-    ]);
+  // Single shop read in parallel with the staff cookie check.
+  const [{ data: shop }, session] = await Promise.all([
+    admin.from("shops").select("*").eq("slug", slug).maybeSingle(),
+    getStaffSession(),
+  ]);
 
   if (!shop) {
     notFound();
   }
 
-  const session = await getStaffSession();
   let authenticated = session?.shopId === shop.id;
 
   if (!authenticated) {
@@ -90,13 +67,13 @@ export default async function StaffPage({
         brandColor: shop.brand_color || "#A8532A",
         rewardTarget: shop.reward_target,
         rewardLabel: shop.reward_label,
-        rewardTiers: Array.isArray(tiersRow?.reward_tiers)
-          ? (tiersRow?.reward_tiers as { at: number; label: string }[])
+        rewardTiers: Array.isArray(shop.reward_tiers)
+          ? (shop.reward_tiers as { at: number; label: string }[])
           : [],
-        loyaltyMode: parseMode(loyalty?.loyalty_mode),
-        stampShape: shapeRow?.stamp_shape ?? undefined,
-        egpPerPoint: parseEgpPerPoint(loyalty?.egp_per_point),
-        pointsTarget: parsePointsTarget(loyalty?.points_target),
+        loyaltyMode: parseMode(shop.loyalty_mode),
+        stampShape: shop.stamp_shape ?? undefined,
+        egpPerPoint: parseEgpPerPoint(shop.egp_per_point),
+        pointsTarget: parsePointsTarget(shop.points_target),
       }}
       initialAuthenticated={authenticated}
     />

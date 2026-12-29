@@ -1,16 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
 import {
   CustomerCard,
   formatMemberSince,
   type RewardTier,
 } from "@/components/CustomerCard";
 import { Celebration } from "@/components/Celebration";
-import { useLanguage, type Language } from "@/lib/i18n";
+import { useLanguage } from "@/lib/i18n";
 import {
-  cardLine,
   cardMessageState,
   toastLine,
   type CardMessageState,
@@ -343,7 +341,7 @@ export function CardView({
 
   useEffect(() => {
     let active = true;
-    const supabase = createClient();
+    let cleanupChannel: (() => void) | null = null;
 
     const fetchLatest = async () => {
       try {
@@ -414,21 +412,37 @@ export function CardView({
       }
     };
 
-    const channel = supabase
-      .channel(`card-${token}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "members",
-          filter: `card_token=eq.${token}`,
-        },
-        () => {
-          void fetchLatest();
-        }
-      )
-      .subscribe();
+    // Defer loading the Supabase Realtime chunk until after first paint so it
+    // never blocks LCP or TBT on a throttled phone.
+    const rtTimer = setTimeout(() => {
+      if (!active) return;
+      void import("@/lib/supabase/client")
+        .then(({ createClient }) => {
+          if (!active) return;
+          const supabase = createClient();
+          const channel = supabase
+            .channel(`card-${token}`)
+            .on(
+              "postgres_changes",
+              {
+                event: "UPDATE",
+                schema: "public",
+                table: "members",
+                filter: `card_token=eq.${token}`,
+              },
+              () => {
+                void fetchLatest();
+              }
+            )
+            .subscribe();
+          cleanupChannel = () => {
+            void supabase.removeChannel(channel);
+          };
+        })
+        .catch(() => {
+          // Polling still keeps the card live if Realtime fails to load.
+        });
+    }, 800);
 
     const poll = setInterval(() => {
       if (document.visibilityState === "visible") {
@@ -445,9 +459,10 @@ export function CardView({
 
     return () => {
       active = false;
+      clearTimeout(rtTimer);
       clearInterval(poll);
       document.removeEventListener("visibilitychange", onVisibility);
-      void supabase.removeChannel(channel);
+      cleanupChannel?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);

@@ -351,7 +351,7 @@ export function CustomerCard({
               height: 24,
               padding: "0 10px",
               borderRadius: 999,
-              background: hexWithAlpha(on, 0.16),
+              background: on === "#FFFFFF" ? "rgba(0,0,0,0.26)" : "rgba(255,255,255,0.4)",
               fontSize: 12,
               fontWeight: 700,
             }}
@@ -385,7 +385,7 @@ export function CustomerCard({
               marginTop: 4,
               fontSize: 14.5,
               fontWeight: 600,
-              opacity: 0.85,
+              opacity: 0.96,
               display: "flex",
               alignItems: "center",
               gap: 6,

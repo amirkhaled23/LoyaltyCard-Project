@@ -35,14 +35,29 @@ export function LanguageProvider({
   children,
   initialLang = "en",
   cookieName = LANG_COOKIE,
+  syncFromCookie = false,
 }: {
   children: ReactNode;
   initialLang?: Language;
   cookieName?: string;
+  /** Read cookie on mount when the wrapping layout is statically prerendered. */
+  syncFromCookie?: boolean;
 }) {
   // English is the default. Arabic only after someone picks it, and the choice
   // is stored in a cookie so the server renders the same language first paint.
   const [lang, setLangState] = useState<Language>(initialLang);
+
+  useEffect(() => {
+    if (!syncFromCookie) return;
+    const match = document.cookie.match(
+      new RegExp(`(?:^|; )${cookieName}=(ar|en)`)
+    );
+    if (match && (match[1] === "ar" || match[1] === "en") && match[1] !== lang) {
+      setLangState(match[1]);
+    }
+    // Only sync once on mount from the persisted cookie.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = lang;

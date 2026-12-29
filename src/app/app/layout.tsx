@@ -1,10 +1,11 @@
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AppNav } from "@/components/AppNav";
 import { getViewer } from "@/lib/supabase/server";
 import { getShopSubscription } from "@/lib/billing";
 import { isLockedOut } from "@/lib/subscription-gate";
 import { getViewerShop } from "@/lib/viewer-shop";
+import { LANG_COOKIE, LanguageProvider, type Language } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,9 @@ export default async function AppLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const cookieStore = await cookies();
+  const lang: Language = cookieStore.get(LANG_COOKIE)?.value === "ar" ? "ar" : "en";
+
   // Billing is always open: it is where an expired shop pays, so gating it
   // would lock the owner out of the only way back in.
   const pathname = (await headers()).get("x-pathname") || "";
@@ -32,9 +36,11 @@ export default async function AppLayout({
   }
 
   return (
-    <div className="min-h-dvh bg-[#FBF8F4]">
-      <AppNav />
-      {children}
-    </div>
+    <LanguageProvider initialLang={lang} cookieName={LANG_COOKIE}>
+      <div className="min-h-dvh bg-[#FBF8F4]">
+        <AppNav />
+        {children}
+      </div>
+    </LanguageProvider>
   );
 }

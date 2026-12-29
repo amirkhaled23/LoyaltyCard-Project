@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 import { LanguageToggle, useLanguage } from "@/lib/i18n";
 import { SealMark } from "@/components/SealMark";
 import {
@@ -147,6 +146,7 @@ export default function LoginPage() {
     setInfo(null);
     setResending(true);
     try {
+      const { createClient } = await import("@/lib/supabase/client");
       const supabase = createClient();
       const { error: err } = await supabase.auth.resend({
         type: "signup",
@@ -181,8 +181,9 @@ export default function LoginPage() {
     setError(null);
     setInfo(null);
     setGoogleLoading(true);
-    const supabase = createClient();
     try {
+      const { createClient } = await import("@/lib/supabase/client");
+      const supabase = createClient();
       const { data, error: err } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
@@ -227,9 +228,9 @@ export default function LoginPage() {
     }
 
     setLoading(true);
-    const supabase = createClient();
-
     try {
+      const { createClient } = await import("@/lib/supabase/client");
+      const supabase = createClient();
       if (mode === "login") {
         const { error: err } = await supabase.auth.signInWithPassword({
           email: cleanEmail,

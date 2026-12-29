@@ -1,19 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import { cookies } from "next/headers";
 import { IBM_Plex_Sans_Arabic, Alexandria } from "next/font/google";
-import { LanguageProvider, type Language } from "@/lib/i18n";
+import { LanguageProvider } from "@/lib/i18n";
 import "./globals.css";
 
 const ibmPlexSansArabic = IBM_Plex_Sans_Arabic({
   variable: "--font-sans-ar",
   subsets: ["arabic", "latin"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "600"],
   display: "swap",
 });
 
 const alexandria = Alexandria({
   variable: "--font-display-ar",
   subsets: ["arabic", "latin"],
+  weight: ["600", "700"],
+  preload: false,
   display: "swap",
 });
 
@@ -29,25 +30,27 @@ export const viewport: Viewport = {
   themeColor: "#FBF8F4",
 };
 
-export default async function RootLayout({
+const LANG_INIT_SCRIPT = `(function(){try{var p=location.pathname;var c=p.indexOf("/j/")===0||p.indexOf("/c/")===0?"stamp_card_lang":"stamp_lang";var m=document.cookie.match(new RegExp("(?:^|; )"+c+"=(ar|en)"));if(m&&m[1]==="ar"){document.documentElement.lang="ar";document.documentElement.dir="rtl";}}catch(e){}})();`;
+
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // The language is read on the server so lang/dir are right on the first paint
-  // and do not flip when React hydrates.
-  const cookieStore = await cookies();
-  const lang: Language =
-    cookieStore.get("stamp_lang")?.value === "ar" ? "ar" : "en";
-
   return (
     <html
-      lang={lang}
-      dir={lang === "ar" ? "rtl" : "ltr"}
+      lang="en"
+      dir="ltr"
+      suppressHydrationWarning
       className={`${ibmPlexSansArabic.variable} ${alexandria.variable}`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: LANG_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-dvh bg-[#FBF8F4] text-[#1C1917] font-sans antialiased overflow-x-hidden">
-        <LanguageProvider initialLang={lang}>{children}</LanguageProvider>
+        <LanguageProvider initialLang="en" syncFromCookie>
+          {children}
+        </LanguageProvider>
       </body>
     </html>
   );
