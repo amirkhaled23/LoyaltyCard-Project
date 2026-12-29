@@ -246,7 +246,7 @@ export async function ensureLoyaltyClass(
         defaultValue: { language: "en-US", value: `${shop.name} logo` },
       },
     },
-    reviewStatus: "DRAFT",
+    reviewStatus: "UNDER_REVIEW",
     countryCode: "EG",
     classTemplateInfo: {
       cardTemplateOverride: {
@@ -293,6 +293,36 @@ export async function ensureLoyaltyClass(
   });
 
   if (createRes.status === 409) {
+    let existingReviewStatus = "";
+    try {
+      const getRes = await fetch(
+        `${WALLET_API_BASE}/loyaltyClass/${encodeURIComponent(classId)}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        }
+      );
+      if (getRes.ok) {
+        const existing = (await getRes.json()) as { reviewStatus?: string };
+        existingReviewStatus = String(existing.reviewStatus || "").toLowerCase();
+      }
+    } catch {
+      // proceed without changing reviewStatus if lookup fails
+    }
+
+    const patchBody: Record<string, unknown> = {
+      issuerName: body.issuerName,
+      programName: body.programName,
+      localizedIssuerName: body.localizedIssuerName,
+      localizedProgramName: body.localizedProgramName,
+      hexBackgroundColor: body.hexBackgroundColor,
+      programLogo: body.programLogo,
+      classTemplateInfo: body.classTemplateInfo,
+    };
+    if (existingReviewStatus === "draft") {
+      patchBody.reviewStatus = "UNDER_REVIEW";
+    }
+
     const patchRes = await fetch(
       `${WALLET_API_BASE}/loyaltyClass/${encodeURIComponent(classId)}`,
       {
@@ -301,15 +331,7 @@ export async function ensureLoyaltyClass(
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          issuerName: body.issuerName,
-          programName: body.programName,
-          localizedIssuerName: body.localizedIssuerName,
-          localizedProgramName: body.localizedProgramName,
-          hexBackgroundColor: body.hexBackgroundColor,
-          programLogo: body.programLogo,
-          classTemplateInfo: body.classTemplateInfo,
-        }),
+        body: JSON.stringify(patchBody),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       }
     );
@@ -424,10 +446,20 @@ export async function createGoogleWalletSaveUrl(
     return cached.url;
   }
 
-  // Keep an already-created object in sync when the customer taps the save link again.
-  try {
-    const token = await getAccessToken(cfg);
-    await fetch(
+  // Upsert the object via REST so Google validates it immediately and
+  // subsequent PATCH calls always hit an existing object.
+  const token = await getAccessToken(cfg);
+  const createObjRes = await fetch(`${WALLET_API_BASE}/loyaltyObject`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(loyaltyObject),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (createObjRes.status === 409) {
+    const patchObjRes = await fetch(
       `${WALLET_API_BASE}/loyaltyObject/${encodeURIComponent(loyaltyObject.id)}`,
       {
         method: "PATCH",
@@ -446,8 +478,21 @@ export async function createGoogleWalletSaveUrl(
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       }
     );
-  } catch {
-    // Non-fatal: the save JWT creates or refreshes the object on save.
+    if (!patchObjRes.ok) {
+      const msg = await readGoogleErrorMessage(patchObjRes);
+      throw new Error(
+        `Google Wallet loyaltyObject PATCH failed (${patchObjRes.status})${
+          msg ? `: ${msg}` : ""
+        }`
+      );
+    }
+  } else if (!createObjRes.ok) {
+    const msg = await readGoogleErrorMessage(createObjRes);
+    throw new Error(
+      `Google Wallet loyaltyObject POST failed (${createObjRes.status})${
+        msg ? `: ${msg}` : ""
+      }`
+    );
   }
 
   const key = await importPKCS8(cfg.privateKeyPem, "RS256");
