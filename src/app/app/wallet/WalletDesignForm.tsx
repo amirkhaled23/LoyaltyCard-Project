@@ -171,7 +171,7 @@ const copy = {
     contrastOk: (ratio: number) => `Contrast ${ratio.toFixed(1)}:1 — readable.`,
     stripTitle: "Card picture",
     stripHint:
-      "The shop's picture on the card. It is drawn 285 × 170. Leave it empty and we draw your name on the card colour instead.",
+      "Full-bleed strip edge to edge under the header (375 × 144). Leave it empty and the strip stays clean on the card colour.",
     frameHint: "Drag the picture to move it inside the frame, and zoom until it sits the way you want.",
     frameZoom: "Zoom",
     cropHint:
@@ -187,7 +187,7 @@ const copy = {
     stripUploading: "Uploading…",
     stripFailed: "The image did not upload. Try a PNG or JPG under 2 MB.",
     stripUsing: "Using the image you uploaded.",
-    stripGenerated: "Using the drawn strip.",
+    stripGenerated: "No picture uploaded — the strip stays empty on the card colour.",
     save: "Save",
     savedShort: "Saved",
     saving: "Saving…",
@@ -209,7 +209,7 @@ const copy = {
     photoColor: "The background came from your picture.",
     usePhotoColor: "Use the photo colour again",
     photoNone: "Upload a picture and the background is taken from it automatically.",
-    stripGuide: "285 × 170 on the card. The box above is that exact shape, so nothing is cropped off it.",
+    stripGuide: "375 × 144 full-bleed edge to edge under the header. The box above matches that exact shape.",
     blockedSave: "Pick a text colour that reads on this background before saving.",
   },
   ar: {
@@ -243,7 +243,7 @@ const copy = {
     contrastOk: (ratio: number) => `التباين ${ratio.toFixed(1)}:1 — مقروء.`,
     stripTitle: "صورة الكارت",
     stripHint:
-      "صورة المحل على الكارت. بتترسم ٢٨٨ × ١٧٢. لو سبتها فاضية بنكتب اسمك على لون الكارت.",
+      "صورة الشريط بعرض الكارت بالكامل تحت الهيدر (375 × 144) بدون حواف أو دوران. لو سبتها فاضية الشريط بيفضل فاضي على لون الكارت.",
     frameHint: "اسحب الصورة تحرّكها جوّه الإطار، وكبّرها لحد ما تظبط زي ما تحب.",
     frameZoom: "تكبير",
     cropHint:
@@ -259,7 +259,7 @@ const copy = {
     stripUploading: "بنرفع…",
     stripFailed: "الصورة ما اترفعتش. جرّب PNG أو JPG أقل من ٢ ميجا.",
     stripUsing: "بنستخدم الصورة اللي رفعتها.",
-    stripGenerated: "بنستخدم الشريط المرسوم.",
+    stripGenerated: "مفيش صورة مرفوعة — الشريط بيفضل فاضي على لون الكارت.",
     save: "حفظ",
     savedShort: "محفوظ",
     saving: "بنحفظ…",
@@ -281,7 +281,7 @@ const copy = {
     photoColor: "الخلفية جاية من صورة الشريط.",
     usePhotoColor: "رجّع لون الصورة",
     photoNone: "ارفع شريط والخلفية هتتاخد منه أوتوماتيك.",
-    stripGuide: "المقاس 375 عرض و 144 ارتفاع. سيب الموضوع في نص الصورة: الكارت بيقص الجناب.",
+    stripGuide: "المقاس 375 × 144 بعرض الكارت بالكامل تحت الهيدر بدون حواف أو دوران.",
     blockedSave: "اختار لون نص يتقري على الخلفية دي قبل الحفظ.",
   },
 } as const;
@@ -820,14 +820,14 @@ export function WalletDesignForm({
                   >
                     {t.frameReset}
                   </button>
-                  <span className="text-[11.5px] tabular-nums text-[#A8A29E]">
+                  <span className="text-[11.5px] tabular-nums text-[#57534E]">
                     <bdi dir="ltr">{Math.round((cropNow.width / 100) * 100)}%</bdi>
                   </span>
                 </div>
               </div>
             ) : (
-              <div className="mt-3 flex aspect-[285/170] items-center justify-center rounded-[12px] border border-dashed border-[#D6D0C8] bg-[#F1F3F5] text-[12px] font-medium text-[#A8A29E]">
-                <bdi dir="ltr">285 × 170</bdi>
+              <div className="mt-3 flex aspect-[375/144] items-center justify-center rounded-[12px] border border-dashed border-[#D6D0C8] bg-[#F1F3F5] text-[12px] font-medium text-[#57534E]">
+                <bdi dir="ltr">375 × 144</bdi>
               </div>
             )}
 
@@ -837,7 +837,7 @@ export function WalletDesignForm({
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <div>
                   <div className="mb-1 text-[11px] font-medium text-[#57534E]">Apple Wallet</div>
-                  <div className="relative aspect-[285/170] overflow-hidden rounded-[8px] border border-[#E4E7EB]" style={{ backgroundColor: bg }}>
+                  <div className="relative aspect-[375/144] overflow-hidden rounded-[8px] border border-[#E4E7EB]" style={{ backgroundColor: bg }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={stripUrl}

@@ -12,27 +12,23 @@ import { unitWord } from "@/lib/card-messages";
 export const WALLET_GEOMETRY = {
   widthPt: 375,
   /**
-   * Measured from a real store card (his own pass, 590 px for a 390 pt screen,
-   * 1.5128 px per pt, scaled to a 375 pt card): header fields at the top right,
-   * the photo as a large centred block, one row of two fields, then the code in
-   * a square white panel near the bottom edge.
+   * Apple Wallet storeCard layout: header row at the top, full-bleed 375 × 144 pt
+   * strip edge to edge directly underneath (no inset, no rounding on the image),
+   * one row of two fields, then the QR code in a square white panel near the bottom.
    */
-  heightPt: 545,
+  heightPt: 520,
   radiusPt: 16,
   paddingPt: 16,
   /**
-   * The header owns a band of its own at the top of the card: the label and the
-   * count sit inside it, on the card colour. The photo starts under the band,
-   * so the count is never drawn on top of the picture at any balance.
+   * The header owns a band of its own at the top of the card: the logo/shop name
+   * sit on the leading edge and the counter label + balance on the trailing edge.
+   * The full-bleed strip starts directly under the band.
    */
-  header: { topPt: 14, labelPt: 11, countPt: 24, bandPt: 62 },
-  /** The photo block: 285 x 170 pt, centred - 76% of the card's width, which
-   *  is how wide the picture sits on a real store card. Its shape is the
-   *  crop window's shape, and it starts below the header band (62 pt) so the
-   *  count is never painted on it. */
-  photo: { topPt: 64, widthPt: 285, heightPt: 170 },
-  fields: { labelPt: 254, valuePt: 272, labelSizePt: 11, valueSizePt: 17 },
-  qr: { topPt: 381, sizePt: 113, tilePt: 145, radiusPt: 14 },
+  header: { topPt: 14, labelPt: 11, countPt: 22, bandPt: 66 },
+  /** The full-bleed Apple storeCard strip: 375 × 144 pt, edge to edge under the header. */
+  photo: { topPt: 66, widthPt: 375, heightPt: 144 },
+  fields: { labelPt: 228, valuePt: 246, labelSizePt: 11, valueSizePt: 17 },
+  qr: { topPt: 348, sizePt: 113, tilePt: 145, radiusPt: 14 },
   field: { labelPt: 11, valuePt: 17 },
 } as const;
 
@@ -75,11 +71,11 @@ export interface StripCrop {
 }
 
 /**
- * The card's picture shape: the block Apple draws on a store card, 285 x 170 pt.
+ * The card's strip shape: Apple's full-bleed storeCard strip, 375 × 144 pt.
  * The crop window is locked to it, so the window the owner drags is exactly the
- * shape the card shows - on Apple and, through the same window, on Google.
+ * full-bleed band drawn edge to edge under the header.
  */
-export const STRIP_ASPECT = 285 / 170;
+export const STRIP_ASPECT = 375 / 144;
 
 /** A shop that has never framed its picture: the whole cover, centred. */
 export const FULL_STRIP: StripCrop = { left: 0, top: 0, width: 100 };

@@ -32,17 +32,18 @@ export interface WalletPassPreviewProps {
 /**
  * The Apple Wallet store card, drawn the way a real one is laid out.
  *
- * The layout is measured from a real store card at a known scale: header fields
- * at the top right, the shop's photo as a large centred block, one row of two
- * fields with the label above the value, then the code in its own white panel
- * near the bottom edge. There is no thin strip band and no logo-and-name line,
- * because a real card has neither.
+ * Header bar at the top (logo + shop name leading, counter trailing), one
+ * full-bleed 375 × 144 pt strip image edge to edge directly underneath with no
+ * inset and no rounding on the image itself (left empty when there is no photo),
+ * one row of two fields with the label above the value, then the QR code in its
+ * own white panel near the bottom edge.
  *
  * Every position comes from WALLET_GEOMETRY in points, so the card is the same
  * shape at 280 px on a phone and at 420 px beside the settings.
  */
 export function WalletPassPreview({
   shopName,
+  logoUrl,
   stripUrl,
   rewardLabel,
   memberName = "",
@@ -54,6 +55,7 @@ export function WalletPassPreview({
   labelColor,
   stripCrop = FULL_STRIP,
   qrSvg,
+  logoFit = "contain",
   lang = "en",
 }: WalletPassPreviewProps) {
   // The picture's shape decides how far the block zooms to show only the
@@ -93,48 +95,88 @@ export function WalletPassPreview({
           boxShadow: "0 18px 40px -26px rgba(28,25,23,0.55)",
         }}
       >
-        {/* The counter, top right: label above value, the way Apple draws the
-            header fields of a store card. */}
+        {/* Full-width Apple storeCard header: logo/name leading, counter trailing. */}
         <div
           style={{
             position: "absolute",
-            right: pt(20),
+            left: pt(G.paddingPt),
+            right: pt(G.paddingPt),
             top: pt(G.header.topPt),
-            textAlign: "right",
-            // The header sits in its own band on the card colour, above the
-            // photo: the count is never painted over the picture.
+            height: pt(G.header.bandPt - G.header.topPt - 8),
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: pt(12),
             zIndex: 2,
-            background: bg,
-            paddingBottom: pt(4),
           }}
         >
-          <div style={labelStyle}>{text.counterLabel}</div>
           <div
             style={{
-              fontSize: pt(G.header.countPt),
-              fontWeight: 700,
-              lineHeight: 1.05,
-              marginTop: pt(2),
-              fontVariantNumeric: "tabular-nums",
+              minWidth: 0,
+              flex: 1,
+              display: "flex",
+              alignItems: "center",
+              gap: pt(8),
             }}
           >
-            {text.count} <span style={{ opacity: 0.55 }}>/</span> {target}
+            {logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={logoUrl}
+                alt=""
+                style={{
+                  width: pt(32),
+                  height: pt(32),
+                  objectFit: logoFit,
+                  flexShrink: 0,
+                  display: "block",
+                }}
+              />
+            ) : null}
+            <span
+              dir="auto"
+              style={{
+                fontSize: pt(16),
+                fontWeight: 700,
+                lineHeight: 1.15,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                color: fg,
+              }}
+            >
+              {shopName}
+            </span>
+          </div>
+          <div style={{ flexShrink: 0, textAlign: "right" }}>
+            <div style={labelStyle}>{text.counterLabel}</div>
+            <div
+              style={{
+                fontSize: pt(G.header.countPt),
+                fontWeight: 700,
+                lineHeight: 1.05,
+                marginTop: pt(2),
+                fontVariantNumeric: "tabular-nums",
+              }}
+            >
+              {text.count} <span style={{ opacity: 0.55 }}>/</span> {target}
+            </div>
           </div>
         </div>
 
-        {/* The shop's photo: one large block, centred, showing exactly the part
-            the owner picked in the crop tool. A shop with no photo gets its name
-            here instead, so the card never opens with nothing at the top. */}
+        {/* Full-bleed Apple storeCard strip: edge to edge under the header, no
+            inset and no rounding on the image itself. Empty when there is no photo. */}
         <div
           data-card-photo
           style={{
             position: "absolute",
-            left: "50%",
-            transform: "translateX(-50%)",
+            left: 0,
+            right: 0,
             top: pt(G.photo.topPt),
-            width: pt(G.photo.widthPt),
+            width: "100%",
             height: pt(G.photo.heightPt),
             overflow: "hidden",
+            borderRadius: 0,
             backgroundColor: bg,
           }}
         >
@@ -148,38 +190,12 @@ export function WalletPassPreview({
                 const el = e.currentTarget;
                 if (el.naturalWidth && el.naturalHeight) setAspect(el.naturalWidth / el.naturalHeight);
               }}
-              style={cropBandStyle(stripCrop, aspect, G.photo.widthPt / G.photo.heightPt)}
-            />
-          ) : (
-            <div
               style={{
-                width: "100%",
-                height: "100%",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                padding: `0 ${pt(16)}`,
-                boxSizing: "border-box",
+                ...cropBandStyle(stripCrop, aspect, G.photo.widthPt / G.photo.heightPt),
+                borderRadius: 0,
               }}
-            >
-              <span
-                dir="auto"
-                style={{
-                  fontSize: pt(30),
-                  fontWeight: 700,
-                  lineHeight: 1.1,
-                  textAlign: "center",
-                  color: fg,
-                  display: "-webkit-box",
-                  WebkitLineClamp: 3,
-                  WebkitBoxOrient: "vertical",
-                  overflow: "hidden",
-                }}
-              >
-                {shopName}
-              </span>
-            </div>
-          )}
+            />
+          ) : null}
         </div>
 
         {/* One row of two fields, label above value: who holds the card and what
