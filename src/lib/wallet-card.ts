@@ -202,6 +202,39 @@ export function cropFillStyle(crop: StripCrop) {
   };
 }
 
+/**
+ * How the picture fills its band while honouring the window the owner framed.
+ *
+ * `cropFillStyle` only moved the picture's centre, so a window that left the
+ * picture's own white edge out still showed that edge on the card: the band
+ * cover-fits the whole picture's width. The window is narrower than the whole
+ * picture, so the band has to be zoomed by the ratio between them. `aspect` is
+ * the picture's own width over height; without it the zoom cannot be known,
+ * and the band falls back to the plain cover fit.
+ */
+export function cropBandStyle(crop: StripCrop, aspect: number, boxAspect: number) {
+  const af = STRIP_ASPECT;
+  const ai = Number.isFinite(aspect) && aspect > 0 ? aspect : af;
+  const ab = Number.isFinite(boxAspect) && boxAspect > 0 ? boxAspect : af;
+  // Everything below is in units of the picture's own height, so the numbers do
+  // not depend on the picture's pixel size. The band cover-fits the picture, so
+  // what it already shows is min(ai, ab) of the picture's width.
+  const visibleW = Math.min(ai, ab);
+  const visibleH = visibleW / ab;
+  const windowW = (Math.max(1, crop.width) / 100) * af;
+  const zoom = Math.max(1, visibleW / windowW);
+  const windowCentreX = ((crop.left + crop.width / 2) / 100) * af;
+  const windowCentreY = ((crop.top + crop.width / 2) / 100) * 1;
+  const centreX = ((windowCentreX - (ai - visibleW) / 2) / visibleW) * 100;
+  const centreY = ((windowCentreY - (1 - visibleH) / 2) / visibleH) * 100;
+  return {
+    objectFit: "cover" as const,
+    objectPosition: "50% 50%",
+    transform: `translate(${50 - zoom * centreX}%, ${50 - zoom * centreY}%) scale(${zoom})`,
+    transformOrigin: "0 0",
+  };
+}
+
 /** True when the text on the card is hard to read, so the page can say so. */
 export function designContrastWarning(design: WalletDesign): boolean {
   return contrastRatio(design.bg, design.fg) < 4.5;

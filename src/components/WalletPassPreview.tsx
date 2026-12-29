@@ -1,6 +1,7 @@
 "use client";
 
-import { cropFillStyle, FULL_STRIP, type StripCrop, pt, WALLET_GEOMETRY as G, walletCardText } from "@/lib/wallet-card";
+import { useEffect, useRef, useState } from "react";
+import { cropBandStyle, FULL_STRIP, type StripCrop, pt, WALLET_GEOMETRY as G, walletCardText } from "@/lib/wallet-card";
 import { CardScaler } from "@/components/CardScaler";
 
 export interface WalletPassPreviewProps {
@@ -55,6 +56,16 @@ export function WalletPassPreview({
   qrSvg,
   lang = "en",
 }: WalletPassPreviewProps) {
+  // The picture's shape decides how far the block zooms to show only the
+  // window the owner framed; without it the block can only centre the picture.
+  const [aspect, setAspect] = useState(0);
+  const photoRef = useRef<HTMLImageElement | null>(null);
+  useEffect(() => {
+    const el = photoRef.current;
+    if (el && el.complete && el.naturalWidth && el.naturalHeight) {
+      setAspect(el.naturalWidth / el.naturalHeight);
+    }
+  }, [stripUrl]);
   const text = walletCardText({ mode, count, target, rewardLabel, lang });
   const labelStyle = {
     fontSize: pt(G.fields.labelSizePt),
@@ -123,9 +134,14 @@ export function WalletPassPreview({
           {stripUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
+              ref={photoRef}
               src={stripUrl}
               alt=""
-              style={{ width: "100%", height: "100%", display: "block", ...cropFillStyle(stripCrop) }}
+              onLoad={(e) => {
+                const el = e.currentTarget;
+                if (el.naturalWidth && el.naturalHeight) setAspect(el.naturalWidth / el.naturalHeight);
+              }}
+              style={{ width: "100%", height: "100%", display: "block", ...cropBandStyle(stripCrop, aspect, G.photo.widthPt / G.photo.heightPt) }}
             />
           ) : (
             <div

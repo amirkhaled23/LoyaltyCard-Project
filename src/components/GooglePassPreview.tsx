@@ -1,7 +1,8 @@
 "use client";
 
 import { textOnBrand } from "@/lib/color";
-import { cropFillStyle, FULL_STRIP, type StripCrop, pt, GOOGLE_GEOMETRY as G, googleCardText } from "@/lib/wallet-card";
+import { useEffect, useRef, useState } from "react";
+import { cropBandStyle, FULL_STRIP, type StripCrop, pt, GOOGLE_GEOMETRY as G, googleCardText } from "@/lib/wallet-card";
 import { CardScaler } from "@/components/CardScaler";
 
 export interface GooglePassPreviewProps {
@@ -52,6 +53,17 @@ export function GooglePassPreview({
 }: GooglePassPreviewProps) {
   const text = googleCardText({ mode, count, target, rewardLabel, memberName, lang });
   const fg = textOnBrand(bg);
+  // The picture's own shape decides how far the band must zoom to show only
+  // the window the owner framed, so it is read from the element itself.
+  const [aspect, setAspect] = useState(0);
+  const bandRef = useRef<HTMLImageElement | null>(null);
+  useEffect(() => {
+    const el = bandRef.current;
+    if (el && el.complete && el.naturalWidth && el.naturalHeight) {
+      setAspect(el.naturalWidth / el.naturalHeight);
+    }
+  }, [stripUrl]);
+
   const label = {
     fontSize: pt(9),
     letterSpacing: pt(0.9),
@@ -214,9 +226,14 @@ export function GooglePassPreview({
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
+              ref={bandRef}
               src={stripUrl}
               alt=""
-              style={{ width: "100%", height: "100%", display: "block", ...cropFillStyle(stripCrop) }}
+              onLoad={(e) => {
+                const el = e.currentTarget;
+                if (el.naturalWidth && el.naturalHeight) setAspect(el.naturalWidth / el.naturalHeight);
+              }}
+              style={{ width: "100%", height: "100%", display: "block", ...cropBandStyle(stripCrop, aspect, G.widthPt / G.hero.heightPt) }}
             />
           </div>
         ) : null}
