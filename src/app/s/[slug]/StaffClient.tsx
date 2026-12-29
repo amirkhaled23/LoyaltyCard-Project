@@ -1167,16 +1167,29 @@ export function StaffClient({
   }
 
   /**
-   * The name of the reward the panel is about to hand over. One name for the
-   * line and for the confirmation: the two used to disagree, because the line
-   * took the top rung while the confirm took the shop's own label.
+   * The name of the reward the panel is about to hand over, by the same rule
+   * the customer card uses: the next rung up while the card is still climbing,
+   * and the rung on the target once the card is full. One name for the line and
+   * for the confirmation; the two used to disagree.
    */
   function rewardNameFor(m: CachedMember): string {
     const target = targetOf(m);
-    const tiers = [...(shop.rewardTiers || [])].sort((a, b) => a.at - b.at);
+    const balance = countOf(m);
+    const tiers = [...(shop.rewardTiers || [])]
+      .filter((tier) => Number.isFinite(tier?.at) && Math.round(tier.at) > 0)
+      .sort((a, b) => a.at - b.at);
     const top = tiers.length > 0 ? tiers[tiers.length - 1] : null;
-    const label = top ? String(top.label ?? "").trim() : "";
-    return top && Math.round(top.at) === target && label ? label : shop.rewardLabel;
+    const topLabel = top ? String(top.label ?? "").trim() : "";
+    if (balance >= target) {
+      return top && Math.round(top.at) === target && topLabel
+        ? topLabel
+        : shop.rewardLabel;
+    }
+    const next = tiers.find(
+      (tier) => Math.round(tier.at) > balance && Math.round(tier.at) <= target
+    );
+    const nextLabel = next ? String(next.label ?? "").trim() : "";
+    return nextLabel || shop.rewardLabel;
   }
 
   const sortedMembers = [...members].sort((a, b) => {
