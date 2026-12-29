@@ -215,9 +215,6 @@ export function SettingsForm({
       // said back. Without this a missing variable and a missing scope look
       // identical from here.
       const detail = [
-        data.token_source
-          ? `token: ${data.token_source}${data.token_tail ? ` …${data.token_tail}` : ""}`
-          : null,
         data.status ? `HTTP ${data.status}` : null,
         code || null,
         data.passlet_message || null,
@@ -231,7 +228,7 @@ export function SettingsForm({
           ? t.comebackNotFound
           : data.status === 403
           ? `${t.comebackScope} [${detail}]`
-          : `${code || "failed"}${data.status ? ` (${data.status})` : ""} [${detail}]`;
+          : `${code || "failed"}${data.status ? ` (${data.status})` : ""}${detail ? ` [${detail}]` : ""}`;
       setTestResult({ kind: "error", text });
     } catch {
       setTestResult({ kind: "error", text: "failed" });
@@ -665,7 +662,7 @@ export function SettingsForm({
                 value={testQuery}
                 onChange={(e) => setTestQuery(e.target.value)}
                 placeholder={t.comebackTestPlaceholder}
-                className="flex-1 min-w-0 h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4]"
+                className="w-full sm:flex-1 min-w-0 min-h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4]"
               />
               <button
                 type="button"

@@ -232,9 +232,14 @@ export function Composer({ shopName }: { shopName: string }) {
 
   return (
     <section className="bg-white rounded-[16px] border border-[#EAE4DC] p-5 space-y-4">
-      <div>
-        <p className="text-[15px] font-semibold text-[#1C1917]">{t.title}</p>
-        <p className="mt-1 text-[12px] leading-relaxed text-[#57534E]">
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[15px] font-semibold text-[#1C1917]">{t.title}</p>
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#FBF8F4] border border-[#EAE4DC] text-[11.5px] font-medium text-[#57534E]">
+            {lang === "ar" ? `المرسل: ${shopName}` : `From: ${shopName}`}
+          </span>
+        </div>
+        <p className="text-[12px] leading-relaxed text-[#57534E]">
           {t.hint}
         </p>
       </div>

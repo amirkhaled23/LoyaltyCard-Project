@@ -12,7 +12,7 @@ import { milestoneTiers, readGiftsTaken, recordGift } from "@/lib/gifts";
 
 const giftSchema = z.object({
   memberId: z.string().uuid(),
-  at: z.coerce.number().int().min(1).max(999),
+  at: z.coerce.number().int().min(1).max(1000000),
   idempotencyKey: z.string().min(8).max(120),
 });
 

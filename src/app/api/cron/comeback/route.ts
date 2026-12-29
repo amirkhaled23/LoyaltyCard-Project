@@ -21,7 +21,7 @@ const DEFAULT_LINE = (
 ) =>
   lang === "en"
     ? `Hey ${name}, it's been ${days} days since your last visit at ${shop} — we miss you!`
-    : `${name}، بقالك ${days} يوم مجيتش. وحشتنا والله، عدّي علينا`;
+    : `${name}، بقالك ${days} يوم مجيتش ${shop}. وحشتنا، عدّي علينا قريب!`;
 
 function render(template: string, vars: { name: string; shop: string; days: number }) {
   return template
@@ -94,6 +94,10 @@ export async function GET(request: Request) {
       .select("id, name, passlet_pass_id, last_visit_at, created_at, comeback_nudged_at")
       .eq("shop_id", shop.id)
       .not("passlet_pass_id", "is", null)
+      .or(
+        `last_visit_at.lte.${cutoff},and(last_visit_at.is.null,created_at.lte.${cutoff})`
+      )
+      .order("last_visit_at", { ascending: true, nullsFirst: false })
       .limit(MAX_PER_SHOP);
 
     const due = (members || []).filter((m) => {

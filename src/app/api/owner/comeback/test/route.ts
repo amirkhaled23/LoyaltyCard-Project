@@ -30,7 +30,7 @@ const DEFAULT_LINE = (
 ) =>
   lang === "en"
     ? `Hey ${name}, it's been ${days} days since your last visit at ${shop} — we miss you!`
-    : `${name}، بقالك ${days} يوم مجيتش. وحشتنا والله، عدّي علينا`;
+    : `${name}، بقالك ${days} يوم مجيتش ${shop}. وحشتنا، عدّي علينا قريب!`;
 
 function render(
   template: string,
@@ -259,20 +259,11 @@ export async function POST(request: Request) {
     ok: result.ok,
     status: result.status,
     error: result.errorCode || null,
-    // Which token the send used, for diagnosis. Never the value: whether the
-    // deployment has it at all, and its last four characters so he can tell
-    // which key he pasted.
-    token_source: process.env.PASSLET_NOTIFICATIONS_TOKEN ? "dedicated" : "shared",
     platforms: result.platforms || null,
     notification_id: delivery?.id || null,
     notification_status: delivery?.status || null,
     apple: delivery?.apple || null,
     google: delivery?.google || null,
-    token_tail: (
-      process.env.PASSLET_NOTIFICATIONS_TOKEN ||
-      process.env.PASSLET_API_TOKEN ||
-      ""
-    ).slice(-4),
     passlet_message: result.message || null,
     member: { name: member.name, phone_last4: member.phone_last4 },
     member_id: member.id,
