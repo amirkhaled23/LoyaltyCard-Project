@@ -88,12 +88,11 @@ export async function POST(request: Request) {
     const earned = pointsForAmount(Number(parsed.data.amount ?? 0), egpPerPoint);
     // A card never banks past its target: this spend fills the card, pays the
     // reward in the same request and starts the member again at zero.
-    const remaining = Math.max(0, pointsTarget - current);
-    // A card never banks past its target: this spend fills the card and stops
-    // there. The reward is handed over and redeemed by staff, as it is today.
-    const award = Math.min(earned, remaining);
+    // Points keep accumulating past the target: the reward becomes ready at the
+    // target and the redeem takes the target off the balance, leaving the rest.
+    // Stamps are the ones that stop at the card's edge.
 
-    if (earned < 1 || remaining < 1) {
+    if (earned < 1) {
       return NextResponse.json(
         {
           error: `المبلغ أقل من نقطة واحدة — النقطة بـ ${egpPerPoint} جنيه`,
@@ -150,7 +149,7 @@ export async function POST(request: Request) {
     let next = current;
     let saved = false;
     for (let attempt = 0; attempt < 4 && !saved; attempt += 1) {
-      const targetPoints = base + award;
+      const targetPoints = base + earned;
       const guarded = admin
         .from("members")
         .update({ points: targetPoints })
@@ -226,7 +225,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       points: next,
       points_target: pointsTarget,
-      awarded: award,
+      awarded: earned,
       reward_ready: next >= pointsTarget,
       applied: true,
       needs_confirm: false,
