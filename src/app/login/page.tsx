@@ -53,6 +53,7 @@ const copy = {
     selectedPlanLabel: "Selected plan",
     changePlan: "Change plan",
     signInWithEmail: "Sign in with this email",
+    sessionExpiredNotice: "Your session expired. Sign in again to continue.",
   },
   ar: {
     brand: "سيل",
@@ -95,8 +96,16 @@ const copy = {
     selectedPlanLabel: "الباقة المختارة",
     changePlan: "غيّر الباقة",
     signInWithEmail: "سجّل دخول بالإيميل ده",
+    sessionExpiredNotice: "جلستك انتهت. سجّل دخول تاني عشان تكمل.",
   },
 } as const;
+
+function sanitizeNext(raw: string | null): string | null {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) {
+    return null;
+  }
+  return raw;
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -129,12 +138,19 @@ export default function LoginPage() {
   // has to survive sign-in and onboarding, or the owner is asked to choose the
   // same thing twice and /pay opens on the wrong one.
   const [planParam, setPlanParam] = useState<"monthly" | "yearly" | null>(null);
+  const [nextParam, setNextParam] = useState<string | null>(null);
+  const [sessionExpired, setSessionExpired] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("error") === "auth_callback_failed") {
       setError(t.errCallback);
     }
+    if (params.get("reason") === "session_expired") {
+      setSessionExpired(true);
+    }
+    setNextParam(sanitizeNext(params.get("next")));
+
     const rawPlan = params.get("plan");
     const hasPaidPlan = rawPlan === "monthly" || rawPlan === "yearly";
     if (hasPaidPlan) setPlanParam(rawPlan);
@@ -158,7 +174,7 @@ export default function LoginPage() {
           : "/onboarding"
         : planParam
         ? `/pay?plan=${planParam}`
-        : "/app";
+        : nextParam || "/app";
     return `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
   }
 
@@ -273,7 +289,7 @@ export default function LoginPage() {
           setLoading(false);
           return;
         }
-        router.push(planParam ? `/pay?plan=${planParam}` : "/app");
+        router.push(planParam ? `/pay?plan=${planParam}` : nextParam || "/app");
         router.refresh();
       } else {
         const { data, error: err } = await supabase.auth.signUp({
@@ -577,6 +593,15 @@ export default function LoginPage() {
                 <p className="text-[14px] text-[#57534E]">{t.subtitle}</p>
               </div>
 
+              {sessionExpired && !error && !info && (
+                <p
+                  role="status"
+                  className="rounded-[12px] border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[13px] font-medium text-amber-900"
+                >
+                  {t.sessionExpiredNotice}
+                </p>
+              )}
+
               {mode === "signup" && (
                 <div className="flex items-center justify-between gap-2 rounded-[14px] border border-[#A8532A]/25 bg-[#A8532A]/6 px-3.5 py-2.5 text-[13px]">
                   <div className="min-w-0">
@@ -805,7 +830,11 @@ export default function LoginPage() {
               </button>
               {mode === "login" && (
                 <Link
-                  href="/forgot-password"
+                  href={
+                    email.trim()
+                      ? `/forgot-password?email=${encodeURIComponent(email.trim())}`
+                      : "/forgot-password"
+                  }
                   className="w-full min-h-[44px] inline-flex items-center justify-center text-[13px] font-medium text-[#8B411F] hover:underline"
                 >
                   {t.forgotPassword}

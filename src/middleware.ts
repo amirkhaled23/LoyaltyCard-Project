@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { createServerClient } from "@supabase/ssr";
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
   // A sign-in code that lands anywhere but the callback route is a session
@@ -26,15 +27,76 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(url, 308);
   }
 
-  // The owner layout needs the path to keep /app/billing open for an expired
-  // shop; a layout cannot read the URL by itself. Skip cloning headers on public
-  // routes so they stay cacheable.
-  if (pathname.startsWith("/app")) {
-    const headers = new Headers(request.headers);
-    headers.set("x-pathname", pathname);
-    return NextResponse.next({ request: { headers } });
+  const isProtected =
+    pathname.startsWith("/app") ||
+    pathname === "/pay" ||
+    pathname.startsWith("/pay/") ||
+    pathname === "/onboarding" ||
+    pathname.startsWith("/onboarding/");
+
+  if (!isProtected) {
+    return NextResponse.next();
   }
-  return NextResponse.next();
+
+  // The owner layout needs the path to keep /app/billing open for an expired
+  // shop; a layout cannot read the URL by itself.
+  const requestHeaders = new Headers(request.headers);
+  if (pathname.startsWith("/app")) {
+    requestHeaders.set("x-pathname", pathname);
+  }
+
+  let response = NextResponse.next({ request: { headers: requestHeaders } });
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return response;
+  }
+
+  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet) {
+        cookiesToSet.forEach(({ name, value }) =>
+          request.cookies.set(name, value)
+        );
+        response = NextResponse.next({ request: { headers: requestHeaders } });
+        cookiesToSet.forEach(({ name, value, options }) =>
+          response.cookies.set(name, value, options)
+        );
+      },
+    },
+  });
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    const staleAuthCookies = request.cookies
+      .getAll()
+      .filter((c) => /^sb-[a-z0-9-]+-auth-token/i.test(c.name));
+
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/login";
+    loginUrl.search = "";
+    if (!(pathname === "/app" && !search)) {
+      loginUrl.searchParams.set("next", `${pathname}${search}`);
+    }
+    if (staleAuthCookies.length > 0) {
+      loginUrl.searchParams.set("reason", "session_expired");
+    }
+
+    const redirectResponse = NextResponse.redirect(loginUrl);
+    staleAuthCookies.forEach((c) => {
+      redirectResponse.cookies.set(c.name, "", { path: "/", maxAge: 0 });
+    });
+    return redirectResponse;
+  }
+
+  return response;
 }
 
 export const config = {
