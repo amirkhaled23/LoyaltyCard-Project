@@ -244,13 +244,15 @@ export function stripDeep(bg: string): string {
  */
 export const GOOGLE_GEOMETRY = {
   widthPt: 375,
-  heightPt: 498,
+  heightPt: 420,
   radiusPt: 16,
   paddingPt: 16,
   header: { topPt: 14, logoPt: 40, gapPt: 10, issuerPt: 9, programPt: 15 },
-  hero: { topPt: 64, heightPt: 224 },
+  // The picture closes the card as a band: 75 of 420 is the bottom sixth,
+  // which is what Google's own loyalty example and a real Google card show.
+  hero: { topPt: 345, heightPt: 75 },
   points: { sizePt: 26 },
-  barcode: { heightPt: 108, sizePt: 72 },
+  barcode: { heightPt: 108, sizePt: 128 },
 } as const;
 
 /** The same data, in Google's field names. */

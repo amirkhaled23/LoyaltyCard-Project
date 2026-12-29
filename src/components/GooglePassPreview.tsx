@@ -1,7 +1,7 @@
 "use client";
 
 import { textOnBrand } from "@/lib/color";
-import { cropStyle, FULL_STRIP, type StripCrop, pt, GOOGLE_GEOMETRY as G, googleCardText, stripDeep } from "@/lib/wallet-card";
+import { cropStyle, FULL_STRIP, type StripCrop, pt, GOOGLE_GEOMETRY as G, googleCardText } from "@/lib/wallet-card";
 import { CardScaler } from "@/components/CardScaler";
 
 export interface GooglePassPreviewProps {
@@ -22,15 +22,19 @@ export interface GooglePassPreviewProps {
 }
 
 /**
- * The Google Wallet loyalty card, banded the way Google lays it out.
+ * The Google Wallet loyalty card, laid out the way Google draws one.
  *
- * This is not the Apple card recoloured: Google builds the pass from named
- * fields, and the order below is that field order - the programme and its
- * holder, the strip image, the balance with the nearest reward, and the code.
- * Each band carries one thing, so the eye always knows where it goes next.
+ * The structure and the proportions come from Google's own loyalty example
+ * (developers.google.com/static/wallet/images/passes/templates/
+ * card_customization_predefined.png, 412 x 916) and from a real card made by
+ * another issuer, both of which agree: the shop colour fills the card, a small
+ * round logo sits centred at the top with the issuer under it and the title
+ * under that, then two field pairs in a two-column row, then the code in its
+ * own small white panel, and the picture closes the card as a thin band.
  *
- * Everything here is a field the pass really has. There is no rewards ladder,
- * because our pass does not carry one.
+ * The band is the point of the layout: on the reference it takes about the
+ * bottom sixth of the card, so the photo never dominates the card the way it
+ * does on Apple's store card.
  */
 export function GooglePassPreview({
   shopName,
@@ -47,7 +51,6 @@ export function GooglePassPreview({
   lang = "en",
 }: GooglePassPreviewProps) {
   const text = googleCardText({ mode, count, target, rewardLabel, memberName, lang });
-  // Google decides this itself; it contrasts against the card colour.
   const fg = textOnBrand(bg);
   const label = {
     fontSize: pt(9),
@@ -58,25 +61,15 @@ export function GooglePassPreview({
     textTransform: "uppercase" as const,
     lineHeight: 1,
   };
-
-  // A Google pass with no picture is shorter: without a hero there is nothing
-  // to fill the extra height, and a tall empty block of colour is what made the
-  // card read as a coloured rectangle instead of a pass.
-  const cardHeight = stripUrl ? G.heightPt : 236;
-
-  // On the white body the labels are grey on white, not white on the colour.
-  const bodyLabel = {
-    fontSize: pt(9),
-    letterSpacing: pt(0.9),
+  const value = {
+    fontSize: pt(14),
     fontWeight: 600,
+    lineHeight: 1.25,
     color: fg,
-    opacity: 0.7,
-    textTransform: "uppercase" as const,
-    lineHeight: 1,
-  };
+  } as const;
 
   return (
-    <CardScaler widthPt={G.widthPt} heightPt={cardHeight}>
+    <CardScaler widthPt={G.widthPt} heightPt={G.heightPt}>
       <div
         dir={lang === "ar" ? "rtl" : "ltr"}
         style={{
@@ -87,30 +80,21 @@ export function GooglePassPreview({
           flexDirection: "column",
           backgroundColor: bg,
           color: fg,
-          // Google's own card treatment: a tighter corner and no drop shadow.
-          borderRadius: pt(12),
+          borderRadius: pt(16),
           overflow: "hidden",
         }}
       >
-        {/* Card title: the logo, the issuer, the holder, and the balance. These
-            four are the fields Google's card-title section draws, in its order. */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: pt(10),
-            padding: `${pt(14)} ${pt(G.paddingPt)} ${pt(10)}`,
-            flexShrink: 0,
-          }}
-        >
+        {/* Card title: the round logo, the issuer, then the title. Google draws
+            all three centred and fixes their position. */}
+        <div style={{ paddingTop: pt(18), textAlign: "center", flexShrink: 0 }}>
           <div
             style={{
-              width: pt(G.header.logoPt),
-              height: pt(G.header.logoPt),
+              width: pt(40),
+              height: pt(40),
+              margin: "0 auto",
               borderRadius: "50%",
               overflow: "hidden",
-              flexShrink: 0,
-              backgroundColor: "#FFFFFF",
+              backgroundColor: "rgba(255,255,255,0.9)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -118,129 +102,114 @@ export function GooglePassPreview({
           >
             {logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={logoUrl}
-                alt=""
-                style={{ width: "100%", height: "100%", objectFit: "cover" }}
-              />
+              <img src={logoUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
             ) : (
-              <span style={{ fontSize: pt(18), fontWeight: 700, color: stripDeep(bg) }}>
+              <span style={{ fontSize: pt(18), fontWeight: 700, color: bg }}>
                 {shopName.trim().charAt(0).toUpperCase()}
               </span>
             )}
           </div>
+          <div dir="auto" style={{ fontSize: pt(11), opacity: 0.85, marginTop: pt(8) }}>
+            {shopName}
+          </div>
+          <div
+            dir="auto"
+            style={{
+              fontSize: pt(22),
+              fontWeight: 700,
+              lineHeight: 1.15,
+              marginTop: pt(2),
+              padding: `0 ${pt(20)}`,
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden",
+            }}
+          >
+            {shopName}
+          </div>
+        </div>
 
+        {/* Two field pairs, label above value, in two columns: the balance and
+            what it buys. This is the row Google's example puts under the title. */}
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            gap: pt(16),
+            padding: `${pt(14)} ${pt(16)} 0`,
+            flexShrink: 0,
+          }}
+        >
           <div style={{ minWidth: 0, flex: 1 }}>
-            <div dir="auto" style={{ fontSize: pt(16), fontWeight: 700, lineHeight: 1.2 }}>
-              {shopName}
-            </div>
-            <div
-              dir="auto"
-              style={{ fontSize: pt(12), opacity: 0.85, marginTop: pt(2), lineHeight: 1.2 }}
-            >
-              {text.memberValue}
+            <div style={label}>{text.pointsLabel}</div>
+            <div style={{ ...value, fontVariantNumeric: "tabular-nums" }}>
+              {count} / {target}
             </div>
           </div>
-
-          <div style={{ textAlign: "end", flexShrink: 0 }}>
-            <div style={label}>{text.pointsLabel}</div>
+          <div style={{ minWidth: 0, flex: 1, textAlign: "end" }}>
+            <div style={label}>{text.rewardLabel}</div>
             <div
-              style={{
-                fontSize: pt(G.points.sizePt),
-                fontWeight: 700,
-                lineHeight: 1,
-                marginTop: pt(4),
-                fontVariantNumeric: "tabular-nums",
-              }}
+              dir="auto"
+              style={{ ...value, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
             >
-              {text.balance}
+              {rewardLabel}
             </div>
           </div>
         </div>
 
-        {/* The card's own colour runs under the fields and the code: Google
-            draws the code on the card, and a white slab behind it was a block
-            of white that a real pass does not have. */}
-        <div
-          style={{
-            backgroundColor: "transparent",
-            display: "flex",
-            flexDirection: "column",
-            flex: 1,
-            minHeight: 0,
-          }}
-        >
-          {/* The code sits high on Google's card, above the data rows, not at
-              the bottom: their template draws the barcode straight under the
-              card title and puts the fields below it. */}
-          <div
-            style={{
-              // Google draws the code on the card itself, not on a white slab.
-              backgroundColor: "transparent",
-              height: pt(G.barcode.heightPt),
-              flexShrink: 0,
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: pt(4),
-            }}
-          >
-          {qrSvg ? (
+        {/* The code in its own small white panel, centred, with the number under
+            it: the only white on the card. */}
+        <div style={{ flex: 1, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <div style={{ textAlign: "center" }}>
             <div
               style={{
-                width: pt(113),
-                height: pt(113),
-                padding: pt(12),
+                width: pt(G.barcode.sizePt),
+                height: pt(G.barcode.sizePt),
+                padding: pt(10),
                 boxSizing: "border-box",
                 backgroundColor: "#FFFFFF",
-                borderRadius: pt(14),
+                borderRadius: pt(10),
+                margin: "0 auto",
                 lineHeight: 0,
               }}
-              dangerouslySetInnerHTML={{
-                __html: qrSvg.replace(
-                  "<svg ",
-                  '<svg style="width:100%;height:100%;display:block" '
-                ),
-              }}
-            />
-          ) : null}
-          </div>
-
-          {/* One row, the reward, at full width: the holder's name is already in
-              the title band, so a MEMBER row only said it twice. */}
-          <div
-            style={{
-              padding: `${pt(10)} ${pt(G.paddingPt)} ${pt(10)}`,
-              flexShrink: 0,
-            }}
-          >
-            <div style={bodyLabel}>{text.rewardLabel}</div>
+            >
+              {qrSvg ? (
+                <div
+                  style={{ width: "100%", height: "100%", lineHeight: 0 }}
+                  dangerouslySetInnerHTML={{
+                    __html: qrSvg.replace(
+                      "<svg ",
+                      '<svg style="width:100%;height:100%;display:block" '
+                    ),
+                  }}
+                />
+              ) : null}
+            </div>
             <div
-              dir="auto"
               style={{
-                fontSize: pt(13),
-                fontWeight: 600,
-                lineHeight: 1.3,
-                marginTop: pt(3),
+                fontSize: pt(9),
+                letterSpacing: pt(1.1),
+                marginTop: pt(6),
                 color: fg,
+                opacity: 0.8,
+                fontVariantNumeric: "tabular-nums",
               }}
             >
-              {text.rewardValue}
+              {memberName ? "" : ""}
             </div>
           </div>
+        </div>
 
-        {/* Google's bottom section: the picture as a block that closes the
-            card, after the fields, not a thin band above the code. */}
+        {/* The picture closes the card as a thin band: the bottom sixth. */}
         {stripUrl ? (
           <div
             style={{
-              position: "relative",
               width: "100%",
-              flex: 1,
-              minHeight: pt(150),
-              backgroundColor: bg,
+              height: pt(G.hero.heightPt),
+              flexShrink: 0,
               overflow: "hidden",
+              backgroundColor: bg,
             }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -251,8 +220,6 @@ export function GooglePassPreview({
             />
           </div>
         ) : null}
-
-        </div>
       </div>
     </CardScaler>
   );
