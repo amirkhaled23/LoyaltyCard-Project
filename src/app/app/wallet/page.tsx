@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function WalletCardPage() {
   const supabase = await createClient();
-  const viewer = await getViewer(supabase);
+  const viewer = await getViewer();
   if (!viewer) redirect("/login");
 
   const loaded = await loadShopSettings(supabase, viewer.id);

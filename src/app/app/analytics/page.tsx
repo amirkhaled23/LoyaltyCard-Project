@@ -29,7 +29,7 @@ export default async function AnalyticsPage({
   searchParams: Promise<{ from?: string; to?: string }>;
 }) {
   const supabase = await createClient();
-  const viewer = await getViewer(supabase);
+  const viewer = await getViewer();
 
   if (!viewer) redirect("/login");
 

@@ -72,6 +72,7 @@ export function AppNav() {
             (section.href === "/app/members" && pathname.startsWith("/app/members"));
           return (
             <Link
+              prefetch={false}
               key={section.href}
               href={section.href}
               aria-current={active ? "page" : undefined}

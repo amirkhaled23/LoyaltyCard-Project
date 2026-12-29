@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AppNav } from "@/components/AppNav";
-import { createClient, getViewer } from "@/lib/supabase/server";
+import { getViewer } from "@/lib/supabase/server";
 import { getShopSubscription } from "@/lib/billing";
 import { isLockedOut } from "@/lib/subscription-gate";
 import { getViewerShop } from "@/lib/viewer-shop";
@@ -19,8 +19,9 @@ export default async function AppLayout({
   const alwaysOpen = pathname.startsWith("/app/billing");
 
   if (!alwaysOpen) {
-    const supabase = await createClient();
-    const viewer = await getViewer(supabase);
+    // One auth check for the layout and the page together: getViewer is cached
+    // per request, so the page's own call is the same call.
+    const viewer = await getViewer();
     if (viewer) {
       // The page below asks for the same shop; the cache makes it one read.
       const shop = await getViewerShop(viewer.id);

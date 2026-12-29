@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function StaffEntryPage() {
   const supabase = await createClient();
-  const viewer = await getViewer(supabase);
+  const viewer = await getViewer();
 
   if (!viewer) redirect("/login");
 

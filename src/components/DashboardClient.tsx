@@ -140,6 +140,7 @@ export function DashboardClient({
             {shopName}
           </h1>
           <Link
+            prefetch={false}
             href={
               subscription.isExpired || subscription.status === "trialing"
                 ? "/pay"
@@ -152,48 +153,56 @@ export function DashboardClient({
         </div>
         <nav className="flex flex-wrap items-center gap-2 text-[14px] font-medium">
           <Link
+            prefetch={false}
             href="/app/members"
             className="h-10 px-3.5 inline-flex items-center rounded-[12px] text-[#57534E] hover:text-[#1C1917] hover:bg-white transition-colors"
           >
             {t.members}
           </Link>
           <Link
+            prefetch={false}
             href="/app/messages"
             className="h-10 px-3.5 inline-flex items-center rounded-[12px] text-[#57534E] hover:text-[#1C1917] hover:bg-white transition-colors"
           >
             {t.messages}
           </Link>
           <Link
+            prefetch={false}
             href="/app/numbers"
             className="h-10 px-3.5 inline-flex items-center rounded-[12px] text-[#57534E] hover:text-[#1C1917] hover:bg-white transition-colors"
           >
             {t.numbers}
           </Link>
           <Link
+            prefetch={false}
             href="/app/analytics"
             className="h-10 px-3.5 inline-flex items-center rounded-[12px] text-[#57534E] hover:text-[#1C1917] hover:bg-white transition-colors"
           >
             {t.insights}
           </Link>
           <Link
+            prefetch={false}
             href="/app/billing"
             className="h-10 px-3.5 inline-flex items-center rounded-[12px] text-[#57534E] hover:text-[#1C1917] hover:bg-white transition-colors"
           >
             {t.billing}
           </Link>
           <Link
+            prefetch={false}
             href="/app/qr"
             className="h-10 px-3.5 inline-flex items-center rounded-[12px] text-[#57534E] hover:text-[#1C1917] hover:bg-white transition-colors"
           >
             {t.printQr}
           </Link>
           <Link
+            prefetch={false}
             href="/app/settings"
             className="h-10 px-3.5 inline-flex items-center rounded-[12px] text-[#57534E] hover:text-[#1C1917] hover:bg-white transition-colors"
           >
             {t.settings}
           </Link>
           <Link
+            prefetch={false}
             href={`/s/${shopSlug}`}
             className="h-10 px-4 inline-flex items-center rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white font-semibold shadow-[0_2px_8px_rgba(168,83,42,0.22)] transition-colors"
           >
@@ -267,6 +276,7 @@ export function DashboardClient({
         <section className="bg-white rounded-[22px] p-7 border border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,0.04)] space-y-4">
           <p className="text-[16px] text-[#57534E]">{t.noMembers}</p>
           <Link
+            prefetch={false}
             href="/app/qr"
             className="inline-flex items-center justify-center h-[52px] px-6 rounded-[14px] bg-[#A8532A] hover:bg-[#934621] text-white text-[16px] font-semibold transition-colors"
           >

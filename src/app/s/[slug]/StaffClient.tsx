@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
-import jsQR from "jsqr";
+// jsqr is only needed once the camera or a photo is actually used. Loading it
+// with the screen put ~40 KB of decoder in front of every barista's first tap.
+async function decodeQr(imageData: ImageData) {
+  const { default: jsQR } = await import("jsqr");
+  return jsQR(imageData.data, imageData.width, imageData.height);
+}
 import { StampGrid } from "@/components/StampGrid";
 import { LanguageToggle, useLanguage, type Language } from "@/lib/i18n";
 import { Celebration } from "@/components/Celebration";
@@ -886,7 +891,7 @@ export function StaffClient({
               canvas.height = Math.round(v.videoHeight * scale);
               ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
               const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-              const code = jsQR(imageData.data, imageData.width, imageData.height);
+              const code = await decodeQr(imageData);
               if (code?.data && (await handleTokenLookup(code.data))) return;
             }
             rafId = requestAnimationFrame(() => void tickJsQr());
@@ -916,7 +921,7 @@ export function StaffClient({
     const file = e.target.files?.[0];
     if (!file) return;
     const img = new Image();
-    img.onload = () => {
+    img.onload = async () => {
       const canvas = document.createElement("canvas");
       canvas.width = img.width;
       canvas.height = img.height;
@@ -924,7 +929,7 @@ export function StaffClient({
       if (!ctx) return;
       ctx.drawImage(img, 0, 0);
       const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const code = jsQR(imageData.data, imageData.width, imageData.height);
+      const code = await decodeQr(imageData);
       if (code?.data) {
         void handleTokenLookup(code.data);
       } else {

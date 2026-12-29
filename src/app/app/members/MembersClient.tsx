@@ -74,6 +74,7 @@ export function MembersClient({
             const pct = Math.min(100, Math.round((balance / rewardTarget) * 100));
             return (
               <Link
+                prefetch={false}
                 key={m.id}
                 href={`/app/members/${m.id}`}
                 className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FBF8F4]/70 transition-colors"

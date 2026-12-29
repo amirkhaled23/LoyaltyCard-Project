@@ -105,7 +105,18 @@ export default async function CardPage({
 
   const { token } = await params;
   const admin = createAdminClient();
-  const { data, error } = await admin.rpc("card_state", { p_token: token });
+  // One round trip, not three: the state, the shop extras and the member's own
+  // program do not depend on each other, and a customer opening the card from a
+  // QR code at the counter feels every one of them.
+  const [
+    { data, error },
+    { data: extra },
+    { data: programRow },
+  ] = await Promise.all([
+    admin.rpc("card_state", { p_token: token }),
+    admin.from("members").select("phone, shops(*)").eq("card_token", token).maybeSingle(),
+    admin.from("members").select("program, points").eq("card_token", token).maybeSingle(),
+  ]);
 
   if (error || !data || data.length === 0) {
     notFound();
@@ -122,14 +133,6 @@ export default async function CardPage({
     created_at: string;
   };
 
-  // Optional extras for the card footer and the member code. select("*") on the
-  // joined shop means a shop without address/hours columns simply renders less.
-  const { data: extra } = await admin
-    .from("members")
-    .select("phone, shops(*)")
-    .eq("card_token", token)
-    .maybeSingle();
-
   const extraRow = extra as
     | {
         phone?: string | null;
@@ -140,13 +143,8 @@ export default async function CardPage({
     ? extraRow?.shops[0] ?? {}
     : extraRow?.shops ?? {};
 
-  // Which card this member joined, and their points. A separate query so a
+  // Which card this member joined, and their points. Its own query, so a
   // database without the points migration still opens every card.
-  const { data: programRow } = await admin
-    .from("members")
-    .select("program, points")
-    .eq("card_token", token)
-    .maybeSingle();
   // The card type belongs to the shop: when the owner switches, every member
   // switches with him. A shop still stored as "both" keeps each member's own
   // choice as the tiebreak.

@@ -70,7 +70,7 @@ export default async function MemberDetailPage({
 }) {
   const { id } = await params;
   const supabase = await createClient();
-  const viewer = await getViewer(supabase);
+  const viewer = await getViewer();
 
   if (!viewer) redirect("/login");
 

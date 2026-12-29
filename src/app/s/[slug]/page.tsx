@@ -57,7 +57,7 @@ export default async function StaffPage({
 
   if (!authenticated) {
     const supabase = await createClient();
-    const viewer = await getViewer(supabase);
+    const viewer = await getViewer();
     if (viewer?.id && viewer.id === shop.owner_id) {
       authenticated = true;
     }

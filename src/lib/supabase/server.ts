@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
@@ -33,24 +34,25 @@ export async function createClient() {
  * the auth server first. Only a token that cannot be checked that way falls
  * back to the auth server.
  */
-export async function getViewer(
-  supabase: Awaited<ReturnType<typeof createClient>>
-): Promise<{ id: string; email: string | null } | null> {
-  try {
-    const { data } = await supabase.auth.getClaims();
-    const claims = data?.claims as { sub?: string; email?: string } | null;
-    if (claims?.sub) {
-      return { id: claims.sub, email: claims.email ?? null };
+export const getViewer = cache(
+  async (): Promise<{ id: string; email: string | null } | null> => {
+    const supabase = await createClient();
+    try {
+      const { data } = await supabase.auth.getClaims();
+      const claims = data?.claims as { sub?: string; email?: string } | null;
+      if (claims?.sub) {
+        return { id: claims.sub, email: claims.email ?? null };
+      }
+    } catch {
+      // fall through to the auth server
     }
-  } catch {
-    // fall through to the auth server
-  }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  return user ? { id: user.id, email: user.email ?? null } : null;
-}
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    return user ? { id: user.id, email: user.email ?? null } : null;
+  }
+);
 
 export function createAdminClient() {
   return createSupabaseClient(
