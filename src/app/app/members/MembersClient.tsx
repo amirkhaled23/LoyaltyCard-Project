@@ -65,10 +65,37 @@ export function MembersClient({
       </div>
 
       {filtered.length === 0 ? (
-        <div className="bg-white rounded-[20px] p-6 border border-[#EAE4DC]">
-          <p className="text-[15px] text-[#57534E]">
-            {lang === "ar" ? "مفيش حد بالاسم ده." : "No matching members."}
-          </p>
+        <div className="bg-white rounded-[20px] p-6 border border-[#EAE4DC] space-y-3">
+          {members.length === 0 ? (
+            <>
+              <p className="text-[15px] text-[#57534E]">
+                {lang === "ar"
+                  ? "لسه مفيش عملاء. اطبع كود الكاشير عشان أول زبون يسجّل."
+                  : "No customers yet. Print your counter QR so regulars can join."}
+              </p>
+              <Link
+                href="/app/qr"
+                className="min-h-[44px] px-4 rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[14px] font-semibold inline-flex items-center transition-colors"
+              >
+                {lang === "ar" ? "اطبع كود الكاشير" : "Print counter QR"}
+              </Link>
+            </>
+          ) : (
+            <>
+              <p className="text-[15px] text-[#57534E]">
+                {lang === "ar"
+                  ? "مفيش عملاء مطابقين للبحث."
+                  : "No matching customers."}
+              </p>
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                className="min-h-[44px] px-4 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13.5px] font-semibold text-[#1C1917] cursor-pointer"
+              >
+                {lang === "ar" ? "مسح البحث" : "Clear search"}
+              </button>
+            </>
+          )}
         </div>
       ) : (
         <div className="bg-white rounded-[20px] border border-[#EAE4DC] divide-y divide-[#EAE4DC] overflow-hidden">

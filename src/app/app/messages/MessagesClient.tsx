@@ -75,21 +75,32 @@ export function MessagesClient({
   }
 
   return (
-    <div className="space-y-5">
+    <section className="space-y-4">
+      <div className="space-y-1">
+        <h2 className="font-display text-[17px] font-bold text-[#1C1917]">
+          {lang === "ar" ? "رسائل واتساب مباشرة" : "Direct WhatsApp messages"}
+        </h2>
+        <p className="text-[13px] text-[#57534E]">
+          {lang === "ar"
+            ? "افتح محادثة واتساب جاهزة لأي عميل أو انسخ الأرقام كلها."
+            : "Open a pre-filled WhatsApp message for any customer or copy all numbers."}
+        </p>
+      </div>
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           {(
             [
-              ["all", lang === "ar" ? "الكل" : "Everyone"],
+              ["all", lang === "ar" ? "الكل" : "All customers"],
               ["close", lang === "ar" ? "قريبين من المكافأة" : "Close to reward"],
-              ["lapsed", lang === "ar" ? "غايبين ٢١ يوم" : "Absent 21+ days"],
+              ["lapsed", lang === "ar" ? "غايبين 21+ يوم" : "Away 21+ days"],
             ] as const
           ).map(([key, label]) => (
             <button
               key={key}
               type="button"
               onClick={() => setSegment(key)}
-              className={`h-10 px-4 rounded-[12px] text-[14px] font-medium border transition-colors cursor-pointer ${
+              className={`min-h-[44px] px-4 rounded-[12px] text-[14px] font-medium border transition-colors cursor-pointer ${
                 segment === key
                   ? "bg-[#A8532A] text-white border-[#A8532A]"
                   : "bg-white text-[#1C1917] border-[#EAE4DC]"
@@ -104,7 +115,7 @@ export function MessagesClient({
           <button
             type="button"
             onClick={() => void handleCopyAll()}
-            className="h-10 px-4 rounded-[12px] bg-white border border-[#EAE4DC] text-[13px] font-semibold text-[#1C1917] cursor-pointer"
+            className="min-h-[44px] px-4 rounded-[12px] bg-white border border-[#EAE4DC] text-[13px] font-semibold text-[#1C1917] cursor-pointer"
           >
             {copied
               ? lang === "ar"
@@ -119,7 +130,9 @@ export function MessagesClient({
 
       {filtered.length === 0 ? (
         <div className="bg-white rounded-[20px] p-6 border border-[#EAE4DC] text-[15px] text-[#57534E]">
-          {lang === "ar" ? "مفيش أعضاء في الفئة دي." : "No members in this segment."}
+          {lang === "ar"
+            ? "مفيش عملاء في الفئة دي دلوقتي."
+            : "No customers in this group right now."}
         </div>
       ) : (
         <div className="bg-white rounded-[20px] border border-[#EAE4DC] divide-y divide-[#EAE4DC] overflow-hidden">
@@ -147,7 +160,7 @@ export function MessagesClient({
                   href={waUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="h-9 px-4 rounded-[10px] bg-[#25D366] text-white text-[13px] font-semibold inline-flex items-center"
+                  className="min-h-[44px] px-4 rounded-[10px] bg-[#25D366] text-white text-[13px] font-semibold inline-flex items-center shrink-0"
                 >
                   {lang === "ar" ? "إرسال واتساب" : "WhatsApp"}
                 </a>
@@ -156,6 +169,6 @@ export function MessagesClient({
           })}
         </div>
       )}
-    </div>
+    </section>
   );
 }

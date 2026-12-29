@@ -8,10 +8,12 @@ export function AppSubHeader({
   titleEn,
   titleAr,
   rightSlot,
+  backHref = "/app/analytics",
 }: {
   titleEn: string;
   titleAr: string;
   rightSlot?: React.ReactNode;
+  backHref?: string;
 }) {
   const { lang } = useLanguage();
   const pathname = usePathname();
@@ -25,7 +27,7 @@ export function AppSubHeader({
         {showBack && (
           <Link
             prefetch={false}
-            href="/app/analytics"
+            href={backHref}
             className="h-11 px-3.5 shrink-0 inline-flex items-center rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-medium text-[#57534E] hover:text-[#1C1917] transition-colors"
           >
             {lang === "ar" ? "→ رجوع" : "← Back"}

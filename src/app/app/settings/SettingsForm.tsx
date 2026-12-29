@@ -5,6 +5,7 @@ import { revealField } from "@/lib/reveal";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/i18n";
+import { LogoutButton } from "@/components/LogoutButton";
 import { mapAuthError } from "@/lib/auth-errors";
 import { logoRadius, parseLogoShape, type LogoShape } from "@/lib/logo-shape";
 import {
@@ -298,7 +299,11 @@ export function SettingsForm({
   const [missingColumns, setMissingColumns] = useState<string[]>([]);
   const [staffPin, setStaffPin] = useState("");
   const [saving, setSaving] = useState(false);
-  const [shopMsg, setShopMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [shopMsg, setShopMsg] = useState<{
+    ok: boolean;
+    text?: string;
+    kind?: "saved";
+  } | null>(null);
   // The shop link is the one field this form can refuse on, and it sits at the
   // top while the save button is at the bottom.
   const slugRef = useRef<HTMLInputElement | null>(null);
@@ -410,7 +415,7 @@ export function SettingsForm({
       setMissingColumns(Array.isArray(data.missing_columns) ? data.missing_columns : []);
       setShopMsg({
         ok: true,
-        text: t.saved,
+        kind: "saved",
       });
       router.refresh();
     } catch {
@@ -513,9 +518,11 @@ export function SettingsForm({
         noValidate
         className="min-w-0 bg-white rounded-[22px] p-6 border border-[#EAE4DC] space-y-4 overflow-hidden"
       >
-        <h2 className="font-display text-[17px] font-bold text-[#1C1917]">
-          {showPrograms ? t.programsHeading : showMessages ? "" : t.shopSection}
-        </h2>
+        {!showMessages && (
+          <h2 className="font-display text-[17px] font-bold text-[#1C1917]">
+            {showPrograms ? t.programsHeading : t.shopSection}
+          </h2>
+        )}
 
 
         {/* A column this database does not have yet is dropped from the save, and
@@ -576,34 +583,42 @@ export function SettingsForm({
           <p className="mt-1 text-[12px] text-[#57534E]">{t.shopHoursHint}</p>
         </div>
 
-        <div className="pt-1 space-y-2">
-          <label className="block text-[14px] font-medium">
-            {t.templateSection}
-          </label>
-          <p className="text-[12px] text-[#57534E]">{t.templateHint}</p>
-          <div>
-            <label className="block text-[12px] text-[#57534E] mb-1">
-              {t.templateLabel}
-            </label>
-            <input
-              type="text"
-              dir="ltr"
-              value={templateId}
-              onChange={(e) => setTemplateId(e.target.value)}
-              placeholder="tpl_..."
-              className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13px]"
-            />
+        <details className="rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4]/60 px-4 py-3">
+          <summary className="cursor-pointer min-h-[32px] text-[13px] font-semibold text-[#57534E] select-none">
+            {lang === "ar"
+              ? "إعدادات متقدمة: قالب كارت المحفظة"
+              : "Advanced: Wallet pass template"}
+          </summary>
+          <div className="pt-3 space-y-2">
+            <p className="text-[12px] text-[#57534E]">{t.templateHint}</p>
+            <div>
+              <label
+                htmlFor="wallet-template-id"
+                className="block text-[12px] text-[#57534E] mb-1"
+              >
+                {t.templateLabel}
+              </label>
+              <input
+                id="wallet-template-id"
+                type="text"
+                dir="ltr"
+                value={templateId}
+                onChange={(e) => setTemplateId(e.target.value)}
+                placeholder="tpl_..."
+                className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-white text-[13px]"
+              />
+            </div>
           </div>
-        </div>
+        </details>
 
         </>)}
         {showMessages && (<>
         <div className="pt-1 space-y-2">
-          <label className="block text-[14px] font-medium">
+          <h2 className="font-display text-[17px] font-bold text-[#1C1917]">
             {t.comebackSection}
-          </label>
+          </h2>
           <p className="text-[12px] text-[#57534E]">{t.comebackHint}</p>
-          <label className="inline-flex items-center gap-2.5 cursor-pointer">
+          <label className="inline-flex min-h-[44px] items-center gap-2.5 cursor-pointer">
             <input
               type="checkbox"
               checked={comebackEnabled}
@@ -643,7 +658,7 @@ export function SettingsForm({
             <label className="block text-[12px] text-[#57534E]">
               {t.comebackTestHint}
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="text"
                 dir="auto"
@@ -733,7 +748,7 @@ export function SettingsForm({
             }`}
             role="alert"
           >
-            {shopMsg.text}
+            {shopMsg.kind === "saved" ? t.saved : shopMsg.text}
           </p>
         )}
 
@@ -757,9 +772,12 @@ export function SettingsForm({
       {showSettings && (<>
       {/* Owner Account */}
       <section className="bg-white rounded-[22px] p-6 border border-[#EAE4DC] space-y-6">
-        <h2 className="font-display text-[17px] font-bold text-[#1C1917]">
-          {t.accountSection}
-        </h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-display text-[17px] font-bold text-[#1C1917]">
+            {t.accountSection}
+          </h2>
+          <LogoutButton />
+        </div>
 
         <form onSubmit={handleUpdateEmail} noValidate className="space-y-3">
           <div>
@@ -787,7 +805,7 @@ export function SettingsForm({
           <button
             type="submit"
             disabled={emailBusy}
-            className="h-[42px] px-5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13px] font-semibold text-[#1C1917] cursor-pointer disabled:opacity-60"
+            className="min-h-[44px] px-5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13px] font-semibold text-[#1C1917] cursor-pointer disabled:opacity-60"
           >
             {emailBusy ? t.saving : t.updateEmail}
           </button>
@@ -834,7 +852,7 @@ export function SettingsForm({
             <button
               type="submit"
               disabled={pwBusy}
-              className="h-[42px] px-5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13px] font-semibold text-[#1C1917] cursor-pointer disabled:opacity-60"
+              className="min-h-[44px] px-5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13px] font-semibold text-[#1C1917] cursor-pointer disabled:opacity-60"
             >
               {pwBusy ? t.saving : t.updatePassword}
             </button>

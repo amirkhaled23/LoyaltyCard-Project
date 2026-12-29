@@ -27,7 +27,7 @@ export default async function MembersPage() {
 
   return (
     <main className="min-h-dvh bg-[#FBF8F4] px-5 py-6 md:px-8 max-w-4xl mx-auto space-y-6">
-      <AppSubHeader titleEn="Members" titleAr="الأعضاء" />
+      <AppSubHeader titleEn="Customers" titleAr="العملاء" />
 
       <MembersClient
         members={members || []}

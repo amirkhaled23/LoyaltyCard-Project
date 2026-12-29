@@ -153,7 +153,10 @@ export default async function MemberDetailPage({
       : unit === "points"
         ? "Points for reward"
         : "Lifetime stamps";
-  const secondValue = unit === "points" ? target : member.lifetime_stamps;
+  const secondValue =
+    unit === "points"
+      ? target
+      : Math.max(Number(member.lifetime_stamps) || 0, balance);
 
   const { data: events } = await supabase
     .from("stamp_events")
@@ -190,7 +193,7 @@ export default async function MemberDetailPage({
 
   return (
     <main className="min-h-dvh bg-[#FBF8F4] px-5 py-6 md:px-8 max-w-2xl mx-auto space-y-6">
-      <AppSubHeader titleEn={member.name} titleAr={member.name} />
+      <AppSubHeader titleEn={member.name} titleAr={member.name} backHref="/app/members" />
 
       <div className="bg-white rounded-[22px] p-6 border border-[#EAE4DC] space-y-5">
         <div className="flex items-center justify-between gap-3">
@@ -206,7 +209,7 @@ export default async function MemberDetailPage({
             href={waUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="h-10 px-4 rounded-[12px] bg-[#25D366] text-white text-[13px] font-semibold inline-flex items-center shrink-0"
+            className="min-h-[44px] px-4 rounded-[12px] bg-[#25D366] text-white text-[13px] font-semibold inline-flex items-center shrink-0"
           >
             {lang === "ar" ? "واتساب" : "WhatsApp"}
           </a>

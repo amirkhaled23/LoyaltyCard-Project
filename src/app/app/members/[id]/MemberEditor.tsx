@@ -7,16 +7,16 @@ import { useLanguage } from "@/lib/i18n";
 
 const copy = {
   en: {
-    section: "Edit member",
+    section: "Edit customer",
     name: "Name",
     phone: "Phone",
     save: "Save changes",
     saving: "Saving...",
     saved: "Saved",
-    deleteBtn: "Delete member",
-    deleteTitle: "Delete this member?",
+    deleteBtn: "Delete customer",
+    deleteTitle: "Delete this customer?",
     deleteDesc: (name: string) =>
-      `This removes ${name}, their stamps and their visit history for good. Type the member's name to confirm.`,
+      `This removes ${name}, their stamps and their visit history for good. Type the customer's name to confirm.`,
     deleteConfirm: "Type the name to confirm",
     deleteCancel: "Cancel",
     deleteDo: "Delete permanently",
@@ -215,7 +215,7 @@ export function MemberEditor({
               setDeleteOpen(true);
               setDeleteError(null);
             }}
-            className="text-[14px] font-semibold text-[#C0362C]"
+            className="min-h-[44px] inline-flex items-center px-2 text-[14px] font-semibold text-[#C0362C] cursor-pointer"
           >
             {t.deleteBtn}
           </button>

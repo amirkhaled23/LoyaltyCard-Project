@@ -63,7 +63,13 @@ const copy = {
     currentPlan: "الباقة الحالية",
     status: "الحالة",
     trialDaysLeft: (days: number) =>
-      days === 1 ? "باقي يوم واحد في التجربة" : `باقي ${days} أيام في التجربة المجانية`,
+      days === 1
+        ? "باقي يوم واحد في التجربة المجانية"
+        : days === 2
+        ? "باقي يومين في التجربة المجانية"
+        : days >= 3 && days <= 10
+        ? `باقي ${days} أيام في التجربة المجانية`
+        : `باقي ${days} يوم في التجربة المجانية`,
     trialEndsOn: "تنتهي التجربة يوم",
     paidUntil: "مدفوع لحد يوم",
     expiredTitle: "الاشتراك انتهى",
@@ -116,7 +122,7 @@ export function BillingClient({
 
   const plan = PLANS.find((p) => p.id === subscription.planId) ?? PLANS[0];
   const formatDate = (iso: string) =>
-    new Date(iso).toLocaleDateString("en-GB", {
+    new Date(iso).toLocaleDateString(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
       day: "2-digit",
       month: "short",
       year: "numeric",
@@ -131,7 +137,7 @@ export function BillingClient({
 
   return (
     <main className="min-h-dvh bg-[#FBF8F4] px-5 py-6 md:px-8 max-w-4xl mx-auto space-y-6">
-      <AppSubHeader titleEn="Billing" titleAr="الاشتراك والفواتير" />
+      <AppSubHeader titleEn="Plan & billing" titleAr="الباقة والفواتير" />
 
       {paymentNotice?.kind === "paid" && (
         <div

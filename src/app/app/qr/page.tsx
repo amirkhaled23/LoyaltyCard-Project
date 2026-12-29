@@ -1,10 +1,10 @@
 import { logoRadius, parseLogoShape } from "@/lib/logo-shape";
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import QRCode from "qrcode";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { getSiteUrl } from "@/lib/env";
 import { buildJoinUrl, assertCleanUrl } from "@/lib/links";
+import { AppSubHeader } from "@/components/AppSubHeader";
 import { PrintButton } from "./PrintButton";
 import { QrActions } from "./QrActions";
 
@@ -63,23 +63,16 @@ export default async function QrPrintPage() {
 
   return (
     <main className="min-h-dvh bg-[#FBF8F4] px-5 py-6 md:px-8 max-w-[620px] mx-auto space-y-5">
-      <header className="no-print flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/app/analytics"
-            className="h-11 px-3.5 inline-flex items-center rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-medium text-[#57534E] hover:text-[#1C1917] transition-colors"
-          >
-            ← Back
-          </Link>
-          <h1 className="font-display text-[20px] font-bold text-[#1C1917]">Counter QR</h1>
-        </div>
-        <PrintButton />
-      </header>
+      <AppSubHeader
+        titleEn="Print QR"
+        titleAr="اطبع الكود"
+        rightSlot={<PrintButton />}
+      />
 
       {/* The printed sheet. */}
       <section className="print-only-sheet bg-white rounded-[18px] border border-[#EAE4DC] overflow-hidden">
         <div style={{ height: 5, backgroundColor: brand }} />
-        <div className="px-10 pt-9 pb-10 text-center">
+        <div className="px-6 sm:px-10 pt-9 pb-10 text-center">
           <div className="flex items-center justify-center gap-3">
             {shop.logo_url ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -113,7 +106,7 @@ export default async function QrPrintPage() {
           </p>
 
           <div
-            className="mx-auto mt-7 w-[240px] h-[240px] p-3 border border-[#EAE4DC] rounded-[10px]"
+            className="mx-auto mt-7 w-[240px] max-w-full aspect-square p-3 border border-[#EAE4DC] rounded-[12px] [&>svg]:w-full [&>svg]:h-full [&>svg]:block"
             dangerouslySetInnerHTML={{ __html: qrSvg }}
           />
 
@@ -131,7 +124,7 @@ export default async function QrPrintPage() {
         staffUrl={`${getSiteUrl()}/s/${shop.slug}`}
         shopName={shop.name}
         pngDataUrl={qrPng}
-        fileName={`stamp-qr-${shop.slug}.png`}
+        fileName={`seal-qr-${shop.slug}.png`}
       />
     </main>
   );

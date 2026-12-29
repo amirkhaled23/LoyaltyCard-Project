@@ -1312,7 +1312,7 @@ export function StaffClient({
       : null;
 
   return (
-    <main className="min-h-dvh bg-[#FBF8F4] pb-24">
+    <main className="min-h-dvh bg-[#FBF8F4] pb-24 overflow-x-hidden">
       {/* Top bar */}
       <header className="sticky top-0 z-10 bg-[#FBF8F4]/95 border-b border-[#EAE4DC] px-4 sm:px-5 py-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
@@ -1322,12 +1322,12 @@ export function StaffClient({
           >
             {t.dashboard}
           </a>
-          <span
+          <h1
             className="font-semibold text-[15px] sm:text-[16px] text-[#1C1917] truncate min-w-0"
             title={shop.name}
           >
             {shop.name}
-          </span>
+          </h1>
         </div>
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <LanguageToggle />

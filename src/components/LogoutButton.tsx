@@ -23,7 +23,7 @@ export function LogoutButton() {
       type="button"
       onClick={handleLogout}
       disabled={loading}
-      className="min-h-[40px] px-3 inline-flex items-center rounded-[12px] border border-[#EAE4DC] bg-white text-[13px] font-medium text-[#57534E] hover:text-[#C0362C] hover:border-[#C0362C]/30 transition-colors disabled:opacity-60 cursor-pointer"
+      className="min-h-[44px] px-4 inline-flex items-center rounded-[12px] border border-[#EAE4DC] bg-white text-[13px] font-medium text-[#57534E] hover:text-[#C0362C] hover:border-[#C0362C]/30 transition-colors disabled:opacity-60 cursor-pointer"
     >
       {loading
         ? lang === "ar"
