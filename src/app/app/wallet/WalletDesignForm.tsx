@@ -75,6 +75,8 @@ const copy = {
       "The wide picture across the middle of the card. 375 × 144. Leave it empty and we draw your name on the card colour instead.",
     frameHint: "Drag the picture to move it inside the frame, and zoom until it sits the way you want.",
     frameZoom: "Zoom",
+    frameGoogle: "Google shows this part",
+    frameInsetTitle: "What each card shows",
     frameReset: "Reset framing",
     stripUpload: "Upload an image",
     stripReplace: "Replace the image",
@@ -139,6 +141,8 @@ const copy = {
       "الصورة العريضة اللي في نص الكارت. ٣٧٥ × ١٤٤. لو سبتها فاضية بنكتب اسمك على لون الكارت.",
     frameHint: "اسحب الصورة تحرّكها جوّه الإطار، وكبّرها لحد ما تظبط زي ما تحب.",
     frameZoom: "تكبير",
+    frameGoogle: "جوجل بيوري الجزء ده",
+    frameInsetTitle: "الكارت بيوري إيه",
     frameReset: "رجّع التأطير",
     stripUpload: "ارفع صورة",
     stripReplace: "غيّر الصورة",
@@ -545,8 +549,47 @@ export function WalletDesignForm({
               )}
               <span className="pointer-events-none absolute inset-y-0 start-1/4 w-px bg-white/70" />
               <span className="pointer-events-none absolute inset-y-0 end-1/4 w-px bg-white/70" />
+              {/* Google's hero band is 375 x 170 on its card, so the same picture
+                  lands differently there. The dashed box is the part Google will
+                  show, drawn inside the Apple frame so both are visible at once. */}
+              {stripUrl && (
+                <span
+                  className="pointer-events-none absolute inset-y-0 start-1/2 -translate-x-1/2 border-x border-dashed border-white/80"
+                  style={{ width: `${(144 * (375 / 170) / 375) * 100}%` }}
+                  aria-hidden
+                />
+              )}
             </div>
             <p className="mt-2 text-[12px] leading-relaxed text-[#8A817A]">{t.stripGuide}</p>
+
+            {stripUrl && (
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <div>
+                  <div className="mb-1 text-[11px] font-medium text-[#8A817A]">Apple Wallet</div>
+                  <div className="aspect-[375/144] overflow-hidden rounded-[8px] border border-[#E4E7EB]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={stripUrl}
+                      alt=""
+                      className="h-full w-full"
+                      style={cropStyle(stripFocus.x, stripFocus.y, stripZoom)}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <div className="mb-1 text-[11px] font-medium text-[#8A817A]">{t.frameGoogle}</div>
+                  <div className="aspect-[375/170] overflow-hidden rounded-[8px] border border-dashed border-[#D6D0C8]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={stripUrl}
+                      alt=""
+                      className="h-full w-full"
+                      style={cropStyle(stripFocus.x, stripFocus.y, stripZoom)}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
 
             {stripUrl && (
               <div className="mt-3 rounded-[12px] bg-[#FBF8F4] p-3">
