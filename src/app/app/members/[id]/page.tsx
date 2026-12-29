@@ -3,6 +3,7 @@ import { createClient, getViewer } from "@/lib/supabase/server";
 import { AppSubHeader } from "@/components/AppSubHeader";
 import { StampGrid } from "@/components/StampGrid";
 import { MemberEditor } from "./MemberEditor";
+import { memberBalance, shopUnit } from "@/lib/loyalty";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ interface VisitRow {
 
 const HISTORY_LIMIT = 8;
 
-function visitLabel(kind: string, lang: "ar" | "en"): string {
+function visitLabel(kind: string, lang: "ar" | "en", unit: "points" | "stamps" = "stamps"): string {
   if (lang === "en") {
     switch (kind) {
       case "redeem":
@@ -28,7 +29,7 @@ function visitLabel(kind: string, lang: "ar" | "en"): string {
       case "adjust":
         return "Card adjusted";
       default:
-        return "Stamp";
+        return unit === "points" ? "Point" : "Stamp";
     }
   }
   switch (kind) {
@@ -41,7 +42,7 @@ function visitLabel(kind: string, lang: "ar" | "en"): string {
     case "adjust":
       return "تعديل على الكارت";
     default:
-      return "ختم";
+      return unit === "points" ? "نقطة" : "ختم";
   }
 }
 
@@ -75,7 +76,7 @@ export default async function MemberDetailPage({
 
   const { data: shop } = await supabase
     .from("shops")
-    .select("id, name, brand_color, reward_target, reward_label")
+    .select("id, name, brand_color, reward_target, reward_label, loyalty_mode, points_target")
     .eq("owner_id", viewer.id)
     .order("created_at", { ascending: true })
     .limit(1)
@@ -85,12 +86,19 @@ export default async function MemberDetailPage({
 
   const { data: member } = await supabase
     .from("members")
-    .select("id, name, phone, stamps, lifetime_stamps, card_token, created_at")
+    .select("id, name, phone, stamps, points, lifetime_stamps, card_token, created_at")
     .eq("id", id)
     .eq("shop_id", shop.id)
     .maybeSingle();
 
   if (!member) notFound();
+
+  // The shop's own unit, so a points member is never shown a stamp grid.
+  const { unit, target } = shopUnit(shop);
+  const balance = memberBalance(member, unit);
+  const currentLabelAr = unit === "points" ? "النقط الحالية" : "الأختام الحالية";
+  const secondLabelAr = unit === "points" ? "المطلوبة للمكافأة" : "إجمالي الأختام";
+  const secondValue = unit === "points" ? target : member.lifetime_stamps;
 
   const { data: events } = await supabase
     .from("stamp_events")
@@ -122,7 +130,7 @@ export default async function MemberDetailPage({
       : member.phone;
 
   const waUrl = `https://wa.me/${member.phone.replace(/\D/g, "")}?text=${encodeURIComponent(
-    `أهلاً يا ${member.name} من ${shop.name}! معاك ${member.stamps} من ${shop.reward_target} أختام.`
+    `أهلاً يا ${member.name} من ${shop.name}! معاك ${balance} من ${target} ${unit === "points" ? "نقط" : "أختام"}.`
   )}`;
 
   return (
@@ -150,23 +158,23 @@ export default async function MemberDetailPage({
         </div>
 
         <StampGrid
-          stamps={member.stamps}
-          target={shop.reward_target}
+          stamps={balance}
+          target={target}
           brandColor={shop.brand_color || "#A8532A"}
           lightBg
         />
 
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-[14px] bg-[#FBF8F4] border border-[#EAE4DC] px-4 py-3">
-            <p className="text-[12px] text-[#57534E]">الأختام الحالية</p>
+            <p className="text-[12px] text-[#57534E]">{currentLabelAr}</p>
             <p className="text-[18px] font-bold text-[#1C1917] tabular-nums">
-              {member.stamps}
+              {balance}
             </p>
           </div>
           <div className="rounded-[14px] bg-[#FBF8F4] border border-[#EAE4DC] px-4 py-3">
-            <p className="text-[12px] text-[#57534E]">إجمالي الأختام</p>
+            <p className="text-[12px] text-[#57534E]">{secondLabelAr}</p>
             <p className="text-[18px] font-bold text-[#1C1917] tabular-nums">
-              {member.lifetime_stamps}
+              {secondValue}
             </p>
           </div>
         </div>
@@ -184,7 +192,7 @@ export default async function MemberDetailPage({
                 >
                   <div className="flex flex-col">
                     <span className="font-medium text-[#1C1917]">
-                      {visitLabel(v.kind, "ar")}
+                      {visitLabel(v.kind, "ar", unit)}
                     </span>
                     <span className="text-[12px] text-[#57534E]">
                       {whoLabel(v.staff_label, "ar")}

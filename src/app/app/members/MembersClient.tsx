@@ -10,15 +10,19 @@ interface MemberRow {
   phone: string;
   phone_last4: string;
   stamps: number;
+  points: number | null;
   last_visit_at: string | null;
 }
 
 export function MembersClient({
   members,
   rewardTarget,
+  unit,
 }: {
   members: MemberRow[];
+  /** The shop's own target for its unit: points on a points card. */
   rewardTarget: number;
+  unit: "points" | "stamps";
 }) {
   const { lang } = useLanguage();
   const [query, setQuery] = useState("");
@@ -64,7 +68,10 @@ export function MembersClient({
       ) : (
         <div className="bg-white rounded-[20px] border border-[#EAE4DC] divide-y divide-[#EAE4DC] overflow-hidden">
           {filtered.map((m) => {
-            const pct = Math.min(100, Math.round((m.stamps / rewardTarget) * 100));
+            // The shop's mode decides the unit: a points member's points, not
+            // the stamps they happened to collect before the shop switched.
+            const balance = unit === "points" ? m.points ?? 0 : m.stamps;
+            const pct = Math.min(100, Math.round((balance / rewardTarget) * 100));
             return (
               <Link
                 key={m.id}
@@ -94,8 +101,8 @@ export function MembersClient({
                     className="text-[13px] font-semibold tabular-nums text-[#1C1917]"
                   >
                     {lang === "ar"
-                      ? `${m.stamps} من ${rewardTarget}`
-                      : `${m.stamps} / ${rewardTarget}`}
+                      ? `${balance} من ${rewardTarget}`
+                      : `${balance} / ${rewardTarget}`}
                   </span>
                 </div>
               </Link>

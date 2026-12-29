@@ -36,6 +36,34 @@ export function pointsForAmount(amount: number, egpPerPoint: number): number {
   return Math.floor(amount / rate);
 }
 
+/**
+ * The unit the shop's own card counts in, and the target it counts to.
+ *
+ * The card design page, the customer card and the staff screen all follow the
+ * shop's mode; the dashboard screens used to assume stamps, which showed a
+ * points member's stamp history as if it were their balance.
+ */
+export function shopUnit(shop: {
+  loyalty_mode?: string | null;
+  reward_target?: number | null;
+  points_target?: number | null;
+}): { unit: Program; target: number } {
+  if (parseMode(shop.loyalty_mode) === "points") {
+    return { unit: "points", target: parsePointsTarget(shop.points_target) };
+  }
+  const target = Math.round(Number(shop.reward_target) || 0);
+  return { unit: "stamps", target: target > 0 ? target : 8 };
+}
+
+/** A member's balance in the shop's own unit: points on a points card. */
+export function memberBalance(
+  member: { stamps?: number | null; points?: number | null },
+  unit: Program
+): number {
+  const raw = unit === "points" ? member.points : member.stamps;
+  return Math.max(0, Math.round(Number(raw) || 0));
+}
+
 export type Rung = { at: number; label: string; icon?: string };
 
 /** Rungs as stored: objects or [count, label] pairs. Anything unreadable drops. */

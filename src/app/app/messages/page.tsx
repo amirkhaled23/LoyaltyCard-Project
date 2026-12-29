@@ -5,6 +5,7 @@ import { MessagesClient } from "./MessagesClient";
 import { Composer } from "./Composer";
 import { SettingsForm } from "../settings/SettingsForm";
 import { loadShopSettings } from "@/lib/shop-settings";
+import { shopUnit } from "@/lib/loyalty";
 
 export const dynamic = "force-dynamic";
 
@@ -18,9 +19,11 @@ export default async function MessagesPage() {
   if (!loaded) redirect("/onboarding");
   const shop = loaded.shop;
 
+  const unit = shopUnit(shop);
+
   const { data: members } = await supabase
     .from("members")
-    .select("id, name, phone, stamps, last_visit_at, created_at")
+    .select("id, name, phone, stamps, points, last_visit_at, created_at")
     .eq("shop_id", shop.id)
     .order("last_visit_at", { ascending: false, nullsFirst: false });
 
@@ -42,8 +45,9 @@ export default async function MessagesPage() {
       <MessagesClient
         members={members || []}
         shopName={shop.name}
-        rewardTarget={shop.reward_target}
+        rewardTarget={unit.target}
         rewardLabel={shop.reward_label}
+        unit={unit.unit}
       />
     </main>
   );

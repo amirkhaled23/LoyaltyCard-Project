@@ -1,4 +1,5 @@
 import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { memberBalance, shopUnit } from "@/lib/loyalty";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ export async function GET() {
   const admin = createAdminClient();
   const { data: shop } = await admin
     .from("shops")
-    .select("id, name, slug")
+    .select("id, name, slug, loyalty_mode, reward_target, points_target")
     .eq("owner_id", user.id)
     .order("created_at", { ascending: true })
     .limit(1)
@@ -37,17 +38,20 @@ export async function GET() {
 
   const { data: members } = await admin
     .from("members")
-    .select("name, phone, stamps, created_at, last_visit_at")
+    .select("name, phone, stamps, points, created_at, last_visit_at")
     .eq("shop_id", shop.id)
     .order("created_at", { ascending: true });
 
+  // The column is named after the shop's own unit, so a points export is not
+  // labelled stamps and a stamps export is not labelled points.
+  const { unit } = shopUnit(shop);
   const rows = [
-    ["name", "phone", "stamps", "joined", "last_visit"].map(cell).join(","),
+    ["name", "phone", unit, "joined", "last_visit"].map(cell).join(","),
     ...(members || []).map((m) =>
       [
         m.name,
         m.phone,
-        m.stamps,
+        memberBalance(m, unit),
         m.created_at ? new Date(m.created_at).toISOString() : "",
         m.last_visit_at ? new Date(m.last_visit_at).toISOString() : "",
       ]

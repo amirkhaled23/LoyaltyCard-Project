@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { useLanguage } from "@/lib/i18n";
+import { cardLine } from "@/lib/card-messages";
 
 interface MessageMember {
   id: string;
   name: string;
   phone: string;
   stamps: number;
+  points: number | null;
   last_visit_at: string | null;
   created_at: string | null;
 }
@@ -17,11 +19,14 @@ export function MessagesClient({
   shopName,
   rewardTarget,
   rewardLabel,
+  unit,
 }: {
   members: MessageMember[];
   shopName: string;
   rewardTarget: number;
   rewardLabel: string;
+  /** The shop's own unit: the audience and the copy both follow it. */
+  unit: "points" | "stamps";
 }) {
   const { lang } = useLanguage();
   const [segment, setSegment] = useState<"all" | "close" | "lapsed">("all");
@@ -31,7 +36,10 @@ export function MessagesClient({
   const twentyOneDaysMs = 21 * 24 * 60 * 60 * 1000;
 
   const filtered = members.filter((m) => {
-    if (segment === "close") return m.stamps >= rewardTarget - 1 && m.stamps < rewardTarget;
+    // A points member's balance is their points: counting stamps here left the
+    // "close to reward" audience empty on every points shop.
+    const balance = unit === "points" ? m.points ?? 0 : m.stamps;
+    if (segment === "close") return balance >= rewardTarget - 1 && balance < rewardTarget;
     if (segment === "lapsed") {
       const ref = m.last_visit_at ?? m.created_at;
       return ref ? now - new Date(ref).getTime() > twentyOneDaysMs : false;
@@ -40,13 +48,18 @@ export function MessagesClient({
   });
 
   function buildMessage(m: MessageMember) {
+    const balance = unit === "points" ? m.points ?? 0 : m.stamps;
+    // The number and its unit come from the card's own dictionary, so a points
+    // shop reads "فاضل ٣ نقط" and a stamps shop "فاضل ٣ أختام".
+    const left = Math.max(0, rewardTarget - balance);
+    const progress = cardLine("collecting", left, unit, "ar");
     if (segment === "close") {
-      return `أهلاً يا ${m.name}، فاضلك ختم واحد بس في ${shopName} وتاخد ${rewardLabel}! مستنيينك 🌟`;
+      return `أهلاً يا ${m.name}، ${progress} في ${shopName} وتاخد ${rewardLabel}! مستنيينك 🌟`;
     }
     if (segment === "lapsed") {
-      return `وحشتنا يا ${m.name}! بقالك فترة منزلتش ${shopName}. عدّي علينا وكمل أختامك عشان تاخد ${rewardLabel} ☕`;
+      return `وحشتنا يا ${m.name}! بقالك فترة منزلتش ${shopName}. عدّي علينا و${progress} عشان تاخد ${rewardLabel} ☕`;
     }
-    return `أهلاً يا ${m.name} من ${shopName}! معاك ${m.stamps} من ${rewardTarget} أختام. نورنا قريب!`;
+    return `أهلاً يا ${m.name} من ${shopName}! ${progress}. نورنا قريب!`;
   }
 
   async function handleCopyAll() {

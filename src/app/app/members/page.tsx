@@ -3,6 +3,7 @@ import { createClient, getViewer } from "@/lib/supabase/server";
 import { getViewerShop } from "@/lib/viewer-shop";
 import { AppSubHeader } from "@/components/AppSubHeader";
 import { MembersClient } from "./MembersClient";
+import { shopUnit } from "@/lib/loyalty";
 
 export const dynamic = "force-dynamic";
 
@@ -16,9 +17,11 @@ export default async function MembersPage() {
 
   if (!shop) redirect("/onboarding");
 
+  const unit = shopUnit(shop);
+
   const { data: members } = await supabase
     .from("members")
-    .select("id, name, phone, phone_last4, stamps, last_visit_at")
+    .select("id, name, phone, phone_last4, stamps, points, last_visit_at")
     .eq("shop_id", shop.id)
     .order("last_visit_at", { ascending: false, nullsFirst: false });
 
@@ -28,7 +31,8 @@ export default async function MembersPage() {
 
       <MembersClient
         members={members || []}
-        rewardTarget={shop.reward_target}
+        rewardTarget={unit.target}
+        unit={unit.unit}
       />
     </main>
   );
