@@ -20,11 +20,16 @@ export const WALLET_GEOMETRY = {
   heightPt: 545,
   radiusPt: 12,
   paddingPt: 16,
-  header: { topPt: 14, labelPt: 11, countPt: 24 },
+  /**
+   * The header owns a band of its own at the top of the card: the label and the
+   * count sit inside it, on the card colour. The photo starts under the band,
+   * so the count is never drawn on top of the picture at any balance.
+   */
+  header: { topPt: 14, labelPt: 11, countPt: 24, bandPt: 62 },
   /** The photo block: 285 x 170 pt, centred - 76% of the card's width, which
    *  is how wide the picture sits on a real store card. Its shape is the
    *  crop window's shape. */
-  photo: { topPt: 44, widthPt: 285, heightPt: 170 },
+  photo: { topPt: 62, widthPt: 285, heightPt: 170 },
   fields: { labelPt: 240, valuePt: 258, labelSizePt: 11, valueSizePt: 17 },
   qr: { topPt: 381, sizePt: 113, tilePt: 145, radiusPt: 14 },
   field: { labelPt: 11, valuePt: 17 },

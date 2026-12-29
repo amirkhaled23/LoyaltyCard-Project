@@ -99,6 +99,11 @@ export function WalletPassPreview({
             right: pt(20),
             top: pt(G.header.topPt),
             textAlign: "right",
+            // The header sits in its own band on the card colour, above the
+            // photo: the count is never painted over the picture.
+            zIndex: 2,
+            background: bg,
+            paddingBottom: pt(4),
           }}
         >
           <div style={labelStyle}>{text.counterLabel}</div>
