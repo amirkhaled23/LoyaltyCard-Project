@@ -106,7 +106,7 @@ export default async function WalletCardPage() {
           brandColor: shop.brand_color,
           mode,
         }}
-        initial={design}
+        initial={{ ...design, walletLogoUrl: shop.wallet_logo_url }}
         defaults={defaults}
         preview={{
           count,

@@ -28,6 +28,8 @@ export interface GooglePassPreviewProps {
   qrSvg: string | null;
   /** Optional human-readable code printed beneath the QR (Google alternateText). */
   code?: string;
+  /** Resolved background fill inside the circular logo safe zone. */
+  logoCircleBg?: string;
   /** Which language the field labels are written in. */
   lang?: "en" | "ar";
 }
@@ -52,6 +54,7 @@ export function GooglePassPreview({
   stripCrop = FULL_STRIP,
   qrSvg,
   code,
+  logoCircleBg,
   lang = "en",
 }: GooglePassPreviewProps) {
   const text = googleCardText({
@@ -110,7 +113,7 @@ export function GooglePassPreview({
               borderRadius: "50%",
               border: "1.5px solid rgba(255,255,255,0.8)",
               overflow: "hidden",
-              backgroundColor: "rgba(255,255,255,0.92)",
+              backgroundColor: logoCircleBg || bg,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -122,10 +125,10 @@ export function GooglePassPreview({
               <img
                 src={logoUrl}
                 alt=""
-                style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                style={{ width: "70%", height: "70%", objectFit: "contain" }}
               />
             ) : (
-              <span style={{ fontSize: pt(14), fontWeight: 700, color: bg }}>
+              <span style={{ fontSize: pt(14), fontWeight: 700, color: fg }}>
                 {shopName.trim().charAt(0).toUpperCase()}
               </span>
             )}

@@ -8,6 +8,7 @@ import { GooglePassPreview } from "@/components/GooglePassPreview";
 import { CARD_ACCENT_PRESETS, CARD_BG_PRESETS } from "@/lib/brand-presets";
 import { contrastRatio } from "@/lib/color";
 import { cardColorFromFile, cardColorFromUrl } from "@/lib/strip-color";
+import { detectLogoCircleBg } from "@/lib/logo-circle";
 import { cropBandStyle, FULL_STRIP, GOOGLE_HERO_ASPECT, STRIP_ASPECT, type StripCrop } from "@/lib/wallet-card";
 import { useLanguage } from "@/lib/i18n";
 
@@ -25,6 +26,7 @@ export interface WalletDesignFormProps {
     fg: string;
     label: string;
     stripUrl: string | null;
+    walletLogoUrl?: string | null;
     /** The part of the picture the card shows. */
     stripCrop?: StripCrop;
   };
@@ -211,6 +213,17 @@ const copy = {
     photoNone: "Upload a picture and the background is taken from it automatically.",
     stripGuide: "375 × 144 full-bleed edge to edge under the header. The box above matches that exact shape.",
     blockedSave: "Pick a text colour that reads on this background before saving.",
+    walletLogoTitle: "Google Wallet logo",
+    walletLogoHint:
+      "Google crops logos into a circle. We auto-fit your logo with safe margins (transparent logos fill with the card colour).",
+    walletLogoUpload: "Upload separate circle logo",
+    walletLogoReplace: "Replace circle logo",
+    walletLogoReset: "Use card logo",
+    walletLogoCustom: "Using a custom circular logo for Google Wallet.",
+    walletLogoAuto: "Auto-fitted from your main card logo.",
+    walletLogoPreview: "How Google shows it",
+    walletLogoUploading: "Uploading…",
+    walletLogoFailed: "The logo did not upload. Try a PNG or JPG under 2 MB.",
   },
   ar: {
     intro:
@@ -283,6 +296,17 @@ const copy = {
     photoNone: "ارفع شريط والخلفية هتتاخد منه أوتوماتيك.",
     stripGuide: "المقاس 375 × 144 بعرض الكارت بالكامل تحت الهيدر بدون حواف أو دوران.",
     blockedSave: "اختار لون نص يتقري على الخلفية دي قبل الحفظ.",
+    walletLogoTitle: "لوجو محفظة Google (دائري)",
+    walletLogoHint:
+      "جوجل بتقص اللوجو دايرة. بنظبّطه أوتوماتيك بهامش أمان جوه الدايرة (ولو خلفيته شفافة بتتملّي بلون الكارت).",
+    walletLogoUpload: "ارفع لوجو دائري منفصل",
+    walletLogoReplace: "غيّر اللوجو الدائري",
+    walletLogoReset: "استخدم لوجو الكارت",
+    walletLogoCustom: "بتستخدم لوجو دائري مخصص لـ Google Wallet.",
+    walletLogoAuto: "متظبط أوتوماتيك من لوجو الكارت الأساسي.",
+    walletLogoPreview: "ده شكله في جوجل",
+    walletLogoUploading: "بنرفع…",
+    walletLogoFailed: "اللوجو ما اترفعش. جرّب PNG أو JPG أقل من ٢ ميجا.",
   },
 } as const;
 
@@ -301,6 +325,14 @@ export function WalletDesignForm({
   const [fg, setFg] = useState(initial.fg);
   const [label, setLabel] = useState(initial.label);
   const [stripUrl, setStripUrl] = useState<string | null>(initial.stripUrl);
+  const [walletLogoUrl, setWalletLogoUrl] = useState<string | null>(
+    initial.walletLogoUrl ?? null
+  );
+  const [logoCircleBg, setLogoCircleBg] = useState(initial.bg);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [logoUploadError, setLogoUploadError] = useState<string | null>(null);
+  const logoFileRef = useRef<HTMLInputElement | null>(null);
+  const effectiveGoogleLogo = walletLogoUrl || shop.logoUrl;
   // What the strip's own picture says the background should be, kept so the
   // owner can come back to it after trying a colour by hand.
   const [photoColor, setPhotoColor] = useState<string | null>(null);
@@ -343,9 +375,21 @@ export function WalletDesignForm({
     fg !== initial.fg ||
     label !== initial.label ||
     stripUrl !== initial.stripUrl ||
+    walletLogoUrl !== (initial.walletLogoUrl ?? null) ||
     Math.abs(cropNow.left - (initial.stripCrop?.left ?? 0)) > 0.05 ||
     Math.abs(cropNow.top - (initial.stripCrop?.top ?? 0)) > 0.05 ||
     Math.abs(cropNow.width - (initial.stripCrop?.width ?? 100)) > 0.05;
+
+  // Keep the circular Google Wallet logo background synced live before saving.
+  useEffect(() => {
+    let cancelled = false;
+    void detectLogoCircleBg(effectiveGoogleLogo, bg).then((resolved) => {
+      if (!cancelled) setLogoCircleBg(resolved);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveGoogleLogo, bg]);
 
   // A strip that is already saved: read its tone once, so "use the photo colour
   // again" works on a card the owner set up before this existed.
@@ -406,6 +450,45 @@ export function WalletDesignForm({
     }
   }
 
+  async function uploadWalletLogo(file: File) {
+    setError(null);
+    setLogoUploadError(null);
+    setSaved(null);
+
+    const allowedTypes = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
+    if (!allowedTypes.includes(file.type) || file.size > 2 * 1024 * 1024) {
+      setLogoUploadError(t.walletLogoFailed);
+      return;
+    }
+
+    // Immediate local preview before upload finishes.
+    void detectLogoCircleBg(file, bg).then((resolved) => setLogoCircleBg(resolved));
+
+    setUploadingLogo(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/owner/logo", { method: "POST", body: form });
+      let data: { url?: string; error?: string } = {};
+      try {
+        data = (await res.json()) as { url?: string; error?: string };
+      } catch {
+        data = {};
+      }
+      if (!res.ok || !data.url) {
+        setLogoUploadError(
+          data.error ? `${t.walletLogoFailed} (${data.error})` : t.walletLogoFailed
+        );
+        return;
+      }
+      setWalletLogoUrl(data.url);
+    } catch {
+      setLogoUploadError(t.walletLogoFailed);
+    } finally {
+      setUploadingLogo(false);
+    }
+  }
+
   async function save() {
     setSaving(true);
     setError(null);
@@ -419,6 +502,7 @@ export function WalletDesignForm({
           fg_color: fg,
           label_color: label,
           strip_url: stripUrl,
+          wallet_logo_url: walletLogoUrl,
           strip_focus_x: cropNow.left,
           strip_focus_y: cropNow.top,
           strip_zoom: cropNow.width,
@@ -907,6 +991,88 @@ export function WalletDesignForm({
             </p>
           </section>
 
+          <section className="rounded-[20px] border border-[#E4E7EB] bg-white p-5">
+            <h2 className="font-display text-[16px] font-bold text-[#1C1917]">
+              {t.walletLogoTitle}
+            </h2>
+            <p className="mt-1 text-[12.5px] leading-relaxed text-[#57534E]">
+              {t.walletLogoHint}
+            </p>
+
+            <div className="mt-4 flex items-center gap-4">
+              <div
+                className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white shadow-[0_1px_4px_rgba(28,25,23,0.16)] ring-1 ring-[#E4E7EB]"
+                style={{ backgroundColor: logoCircleBg }}
+                aria-label={t.walletLogoPreview}
+              >
+                {effectiveGoogleLogo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={effectiveGoogleLogo}
+                    alt=""
+                    className="h-[70%] w-[70%] object-contain"
+                  />
+                ) : (
+                  <span className="text-[20px] font-bold text-white">
+                    {shop.name.trim().charAt(0).toUpperCase()}
+                  </span>
+                )}
+              </div>
+              <div className="min-w-0 space-y-1">
+                <p className="text-[12.5px] font-semibold text-[#1C1917]">
+                  {t.walletLogoPreview}
+                </p>
+                <p className="text-[12px] text-[#57534E]">
+                  {walletLogoUrl ? t.walletLogoCustom : t.walletLogoAuto}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <input
+                ref={logoFileRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                className="sr-only"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void uploadWalletLogo(file);
+                  e.target.value = "";
+                }}
+              />
+              <button
+                type="button"
+                disabled={uploadingLogo}
+                onClick={() => logoFileRef.current?.click()}
+                className="h-[44px] rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] px-4 text-[13.5px] font-medium text-[#1C1917] disabled:opacity-60"
+              >
+                {uploadingLogo
+                  ? t.walletLogoUploading
+                  : walletLogoUrl
+                    ? t.walletLogoReplace
+                    : t.walletLogoUpload}
+              </button>
+              {walletLogoUrl && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWalletLogoUrl(null);
+                    setLogoUploadError(null);
+                    setSaved(null);
+                  }}
+                  className="h-[44px] px-3 text-[13px] font-medium text-[#57534E] underline underline-offset-4"
+                >
+                  {t.walletLogoReset}
+                </button>
+              )}
+            </div>
+            {logoUploadError && (
+              <p className="mt-2 text-[13px] font-medium text-[#C0362C]" role="alert">
+                {logoUploadError}
+              </p>
+            )}
+          </section>
+
           <div className="rounded-[20px] border border-[#E4E7EB] bg-white p-5">
             <div className="space-y-2">
               {status}
@@ -983,7 +1149,8 @@ export function WalletDesignForm({
                 ) : (
                   <GooglePassPreview
                     shopName={shop.name}
-                    logoUrl={shop.logoUrl}
+                    logoUrl={effectiveGoogleLogo}
+                    logoCircleBg={logoCircleBg}
                     stripUrl={stripUrl}
                     memberName={preview.memberName}
                     rewardLabel={shop.rewardLabel}
