@@ -696,7 +696,13 @@ export function WalletDesignForm({
                           left: `${crop.x * 100}%`,
                           top: `${crop.y * 100}%`,
                           width: `${crop.w * 100}%`,
-                          height: `${((crop.w * ai) / STRIP_ASPECT) * 100}%`,
+                          // The height comes from the width through the card's
+                          // own shape, not from a percentage of the picture's
+                          // box: a percentage of a parent whose height is set by
+                          // a max-height gives a different shape for a portrait
+                          // picture than for a landscape one, which is how the
+                          // box ended up 1.2:1 on a real screen.
+                          aspectRatio: `${STRIP_ASPECT}`,
                           boxShadow: "0 0 0 9999px rgba(15,15,15,0.55)",
                         }}
                         onPointerDown={(e) => beginDrag(e, "move")}

@@ -108,6 +108,7 @@ export function WalletPassPreview({
             the owner picked in the crop tool. A shop with no photo gets its name
             here instead, so the card never opens with nothing at the top. */}
         <div
+          data-card-photo
           style={{
             position: "absolute",
             left: "50%",
