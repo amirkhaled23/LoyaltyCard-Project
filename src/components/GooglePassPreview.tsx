@@ -1,7 +1,7 @@
 "use client";
 
 import { textOnBrand } from "@/lib/color";
-import { cropStyle, pt, GOOGLE_GEOMETRY as G, googleCardText, stripDeep } from "@/lib/wallet-card";
+import { cropStyle, FULL_STRIP, type StripCrop, pt, GOOGLE_GEOMETRY as G, googleCardText, stripDeep } from "@/lib/wallet-card";
 import { CardScaler } from "@/components/CardScaler";
 
 export interface GooglePassPreviewProps {
@@ -14,10 +14,8 @@ export interface GooglePassPreviewProps {
   target: number;
   mode: "stamps" | "points";
   bg: string;
-  /** Where the strip sits inside its frame: centre and 1x by default. */
-  stripFocusX?: number;
-  stripFocusY?: number;
-  stripZoom?: number;
+  /** The part of the picture the hero shows: the whole cover by default. */
+  stripCrop?: StripCrop;
   qrSvg: string | null;
   /** Which language the field labels are written in. */
   lang?: "en" | "ar";
@@ -44,9 +42,7 @@ export function GooglePassPreview({
   target,
   mode,
   bg,
-  stripFocusX = 50,
-  stripFocusY = 50,
-  stripZoom = 1,
+  stripCrop = FULL_STRIP,
   qrSvg,
   lang = "en",
 }: GooglePassPreviewProps) {
@@ -212,7 +208,7 @@ export function GooglePassPreview({
             <img
               src={stripUrl}
               alt=""
-              style={{ width: "100%", height: "100%", display: "block", ...cropStyle(stripFocusX, stripFocusY, stripZoom) }}
+              style={{ width: "100%", height: "100%", display: "block", ...cropStyle(stripCrop) }}
             />
           </div>
         ) : null}

@@ -1,6 +1,6 @@
 "use client";
 
-import { cropStyle, pt, stripDeep, WALLET_GEOMETRY as G, walletCardText } from "@/lib/wallet-card";
+import { cropStyle, FULL_STRIP, type StripCrop, pt, stripDeep, WALLET_GEOMETRY as G, walletCardText } from "@/lib/wallet-card";
 import { CardScaler } from "@/components/CardScaler";
 
 export interface WalletPassPreviewProps {
@@ -14,10 +14,8 @@ export interface WalletPassPreviewProps {
   bg: string;
   fg: string;
   labelColor: string;
-  /** Where the strip sits inside its frame: centre and 1x by default. */
-  stripFocusX?: number;
-  stripFocusY?: number;
-  stripZoom?: number;
+  /** The part of the picture the strip shows: the whole cover by default. */
+  stripCrop?: StripCrop;
   /** The QR as an inline SVG string, drawn by the same encoder the pass uses. */
   qrSvg: string | null;
   /** What is printed under the QR: the member's card token. */
@@ -50,9 +48,7 @@ export function WalletPassPreview({
   bg,
   fg,
   labelColor,
-  stripFocusX = 50,
-  stripFocusY = 50,
-  stripZoom = 1,
+  stripCrop = FULL_STRIP,
   qrSvg,
   code,
   logoFit = "cover",
@@ -179,7 +175,7 @@ export function WalletPassPreview({
           <img
             src={stripUrl}
             alt=""
-            style={{ width: "100%", height: "100%", ...cropStyle(stripFocusX, stripFocusY, stripZoom) }}
+            style={{ width: "100%", height: "100%", ...cropStyle(stripCrop) }}
           />
         ) : (
           <div

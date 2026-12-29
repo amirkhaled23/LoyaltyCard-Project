@@ -8,7 +8,7 @@ import { GooglePassPreview } from "@/components/GooglePassPreview";
 import { CARD_ACCENT_PRESETS, CARD_BG_PRESETS } from "@/lib/brand-presets";
 import { contrastRatio } from "@/lib/color";
 import { cardColorFromFile, cardColorFromUrl } from "@/lib/strip-color";
-import { cropStyle } from "@/lib/wallet-card";
+import { cropStyle, FULL_STRIP, type StripCrop } from "@/lib/wallet-card";
 import { useLanguage } from "@/lib/i18n";
 
 export interface WalletDesignFormProps {
@@ -25,10 +25,8 @@ export interface WalletDesignFormProps {
     fg: string;
     label: string;
     stripUrl: string | null;
-    /** Where the strip sits inside its frame, and how close it is. */
-    stripFocusX?: number;
-    stripFocusY?: number;
-    stripZoom?: number;
+    /** The part of the picture the card shows. */
+    stripCrop?: StripCrop;
   };
   defaults: { bg: string; fg: string; label: string };
   preview: {
@@ -197,11 +195,21 @@ export function WalletDesignForm({
   const [photoColor, setPhotoColor] = useState<string | null>(null);
   // Which point of the strip stays in frame, and how close it is. Centre and 1x
   // until the owner drags or zooms, which is how the picture sat before.
+  const startCrop = initial.stripCrop ?? FULL_STRIP;
+  const startInset = 1 - startCrop.width / 100;
   const [stripFocus, setStripFocus] = useState({
-    x: initial.stripFocusX ?? 50,
-    y: initial.stripFocusY ?? 50,
+    x: startInset > 0.01 ? startCrop.left / startInset : 50,
+    y: startInset > 0.01 ? startCrop.top / startInset : 50,
   });
-  const [stripZoom, setStripZoom] = useState(initial.stripZoom ?? 1);
+  const [stripZoom, setStripZoom] = useState(100 / startCrop.width);
+  // The strip's window, from the two numbers the tool holds. A zoom and a
+  // focus point describe the same window the card draws: a window 100/zoom
+  // wide, its corner pulled in by the focus point.
+  const cropNow = {
+    left: stripFocus.x * (1 - 1 / stripZoom),
+    top: stripFocus.y * (1 - 1 / stripZoom),
+    width: 100 / stripZoom,
+  };
   const drag = useRef<{ x: number; y: number; fx: number; fy: number; w: number; h: number } | null>(
     null
   );
@@ -224,9 +232,9 @@ export function WalletDesignForm({
     fg !== initial.fg ||
     label !== initial.label ||
     stripUrl !== initial.stripUrl ||
-    stripFocus.x !== (initial.stripFocusX ?? 50) ||
-    stripFocus.y !== (initial.stripFocusY ?? 50) ||
-    stripZoom !== (initial.stripZoom ?? 1);
+    stripFocus.x !== (startInset > 0.01 ? startCrop.left / startInset : 50) ||
+    stripFocus.y !== (startInset > 0.01 ? startCrop.top / startInset : 50) ||
+    stripZoom !== 100 / startCrop.width;
 
   // A strip that is already saved: read its tone once, so "use the photo colour
   // again" works on a card the owner set up before this existed.
@@ -540,7 +548,7 @@ export function WalletDesignForm({
                   alt=""
                   draggable={false}
                   className="h-full w-full select-none"
-                  style={cropStyle(stripFocus.x, stripFocus.y, stripZoom)}
+                  style={cropStyle(cropNow)}
                 />
               ) : (
                 <div className="flex h-full items-center justify-center text-[12px] font-medium text-[#A8A29E]">
@@ -577,7 +585,7 @@ export function WalletDesignForm({
                       src={stripUrl}
                       alt=""
                       className="h-full w-full"
-                      style={cropStyle(stripFocus.x, stripFocus.y, stripZoom)}
+                      style={cropStyle(cropNow)}
                     />
                   </div>
                 </div>
@@ -589,7 +597,7 @@ export function WalletDesignForm({
                       src={stripUrl}
                       alt=""
                       className="h-full w-full"
-                      style={cropStyle(stripFocus.x, stripFocus.y, stripZoom)}
+                      style={cropStyle(cropNow)}
                     />
                   </div>
                 </div>
@@ -728,9 +736,7 @@ export function WalletDesignForm({
                     bg={bg}
                     fg={fg}
                     labelColor={label}
-                    stripFocusX={stripFocus.x}
-                    stripFocusY={stripFocus.y}
-                    stripZoom={stripZoom}
+                    stripCrop={cropNow}
                     qrSvg={preview.qrSvg}
                     code={preview.code}
                   />
@@ -745,9 +751,7 @@ export function WalletDesignForm({
                     target={preview.target}
                     mode={shop.mode}
                     bg={bg}
-                    stripFocusX={stripFocus.x}
-                    stripFocusY={stripFocus.y}
-                    stripZoom={stripZoom}
+                    stripCrop={cropNow}
                     qrSvg={preview.qrSvg}
                   />
                 )}

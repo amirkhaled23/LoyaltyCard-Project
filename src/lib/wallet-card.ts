@@ -64,6 +64,9 @@ export interface StripCrop {
 /** The card's strip shape: Apple's 375 x 144 store card band. */
 export const STRIP_ASPECT = 375 / 144;
 
+/** A shop that has never framed its picture: the whole cover, centred. */
+export const FULL_STRIP: StripCrop = { left: 0, top: 0, width: 100 };
+
 export interface WalletDesignRow {
   brand_color?: string | null;
   wallet_bg_color?: string | null;
