@@ -8,7 +8,7 @@ import { GooglePassPreview } from "@/components/GooglePassPreview";
 import { CARD_ACCENT_PRESETS, CARD_BG_PRESETS } from "@/lib/brand-presets";
 import { contrastRatio } from "@/lib/color";
 import { cardColorFromFile, cardColorFromUrl } from "@/lib/strip-color";
-import { cropStyle, FULL_STRIP, STRIP_ASPECT, type StripCrop } from "@/lib/wallet-card";
+import { cropFillStyle, cropStyle, FULL_STRIP, STRIP_ASPECT, type StripCrop } from "@/lib/wallet-card";
 import { useLanguage } from "@/lib/i18n";
 
 export interface WalletDesignFormProps {
@@ -789,7 +789,7 @@ export function WalletDesignForm({
                       src={stripUrl}
                       alt=""
                       className="h-full w-full"
-                      style={cropStyle(cropNow)}
+                      style={cropFillStyle(cropNow)}
                     />
                   </div>
                 </div>
@@ -801,7 +801,7 @@ export function WalletDesignForm({
                       src={stripUrl}
                       alt=""
                       className="h-full w-full"
-                      style={cropStyle(cropNow)}
+                      style={cropFillStyle(cropNow)}
                     />
                   </div>
                 </div>

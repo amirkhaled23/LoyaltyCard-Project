@@ -1,6 +1,6 @@
 "use client";
 
-import { cropStyle, FULL_STRIP, type StripCrop, pt, WALLET_GEOMETRY as G, walletCardText } from "@/lib/wallet-card";
+import { cropFillStyle, FULL_STRIP, type StripCrop, pt, WALLET_GEOMETRY as G, walletCardText } from "@/lib/wallet-card";
 import { CardScaler } from "@/components/CardScaler";
 
 export interface WalletPassPreviewProps {
@@ -125,7 +125,7 @@ export function WalletPassPreview({
             <img
               src={stripUrl}
               alt=""
-              style={{ width: "100%", height: "100%", display: "block", ...cropStyle(stripCrop) }}
+              style={{ width: "100%", height: "100%", display: "block", ...cropFillStyle(stripCrop) }}
             />
           ) : (
             <div

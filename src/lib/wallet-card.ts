@@ -22,7 +22,7 @@ export const WALLET_GEOMETRY = {
   paddingPt: 16,
   header: { topPt: 14, labelPt: 11, countPt: 24 },
   /** The photo block: 288 x 172 pt, centred. Its shape is the crop's shape. */
-  photo: { topPt: 44, widthPt: 288, heightPt: 172 },
+  photo: { topPt: 44, widthPt: 285, heightPt: 170 },
   fields: { labelPt: 240, valuePt: 258, labelSizePt: 11, valueSizePt: 17 },
   qr: { topPt: 381, sizePt: 113, tilePt: 145, radiusPt: 14 },
   field: { labelPt: 11, valuePt: 17 },
@@ -180,6 +180,23 @@ export function cropStyle(crop: StripCrop) {
     objectFit: "cover" as const,
     transform: `scale(${scale}) translate(${-crop.left}%, ${-crop.top}%)`,
     transformOrigin: "0 0",
+  };
+}
+
+/**
+ * How the picture fills its band on the card: the window's centre, cover-cropped
+ * to the band's own shape.
+ *
+ * A card never shows bars. Google's hero and Apple's block are both full-bleed,
+ * so a window larger than the picture (a whole picture framed with room to
+ * spare) still fills the band edge to edge, cropped the way the wallet crops it.
+ */
+export function cropFillStyle(crop: StripCrop) {
+  const centreX = Math.min(100, Math.max(0, crop.left + crop.width / 2));
+  const centreY = Math.min(100, Math.max(0, crop.top + crop.width / 2));
+  return {
+    objectFit: "cover" as const,
+    objectPosition: `${centreX}% ${centreY}%`,
   };
 }
 

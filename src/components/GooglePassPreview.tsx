@@ -1,7 +1,7 @@
 "use client";
 
 import { textOnBrand } from "@/lib/color";
-import { cropStyle, FULL_STRIP, type StripCrop, pt, GOOGLE_GEOMETRY as G, googleCardText } from "@/lib/wallet-card";
+import { cropFillStyle, FULL_STRIP, type StripCrop, pt, GOOGLE_GEOMETRY as G, googleCardText } from "@/lib/wallet-card";
 import { CardScaler } from "@/components/CardScaler";
 
 export interface GooglePassPreviewProps {
@@ -216,7 +216,7 @@ export function GooglePassPreview({
             <img
               src={stripUrl}
               alt=""
-              style={{ width: "100%", height: "100%", display: "block", ...cropStyle(stripCrop) }}
+              style={{ width: "100%", height: "100%", display: "block", ...cropFillStyle(stripCrop) }}
             />
           </div>
         ) : null}
