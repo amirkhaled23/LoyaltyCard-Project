@@ -165,7 +165,9 @@ const copy: Record<
     online: "متصل",
     offline: "من غير نت",
     offlineNote: "النت واقف. الستامبس بتتحسب وتترفع لوحدها.",
-    searchPlaceholder: "آخر ٤ أرقام أو الرقم كامل",
+    // The isolate marks keep the digit inside the sentence: without them the
+    // bidi algorithm throws the ٤ to the far edge and cuts the words around it.
+    searchPlaceholder: "آخر \u2066٤\u2069 أرقام أو الرقم كامل",
     scan: "امسح الكارت",
     preparing: "بنجهز الزباين",
     empty: "مفيش زبون بالأرقام دي",
@@ -1110,9 +1112,10 @@ export function StaffClient({
           </p>
         )}
 
-        {/* Search + Scan */}
-        <div className="flex gap-2">
-          <div className="relative flex-1">
+        {/* Search + Scan: on a phone the box takes the whole row and the scan
+            button sits under it, so the hint is never cut in half. */}
+        <div className="flex flex-col sm:flex-row gap-2">
+          <div className="relative flex-1 min-w-0">
             <svg
               className="w-5 h-5 text-[#57534E] absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none"
               viewBox="0 0 24 24"
@@ -1141,7 +1144,7 @@ export function StaffClient({
               setScannerError(null);
               setScannerOpen(true);
             }}
-            className="h-[60px] px-4 rounded-[16px] bg-white border border-[#EAE4DC] text-[14px] font-semibold text-[#1C1917] shrink-0"
+            className="h-[60px] w-full sm:w-auto px-4 rounded-[16px] bg-white border border-[#EAE4DC] text-[14px] font-semibold text-[#1C1917] shrink-0"
           >
             {t.scan}
           </button>

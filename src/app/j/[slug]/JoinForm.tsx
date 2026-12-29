@@ -196,6 +196,9 @@ export function JoinForm({
 
   return (
     <form
+      // The app's own checks answer in the customer's language; the browser's
+      // required bubble answered in English in the middle of an Arabic page.
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
         void handleSubmit();

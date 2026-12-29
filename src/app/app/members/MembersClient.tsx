@@ -46,7 +46,7 @@ export function MembersClient({
         onChange={(e) => setQuery(e.target.value)}
         placeholder={
           lang === "ar"
-            ? "ابحث بالاسم أو آخر ٤ أرقام"
+            ? "ابحث بالاسم أو آخر \u2066٤\u2069 أرقام"
             : "Search by name or last 4 digits"
         }
           className="flex-1 min-w-0 h-[52px] px-4 rounded-[16px] bg-white border border-[#EAE4DC] text-[16px]"
