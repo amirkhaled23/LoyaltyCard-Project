@@ -168,52 +168,9 @@ export function GooglePassPreview({
             minHeight: 0,
           }}
         >
-          {/* One row, the reward, at full width: the holder's name is already in
-              the title band, so a MEMBER row only said it twice. */}
-          <div
-            style={{
-              padding: `${pt(10)} ${pt(G.paddingPt)} ${pt(10)}`,
-              flexShrink: 0,
-            }}
-          >
-            <div style={bodyLabel}>{text.rewardLabel}</div>
-            <div
-              dir="auto"
-              style={{
-                fontSize: pt(13),
-                fontWeight: 600,
-                lineHeight: 1.3,
-                marginTop: pt(3),
-                color: "#1C1917",
-              }}
-            >
-              {text.rewardValue}
-            </div>
-          </div>
-
-        {/* The hero image, at Google's width, above the code. It fills whatever
-            height is left, so the card always ends flush with the barcode. */}
-        {stripUrl ? (
-          <div
-            style={{
-              position: "relative",
-              width: "100%",
-              flex: 1,
-              minHeight: pt(96),
-              backgroundColor: bg,
-              overflow: "hidden",
-            }}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={stripUrl}
-              alt=""
-              style={{ width: "100%", height: "100%", display: "block", ...cropStyle(stripCrop) }}
-            />
-          </div>
-        ) : null}
-
-          {/* The code, at the bottom of the white body. */}
+          {/* The code sits high on Google's card, above the data rows, not at
+              the bottom: their template draws the barcode straight under the
+              card title and puts the fields below it. */}
           <div
             style={{
               backgroundColor: "#FFFFFF",
@@ -248,6 +205,52 @@ export function GooglePassPreview({
             {text.balance}
           </div>
           </div>
+
+          {/* One row, the reward, at full width: the holder's name is already in
+              the title band, so a MEMBER row only said it twice. */}
+          <div
+            style={{
+              padding: `${pt(10)} ${pt(G.paddingPt)} ${pt(10)}`,
+              flexShrink: 0,
+            }}
+          >
+            <div style={bodyLabel}>{text.rewardLabel}</div>
+            <div
+              dir="auto"
+              style={{
+                fontSize: pt(13),
+                fontWeight: 600,
+                lineHeight: 1.3,
+                marginTop: pt(3),
+                color: "#1C1917",
+              }}
+            >
+              {text.rewardValue}
+            </div>
+          </div>
+
+        {/* Google's bottom section: the picture as a block that closes the
+            card, after the fields, not a thin band above the code. */}
+        {stripUrl ? (
+          <div
+            style={{
+              position: "relative",
+              width: "100%",
+              flex: 1,
+              minHeight: pt(150),
+              backgroundColor: bg,
+              overflow: "hidden",
+            }}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={stripUrl}
+              alt=""
+              style={{ width: "100%", height: "100%", display: "block", ...cropStyle(stripCrop) }}
+            />
+          </div>
+        ) : null}
+
         </div>
       </div>
     </CardScaler>
