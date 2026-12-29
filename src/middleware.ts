@@ -3,6 +3,18 @@ import type { NextRequest } from "next/server";
 
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+
+  // A sign-in code that lands anywhere but the callback route is a session
+  // waiting to be exchanged. Supabase sends the code to the project's Site URL
+  // when the exact redirect it was given is not on its allow list, which put a
+  // shop owner on the marketing page with "?code=..." in the URL instead of
+  // signed in. Forward it to the route that can finish the job, keeping the
+  // rest of the query (next, error) with it.
+  if ((pathname === "/" || pathname === "/login") && request.nextUrl.searchParams.has("code")) {
+    const callback = request.nextUrl.clone();
+    callback.pathname = "/auth/callback";
+    return NextResponse.redirect(callback, 302);
+  }
   // Strip UTF-8 BOM (%EF%BB%BF or \uFEFF) from URLs
   if (pathname.includes("%EF%BB%BF") || pathname.includes("\uFEFF")) {
     const cleanPath = pathname

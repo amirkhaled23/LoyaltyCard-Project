@@ -41,11 +41,28 @@ export interface WalletDesign {
   fg: string;
   label: string;
   stripUrl: string | null;
-  /** Which point of the strip stays in frame, 0-100, and how close it is. */
-  stripFocusX: number;
-  stripFocusY: number;
-  stripZoom: number;
+  /** The part of the picture the card shows. */
+  stripCrop: StripCrop;
 }
+
+/**
+ * The window onto the shop's picture, in percentages of the card's strip frame.
+ *
+ * `left` and `top` are where the window's top-left corner sits relative to the
+ * frame (0 is the frame's own edge, negative is outside it), and `width` is the
+ * window's width. The window's height is always the frame's height times the
+ * same `width`, because the window is locked to the frame's shape. Everything
+ * that draws the picture - the card page, both dashboard previews - reads this
+ * one value, so the picture cannot land in two places differently.
+ */
+export interface StripCrop {
+  left: number;
+  top: number;
+  width: number;
+}
+
+/** The card's strip shape: Apple's 375 x 144 store card band. */
+export const STRIP_ASPECT = 375 / 144;
 
 export interface WalletDesignRow {
   brand_color?: string | null;
@@ -82,12 +99,48 @@ export function walletDesign(shop: WalletDesignRow): WalletDesign {
     fg,
     label,
     stripUrl,
-    // Centre and 1x when the shop has never framed its strip, which is exactly
-    // how the picture was shown before framing existed.
-    stripFocusX: clampPercent(shop.strip_focus_x, 50),
-    stripFocusY: clampPercent(shop.strip_focus_y, 50),
-    stripZoom: clampZoom(shop.strip_zoom),
+    stripCrop: stripCropFrom(shop),
   };
+}
+
+/**
+ * The saved window, from the three numbers the shop row carries.
+ *
+ * The columns are older than the crop tool, so their meaning changed rather
+ * than the database: `strip_focus_x` and `strip_focus_y` are the window's
+ * left and top, and `strip_zoom` is its width. Anything stored before the
+ * change is a zoom of 0.4 to 3 and is converted exactly, so a shop that had
+ * already framed its picture keeps the framing it chose.
+ */
+export function stripCropFrom(shop: WalletDesignRow): StripCrop {
+  const rawX = Number(shop.strip_focus_x);
+  const rawY = Number(shop.strip_focus_y);
+  const rawW = Number(shop.strip_zoom);
+  if (Number.isFinite(rawW) && rawW > 3.5) {
+    return {
+      left: clampSpan(rawX, 0),
+      top: clampSpan(rawY, 0),
+      width: Math.min(400, Math.max(4, Math.round(rawW * 100) / 100)),
+    };
+  }
+  // The old framing: cover fit, then zoomed about the focus point. The visible
+  // window was width 100/zoom, offset by focus x (1 - 1/zoom).
+  const zoom = Number.isFinite(rawW) && rawW > 0 ? rawW : 1;
+  const fx = clampPercent(rawX, 50);
+  const fy = clampPercent(rawY, 50);
+  const width = 100 / zoom;
+  const inset = 1 - width / 100;
+  return {
+    left: Math.round(fx * inset * 100) / 100,
+    top: Math.round(fy * inset * 100) / 100,
+    width: Math.round(width * 100) / 100,
+  };
+}
+
+function clampSpan(value: unknown, fallback: number): number {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(400, Math.max(-400, Math.round(n * 100) / 100));
 }
 
 function clampPercent(value: unknown, fallback: number): number {
@@ -96,15 +149,7 @@ function clampPercent(value: unknown, fallback: number): number {
   return Math.min(100, Math.max(0, Math.round(n * 10) / 10));
 }
 
-function clampZoom(value: unknown): number {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return 1;
-  // Below 1 is allowed on purpose: a shop must be able to pull back until the
-  // whole picture is visible, even if that leaves the card colour showing
-  // around it. 1 is exactly the plain cover fit, which is what every shop had
-  // before framing existed.
-  return Math.min(3, Math.max(0.4, Math.round(n * 100) / 100));
-}
+
 
 /**
  * How a picture sits inside its frame: cover-fitted, moved to the point the
@@ -112,12 +157,17 @@ function clampZoom(value: unknown): number {
  * always kept, which is why this is object-position and a scale, not width and
  * height.
  */
-export function cropStyle(focusX: number, focusY: number, zoom: number) {
+export function cropStyle(crop: StripCrop) {
+  // The picture is cover-fitted into the frame first, which is the plain card
+  // every shop had before framing existed. Then it is scaled up so the window
+  // fills the frame, and moved so the window's corner lands on the frame's.
+  // No aspect ratio has to be known here, which is why the same numbers work
+  // in the dashboard preview, on the customer's card and in an email.
+  const scale = 100 / Math.max(1, crop.width);
   return {
     objectFit: "cover" as const,
-    objectPosition: `${focusX}% ${focusY}%`,
-    transform: zoom === 1 ? undefined : `scale(${zoom})`,
-    transformOrigin: `${focusX}% ${focusY}%`,
+    transform: `scale(${scale}) translate(${-crop.left}%, ${-crop.top}%)`,
+    transformOrigin: "0 0",
   };
 }
 
