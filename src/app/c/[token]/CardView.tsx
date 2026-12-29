@@ -47,6 +47,7 @@ const copy = {
       "We couldn't open your wallet pass right now. Please try again in a moment — your browser card always works.",
     walletPhoneHint:
       "Open this link on your iPhone or Android phone to save it to Apple or Google Wallet.",
+    addToGoogleWallet: "Add to Google Wallet",
     browserCard: "Your browser card always works, with or without the wallet",
     googleUnavailable: "Google Wallet isn't available for this shop yet",
     homeScreen: "Add the card to your home screen",
@@ -77,6 +78,7 @@ const copy = {
       "مقدرناش نفتح كارت المحفظة دلوقتي. جرّب تاني بعد لحظة — كارتك في المتصفح شغال دايمًا.",
     walletPhoneHint:
       "افتح اللينك ده من موبايلك (آيفون أو أندرويد) عشان تضيفه في Apple أو Google Wallet.",
+    addToGoogleWallet: "أضف إلى Google Wallet",
     browserCard: "كارتك في المتصفح شغال دايمًا، بالمحفظة أو من غيرها",
     googleUnavailable: "محفظة Google لسه مش متاحة للمحل ده",
     homeScreen: "ضيف الكارت على الشاشة الرئيسية",
@@ -213,7 +215,12 @@ export function CardView({
   rewardTiers: RewardTier[];
   stampShape?: string;
   logoShape?: string;
-  wallet: { configured: boolean; appleUrl: string | null; googleUrl: string | null };
+  wallet: {
+    configured: boolean;
+    appleUrl: string | null;
+    googleUrl: string | null;
+    googleNativeEnabled?: boolean;
+  };
   /** Which wallet the pass could not be added to, when the last try failed. */
   walletNotice?: "apple" | "google" | "error" | null;
 }) {
@@ -475,13 +482,28 @@ export function CardView({
   // with a line of text rather than a pass, which is what the notice is for.
   const walletHref = (platform: "apple" | "google") =>
     `/api/wallet/${encodeURIComponent(token)}?platform=${platform}`;
+  const googleNativeHref = `/api/wallet/google/${encodeURIComponent(token)}`;
   const walletActions: { key: "apple" | "google"; href: string; label: string }[] = [];
   if (deviceWallet === "apple") {
     const href = wallet.appleUrl || (wallet.configured ? walletHref("apple") : null);
     if (href) walletActions.push({ key: "apple", href, label: "Apple Wallet" });
   } else if (deviceWallet === "google") {
-    const href = wallet.googleUrl || (wallet.configured ? walletHref("google") : null);
-    if (href) walletActions.push({ key: "google", href, label: "Google Wallet" });
+    if (wallet.googleNativeEnabled) {
+      walletActions.push({
+        key: "google",
+        href: googleNativeHref,
+        label: t.addToGoogleWallet,
+      });
+    } else {
+      const href = wallet.googleUrl || (wallet.configured ? walletHref("google") : null);
+      if (href) walletActions.push({ key: "google", href, label: "Google Wallet" });
+    }
+  } else if (deviceChecked && wallet.googleNativeEnabled) {
+    walletActions.push({
+      key: "google",
+      href: googleNativeHref,
+      label: t.addToGoogleWallet,
+    });
   }
   // One line under the row, at most: the reason a wallet is missing beats a
   // generic reassurance.
@@ -492,8 +514,8 @@ export function CardView({
         ? t.appleMissing
         : walletNotice === "error"
           ? t.walletError
-          : wallet.configured
-            ? deviceChecked && deviceWallet === null
+          : wallet.configured || (wallet.googleNativeEnabled && walletActions.length > 0)
+            ? deviceChecked && deviceWallet === null && !wallet.googleNativeEnabled
               ? t.walletPhoneHint
               : t.browserCard
             : t.walletOff;

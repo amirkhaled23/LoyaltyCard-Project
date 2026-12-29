@@ -9,6 +9,7 @@ import { parseMode, parseProgram, parsePointsTarget } from "@/lib/loyalty";
 import { readGiftsTaken } from "@/lib/gifts";
 import { CARD_LANG_COOKIE, LanguageProvider, type Language } from "@/lib/i18n";
 import { walletReadyForShop } from "@/lib/passlet";
+import { isGoogleWalletEnabled } from "@/lib/google-wallet";
 import { SetupScreen } from "@/components/SetupScreen";
 import { CardView } from "./CardView";
 
@@ -191,6 +192,7 @@ export default async function CardPage({
         configured: passletConfigured,
         appleUrl: null,
         googleUrl: null,
+        googleNativeEnabled: isGoogleWalletEnabled(),
       }}
       build={process.env.VERCEL_GIT_COMMIT_SHA ?? null}
       program={program}
