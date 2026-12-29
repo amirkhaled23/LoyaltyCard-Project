@@ -170,7 +170,7 @@ const copy = {
     contrastOk: (ratio: number) => `Contrast ${ratio.toFixed(1)}:1 — readable.`,
     stripTitle: "Strip image",
     stripHint:
-      "The wide picture across the middle of the card. 375 × 144. Leave it empty and we draw your name on the card colour instead.",
+      "The shop's picture on the card. It is drawn 288 × 172. Leave it empty and we draw your name on the card colour instead.",
     frameHint: "Drag the picture to move it inside the frame, and zoom until it sits the way you want.",
     frameZoom: "Zoom",
     cropHint:
@@ -207,7 +207,7 @@ const copy = {
     photoColor: "The background came from your strip photo.",
     usePhotoColor: "Use the photo colour again",
     photoNone: "Upload a strip and the background is taken from it automatically.",
-    stripGuide: "375 × 144. Keep the subject in the middle band: the card crops the sides.",
+    stripGuide: "288 × 172 on the card. The box above is that exact shape, so nothing is cropped off it.",
     blockedSave: "Pick a text colour that reads on this background before saving.",
   },
   ar: {
@@ -239,7 +239,7 @@ const copy = {
     contrastOk: (ratio: number) => `التباين ${ratio.toFixed(1)}:1 — مقروء.`,
     stripTitle: "صورة الشريط",
     stripHint:
-      "الصورة العريضة اللي في نص الكارت. ٣٧٥ × ١٤٤. لو سبتها فاضية بنكتب اسمك على لون الكارت.",
+      "صورة المحل على الكارت. بتترسم ٢٨٨ × ١٧٢. لو سبتها فاضية بنكتب اسمك على لون الكارت.",
     frameHint: "اسحب الصورة تحرّكها جوّه الإطار، وكبّرها لحد ما تظبط زي ما تحب.",
     frameZoom: "تكبير",
     cropHint:
@@ -305,6 +305,7 @@ export function WalletDesignForm({
   const [nat, setNat] = useState<{ w: number; h: number } | null>(null);
   const [crop, setCrop] = useState<{ x: number; y: number; w: number } | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const photoRef = useRef<HTMLImageElement | null>(null);
   const dragRef = useRef<{
     mode: string;
     x: number;
@@ -459,7 +460,19 @@ export function WalletDesignForm({
     </button>
   );
 
-                  /** Start a drag: a corner or edge of the window, or the whole window. */
+                  // A picture that is already in the browser's cache finishes loading before
+  // React attaches onLoad, so the window would never appear. Read the size once
+  // the element is mounted as well.
+  useEffect(() => {
+    const el = photoRef.current;
+    if (!el || !el.complete || !el.naturalWidth) return;
+    const next = { w: el.naturalWidth, h: el.naturalHeight };
+    setNat(next);
+    setCrop((c) => c ?? frameToCrop(cropNow, next.w / next.h));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stripUrl]);
+
+  /** Start a drag: a corner or edge of the window, or the whole window. */
   function beginDrag(e: React.PointerEvent, mode: string) {
     const stage = stageRef.current;
     if (!stage || !crop) return;
@@ -663,6 +676,7 @@ export function WalletDesignForm({
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
+                      ref={photoRef}
                       src={stripUrl}
                       alt=""
                       draggable={false}
@@ -719,7 +733,7 @@ export function WalletDesignForm({
               </div>
             ) : (
               <div className="mt-3 flex aspect-[375/144] items-center justify-center rounded-[12px] border border-dashed border-[#D6D0C8] bg-[#F1F3F5] text-[12px] font-medium text-[#A8A29E]">
-                <bdi dir="ltr">375 × 144</bdi>
+                <bdi dir="ltr">288 × 172</bdi>
               </div>
             )}
 
