@@ -6,7 +6,7 @@ import { BrandColorPicker } from "@/components/BrandColorPicker";
 import { WalletPassPreview } from "@/components/WalletPassPreview";
 import { GooglePassPreview } from "@/components/GooglePassPreview";
 import { CARD_ACCENT_PRESETS, CARD_BG_PRESETS } from "@/lib/brand-presets";
-import { contrastRatio } from "@/lib/color";
+import { contrastRatio, textOnBrand } from "@/lib/color";
 import { cardColorFromFile, cardColorFromUrl } from "@/lib/strip-color";
 import { detectLogoCircleBg } from "@/lib/logo-circle";
 import { cropBandStyle, FULL_STRIP, GOOGLE_HERO_ASPECT, STRIP_ASPECT, type StripCrop } from "@/lib/wallet-card";
@@ -40,6 +40,12 @@ export interface WalletDesignFormProps {
     memberName: string;
     /** True when the shop has no members yet and the balance is a sample. */
     isSample?: boolean;
+  };
+  walletTest?: {
+    appleHref: string | null;
+    googleHref: string | null;
+    cardHref: string | null;
+    joinHref: string;
   };
 }
 
@@ -103,8 +109,7 @@ function resizeCrop(
   dx: number,
   dy: number,
   dW: number,
-  dH: number,
-  ai: number
+  dH: number
 ) {
   const af = STRIP_ASPECT;
   const h0 = rect.w / af;
@@ -224,6 +229,11 @@ const copy = {
     walletLogoPreview: "How Google shows it",
     walletLogoUploading: "Uploading…",
     walletLogoFailed: "The logo did not upload. Try a PNG or JPG under 2 MB.",
+    testOnPhone: "Test on your phone",
+    testApple: "Add to Apple Wallet",
+    testGoogle: "Add to Google Wallet",
+    testSaveFirst: "Save your changes first so the pass uses them.",
+    testNoCustomer: "Join as your first test customer to test Apple & Google Wallet passes",
   },
   ar: {
     intro:
@@ -307,6 +317,11 @@ const copy = {
     walletLogoPreview: "ده شكله في جوجل",
     walletLogoUploading: "بنرفع…",
     walletLogoFailed: "اللوجو ما اترفعش. جرّب PNG أو JPG أقل من ٢ ميجا.",
+    testOnPhone: "جرّبه على موبايلك",
+    testApple: "أضف إلى Apple Wallet",
+    testGoogle: "أضف إلى Google Wallet",
+    testSaveFirst: "احفظ تغييراتك الأول عشان الكارت ياخدها.",
+    testNoCustomer: "سجّل كأول عميل تجريبي عشان تختبر كروت Apple وGoogle Wallet",
   },
 } as const;
 
@@ -315,11 +330,16 @@ export function WalletDesignForm({
   initial,
   defaults,
   preview,
+  walletTest,
 }: WalletDesignFormProps) {
   const router = useRouter();
   const { lang } = useLanguage();
   const t = copy[lang];
   const ar = lang === "ar";
+
+  useEffect(() => {
+    document.title = lang === "ar" ? "كارت المحفظة — سيل" : "Wallet card — Seal";
+  }, [lang]);
 
   const [bg, setBg] = useState(initial.bg);
   const [fg, setFg] = useState(initial.fg);
@@ -363,7 +383,13 @@ export function WalletDesignForm({
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState<string | null>(null);
+  const [savedKind, setSavedKind] = useState<"ok" | "migration" | null>(null);
+  const saved =
+    savedKind === "migration"
+      ? t.migrationPending
+      : savedKind === "ok"
+      ? t.saved
+      : null;
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const ratio = contrastRatio(bg, fg);
@@ -407,7 +433,7 @@ export function WalletDesignForm({
   async function uploadStrip(file: File) {
     setError(null);
     setUploadError(null);
-    setSaved(null);
+    setSavedKind(null);
 
     const allowedTypes = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
     if (!allowedTypes.includes(file.type) || file.size > 2 * 1024 * 1024) {
@@ -453,7 +479,7 @@ export function WalletDesignForm({
   async function uploadWalletLogo(file: File) {
     setError(null);
     setLogoUploadError(null);
-    setSaved(null);
+    setSavedKind(null);
 
     const allowedTypes = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
     if (!allowedTypes.includes(file.type) || file.size > 2 * 1024 * 1024) {
@@ -492,7 +518,7 @@ export function WalletDesignForm({
   async function save() {
     setSaving(true);
     setError(null);
-    setSaved(null);
+    setSavedKind(null);
     try {
       const res = await fetch("/api/owner/wallet", {
         method: "POST",
@@ -527,10 +553,10 @@ export function WalletDesignForm({
         );
         return;
       }
-      setSaved(
+      setSavedKind(
         data.missing_columns && data.missing_columns.length > 0
-          ? t.migrationPending
-          : t.saved
+          ? "migration"
+          : "ok"
       );
       router.refresh();
     } catch {
@@ -601,7 +627,7 @@ export function WalletDesignForm({
     if (!d || !stage) return;
     const r = stage.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    const next = resizeCrop(d.rect, d.mode, e.clientX - d.x, e.clientY - d.y, r.width, r.height, ai);
+    const next = resizeCrop(d.rect, d.mode, e.clientX - d.x, e.clientY - d.y, r.width, r.height);
     setCrop({ x: next.l / r.width, y: next.t / r.height, w: next.w / r.width });
   }
 
@@ -628,16 +654,37 @@ export function WalletDesignForm({
     <div dir={ar ? "rtl" : "ltr"}>
       {/* One Save, in a bar that stays put: reachable at the top of the page and
           while scrolling on a phone, instead of one here and one at the end. */}
-      <div className="sticky top-0 z-20 -mx-4 mb-4 flex items-center justify-between gap-3 border-b border-[#EFE9E1] bg-[#FBF8F4]/95 px-4 py-2 backdrop-blur-sm">
-        <span className="text-[13px] font-semibold text-[#57534E]">{t.controlsTitle}</span>
-        {saveButton("px-5")}
+      <div className="sticky top-0 md:top-[47px] z-20 -mx-4 mb-4 border-b border-[#EFE9E1] bg-[#FBF8F4]/95 px-4 py-2 backdrop-blur-sm">
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-[13px] font-semibold text-[#57534E]">{t.controlsTitle}</span>
+          {saveButton("px-5")}
+        </div>
+        {(error || saved || blocked) && (
+          <div className="mt-1.5 text-[12.5px]">
+            {error && (
+              <p className="font-medium text-[#C0362C]" role="alert">
+                {error}
+              </p>
+            )}
+            {!error && blocked && (
+              <p className="font-medium text-[#C0362C]" role="alert">
+                {t.blockedSave}
+              </p>
+            )}
+            {!error && !blocked && saved && (
+              <p className="font-medium text-[#2F6B3A]" role="status">
+                {saved}
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="mb-5">
         <div className="max-w-[56ch]">
-          <h1 className="font-display text-[22px] md:text-[26px] font-bold tracking-[-0.02em] text-[#1C1917]">
+          <h2 className="font-display text-[22px] md:text-[26px] font-bold tracking-[-0.02em] text-[#1C1917]">
             {t.controlsTitle}
-          </h1>
+          </h2>
           <p className="mt-1 text-[13px] leading-relaxed text-[#57534E]">{t.intro}</p>
         </div>
       </div>
@@ -649,8 +696,26 @@ export function WalletDesignForm({
             <h2 className="font-display text-[16px] font-bold text-[#1C1917]">{t.colorsTitle}</h2>
 
             <div className="mt-4">
-              <p className="mb-2 text-[13.5px] font-medium text-[#1C1917]">{t.bgLabel}</p>
-              <div className="mb-3 grid grid-cols-8 gap-2">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-[13.5px] font-medium text-[#1C1917]">{t.bgLabel}</p>
+                {(bg.toUpperCase() !== defaults.bg.toUpperCase() ||
+                  fg.toUpperCase() !== defaults.fg.toUpperCase() ||
+                  label.toUpperCase() !== defaults.label.toUpperCase()) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBg(defaults.bg);
+                      setFg(defaults.fg);
+                      setLabel(defaults.label);
+                      setSavedKind(null);
+                    }}
+                    className="min-h-[44px] inline-flex items-center px-2 text-[12px] font-medium text-[#A8532A] underline underline-offset-2 cursor-pointer"
+                  >
+                    {t.resetColors}
+                  </button>
+                )}
+              </div>
+              <div className="mb-3 grid grid-cols-5 sm:grid-cols-8 gap-1">
                 {CARD_BG_PRESETS.map((preset) => {
                   const selected = bg.toUpperCase() === preset.hex;
                   return (
@@ -661,19 +726,23 @@ export function WalletDesignForm({
                       aria-label={preset.hex}
                       onClick={() => {
                         setBg(preset.hex);
-                        setSaved(null);
+                        setSavedKind(null);
                       }}
-                      className={`aspect-square w-full rounded-full border ${
-                        selected
-                          ? "border-[#1C1917] ring-2 ring-[#1C1917] ring-offset-2"
-                          : "border-[#EAE4DC]"
-                      }`}
-                      style={{ background: preset.hex }}
-                    />
+                      className="min-h-[44px] flex items-center justify-center rounded-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A8532A]"
+                    >
+                      <span
+                        className={`w-7 h-7 rounded-full border ${
+                          selected
+                            ? "border-[#1C1917] ring-2 ring-[#1C1917] ring-offset-2"
+                            : "border-[#EAE4DC]"
+                        }`}
+                        style={{ background: preset.hex }}
+                      />
+                    </button>
                   );
                 })}
               </div>
-              <BrandColorPicker value={bg} onChange={setBg} label={t.bgCustom} presets={false} />
+              <BrandColorPicker value={bg} onChange={setBg} label={t.bgCustom} presets={false} showHint={false} />
               <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] leading-relaxed text-[#57534E]">
                 {photoColor ? (
                   <>
@@ -683,7 +752,7 @@ export function WalletDesignForm({
                         type="button"
                         onClick={() => {
                           setBg(photoColor);
-                          setSaved(null);
+                          setSavedKind(null);
                         }}
                         className="font-medium text-[#A8532A] underline underline-offset-2"
                       >
@@ -712,7 +781,7 @@ export function WalletDesignForm({
                       aria-pressed={selected}
                       onClick={() => {
                         setFg(option.hex);
-                        setSaved(null);
+                        setSavedKind(null);
                       }}
                       className={`flex h-[44px] flex-1 items-center justify-center gap-2 rounded-[12px] border text-[13.5px] font-medium ${
                         selected
@@ -721,7 +790,11 @@ export function WalletDesignForm({
                       }`}
                     >
                       <span
-                        className="h-[15px] w-[15px] rounded-full border border-black/15"
+                        className={`h-[15px] w-[15px] rounded-full border ${
+                          selected && option.hex === "#1C1917"
+                            ? "border-white/70"
+                            : "border-black/15"
+                        }`}
                         style={{ background: option.hex }}
                       />
                       {option.label}
@@ -740,11 +813,11 @@ export function WalletDesignForm({
 
             <div className="mt-5 border-t border-[#F0EDE8] pt-4">
               <p className="mb-2 text-[13.5px] font-medium text-[#1C1917]">{t.accentTitle}</p>
-              <div className="mb-3 grid grid-cols-10 gap-1.5">
+              <div className="mb-3 grid grid-cols-5 sm:grid-cols-10 gap-1">
                 {CARD_ACCENT_PRESETS.map((hex) => {
                   const selected = label.toUpperCase() === hex;
 
-  return (
+                  return (
                     <button
                       key={hex}
                       type="button"
@@ -752,15 +825,19 @@ export function WalletDesignForm({
                       aria-label={hex}
                       onClick={() => {
                         setLabel(hex);
-                        setSaved(null);
+                        setSavedKind(null);
                       }}
-                      className={`h-[26px] w-full rounded-full border ${
-                        selected
-                          ? "border-[#1C1917] ring-2 ring-[#1C1917] ring-offset-1"
-                          : "border-[#EAE4DC]"
-                      }`}
-                      style={{ background: hex }}
-                    />
+                      className="min-h-[44px] flex items-center justify-center rounded-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A8532A]"
+                    >
+                      <span
+                        className={`h-6 w-6 rounded-full border ${
+                          selected
+                            ? "border-[#1C1917] ring-2 ring-[#1C1917] ring-offset-1"
+                            : "border-[#EAE4DC]"
+                        }`}
+                        style={{ background: hex }}
+                      />
+                    </button>
                   );
                 })}
               </div>
@@ -769,6 +846,7 @@ export function WalletDesignForm({
                 onChange={setLabel}
                 label={t.accentCustom}
                 presets={false}
+                showHint={false}
               />
               <p className="mt-1.5 text-[12px] leading-relaxed text-[#57534E]">{t.accentHint}</p>
             </div>
@@ -880,7 +958,7 @@ export function WalletDesignForm({
                         const nextX = nextW <= 1 ? Math.min(1 - nextW, Math.max(0, cx - nextW / 2)) : (1 - nextW) / 2;
                         const nextY = nextH <= 1 ? Math.min(1 - nextH, Math.max(0, cy - nextH / 2)) : (1 - nextH) / 2;
                         setCrop({ x: nextX, y: nextY, w: nextW });
-                        setSaved(null);
+                        setSavedKind(null);
                       }}
                       className="h-2 flex-1 cursor-pointer accent-[#A8532A]"
                     />
@@ -889,18 +967,18 @@ export function WalletDesignForm({
                     </span>
                   </label>
                 )}
-                <div className="mt-2 flex items-center gap-2">
+                <div className="mt-2 flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={fitWholePicture}
-                    className="rounded-[10px] border border-[#EAE4DC] bg-white px-3 py-1.5 text-[12px] font-medium text-[#1C1917]"
+                    className="min-h-[44px] rounded-[10px] border border-[#EAE4DC] bg-white px-3.5 text-[12px] font-medium text-[#1C1917] cursor-pointer"
                   >
                     {t.cropWhole}
                   </button>
                   <button
                     type="button"
                     onClick={resetCrop}
-                    className="rounded-[10px] border border-[#EAE4DC] bg-white px-3 py-1.5 text-[12px] font-medium text-[#1C1917]"
+                    className="min-h-[44px] rounded-[10px] border border-[#EAE4DC] bg-white px-3.5 text-[12px] font-medium text-[#1C1917] cursor-pointer"
                   >
                     {t.frameReset}
                   </button>
@@ -973,7 +1051,7 @@ export function WalletDesignForm({
                     setCrop(null);
                     setPhotoColor(null);
                     setUploadError(null);
-                    setSaved(null);
+                    setSavedKind(null);
                   }}
                   className="h-[44px] px-3 text-[13px] font-medium text-[#57534E] underline underline-offset-4"
                 >
@@ -1013,7 +1091,10 @@ export function WalletDesignForm({
                     className="h-[70%] w-[70%] object-contain"
                   />
                 ) : (
-                  <span className="text-[20px] font-bold text-white">
+                  <span
+                    className="text-[20px] font-bold"
+                    style={{ color: textOnBrand(logoCircleBg) }}
+                  >
                     {shop.name.trim().charAt(0).toUpperCase()}
                   </span>
                 )}
@@ -1058,7 +1139,7 @@ export function WalletDesignForm({
                   onClick={() => {
                     setWalletLogoUrl(null);
                     setLogoUploadError(null);
-                    setSaved(null);
+                    setSavedKind(null);
                   }}
                   className="h-[44px] px-3 text-[13px] font-medium text-[#57534E] underline underline-offset-4"
                 >
@@ -1094,7 +1175,7 @@ export function WalletDesignForm({
         </div>
 
         {/* ---- the card: pinned beside the controls ---- */}
-        <aside className="order-1 lg:order-2 lg:sticky lg:top-6">
+        <aside className="order-1 lg:order-2 lg:sticky lg:top-[128px]">
           <div className="rounded-[22px] border border-[#E4E7EB] bg-white p-4">
             <div className="flex items-center gap-1 rounded-[12px] bg-[#F4F1EC] p-1">
               {(
@@ -1108,10 +1189,10 @@ export function WalletDesignForm({
                   type="button"
                   aria-pressed={platform === option.key}
                   onClick={() => setPlatform(option.key)}
-                  className={`h-[36px] flex-1 rounded-[10px] text-[13px] font-semibold transition-colors ${
+                  className={`min-h-[44px] flex-1 rounded-[10px] text-[13px] font-semibold transition-colors cursor-pointer ${
                     platform === option.key
                       ? "bg-white text-[#1C1917] shadow-[0_1px_2px_rgba(28,25,23,.08)]"
-                      : "text-[#78716C]"
+                      : "text-[#57534E] hover:text-[#1C1917]"
                   }`}
                 >
                   {option.label}
@@ -1145,6 +1226,7 @@ export function WalletDesignForm({
                     stripCrop={cropNow}
                     qrSvg={preview.qrSvg}
                     code={preview.code}
+                    lang={lang}
                   />
                 ) : (
                   <GooglePassPreview
@@ -1161,15 +1243,70 @@ export function WalletDesignForm({
                     stripCrop={cropNow}
                     qrSvg={preview.qrSvg}
                     code={preview.code}
+                    lang={lang}
                   />
                 )}
               </div>
             </div>
 
             <p className="mt-3 text-[12px] leading-relaxed text-[#57534E]">{t.stickyHint}</p>
-            <p className="mt-1 text-[11.5px] leading-relaxed text-[#A8A29E]">
+            <p className="mt-1 text-[11.5px] leading-relaxed text-[#57534E]">
               {preview.isSample ? t.sampleNote : t.liveMemberNote(preview.memberName)}
             </p>
+
+            {walletTest && (
+              <div className="mt-4 border-t border-[#F0EDE8] pt-3.5 space-y-2">
+                <p className="text-[12px] font-semibold text-[#1C1917]">
+                  {t.testOnPhone}
+                </p>
+                {walletTest.appleHref || walletTest.googleHref ? (
+                  <>
+                    <div className="flex flex-col gap-2">
+                      {walletTest.appleHref && (
+                        <a
+                          href={walletTest.appleHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="min-h-[44px] w-full rounded-[12px] bg-[#1C1917] px-4 text-[13.5px] font-semibold text-white inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity"
+                        >
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.56-1.702" />
+                          </svg>
+                          {t.testApple}
+                        </a>
+                      )}
+                      {walletTest.googleHref && (
+                        <a
+                          href={walletTest.googleHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="min-h-[44px] w-full rounded-[12px] border border-[#E4E7EB] bg-white px-4 text-[13.5px] font-semibold text-[#1C1917] inline-flex items-center justify-center gap-2 hover:border-[#A8532A]/40 transition-colors"
+                        >
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M3.5 8.5A2.5 2.5 0 0 1 6 6h11a2 2 0 0 1 2 2v1.5" />
+                            <path d="M3.5 8.5v9A2.5 2.5 0 0 0 6 20h12.5a2 2 0 0 0 2-2v-8.5" />
+                            <path d="M16.5 13.2h4v4.8h-4a2.4 2.4 0 0 1 0-4.8Z" />
+                          </svg>
+                          {t.testGoogle}
+                        </a>
+                      )}
+                    </div>
+                    {dirty && (
+                      <p className="text-[11.5px] text-[#57534E]">{t.testSaveFirst}</p>
+                    )}
+                  </>
+                ) : (
+                  <a
+                    href={walletTest.joinHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[44px] w-full rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] px-3.5 text-[12.5px] font-medium text-[#8B411F] inline-flex items-center justify-center text-center hover:border-[#A8532A]/40 transition-colors"
+                  >
+                    {t.testNoCustomer}
+                  </a>
+                )}
+              </div>
+            )}
           </div>
         </aside>
       </div>

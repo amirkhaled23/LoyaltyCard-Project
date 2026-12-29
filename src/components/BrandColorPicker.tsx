@@ -26,12 +26,15 @@ export function BrandColorPicker({
   onChange,
   label,
   presets = true,
+  showHint = true,
 }: {
   value: string;
   onChange: (hex: string) => void;
   label: string;
   /** The preset grid. Off when the page already shows its own swatch row. */
   presets?: boolean;
+  /** Hide the generic auto-text-colour note on screens with manual text colour controls. */
+  showHint?: boolean;
 }) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
@@ -146,15 +149,17 @@ export function BrandColorPicker({
         </span>
       </div>
 
-      <p className="mt-1.5 text-[12px] text-[#57534E]">
-        {invalid
-          ? ar
-            ? "اكتب اللون بالشكل ده: #A8532A أو #A85"
-            : "Use a hex colour like #A8532A, or the short #A85"
-          : ar
-          ? "أي لون تحبه. لون الكلام على الكارت بيتظبط لوحده حسب اللون."
-          : "Any colour you like. The card picks its text colour from it automatically."}
-      </p>
+      {(invalid || showHint) && (
+        <p className="mt-1.5 text-[12px] text-[#57534E]">
+          {invalid
+            ? ar
+              ? "اكتب اللون بالشكل ده: #A8532A أو #A85"
+              : "Use a hex colour like #A8532A, or the short #A85"
+            : ar
+            ? "أي لون تحبه. لون الكلام على الكارت بيتظبط لوحده حسب اللون."
+            : "Any colour you like. The card picks its text colour from it automatically."}
+        </p>
+      )}
     </div>
   );
 }

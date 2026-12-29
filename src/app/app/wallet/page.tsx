@@ -11,6 +11,8 @@ import {
   parsePointsTarget,
 } from "@/lib/loyalty";
 import { previewCount, walletDesign } from "@/lib/wallet-card";
+import { walletReadyForShop } from "@/lib/passlet";
+import { isGoogleWalletEnabled } from "@/lib/google-wallet";
 import { WalletDesignForm } from "./WalletDesignForm";
 
 export const dynamic = "force-dynamic";
@@ -85,6 +87,11 @@ export default async function WalletCardPage() {
     ? `${getSiteUrl()}/c/${token}`
     : `${getSiteUrl()}/j/${shop.slug}`;
 
+  const [passletReady, googleReady] = await Promise.all([
+    walletReadyForShop(shop.id, shop.passlet_template_id ?? null),
+    Promise.resolve(isGoogleWalletEnabled()),
+  ]);
+
   let qrSvg: string | null = null;
   try {
     qrSvg = qrSvgFor(qrValue);
@@ -115,6 +122,18 @@ export default async function WalletCardPage() {
           qrSvg,
           memberName,
           isSample,
+        }}
+        walletTest={{
+          appleHref:
+            token && passletReady
+              ? `/api/wallet/${encodeURIComponent(token)}?platform=apple`
+              : null,
+          googleHref:
+            token && googleReady
+              ? `/api/wallet/google/${encodeURIComponent(token)}`
+              : null,
+          cardHref: token ? `/c/${encodeURIComponent(token)}` : null,
+          joinHref: `/j/${encodeURIComponent(shop.slug)}`,
         }}
       />
     </main>

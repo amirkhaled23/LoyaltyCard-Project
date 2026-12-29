@@ -28,7 +28,7 @@ export function AppSubHeader({
             href="/app/analytics"
             className="h-11 px-3.5 shrink-0 inline-flex items-center rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-medium text-[#57534E] hover:text-[#1C1917] transition-colors"
           >
-            {lang === "ar" ? "← رجوع" : "← Back"}
+            {lang === "ar" ? "→ رجوع" : "← Back"}
           </Link>
         )}
         <h1 className="font-display text-[20px] font-bold text-[#1C1917] truncate">
