@@ -184,12 +184,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "حصلت مشكلة، جرّب تاني" }, { status: 500 });
     }
 
-    await recordVisit({
-      shopId: session.shopId,
-      memberId: member.id,
-      kind: "stamp",
-      staffLabel: "staff",
-    });
+    // The visit log is bookkeeping for the owner's numbers, not part of the
+    // answer: it lands after the reply so the counter does not wait for it.
+    after(() =>
+      recordVisit({
+        shopId: session.shopId,
+        memberId: member.id,
+        kind: "stamp",
+        staffLabel: "staff",
+      }).catch(() => {})
+    );
 
     // The pass counts points too, in the shop's own unit: POINTS 333 / 500.
     // It is refreshed after the reply, so the counter waits for the balance
@@ -279,12 +283,14 @@ export async function POST(request: Request) {
 
   if (result.applied) {
     const shop = shopRow;
-    await recordVisit({
-      shopId: session.shopId,
-      memberId: parsed.data.memberId,
-      kind: "stamp",
-      staffLabel: "staff",
-    });
+    after(() =>
+      recordVisit({
+        shopId: session.shopId,
+        memberId: parsed.data.memberId,
+        kind: "stamp",
+        staffLabel: "staff",
+      }).catch(() => {})
+    );
     void patchLoyaltyObjectInBackground({
       memberId: parsed.data.memberId,
       stamps: result.stamps,
