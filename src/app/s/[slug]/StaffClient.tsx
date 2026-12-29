@@ -91,6 +91,7 @@ const copy: Record<
     openCard: string;
     giftGive: string;
     giftAt: (n: number, unit: string) => string;
+    giftTarget: (n: number, unit: string) => string;
     giftTaken: string;
     giftConfirmTitle: string;
     giftConfirmBody: (label: string, name: string) => string;
@@ -163,6 +164,7 @@ const copy: Record<
     openCard: "Open the customer's card",
     giftGive: "Hand over",
     giftAt: (n, unit) => `${n} ${unit}`,
+    giftTarget: (n, unit) => `${n} ${unit} · target`,
     giftTaken: "Taken this cycle",
     giftConfirmTitle: "Confirm gift",
     giftConfirmBody: (label, name) =>
@@ -236,6 +238,7 @@ const copy: Record<
     openCard: "افتح كارت العميل",
     giftGive: "سلّمها",
     giftAt: (n, unit) => `${n} ${unit}`,
+    giftTarget: (n, unit) => `${n} ${unit} · الهدف`,
     giftTaken: "اتسلّمت في الدورة دي",
     giftConfirmTitle: "تأكيد تسليم الهدية",
     giftConfirmBody: (label, name) =>
@@ -290,6 +293,9 @@ export function StaffClient({
   // The gifts along the way this member already took this cycle, and the one
   // waiting for a yes on the confirm sheet.
   const [giftsTaken, setGiftsTaken] = useState<number[]>([]);
+  // False until the taken state has been read for this member: until then the
+  // panel shows no hand-over, so it can never offer a gift already taken.
+  const [giftsLoaded, setGiftsLoaded] = useState(false);
   const [giftConfirm, setGiftConfirm] = useState<{ at: number; label: string } | null>(
     null
   );
@@ -640,6 +646,7 @@ export function StaffClient({
     setAmount("");
     setGiftConfirm(null);
     setGiftsTaken([]);
+    setGiftsLoaded(false);
     const memberId = selected?.id;
     if (!memberId) return;
     let active = true;
@@ -654,6 +661,8 @@ export function StaffClient({
         if (active && Array.isArray(data.gifts_taken)) setGiftsTaken(data.gifts_taken);
       } catch {
         // No gift state: the panel simply offers no gift, never a wrong one.
+      } finally {
+        if (active) setGiftsLoaded(true);
       }
     })();
     return () => {
@@ -742,6 +751,12 @@ export function StaffClient({
 
   async function handleGift() {
     if (!selected || !giftConfirm || busy) return;
+    // A gift handed over in this cycle is done: the row shows the taken state
+    // and there is nothing left to confirm.
+    if (giftsTaken.includes(giftConfirm.at)) {
+      setGiftConfirm(null);
+      return;
+    }
     const target = selected;
     const gift = giftConfirm;
     const uuid = crypto.randomUUID();
@@ -1198,6 +1213,22 @@ export function StaffClient({
     return bReady - aReady;
   });
 
+  // The panel's two hand-over lists for the open member: the reward sitting on
+  // the target once the card is full, and the gifts along the way that are
+  // within reach. Both wait for the taken state, so a gift already handed over
+  // this cycle is never offered a second time.
+  const atTarget = selected ? readyOf(selected) : false;
+  const openGifts =
+    selected && giftsLoaded
+      ? milestonesOf(selected).filter(
+          (tier) => countOf(selected) >= tier.at || giftsTaken.includes(tier.at)
+        )
+      : [];
+  const giftPending =
+    giftConfirm && giftsLoaded && !giftsTaken.includes(giftConfirm.at)
+      ? giftConfirm
+      : null;
+
   return (
     <main className="min-h-dvh bg-[#FBF8F4] pb-24">
       {/* Top bar */}
@@ -1419,68 +1450,83 @@ export function StaffClient({
               </div>
             </div>
 
-            {/* The gifts along the way: a member who reached a rung takes it
-                once, and it costs him nothing. Shown only when one is within
-                reach or already taken, so the panel stays short. */}
-            {milestonesOf(selected).filter(
-              (tier) => countOf(selected) >= tier.at || giftsTaken.includes(tier.at)
-            ).length > 0 && (
+            {/* The reward on the target, and the gifts along the way. A gift
+                is handed over once a cycle and costs nothing; the rung on the
+                target ends the cycle and starts the card again from zero, so it
+                carries its own hand-over beside the gifts still available. */}
+            {(atTarget || openGifts.length > 0) && (
               <div className="space-y-2">
-                {milestonesOf(selected)
-                  .filter(
-                    (tier) =>
-                      countOf(selected) >= tier.at || giftsTaken.includes(tier.at)
-                  )
-                  .map((tier) => {
-                    const taken = giftsTaken.includes(tier.at);
-                    return (
-                      <div
-                        key={tier.at}
-                        className="flex items-center justify-between gap-3 rounded-[14px] border border-[#EAE4DC] bg-white px-4 py-2.5"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-[15px] font-semibold text-[#1C1917] truncate">
-                            {tier.label || shop.rewardLabel}
-                          </p>
-                          <p className="text-[12px] text-[#78716C] tabular-nums">
-                            {taken
-                              ? t.giftTaken
-                              : t.giftAt(tier.at, giftUnit(selected))}
-                          </p>
-                        </div>
-                        {taken ? (
-                          <span className="shrink-0 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#78716C]">
-                            <svg
-                              width="14"
-                              height="14"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2.6"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              aria-hidden="true"
-                            >
-                              <path d="m4 12.5 5.2 5.2L20 7" />
-                            </svg>
-                            {t.giftTaken}
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() =>
-                              setGiftConfirm({ at: tier.at, label: tier.label })
-                            }
-                            className="shrink-0 h-[40px] px-4 rounded-[12px] text-[14px] font-semibold text-white disabled:opacity-60"
-                            style={{ backgroundColor: shop.brandColor }}
-                          >
-                            {t.giftGive}
-                          </button>
-                        )}
+                {atTarget && (
+                  <div className="flex items-center justify-between gap-3 rounded-[14px] border border-[#EAE4DC] bg-white px-4 py-2.5">
+                    <div className="min-w-0">
+                      <p className="text-[15px] font-semibold text-[#1C1917] truncate">
+                        {rewardNameFor(selected)}
+                      </p>
+                      <p className="text-[12px] text-[#78716C] tabular-nums">
+                        {t.giftTarget(targetOf(selected), giftUnit(selected))}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => requestRedeem()}
+                      className="shrink-0 h-[40px] px-4 rounded-[12px] text-[14px] font-semibold text-white disabled:opacity-60"
+                      style={{ backgroundColor: shop.brandColor }}
+                    >
+                      {t.giftGive}
+                    </button>
+                  </div>
+                )}
+                {openGifts.map((tier) => {
+                  const taken = giftsTaken.includes(tier.at);
+                  return (
+                    <div
+                      key={tier.at}
+                      className="flex items-center justify-between gap-3 rounded-[14px] border border-[#EAE4DC] bg-white px-4 py-2.5"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[15px] font-semibold text-[#1C1917] truncate">
+                          {tier.label || shop.rewardLabel}
+                        </p>
+                        <p className="text-[12px] text-[#78716C] tabular-nums">
+                          {taken
+                            ? t.giftTaken
+                            : t.giftAt(tier.at, giftUnit(selected))}
+                        </p>
                       </div>
-                    );
-                  })}
+                      {taken ? (
+                        <span className="shrink-0 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#78716C]">
+                          <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.6"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="m4 12.5 5.2 5.2L20 7" />
+                          </svg>
+                          {t.giftTaken}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            setGiftConfirm({ at: tier.at, label: tier.label })
+                          }
+                          className="shrink-0 h-[40px] px-4 rounded-[12px] text-[14px] font-semibold text-white disabled:opacity-60"
+                          style={{ backgroundColor: shop.brandColor }}
+                        >
+                          {t.giftGive}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
 
@@ -1522,14 +1568,14 @@ export function StaffClient({
               />
             )}
 
-            {giftConfirm ? (
+            {giftPending ? (
               <div className="space-y-3 pt-2">
                 <p className="text-[16px] font-semibold text-[#1C1917]">
                   {t.giftConfirmTitle}
                 </p>
                 <p className="text-[14px] text-[#57534E] leading-relaxed">
                   {t.giftConfirmBody(
-                    giftConfirm.label || shop.rewardLabel,
+                    giftPending.label || shop.rewardLabel,
                     selected.name
                   )}
                 </p>
@@ -1589,19 +1635,7 @@ export function StaffClient({
                 </div>
               </div>
             ) : (
-              readyOf(selected) ? (
-                <div className="space-y-2.5 pt-2">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => requestRedeem()}
-                    className="w-full h-[56px] rounded-[16px] text-white text-[17px] font-semibold disabled:opacity-60"
-                    style={{ backgroundColor: shop.brandColor }}
-                  >
-                    {t.useReward}
-                  </button>
-                </div>
-              ) : onPointsCard(selected) ? (
+              readyOf(selected) ? null : onPointsCard(selected) ? (
                 <div className="space-y-2.5 pt-2">
                   <button
                     type="button"
