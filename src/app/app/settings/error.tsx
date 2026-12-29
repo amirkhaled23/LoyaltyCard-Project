@@ -27,7 +27,7 @@ export default function SettingsError({
           جرّب تحدّث الصفحة. لو رجعت تاني، ابعت الكود اللي تحت.
         </p>
         {error.digest && (
-          <p className="text-[11px] text-[#8A817A] font-mono break-all" dir="ltr">
+          <p className="text-[11px] text-[#57534E] font-mono break-all" dir="ltr">
             {error.digest}
           </p>
         )}

@@ -195,7 +195,7 @@ export function NumbersClient({
                       {name || (ar ? "بدون اسم" : "No name")}
                     </p>
                     {row.when && (
-                      <p className="text-[12px] text-[#A8A29E] tabular-nums">
+                      <p className="text-[12px] text-[#57534E] tabular-nums">
                         {formatWhen(row.when, ar)}
                       </p>
                     )}

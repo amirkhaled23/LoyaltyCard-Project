@@ -476,7 +476,7 @@ export function WalletDesignForm({
       className={`h-[44px] rounded-[14px] text-[15px] font-semibold transition-colors ${
         dirty && !saving && !blocked
           ? "bg-[#A8532A] hover:bg-[#934621] text-white cursor-pointer"
-          : "bg-[#F1ECE6] text-[#8A817A] cursor-not-allowed"
+          : "bg-[#F1ECE6] text-[#57534E] cursor-not-allowed"
       } ${extra}`}
     >
       {saving ? t.saving : dirty ? t.save : t.savedShort}
@@ -545,7 +545,7 @@ export function WalletDesignForm({
       {/* One Save, in a bar that stays put: reachable at the top of the page and
           while scrolling on a phone, instead of one here and one at the end. */}
       <div className="sticky top-0 z-20 -mx-4 mb-4 flex items-center justify-between gap-3 border-b border-[#EFE9E1] bg-[#FBF8F4]/95 px-4 py-2 backdrop-blur-sm">
-        <span className="text-[13px] font-semibold text-[#8A817A]">{t.controlsTitle}</span>
+        <span className="text-[13px] font-semibold text-[#57534E]">{t.controlsTitle}</span>
         {saveButton("px-5")}
       </div>
 
@@ -554,7 +554,7 @@ export function WalletDesignForm({
           <h1 className="font-display text-[22px] md:text-[26px] font-bold tracking-[-0.02em] text-[#1C1917]">
             {t.controlsTitle}
           </h1>
-          <p className="mt-1 text-[13px] leading-relaxed text-[#8A817A]">{t.intro}</p>
+          <p className="mt-1 text-[13px] leading-relaxed text-[#57534E]">{t.intro}</p>
         </div>
       </div>
 
@@ -590,7 +590,7 @@ export function WalletDesignForm({
                 })}
               </div>
               <BrandColorPicker value={bg} onChange={setBg} label={t.bgCustom} presets={false} />
-              <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] leading-relaxed text-[#8A817A]">
+              <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] leading-relaxed text-[#57534E]">
                 {photoColor ? (
                   <>
                     <span>{t.photoColor}</span>
@@ -647,7 +647,7 @@ export function WalletDesignForm({
               </div>
               <p
                 className={`mt-2 text-[12.5px] leading-relaxed ${
-                  blocked ? "font-medium text-[#C0362C]" : "text-[#8A817A]"
+                  blocked ? "font-medium text-[#C0362C]" : "text-[#57534E]"
                 }`}
               >
                 {blocked ? t.contrastLow : t.contrastOk(ratio)}
@@ -686,13 +686,13 @@ export function WalletDesignForm({
                 label={t.accentCustom}
                 presets={false}
               />
-              <p className="mt-1.5 text-[12px] leading-relaxed text-[#8A817A]">{t.accentHint}</p>
+              <p className="mt-1.5 text-[12px] leading-relaxed text-[#57534E]">{t.accentHint}</p>
             </div>
           </section>
 
           <section className="rounded-[20px] border border-[#E4E7EB] bg-white p-5">
             <h2 className="font-display text-[16px] font-bold text-[#1C1917]">{t.stripTitle}</h2>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-[#8A817A]">{t.stripHint}</p>
+            <p className="mt-1 text-[12.5px] leading-relaxed text-[#57534E]">{t.stripHint}</p>
 
             {stripUrl ? (
               <div className="mt-3">
@@ -776,7 +776,7 @@ export function WalletDesignForm({
                     )}
                   </div>
                 </div>
-                <p className="mt-2 text-[12px] leading-relaxed text-[#8A817A]">{t.cropHint}</p>
+                <p className="mt-2 text-[12px] leading-relaxed text-[#57534E]">{t.cropHint}</p>
                 {crop && (
                   <label className="mt-2 flex items-center gap-3 text-[12px] text-[#57534E]">
                     <span className="shrink-0 font-medium">{t.frameZoom}</span>
@@ -800,7 +800,7 @@ export function WalletDesignForm({
                       }}
                       className="h-2 flex-1 cursor-pointer accent-[#A8532A]"
                     />
-                    <span className="w-[42px] shrink-0 text-end tabular-nums text-[#8A817A]">
+                    <span className="w-[42px] shrink-0 text-end tabular-nums text-[#57534E]">
                       <bdi dir="ltr">{Math.round((maxCropW / Math.max(0.05, crop.w)) * 100)}%</bdi>
                     </span>
                   </label>
@@ -831,12 +831,12 @@ export function WalletDesignForm({
               </div>
             )}
 
-            <p className="mt-2 text-[12px] leading-relaxed text-[#8A817A]">{t.stripGuide}</p>
+            <p className="mt-2 text-[12px] leading-relaxed text-[#57534E]">{t.stripGuide}</p>
 
             {stripUrl && (
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <div>
-                  <div className="mb-1 text-[11px] font-medium text-[#8A817A]">Apple Wallet</div>
+                  <div className="mb-1 text-[11px] font-medium text-[#57534E]">Apple Wallet</div>
                   <div className="relative aspect-[285/170] overflow-hidden rounded-[8px] border border-[#E4E7EB]" style={{ backgroundColor: bg }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -847,7 +847,7 @@ export function WalletDesignForm({
                   </div>
                 </div>
                 <div>
-                  <div className="mb-1 text-[11px] font-medium text-[#8A817A]">{t.frameGoogle}</div>
+                  <div className="mb-1 text-[11px] font-medium text-[#57534E]">{t.frameGoogle}</div>
                   <div className="relative aspect-[375/75] overflow-hidden rounded-[8px] border border-dashed border-[#D6D0C8]" style={{ backgroundColor: bg }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -902,7 +902,7 @@ export function WalletDesignForm({
                 {uploadError}
               </p>
             )}
-            <p className="mt-2 text-[12.5px] text-[#8A817A]">
+            <p className="mt-2 text-[12.5px] text-[#57534E]">
               {stripUrl ? t.stripUsing : t.stripGenerated}
             </p>
           </section>
@@ -998,7 +998,7 @@ export function WalletDesignForm({
               </div>
             </div>
 
-            <p className="mt-3 text-[12px] leading-relaxed text-[#8A817A]">{t.stickyHint}</p>
+            <p className="mt-3 text-[12px] leading-relaxed text-[#57534E]">{t.stickyHint}</p>
             <p className="mt-1 text-[11.5px] leading-relaxed text-[#A8A29E]">
               {preview.isSample ? t.sampleNote : t.liveMemberNote(preview.memberName)}
             </p>

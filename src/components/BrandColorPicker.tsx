@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { brandDeep, textOnBrand } from "@/lib/color";
 import { BRAND_PRESETS } from "@/lib/brand-presets";
 import { useLanguage } from "@/lib/i18n";
@@ -35,6 +35,7 @@ export function BrandColorPicker({
 }) {
   const { lang } = useLanguage();
   const ar = lang === "ar";
+  const hexInputId = useId();
   const current = (value || "").toLowerCase();
   const [draft, setDraft] = useState(value || "#A8532A");
   const [invalid, setInvalid] = useState(false);
@@ -60,7 +61,7 @@ export function BrandColorPicker({
 
   return (
     <div>
-      <label className="block text-[14px] font-medium mb-1.5">{label}</label>
+      <label htmlFor={hexInputId} className="block text-[14px] font-medium mb-1.5">{label}</label>
 
       {presets && (
       <div className="grid grid-cols-4 gap-2">
@@ -118,6 +119,7 @@ export function BrandColorPicker({
         </label>
 
         <input
+          id={hexInputId}
           type="text"
           dir="ltr"
           value={draft}

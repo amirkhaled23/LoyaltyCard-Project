@@ -234,26 +234,30 @@ export function Composer({ shopName }: { shopName: string }) {
     <section className="bg-white rounded-[16px] border border-[#EAE4DC] p-5 space-y-4">
       <div>
         <p className="text-[15px] font-semibold text-[#1C1917]">{t.title}</p>
-        <p className="mt-1 text-[12px] leading-relaxed text-[#8C8780]">
+        <p className="mt-1 text-[12px] leading-relaxed text-[#57534E]">
           {t.hint}
         </p>
       </div>
 
       <div>
+        <label htmlFor="composer-message" className="sr-only">
+          {t.title}
+        </label>
         <textarea
+          id="composer-message"
           value={text}
           onChange={(e) => setText(e.target.value.slice(0, MAX_CHARS))}
           rows={3}
           placeholder={t.placeholder}
           className="w-full px-3.5 py-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px] leading-relaxed resize-none focus:outline-2 focus:outline-[#A8532A]"
         />
-        <p className="mt-1 text-[11px] text-[#8C8780] tabular-nums">
+        <p className="mt-1 text-[11px] text-[#57534E] tabular-nums">
           {t.chars(text.length, MAX_CHARS)}
         </p>
       </div>
 
       <div>
-        <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#8C8780] mb-2">
+        <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#57534E] mb-2">
           {t.segment}
         </p>
         <div className="flex flex-wrap gap-1.5">
@@ -269,10 +273,10 @@ export function Composer({ shopName }: { shopName: string }) {
                   setConfirming(false);
                 }}
                 aria-pressed={active}
-                className={`h-[34px] px-3 rounded-[9px] text-[13px] font-medium transition-colors ${
+                className={`min-h-[44px] px-3.5 rounded-[10px] text-[13px] font-medium transition-colors cursor-pointer ${
                   active
-                    ? "bg-[#F3EFEA] text-[#1C1917]"
-                    : "text-[#6B665F] hover:text-[#1C1917] hover:bg-[#F6F4F1]"
+                    ? "bg-[#F3EFEA] text-[#1C1917] font-semibold"
+                    : "text-[#57534E] hover:text-[#1C1917] hover:bg-[#F6F4F1]"
                 }`}
               >
                 {option.label}
@@ -284,14 +288,15 @@ export function Composer({ shopName }: { shopName: string }) {
         {segment === "one" && (
           <input
             type="text"
+            aria-label={t.onePlaceholder}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t.onePlaceholder}
-            className="mt-2 w-full h-[42px] px-3.5 rounded-[11px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px]"
+            className="mt-2 w-full h-[46px] px-3.5 rounded-[11px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px]"
           />
         )}
 
-        <p className="mt-2 text-[12px] text-[#6B665F]">
+        <p className="mt-2 text-[12px] text-[#57534E]">
           {segment === "one"
             ? t.reach(1)
             : count === null
@@ -313,24 +318,24 @@ export function Composer({ shopName }: { shopName: string }) {
       </div>
 
       {confirming ? (
-        <div className="rounded-[12px] border border-[#E6D3C4] bg-[#FBF1EA] p-3.5 space-y-2.5">
-          <p className="text-[14px] font-semibold text-[#1C1917]">
+        <div role="alertdialog" aria-labelledby="composer-confirm-title" className="rounded-[12px] border border-[#E6D3C4] bg-[#FBF1EA] p-3.5 space-y-2.5">
+          <p id="composer-confirm-title" className="text-[14px] font-semibold text-[#1C1917]">
             {t.confirmTitle(count ?? 0)}
           </p>
-          <p className="text-[12px] text-[#6B665F]">{t.confirmBody}</p>
+          <p className="text-[12px] text-[#57534E]">{t.confirmBody}</p>
           <div className="flex gap-2">
             <button
               type="button"
               disabled={busy}
               onClick={() => void submit(true)}
-              className="h-[40px] px-4 rounded-[10px] bg-[#A8532A] text-white text-[13px] font-semibold disabled:opacity-60"
+              className="h-[44px] px-4 rounded-[10px] bg-[#A8532A] text-white text-[13px] font-semibold disabled:opacity-60 cursor-pointer"
             >
               {busy ? t.sending : t.confirmYes}
             </button>
             <button
               type="button"
               onClick={() => setConfirming(false)}
-              className="h-[40px] px-4 rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-semibold text-[#1C1917]"
+              className="h-[44px] px-4 rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-semibold text-[#1C1917] cursor-pointer"
             >
               {t.cancel}
             </button>

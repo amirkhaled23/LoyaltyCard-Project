@@ -66,8 +66,8 @@ export default async function QrPrintPage() {
       <header className="no-print flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link
-            href="/app"
-            className="h-9 px-3 inline-flex items-center rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-medium text-[#57534E] hover:text-[#1C1917] transition-colors"
+            href="/app/analytics"
+            className="h-11 px-3.5 inline-flex items-center rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-medium text-[#57534E] hover:text-[#1C1917] transition-colors"
           >
             ← Back
           </Link>
@@ -117,10 +117,10 @@ export default async function QrPrintPage() {
             dangerouslySetInnerHTML={{ __html: qrSvg }}
           />
 
-          <p className="mt-6 text-[12px] font-semibold tracking-[0.14em] uppercase text-[#8A857E]">
+          <p className="mt-6 text-[12px] font-semibold tracking-[0.14em] uppercase text-[#57534E]">
             No app to download
           </p>
-          <p className="mt-1.5 text-[11px] text-[#A8A29E] font-mono break-all" dir="ltr">
+          <p className="mt-1.5 text-[11px] text-[#57534E] font-mono break-all" dir="ltr">
             {joinUrl}
           </p>
         </div>

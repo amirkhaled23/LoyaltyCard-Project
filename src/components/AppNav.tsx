@@ -73,7 +73,7 @@ export function AppNav() {
   }
 
   return (
-    <nav className="md:sticky md:top-0 z-20 bg-[#FBF8F4]/95 backdrop-blur border-b border-[#EAE4DC]">
+    <nav aria-label={lang === "ar" ? "التنقل الرئيسي" : "Shop navigation"} className="md:sticky md:top-0 z-20 bg-[#FBF8F4]/95 backdrop-blur border-b border-[#EAE4DC]">
       <div className="relative max-w-[980px] mx-auto">
         <div
           ref={scrollerRef}
@@ -90,10 +90,10 @@ export function AppNav() {
               key={section.href}
               href={section.href}
               aria-current={active ? "page" : undefined}
-              className={`h-[32px] px-2 rounded-[9px] inline-flex items-center whitespace-nowrap text-[12px] font-medium transition-colors md:h-[46px] md:px-2.5 md:rounded-none md:bg-transparent md:text-[13px] md:border-b-2 md:-mb-px ${
+              className={`min-h-[44px] px-2.5 rounded-[10px] inline-flex items-center whitespace-nowrap text-[12.5px] font-medium transition-colors md:h-[46px] md:px-2.5 md:rounded-none md:bg-transparent md:text-[13px] md:border-b-2 md:-mb-px ${
                 active
                   ? "bg-[#F3EFEA] text-[#1C1917] font-semibold md:font-medium md:border-[#A8532A]"
-                  : "text-[#6B665F] hover:text-[#1C1917] md:border-transparent"
+                  : "text-[#57534E] hover:text-[#1C1917] md:border-transparent"
               }`}
             >
               {lang === "ar" ? section.ar : section.en}

@@ -7,7 +7,7 @@ import { shiftKey, type Summary } from "@/lib/analytics";
 
 const ACCENT = "#A8532A";
 const HAIRLINE = "#E9E5DF";
-const MUTED = "#8A857E";
+const MUTED = "#57534E";
 
 const copy = {
   en: {
@@ -249,10 +249,10 @@ export function AnalyticsClient({
                 disabled={busy}
                 onClick={() => go(preset.from, preset.to)}
                 aria-pressed={active}
-                className={`h-[30px] px-2.5 rounded-[8px] text-[12.5px] font-medium transition-colors disabled:opacity-60 ${
+                className={`min-h-[44px] px-3 rounded-[10px] text-[13px] font-medium transition-colors disabled:opacity-60 cursor-pointer ${
                   active
-                    ? "bg-[#F0EBE5] text-[#1C1917]"
-                    : "text-[#6B665F] hover:text-[#1C1917] hover:bg-[#F5F2EE]"
+                    ? "bg-[#F0EBE5] text-[#1C1917] font-semibold"
+                    : "text-[#57534E] hover:text-[#1C1917] hover:bg-[#F5F2EE]"
                 }`}
               >
                 {preset.label}

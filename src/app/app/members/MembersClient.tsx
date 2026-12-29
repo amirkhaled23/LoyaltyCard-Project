@@ -40,17 +40,22 @@ export function MembersClient({
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={
-            lang === "ar"
-              ? "الاسم أو آخر \u2066٤\u2069 أرقام"
-              : "Name or last 4 digits"
-          }
-          className="flex-1 min-w-0 h-[52px] px-4 rounded-[16px] bg-white border border-[#EAE4DC] text-[16px] placeholder:text-[14px]"
-        />
+        <div className="relative flex-1 min-w-0">
+          <input
+            type="search"
+            aria-label={
+              lang === "ar" ? "ابحث عن عميل" : "Search customers"
+            }
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={
+              lang === "ar"
+                ? "الاسم أو آخر \u2066٤\u2069 أرقام"
+                : "Name or last 4 digits"
+            }
+            className="w-full h-[52px] px-4 rounded-[16px] bg-white border border-[#EAE4DC] text-[16px] placeholder:text-[14px] placeholder:text-[#57534E]"
+          />
+        </div>
         <a
           href="/api/owner/members/export"
           className="h-[52px] px-4 inline-flex items-center rounded-[16px] bg-white border border-[#EAE4DC] text-[13px] font-semibold text-[#1C1917] whitespace-nowrap"

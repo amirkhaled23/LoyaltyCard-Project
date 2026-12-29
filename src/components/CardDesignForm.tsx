@@ -623,7 +623,7 @@ export function CardDesignForm({
                   })()}
                 </span>
               </span>
-              <span className="text-[11px] text-[#A8A29E]" aria-hidden="true">
+              <span className="text-[11px] text-[#57534E]" aria-hidden="true">
                 {shapeOpen ? "▲" : "▼"}
               </span>
             </button>

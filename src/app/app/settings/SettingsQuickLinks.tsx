@@ -31,7 +31,7 @@ export function SettingsQuickLinks({ slug }: { slug: string }) {
         <button
           type="button"
           onClick={() => void handleCopy()}
-          className="h-8 px-3 rounded-[9px] bg-[#FBF8F4] border border-[#EAE4DC] text-[12px] font-semibold text-[#1C1917] cursor-pointer"
+          className="h-11 px-4 rounded-[10px] bg-[#FBF8F4] border border-[#EAE4DC] text-[13px] font-semibold text-[#1C1917] cursor-pointer"
         >
           {copied
             ? lang === "ar"
