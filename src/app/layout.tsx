@@ -13,7 +13,6 @@ const ibmPlexSansArabic = IBM_Plex_Sans_Arabic({
 const alexandria = Alexandria({
   variable: "--font-display-ar",
   subsets: ["arabic", "latin"],
-  weight: ["600", "700"],
   preload: false,
   display: "swap",
 });
