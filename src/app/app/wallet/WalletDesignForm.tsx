@@ -142,7 +142,7 @@ function resizeCrop(
 const copy = {
   en: {
     intro:
-      "The card customers keep in their phone's wallet. Set its colours and strip here; the shop name, logo and reward come from the Card page.",
+      "The card customers keep in their phone's wallet. Set its colours and its picture here; the shop name and the reward come from the Card page.",
     controlsTitle: "Card design",
     stickyHint: "The card follows every change here, before you save.",
     platformApple: "Apple Wallet",
@@ -204,15 +204,15 @@ const copy = {
     errUnauthorized: "Your session has ended. Sign in again and save.",
     errInvalid: "Check the colours and the image, then save again.",
     errNoShop: "This account has no shop yet. Finish setup first.",
-    photoColor: "The background came from your strip photo.",
+    photoColor: "The background came from your picture.",
     usePhotoColor: "Use the photo colour again",
-    photoNone: "Upload a strip and the background is taken from it automatically.",
+    photoNone: "Upload a picture and the background is taken from it automatically.",
     stripGuide: "288 × 172 on the card. The box above is that exact shape, so nothing is cropped off it.",
     blockedSave: "Pick a text colour that reads on this background before saving.",
   },
   ar: {
     intro:
-      "ده الكارت اللي العميل بيحتفظ بيه في محفظة موبايله. ظبّط ألوانه وشريطه من هنا، واسم المحل واللوجو والمكافأة جايين من صفحة الكارت.",
+      "ده الكارت اللي العميل بيحتفظ بيه في محفظة موبايله. ظبّط ألوانه وصورته من هنا، واسم المحل والمكافأة جايين من صفحة الكارت.",
     controlsTitle: "تصميم الكارت",
     stickyHint: "الكارت بيتحرك مع كل تغيير هنا، قبل الحفظ.",
     platformApple: "Apple Wallet",
