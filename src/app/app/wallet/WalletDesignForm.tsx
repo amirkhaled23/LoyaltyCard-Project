@@ -554,8 +554,13 @@ export function WalletDesignForm({
                   show, drawn inside the Apple frame so both are visible at once. */}
               {stripUrl && (
                 <span
-                  className="pointer-events-none absolute inset-y-0 start-1/2 -translate-x-1/2 border-x border-dashed border-white/80"
-                  style={{ width: `${(144 * (375 / 170) / 375) * 100}%` }}
+                  className="pointer-events-none absolute inset-y-0 rounded-[3px] border border-dashed border-white/90"
+                  style={{
+                    // Centred on the frame, both edges drawn explicitly so it
+                    // reads the same in Arabic and English.
+                    left: `${((1 - (144 * (375 / 170)) / 375) / 2) * 100}%`,
+                    right: `${((1 - (144 * (375 / 170)) / 375) / 2) * 100}%`,
+                  }}
                   aria-hidden
                 />
               )}
