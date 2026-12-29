@@ -17,7 +17,6 @@
 import { createAdminClient } from "@/lib/supabase/server";
 import { cardMessageState, toastLine } from "@/lib/card-messages";
 import { sanitizeUrl } from "@/lib/links";
-import { clampStamps } from "@/lib/stamps";
 import {
   parseMode,
   parsePointsTarget,
@@ -208,12 +207,11 @@ export function passCounter(
     return { program, count, target, label: "POINTS" };
   }
   const target = Math.max(1, Math.round(Number(shop.reward_target) || 1));
-  return {
-    program,
-    count: clampStamps(member.stamps, target),
-    target,
-    label: "STAMPS",
-  };
+  // The pass says what the member actually holds, exactly like the web card: a
+  // member with 12 stamps of 8 reads 12 / 8, not 8 / 8. Only the shape that
+  // draws the stamps stops at a full card, never the number.
+  const count = Math.max(0, Math.round(Number(member.stamps ?? 0) || 0));
+  return { program, count, target, label: "STAMPS" };
 }
 
 export function passVariables(
