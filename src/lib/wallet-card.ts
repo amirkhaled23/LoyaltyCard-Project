@@ -18,7 +18,10 @@ export const WALLET_GEOMETRY = {
   strip: { topPt: 65, heightPt: 144 },
   progress: { labelPt: 223, valuePt: 236 },
   reward: { labelPt: 259, valuePt: 272 },
-  qr: { topPt: 295, sizePt: 124, tilePt: 148, radiusPt: 15 },
+  // Measured from a real store card at 1.5128 px/pt (his own pass, 590 px for
+  // a 390 pt screen): the code sits in a square white panel 135 pt on a side,
+  // centred, 18 pt above the card's bottom edge.
+  qr: { topPt: 342, sizePt: 108, tilePt: 135, radiusPt: 14 },
   code: { topPt: 456, sizePt: 12 },
   field: { labelPt: 10, valuePt: 16 },
 } as const;

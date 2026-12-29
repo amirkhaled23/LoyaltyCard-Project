@@ -173,7 +173,8 @@ export function GooglePassPreview({
               card title and puts the fields below it. */}
           <div
             style={{
-              backgroundColor: "#FFFFFF",
+              // Google draws the code on the card itself, not on a white slab.
+              backgroundColor: "transparent",
               height: pt(G.barcode.heightPt),
               flexShrink: 0,
               display: "flex",
@@ -194,16 +195,6 @@ export function GooglePassPreview({
               }}
             />
           ) : null}
-          <div
-            style={{
-              fontSize: pt(8),
-              letterSpacing: pt(1.2),
-              color: "#8A817A",
-              fontVariantNumeric: "tabular-nums",
-            }}
-          >
-            {text.balance}
-          </div>
           </div>
 
           {/* One row, the reward, at full width: the holder's name is already in
