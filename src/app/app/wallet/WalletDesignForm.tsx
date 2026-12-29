@@ -8,7 +8,7 @@ import { GooglePassPreview } from "@/components/GooglePassPreview";
 import { CARD_ACCENT_PRESETS, CARD_BG_PRESETS } from "@/lib/brand-presets";
 import { contrastRatio } from "@/lib/color";
 import { cardColorFromFile, cardColorFromUrl } from "@/lib/strip-color";
-import { cropBandStyle, FULL_STRIP, GOOGLE_GEOMETRY, STRIP_ASPECT, type StripCrop } from "@/lib/wallet-card";
+import { cropBandStyle, FULL_STRIP, GOOGLE_HERO_ASPECT, STRIP_ASPECT, type StripCrop } from "@/lib/wallet-card";
 import { useLanguage } from "@/lib/i18n";
 
 export interface WalletDesignFormProps {
@@ -848,12 +848,12 @@ export function WalletDesignForm({
                 </div>
                 <div>
                   <div className="mb-1 text-[11px] font-medium text-[#57534E]">{t.frameGoogle}</div>
-                  <div className="relative aspect-[375/75] overflow-hidden rounded-[8px] border border-dashed border-[#D6D0C8]" style={{ backgroundColor: bg }}>
+                  <div className="relative aspect-[1032/336] overflow-hidden rounded-[8px] border border-dashed border-[#D6D0C8]" style={{ backgroundColor: bg }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={stripUrl}
                       alt=""
-                      style={cropBandStyle(cropNow, ai, GOOGLE_GEOMETRY.widthPt / GOOGLE_GEOMETRY.hero.heightPt)}
+                      style={cropBandStyle(cropNow, ai, GOOGLE_HERO_ASPECT)}
                     />
                   </div>
                 </div>
@@ -993,6 +993,7 @@ export function WalletDesignForm({
                     bg={bg}
                     stripCrop={cropNow}
                     qrSvg={preview.qrSvg}
+                    code={preview.code}
                   />
                 )}
               </div>

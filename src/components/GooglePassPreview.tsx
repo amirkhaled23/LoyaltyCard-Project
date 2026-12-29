@@ -2,7 +2,15 @@
 
 import { textOnBrand } from "@/lib/color";
 import { useEffect, useRef, useState } from "react";
-import { cropBandStyle, FULL_STRIP, type StripCrop, pt, GOOGLE_GEOMETRY as G, googleCardText } from "@/lib/wallet-card";
+import {
+  cropBandStyle,
+  FULL_STRIP,
+  type StripCrop,
+  pt,
+  GOOGLE_GEOMETRY as G,
+  GOOGLE_HERO_ASPECT,
+  googleCardText,
+} from "@/lib/wallet-card";
 import { CardScaler } from "@/components/CardScaler";
 
 export interface GooglePassPreviewProps {
@@ -25,19 +33,11 @@ export interface GooglePassPreviewProps {
 }
 
 /**
- * The Google Wallet loyalty card, laid out the way Google draws one.
- *
- * The structure and the proportions come from Google's own loyalty example
- * (developers.google.com/static/wallet/images/passes/templates/
- * card_customization_predefined.png, 412 x 916) and from a real card made by
- * another issuer, both of which agree: the shop colour fills the card, a small
- * round logo sits centred at the top with the issuer under it and the title
- * under that, then two field pairs in a two-column row, then the code in its
- * own small white panel, and the picture closes the card as a thin band.
- *
- * The band is the point of the layout: on the reference it takes about the
- * bottom sixth of the card, so the photo never dominates the card the way it
- * does on Apple's store card.
+ * The Google Wallet loyalty card preview, laid out 1:1 to match the real
+ * Android Google Wallet pass: horizontal logo + issuer header, subtle divider,
+ * program title, single two-column row (inline balance + stacked reward),
+ * centered QR white card with alternate code, and the 1032 × 336 hero band
+ * flush at the bottom.
  */
 export function GooglePassPreview({
   shopName,
@@ -54,12 +54,20 @@ export function GooglePassPreview({
   code,
   lang = "en",
 }: GooglePassPreviewProps) {
-  const text = googleCardText({ mode, count, target, rewardLabel, memberName, lang });
+  const text = googleCardText({
+    mode,
+    count,
+    target,
+    rewardLabel,
+    memberName,
+    lang,
+  });
   const fg = textOnBrand(bg);
-  // The picture's own shape decides how far the band must zoom to show only
-  // the window the owner framed, so it is read from the element itself.
+  const dividerColor =
+    fg === "#FFFFFF" ? "rgba(255,255,255,0.22)" : "rgba(28,25,23,0.16)";
   const [aspect, setAspect] = useState(0);
   const bandRef = useRef<HTMLImageElement | null>(null);
+
   useEffect(() => {
     const el = bandRef.current;
     if (el && el.complete && el.naturalWidth && el.naturalHeight) {
@@ -68,22 +76,6 @@ export function GooglePassPreview({
       setAspect(0);
     }
   }, [stripUrl]);
-
-  const label = {
-    fontSize: pt(9),
-    letterSpacing: pt(0.9),
-    fontWeight: 600,
-    color: fg,
-    opacity: 0.86,
-    textTransform: "uppercase" as const,
-    lineHeight: 1,
-  };
-  const value = {
-    fontSize: pt(14),
-    fontWeight: 600,
-    lineHeight: 1.25,
-    color: fg,
-  } as const;
 
   return (
     <CardScaler widthPt={G.widthPt} heightPt={G.heightPt}>
@@ -101,92 +93,159 @@ export function GooglePassPreview({
           overflow: "hidden",
         }}
       >
-        {/* Card title: the round logo, the issuer, then the title. Google draws
-            all three centred and fixes their position. */}
-        <div style={{ paddingTop: pt(18), textAlign: "center", flexShrink: 0 }}>
+        {/* Top horizontal header bar: circular logo + issuer name */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: pt(G.header.gapPt),
+            padding: `${pt(G.header.topPt)} ${pt(G.paddingPt)}`,
+            flexShrink: 0,
+          }}
+        >
           <div
             style={{
-              width: pt(40),
-              height: pt(40),
-              margin: "0 auto",
+              width: pt(G.header.logoPt),
+              height: pt(G.header.logoPt),
               borderRadius: "50%",
+              border: "1.5px solid rgba(255,255,255,0.8)",
               overflow: "hidden",
-              backgroundColor: "rgba(255,255,255,0.9)",
+              backgroundColor: "rgba(255,255,255,0.92)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
+              flexShrink: 0,
             }}
           >
             {logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={logoUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              <img
+                src={logoUrl}
+                alt=""
+                style={{ width: "100%", height: "100%", objectFit: "cover" }}
+              />
             ) : (
-              <span style={{ fontSize: pt(18), fontWeight: 700, color: bg }}>
+              <span style={{ fontSize: pt(14), fontWeight: 700, color: bg }}>
                 {shopName.trim().charAt(0).toUpperCase()}
               </span>
             )}
           </div>
-          <div dir="auto" style={{ fontSize: pt(11), opacity: 0.88, marginTop: pt(8) }}>
-            {shopName}
-          </div>
           <div
             dir="auto"
             style={{
-              fontSize: pt(20),
-              fontWeight: 700,
-              lineHeight: 1.15,
-              marginTop: pt(2),
-              padding: `0 ${pt(20)}`,
-              display: "-webkit-box",
-              WebkitLineClamp: 2,
-              WebkitBoxOrient: "vertical",
+              fontSize: pt(G.header.issuerPt),
+              fontWeight: 600,
+              lineHeight: 1.2,
+              whiteSpace: "nowrap",
               overflow: "hidden",
+              textOverflow: "ellipsis",
+              minWidth: 0,
             }}
           >
-            {lang === "ar" ? "كارت الولاء" : "Loyalty Card"}
+            {shopName}
           </div>
         </div>
 
-        {/* Two field pairs, label above value, in two columns: the balance and
-            what it buys. This is the row Google's example puts under the title. */}
+        {/* Hairline divider */}
+        <div
+          style={{
+            height: pt(1),
+            width: "100%",
+            backgroundColor: dividerColor,
+            flexShrink: 0,
+          }}
+        />
+
+        {/* Program title */}
+        <div
+          dir="auto"
+          style={{
+            padding: `${pt(14)} ${pt(G.paddingPt)} 0`,
+            textAlign: "start",
+            fontSize: pt(G.header.programPt),
+            fontWeight: 700,
+            lineHeight: 1.15,
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            flexShrink: 0,
+          }}
+        >
+          {lang === "ar" ? "كارت الولاء" : "Loyalty Card"}
+        </div>
+
+        {/* Single two-column row matching Android Google Wallet */}
         <div
           style={{
             display: "flex",
             justifyContent: "space-between",
+            alignItems: "flex-start",
             gap: pt(16),
-            padding: `${pt(14)} ${pt(16)} 0`,
+            padding: `${pt(14)} ${pt(G.paddingPt)} 0`,
             flexShrink: 0,
           }}
         >
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={label}>{text.pointsLabel}</div>
-            <div style={{ ...value, fontVariantNumeric: "tabular-nums" }}>
-              {count} / {target}
-            </div>
+          <div
+            style={{
+              minWidth: 0,
+              fontSize: pt(G.points.sizePt),
+              fontWeight: 700,
+              lineHeight: 1.25,
+              fontVariantNumeric: "tabular-nums",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {text.pointsLabel} {`\u2066${count} / ${target}\u2069`}
           </div>
-          <div style={{ minWidth: 0, flex: 1, textAlign: "end" }}>
-            <div style={label}>{text.rewardLabel}</div>
+          <div style={{ minWidth: 0, textAlign: "end", flex: 1 }}>
+            <div
+              style={{
+                fontSize: pt(11),
+                fontWeight: 600,
+                opacity: 0.88,
+                textTransform: "uppercase",
+                lineHeight: 1.2,
+              }}
+            >
+              {text.rewardLabel}
+            </div>
             <div
               dir="auto"
-              style={{ ...value, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
+              style={{
+                marginTop: pt(2),
+                fontSize: pt(15),
+                fontWeight: 700,
+                lineHeight: 1.25,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
             >
               {rewardLabel}
             </div>
           </div>
         </div>
 
-        {/* The code in its own small white panel, centred, with the number under
-            it: the only white on the card. */}
-        <div style={{ flex: 1, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+        {/* Centered QR white tile + alternate code */}
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: `${pt(10)} 0`,
+          }}
+        >
           <div style={{ textAlign: "center" }}>
             <div
               style={{
                 width: pt(G.barcode.sizePt),
                 height: pt(G.barcode.sizePt),
-                padding: pt(10),
+                padding: pt(12),
                 boxSizing: "border-box",
                 backgroundColor: "#FFFFFF",
-                borderRadius: pt(10),
+                borderRadius: pt(14),
                 margin: "0 auto",
                 lineHeight: 0,
               }}
@@ -207,12 +266,12 @@ export function GooglePassPreview({
               <div
                 dir="ltr"
                 style={{
-                  marginTop: pt(5),
-                  fontSize: pt(9.5),
-                  fontWeight: 600,
-                  letterSpacing: pt(1.1),
-                  opacity: 0.9,
+                  marginTop: pt(8),
+                  fontSize: pt(14),
+                  fontWeight: 700,
+                  letterSpacing: pt(0.6),
                   fontVariantNumeric: "tabular-nums",
+                  lineHeight: 1.2,
                 }}
               >
                 {code}
@@ -221,7 +280,7 @@ export function GooglePassPreview({
           </div>
         </div>
 
-        {/* The picture closes the card as a thin full-bleed band at the bottom. */}
+        {/* Bottom full-bleed 1032 x 336 Google hero banner */}
         {stripUrl ? (
           <div
             style={{
@@ -242,9 +301,11 @@ export function GooglePassPreview({
               alt=""
               onLoad={(e) => {
                 const el = e.currentTarget;
-                if (el.naturalWidth && el.naturalHeight) setAspect(el.naturalWidth / el.naturalHeight);
+                if (el.naturalWidth && el.naturalHeight) {
+                  setAspect(el.naturalWidth / el.naturalHeight);
+                }
               }}
-              style={cropBandStyle(stripCrop, aspect, G.widthPt / G.hero.heightPt)}
+              style={cropBandStyle(stripCrop, aspect, GOOGLE_HERO_ASPECT)}
             />
           </div>
         ) : null}

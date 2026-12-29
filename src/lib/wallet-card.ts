@@ -347,17 +347,18 @@ export function stripDeep(bg: string): string {
  * the points module, the text rows, and the barcode on a light strip.
  * https://developers.google.com/wallet/retail/loyalty-cards/resources/template
  */
+export const GOOGLE_HERO_ASPECT = 1032 / 336;
+
 export const GOOGLE_GEOMETRY = {
   widthPt: 375,
-  heightPt: 420,
-  radiusPt: 16,
-  paddingPt: 16,
-  header: { topPt: 14, logoPt: 40, gapPt: 10, issuerPt: 9, programPt: 15 },
-  // The picture closes the card as a band: 75 of 420 is the bottom sixth,
-  // which is what Google's own loyalty example and a real Google card show.
-  hero: { topPt: 345, heightPt: 75 },
-  points: { sizePt: 26 },
-  barcode: { heightPt: 108, sizePt: 128 },
+  heightPt: 505,
+  radiusPt: 22,
+  paddingPt: 18,
+  header: { topPt: 14, logoPt: 32, gapPt: 10, issuerPt: 15, programPt: 23 },
+  // Google Wallet renders Loyalty heroImage at 1032 x 336 (3.07:1): 375 / 122 = 3.074.
+  hero: { topPt: 383, heightPt: 122 },
+  points: { sizePt: 15 },
+  barcode: { heightPt: 124, sizePt: 146 },
 } as const;
 
 /** The same data, in Google's field names. */
