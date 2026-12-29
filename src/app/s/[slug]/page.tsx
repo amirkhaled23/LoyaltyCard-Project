@@ -1,5 +1,6 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { createAdminClient, createClient, getViewer } from "@/lib/supabase/server";
+import { createAdminClient, getViewer } from "@/lib/supabase/server";
 import { getStaffSession } from "@/lib/staff-session";
 import { getMissingEnvVars } from "@/lib/env";
 import { SetupScreen } from "@/components/SetupScreen";
@@ -7,6 +8,24 @@ import { parseMode, parseEgpPerPoint, parsePointsTarget } from "@/lib/loyalty";
 import { StaffClient } from "./StaffClient";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const admin = createAdminClient();
+  const { data: shop } = await admin
+    .from("shops")
+    .select("name")
+    .eq("slug", slug)
+    .maybeSingle();
+  return {
+    title: shop?.name ? `${shop.name} — Staff` : "Staff Counter — Seal",
+    robots: { index: false, follow: false },
+  };
+}
 
 export default async function StaffPage({
   params,
@@ -56,7 +75,6 @@ export default async function StaffPage({
   let authenticated = session?.shopId === shop.id;
 
   if (!authenticated) {
-    const supabase = await createClient();
     const viewer = await getViewer();
     if (viewer?.id && viewer.id === shop.owner_id) {
       authenticated = true;

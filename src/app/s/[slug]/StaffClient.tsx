@@ -12,6 +12,7 @@ import { LanguageToggle, useLanguage, type Language } from "@/lib/i18n";
 import { Celebration } from "@/components/Celebration";
 import { clampStamps } from "@/lib/stamps";
 import { pointsForAmount } from "@/lib/loyalty";
+import { textOnBrand } from "@/lib/color";
 import {
   addToOutbox,
   getMembersCache,
@@ -317,12 +318,57 @@ export function StaffClient({
   const [addOpen, setAddOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newPhone, setNewPhone] = useState("");
+  const [addErrors, setAddErrors] = useState<{
+    name?: string;
+    phone?: string;
+    form?: string;
+  }>({});
+  const onBrand = textOnBrand(shop.brandColor);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const pinInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const scanFailCount = useRef(0);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Keyboard ergonomics: "/" focuses search, Escape closes open dialogs
+  useEffect(() => {
+    if (!authenticated) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (giftConfirm) {
+          setGiftConfirm(null);
+          return;
+        }
+        if (redeemConfirm) {
+          setRedeemConfirm(false);
+          return;
+        }
+        if (selected) {
+          setSelected(null);
+          return;
+        }
+        if (scannerOpen) {
+          setScannerOpen(false);
+          return;
+        }
+        if (addOpen) {
+          setAddOpen(false);
+          setAddErrors({});
+          return;
+        }
+      }
+      if (e.key === "/" && !selected && !scannerOpen && !addOpen) {
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+          e.preventDefault();
+          searchInputRef.current?.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [authenticated, selected, scannerOpen, addOpen, redeemConfirm, giftConfirm]);
 
   // Register Service Worker under /s/
   useEffect(() => {
@@ -1051,7 +1097,22 @@ export function StaffClient({
 
   async function handleAddMember(e: React.FormEvent) {
     e.preventDefault();
-    if (!newName.trim() || !newPhone.trim()) return;
+    setAddErrors({});
+    if (!newName.trim()) {
+      setAddErrors({
+        name: lang === "ar" ? "اكتب اسم العميل" : "Enter the customer's name",
+      });
+      return;
+    }
+    if (newPhone.replace(/\D/g, "").length < 8) {
+      setAddErrors({
+        phone:
+          lang === "ar"
+            ? "اكتب رقم موبايل صحيح"
+            : "Enter a valid mobile number",
+      });
+      return;
+    }
     setBusy(true);
     try {
       const res = await fetch("/api/staff/member", {
@@ -1059,15 +1120,32 @@ export function StaffClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: newName.trim(), phone: newPhone.trim() }),
       });
-      if (res.ok) {
-        const data = (await res.json()) as { member: CachedMember };
-        setAddOpen(false);
-        setNewName("");
-        setNewPhone("");
-        setMembers((prev) => [data.member, ...prev.filter((m) => m.id !== data.member.id)]);
-        setSelected(data.member);
-        void syncMembers();
+      const data = (await res.json()) as {
+        member?: CachedMember;
+        error?: string;
+      };
+      if (!res.ok || !data.member) {
+        setAddErrors({
+          form:
+            data.error ||
+            (lang === "ar"
+              ? "مقدرناش نضيف العميل — جرّب تاني"
+              : "Could not add customer — try again"),
+        });
+        return;
       }
+      setAddOpen(false);
+      setNewName("");
+      setNewPhone("");
+      setAddErrors({});
+      setMembers((prev) => [
+        data.member!,
+        ...prev.filter((m) => m.id !== data.member!.id),
+      ]);
+      setSelected(data.member);
+      void syncMembers();
+    } catch {
+      setAddErrors({ form: t.network });
     } finally {
       setBusy(false);
     }
@@ -1125,15 +1203,15 @@ export function StaffClient({
           <button
             type="submit"
             disabled={pinLoading}
-            className="w-full h-[56px] rounded-[16px] text-white text-[17px] font-semibold"
-            style={{ backgroundColor: shop.brandColor }}
+            className="w-full h-[56px] rounded-[16px] text-[17px] font-semibold cursor-pointer disabled:opacity-60"
+            style={{ backgroundColor: shop.brandColor, color: onBrand }}
           >
             {pinLoading ? t.loading : t.signIn}
           </button>
 
           <a
             href="/app"
-            className="block w-full text-center text-[14px] font-medium text-[#57534E] hover:text-[#1C1917] pt-1"
+            className="w-full min-h-[44px] inline-flex items-center justify-center text-[14px] font-medium text-[#57534E] hover:text-[#1C1917]"
           >
             {t.dashboard}
           </a>
@@ -1240,7 +1318,7 @@ export function StaffClient({
         <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
           <a
             href="/app"
-            className="h-9 px-3 shrink-0 whitespace-nowrap inline-flex items-center rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-medium text-[#57534E] hover:text-[#1C1917] transition-colors"
+            className="h-11 px-3.5 shrink-0 whitespace-nowrap inline-flex items-center rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-medium text-[#57534E] hover:text-[#1C1917] transition-colors"
           >
             {t.dashboard}
           </a>
@@ -1303,11 +1381,27 @@ export function StaffClient({
               type="tel"
               inputMode="numeric"
               autoFocus
+              aria-label={t.searchPlaceholder}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t.searchPlaceholder}
-              className="w-full h-[60px] pe-11 ps-3.5 rounded-[16px] bg-white border border-[#EAE4DC] text-[20px] text-[#1C1917] placeholder:text-[14px] placeholder:text-[#57534E] tabular-nums focus:outline-2 focus:outline-[#A8532A]"
+              className={`w-full h-[60px] ${query ? "pe-20" : "pe-11"} ps-3.5 rounded-[16px] bg-white border border-[#EAE4DC] text-[20px] text-[#1C1917] placeholder:text-[14px] placeholder:text-[#57534E] tabular-nums focus:outline-2 focus:outline-[#A8532A]`}
             />
+            {query && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  searchInputRef.current?.focus();
+                }}
+                aria-label={lang === "ar" ? "مسح البحث" : "Clear search"}
+                className="w-11 h-11 absolute end-9 top-1/2 -translate-y-1/2 inline-flex items-center justify-center rounded-full text-[#57534E] hover:text-[#1C1917] cursor-pointer"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            )}
           </div>
           <button
             type="button"
@@ -1399,6 +1493,9 @@ export function StaffClient({
           onClick={() => setSelected(null)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="member-sheet-title"
             className="w-full max-w-lg bg-white rounded-t-[24px] p-6 space-y-5"
             style={{ paddingBottom: "calc(16px + env(safe-area-inset-bottom))" }}
             onClick={(e) => e.stopPropagation()}
@@ -1406,7 +1503,7 @@ export function StaffClient({
             <div className="w-10 h-1 rounded-full bg-[#EAE4DC] mx-auto" />
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="font-display text-[22px] font-semibold text-[#1C1917]">
+                <h2 id="member-sheet-title" className="font-display text-[22px] font-semibold text-[#1C1917]">
                   {selected.name}
                 </h2>
                 <p className="text-[13px] text-[#57534E] tabular-nums mt-1" dir="ltr">
@@ -1441,7 +1538,7 @@ export function StaffClient({
                   type="button"
                   onClick={() => setSelected(null)}
                   aria-label={t.close}
-                  className="w-8 h-8 flex items-center justify-center rounded-full text-[#78716C] hover:bg-[#FBF8F4]"
+                  className="w-11 h-11 flex items-center justify-center rounded-full text-[#57534E] hover:bg-[#FBF8F4] cursor-pointer"
                 >
                   <svg
                     width="18"
@@ -1479,8 +1576,8 @@ export function StaffClient({
                       type="button"
                       disabled={busy}
                       onClick={() => requestRedeem()}
-                      className="shrink-0 h-[40px] px-4 rounded-[12px] text-[14px] font-semibold text-white disabled:opacity-60"
-                      style={{ backgroundColor: shop.brandColor }}
+                      className="shrink-0 h-[44px] px-4 rounded-[12px] text-[14px] font-semibold disabled:opacity-60 cursor-pointer"
+                      style={{ backgroundColor: shop.brandColor, color: onBrand }}
                     >
                       {t.giftGive}
                     </button>
@@ -1525,8 +1622,8 @@ export function StaffClient({
                           onClick={() =>
                             setGiftConfirm({ at: tier.at, label: tier.label })
                           }
-                          className="shrink-0 h-[40px] px-4 rounded-[12px] text-[14px] font-semibold text-white disabled:opacity-60"
-                          style={{ backgroundColor: shop.brandColor }}
+                          className="shrink-0 h-[44px] px-4 rounded-[12px] text-[14px] font-semibold disabled:opacity-60 cursor-pointer"
+                          style={{ backgroundColor: shop.brandColor, color: onBrand }}
                         >
                           {t.giftGive}
                         </button>
@@ -1558,6 +1655,22 @@ export function StaffClient({
                       placeholder={t.amountPlaceholder}
                       className="w-full h-[52px] px-4 rounded-[14px] border border-[#EAE4DC] bg-white text-[18px] tabular-nums focus:outline-2 focus:outline-[#A8532A]"
                     />
+                    <div className="flex flex-wrap gap-2 pt-1" role="group" aria-label={lang === "ar" ? "مبالغ سريعة" : "Quick amounts"}>
+                      {[50, 100, 150, 250].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setAmount(String(preset))}
+                          className={`flex-1 min-w-[60px] h-[44px] rounded-[12px] border text-[13px] font-semibold tabular-nums transition-colors cursor-pointer ${
+                            amount === String(preset)
+                              ? "border-[#1C1917] bg-[#1C1917] text-white"
+                              : "border-[#EAE4DC] bg-white text-[#1C1917] hover:bg-[#F3EFEA]"
+                          }`}
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                    </div>
                     <p className="text-[13px] text-[#57534E]" role="status">
                       {t.willEarn(pointsForAmount(Number(amount) || 0, shop.egpPerPoint))}
                     </p>
@@ -1572,6 +1685,7 @@ export function StaffClient({
                 size="sheet"
                 lightBg
                 shape={shop.stampShape}
+                lang={lang}
               />
             )}
 
@@ -1591,8 +1705,8 @@ export function StaffClient({
                     type="button"
                     disabled={busy}
                     onClick={() => void handleGift()}
-                    className="flex-1 h-[56px] rounded-[16px] text-white text-[17px] font-semibold disabled:opacity-60"
-                    style={{ backgroundColor: shop.brandColor }}
+                    className="flex-1 h-[56px] rounded-[16px] text-[17px] font-semibold disabled:opacity-60 cursor-pointer"
+                    style={{ backgroundColor: shop.brandColor, color: onBrand }}
                   >
                     {t.yesGift}
                   </button>
@@ -1627,8 +1741,8 @@ export function StaffClient({
                     type="button"
                     disabled={busy}
                     onClick={() => void handleRedeem()}
-                    className="flex-1 h-[56px] rounded-[16px] text-white text-[17px] font-semibold disabled:opacity-60"
-                    style={{ backgroundColor: shop.brandColor }}
+                    className="flex-1 h-[56px] rounded-[16px] text-[17px] font-semibold disabled:opacity-60 cursor-pointer"
+                    style={{ backgroundColor: shop.brandColor, color: onBrand }}
                   >
                     {t.yesRedeem}
                   </button>
@@ -1651,13 +1765,13 @@ export function StaffClient({
                       pointsForAmount(Number(amount) || 0, shop.egpPerPoint) < 1
                     }
                     onClick={() => void handleAddPoints()}
-                    className="w-full h-[56px] rounded-[16px] text-white text-[17px] font-semibold disabled:opacity-60 inline-flex items-center justify-center gap-2"
-                    style={{ backgroundColor: shop.brandColor }}
+                    className="w-full h-[56px] rounded-[16px] text-[17px] font-semibold disabled:opacity-60 inline-flex items-center justify-center gap-2 cursor-pointer"
+                    style={{ backgroundColor: shop.brandColor, color: onBrand }}
                   >
                     {busy && (
                       <span
                         aria-hidden="true"
-                        className="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin"
+                        className="w-4 h-4 rounded-full border-2 border-current/40 border-t-current animate-spin"
                       />
                     )}
                     {busy ? t.adding : t.addPoints}
@@ -1669,8 +1783,8 @@ export function StaffClient({
                     type="button"
                     disabled={busy}
                     onClick={() => void handleStamp()}
-                    className="w-full h-[56px] rounded-[16px] text-white text-[17px] font-semibold disabled:opacity-60"
-                    style={{ backgroundColor: shop.brandColor }}
+                    className="w-full h-[56px] rounded-[16px] text-[17px] font-semibold disabled:opacity-60 cursor-pointer"
+                    style={{ backgroundColor: shop.brandColor, color: onBrand }}
                   >
                     {t.addStamp}
                   </button>
@@ -1688,17 +1802,35 @@ export function StaffClient({
           onClick={() => setScannerOpen(false)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="scanner-sheet-title"
             className="w-full max-w-lg bg-white rounded-t-[24px] p-6 space-y-4"
+            style={{ paddingBottom: "calc(16px + env(safe-area-inset-bottom))" }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-10 h-1 rounded-full bg-[#EAE4DC] mx-auto" />
+            <div className="flex items-center justify-between">
+              <h2 id="scanner-sheet-title" className="font-display text-[18px] font-semibold text-[#1C1917]">
+                {t.scan}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setScannerOpen(false)}
+                aria-label={t.close}
+                className="w-11 h-11 flex items-center justify-center rounded-full text-[#57534E] hover:bg-[#FBF8F4] cursor-pointer"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </div>
             <video
               ref={videoRef}
               className="w-full aspect-square rounded-[16px] bg-black object-cover"
               playsInline
               muted
             />
-            <label className="block w-full h-[52px] rounded-[16px] border border-[#EAE4DC] flex items-center justify-center text-[15px] font-medium text-[#1C1917] cursor-pointer">
+            <label className="w-full h-[52px] rounded-[16px] border border-[#EAE4DC] flex items-center justify-center text-[15px] font-medium text-[#1C1917] cursor-pointer">
               {t.photoCard}
               <input
                 type="file"
@@ -1716,40 +1848,103 @@ export function StaffClient({
       {addOpen && (
         <div
           className="fixed inset-0 z-30 bg-black/40 flex items-end justify-center"
-          onClick={() => setAddOpen(false)}
+          onClick={() => {
+            setAddOpen(false);
+            setAddErrors({});
+          }}
         >
           <form
+            noValidate
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="add-member-title"
             onSubmit={handleAddMember}
             className="w-full max-w-lg bg-white rounded-t-[24px] p-6 space-y-4"
+            style={{ paddingBottom: "calc(16px + env(safe-area-inset-bottom))" }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-10 h-1 rounded-full bg-[#EAE4DC] mx-auto" />
-            <h2 className="font-display text-[20px] font-semibold text-[#1C1917]">
-              {t.addCustomer}
-            </h2>
-            <input
-              type="text"
-              required
-              placeholder={t.namePlaceholder}
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              className="w-full h-[52px] px-4 rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] text-[16px]"
-            />
-            <input
-              type="tel"
-              inputMode="numeric"
-              required
-              dir="ltr"
-              placeholder="01012345678"
-              value={newPhone}
-              onChange={(e) => setNewPhone(e.target.value)}
-              className="w-full h-[52px] px-4 rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] text-[16px] text-right tabular-nums"
-            />
+            <div className="flex items-center justify-between">
+              <h2 id="add-member-title" className="font-display text-[20px] font-semibold text-[#1C1917]">
+                {t.addCustomer}
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setAddOpen(false);
+                  setAddErrors({});
+                }}
+                aria-label={t.close}
+                className="w-11 h-11 flex items-center justify-center rounded-full text-[#57534E] hover:bg-[#FBF8F4] cursor-pointer"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </div>
+            <div>
+              <label htmlFor="add-member-name" className="block text-[13px] font-medium text-[#1C1917] mb-1">
+                {t.namePlaceholder}
+              </label>
+              <input
+                id="add-member-name"
+                type="text"
+                required
+                placeholder={t.namePlaceholder}
+                value={newName}
+                aria-invalid={addErrors.name ? true : undefined}
+                aria-describedby={addErrors.name ? "add-member-name-error" : undefined}
+                onChange={(e) => {
+                  setNewName(e.target.value);
+                  if (addErrors.name) setAddErrors((p) => ({ ...p, name: undefined }));
+                }}
+                className={`w-full h-[52px] px-4 rounded-[16px] border bg-[#FBF8F4] text-[16px] ${
+                  addErrors.name ? "border-[#C0362C]" : "border-[#EAE4DC]"
+                }`}
+              />
+              {addErrors.name && (
+                <p id="add-member-name-error" className="mt-1 text-[13px] font-medium text-[#C0362C]" role="alert">
+                  {addErrors.name}
+                </p>
+              )}
+            </div>
+            <div>
+              <label htmlFor="add-member-phone" className="block text-[13px] font-medium text-[#1C1917] mb-1">
+                {lang === "ar" ? "رقم الموبايل" : "Mobile number"}
+              </label>
+              <input
+                id="add-member-phone"
+                type="tel"
+                inputMode="numeric"
+                required
+                dir="ltr"
+                placeholder="01012345678"
+                value={newPhone}
+                aria-invalid={addErrors.phone ? true : undefined}
+                aria-describedby={addErrors.phone ? "add-member-phone-error" : undefined}
+                onChange={(e) => {
+                  setNewPhone(e.target.value);
+                  if (addErrors.phone) setAddErrors((p) => ({ ...p, phone: undefined }));
+                }}
+                className={`w-full h-[52px] px-4 rounded-[16px] border bg-[#FBF8F4] text-[16px] tabular-nums ${
+                  addErrors.phone ? "border-[#C0362C]" : "border-[#EAE4DC]"
+                } ${lang === "ar" ? "text-right" : "text-left"}`}
+              />
+              {addErrors.phone && (
+                <p id="add-member-phone-error" className="mt-1 text-[13px] font-medium text-[#C0362C]" role="alert">
+                  {addErrors.phone}
+                </p>
+              )}
+            </div>
+            {addErrors.form && (
+              <p className="text-[13px] font-medium text-[#C0362C]" role="alert">
+                {addErrors.form}
+              </p>
+            )}
             <button
               type="submit"
               disabled={busy}
-              className="w-full h-[56px] rounded-[16px] text-white text-[17px] font-semibold"
-              style={{ backgroundColor: shop.brandColor }}
+              className="w-full h-[56px] rounded-[16px] text-[17px] font-semibold cursor-pointer disabled:opacity-60"
+              style={{ backgroundColor: shop.brandColor, color: onBrand }}
             >
               {t.save}
             </button>
@@ -1779,7 +1974,7 @@ export function StaffClient({
           <button
             type="button"
             onClick={() => void handleUndo()}
-            className="h-9 px-3 rounded-[10px] bg-[#1C1917] text-white text-[13px] font-semibold shrink-0"
+            className="h-11 px-3.5 rounded-[10px] bg-[#1C1917] text-white text-[13px] font-semibold shrink-0 cursor-pointer"
           >
             {t.undoIn(undoState.secondsLeft)}
           </button>
