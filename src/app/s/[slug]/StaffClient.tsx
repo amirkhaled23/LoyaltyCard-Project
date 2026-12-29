@@ -83,6 +83,7 @@ const copy: Record<
     amountPlaceholder: string;
     willEarn: (n: number) => string;
     addPoints: string;
+    adding: string;
     pointsSaved: (n: number, target: number) => string;
     pointsOffline: string;
     amountTooSmall: string;
@@ -146,6 +147,7 @@ const copy: Record<
     amountPlaceholder: "150",
     willEarn: (n) => (n === 1 ? "Adds 1 point" : `Adds ${n} points`),
     addPoints: "+ Add points",
+    adding: "Adding…",
     pointsSaved: (n, target) => `Saved — ${n} of ${target} points`,
     pointsOffline: "Points need a connection — reconnect and try again",
     amountTooSmall: "That amount is less than one point",
@@ -209,6 +211,7 @@ const copy: Record<
     amountPlaceholder: "١٥٠",
     willEarn: (n) => (n === 1 ? "هيتحسب نقطة واحدة" : `هيتحسب ${n} نقطة`),
     addPoints: "+ ضيف نقاط",
+    adding: "بيتحسب…",
     pointsSaved: (n, target) => `اتحفظ — ${n} من ${target} نقطة`,
     pointsOffline: "النقاط محتاجة نت — ارجع للنت وجرّب تاني",
     amountTooSmall: "المبلغ ده أقل من نقطة واحدة",
@@ -1396,10 +1399,16 @@ export function StaffClient({
                       pointsForAmount(Number(amount) || 0, shop.egpPerPoint) < 1
                     }
                     onClick={() => void handleAddPoints()}
-                    className="w-full h-[56px] rounded-[16px] text-white text-[17px] font-semibold disabled:opacity-60"
+                    className="w-full h-[56px] rounded-[16px] text-white text-[17px] font-semibold disabled:opacity-60 inline-flex items-center justify-center gap-2"
                     style={{ backgroundColor: shop.brandColor }}
                   >
-                    {t.addPoints}
+                    {busy && (
+                      <span
+                        aria-hidden="true"
+                        className="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin"
+                      />
+                    )}
+                    {busy ? t.adding : t.addPoints}
                   </button>
                 </div>
               ) : (

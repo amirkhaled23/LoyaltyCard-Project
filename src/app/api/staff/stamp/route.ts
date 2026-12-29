@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getStaffSession } from "@/lib/staff-session";
@@ -192,8 +192,11 @@ export async function POST(request: Request) {
     });
 
     // The pass counts points too, in the shop's own unit: POINTS 333 / 500.
-    try {
-      await syncPass(
+    // It is refreshed after the reply, so the counter waits for the balance
+    // and not for Passlet: that round trip was most of the old wait.
+    after(async () => {
+      try {
+        await syncPass(
         {
           id: member.id,
           name: member.name,
@@ -216,11 +219,12 @@ export async function POST(request: Request) {
           mode: "points",
           points_target: pointsTarget,
         },
-        { notify: "stamp" }
-      );
-    } catch (err) {
-      console.error("[Passlet] Points sync failed:", err);
-    }
+          { notify: "stamp" }
+        );
+      } catch (err) {
+        console.error("[Passlet] Points sync failed:", err);
+      }
+    });
 
     return NextResponse.json({
       points: next,
@@ -288,8 +292,9 @@ export async function POST(request: Request) {
       rewardLabel: shop?.reward_label || "قهوة مجانية",
     });
 
-    try {
-      await syncPass(
+    after(async () => {
+      try {
+        await syncPass(
         {
           id: member.id,
           name: member.name,
@@ -311,10 +316,11 @@ export async function POST(request: Request) {
         },
         // A stamp is the one moment worth a lock-screen line.
         { notify: "stamp" }
-      );
-    } catch (err) {
-      console.error("[Passlet] Stamp sync failed:", err);
-    }
+        );
+      } catch (err) {
+        console.error("[Passlet] Stamp sync failed:", err);
+      }
+    });
   }
 
   return NextResponse.json(result);
