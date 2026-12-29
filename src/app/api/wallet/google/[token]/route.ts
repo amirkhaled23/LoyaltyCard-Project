@@ -33,7 +33,7 @@ export async function GET(
   const { data: row, error } = await admin
     .from("members")
     .select(
-      "id, name, phone, stamps, points, program, card_token, shops!inner(id, name, slug, brand_color, logo_url, wallet_bg_color, wallet_strip_url, strip_focus_x, strip_focus_y, strip_zoom, reward_target, reward_label, reward_tiers, loyalty_mode, points_target)"
+      "id, name, phone, stamps, points, program, card_token, shops!inner(*)"
     )
     .eq("card_token", token)
     .single();
@@ -61,6 +61,10 @@ export async function GET(
         slug: String(shopRow.slug),
         brand_color: shopRow.brand_color ? String(shopRow.brand_color) : null,
         logo_url: shopRow.logo_url ? String(shopRow.logo_url) : null,
+        wallet_logo_url: (shopRow as { wallet_logo_url?: string | null })
+          .wallet_logo_url
+          ? String((shopRow as { wallet_logo_url?: string | null }).wallet_logo_url)
+          : null,
         wallet_bg_color: shopRow.wallet_bg_color
           ? String(shopRow.wallet_bg_color)
           : null,

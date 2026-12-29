@@ -105,6 +105,7 @@ export async function loadShopSettings(supabase: Client, ownerId: string) {
       wallet_fg_color: (mergedShop.wallet_fg_color as string | null) ?? null,
       wallet_label_color: (mergedShop.wallet_label_color as string | null) ?? null,
       wallet_strip_url: (mergedShop.wallet_strip_url as string | null) ?? null,
+      wallet_logo_url: (mergedShop.wallet_logo_url as string | null) ?? null,
       strip_focus_x: (mergedShop.strip_focus_x as number | null) ?? null,
       strip_focus_y: (mergedShop.strip_focus_y as number | null) ?? null,
       strip_zoom: (mergedShop.strip_zoom as number | null) ?? null,

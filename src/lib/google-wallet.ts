@@ -39,6 +39,7 @@ export interface GoogleWalletShop {
   slug: string;
   brand_color?: string | null;
   logo_url?: string | null;
+  wallet_logo_url?: string | null;
   wallet_bg_color?: string | null;
   wallet_strip_url?: string | null;
   strip_focus_x?: number | null;
@@ -216,6 +217,24 @@ async function readGoogleErrorMessage(res: Response): Promise<string> {
   }
 }
 
+function logoImageUrlForShop(
+  shop: GoogleWalletShop,
+  publicOrigin: string
+): string {
+  const design = walletDesign(shop);
+  const rawLogo = (shop.wallet_logo_url || shop.logo_url || "").trim();
+  if (rawLogo && rawLogo.startsWith("https://")) {
+    const hash = createHash("sha256")
+      .update(`${rawLogo}|${design.bg}|circle-v1`)
+      .digest("hex")
+      .slice(0, 8);
+    return `${publicOrigin}/api/wallet/logo/${encodeURIComponent(
+      shop.slug
+    )}?v=${hash}`;
+  }
+  return `${publicOrigin}/api/shop-icon/${encodeURIComponent(shop.slug)}/512`;
+}
+
 function heroImageUrlForShop(
   shop: GoogleWalletShop,
   publicOrigin: string
@@ -242,11 +261,7 @@ export async function ensureLoyaltyClass(
   const design = walletDesign(shop);
   const color = normalizeHexColor(design.bg);
   const publicOrigin = getPublicSiteUrl();
-  const rawLogo = (shop.logo_url || "").trim();
-  const logoUri =
-    rawLogo && rawLogo.startsWith("https://")
-      ? rawLogo
-      : `${publicOrigin}/api/shop-icon/${encodeURIComponent(shop.slug)}/512`;
+  const logoUri = logoImageUrlForShop(shop, publicOrigin);
   const heroUri = heroImageUrlForShop(shop, publicOrigin);
 
   const lang = detectCardLang({
