@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { logoRadius, parseLogoShape, type LogoShape } from "@/lib/logo-shape";
 import { hexWithAlpha, textOnBrand } from "@/lib/color";
 import { GiftIcon, StampGrid } from "@/components/StampGrid";
@@ -85,6 +86,8 @@ const copy = {
     stampsUnit: (n: number) => (n === 1 ? "stamp" : "stamps"),
     pointsUnit: (n: number) => (n === 1 ? "point" : "points"),
     showCode: "Show this code to staff",
+    copied: "Copied ✓",
+    copyCodeLabel: "Copy member code",
     giftReady: "Ready",
     giftTaken: "Taken",
     switchTo: "عربي",
@@ -115,6 +118,8 @@ const copy = {
       return "نقطة";
     },
     showCode: "ورّي الكود للموظف",
+    copied: "تم النسخ ✓",
+    copyCodeLabel: "نسخ كود العضو",
     giftReady: "جاهزة",
     giftTaken: "اتسلّمت",
     switchTo: "EN",
@@ -189,6 +194,24 @@ export function CustomerCard({
   onToggleLang,
 }: CustomerCardProps) {
   const t = copy[lang];
+  const [codeCopied, setCodeCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+  const handleCopyCode = async () => {
+    if (!memberCode) return;
+    try {
+      await navigator.clipboard?.writeText(memberCode);
+    } catch {
+      // Clipboard API may be unavailable or denied; still show visual confirmation gracefully.
+    }
+    setCodeCopied(true);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCodeCopied(false), 1800);
+  };
   const brand = brandColor || "#A8532A";
   const on = textOnBrand(brand);
   const hairline = hexWithAlpha(on, 0.16);
@@ -666,19 +689,45 @@ export function CustomerCard({
             )}
           </div>
           {memberCode && (
-            <p
-              dir="ltr"
-              className="tabular-nums"
+            <button
+              type="button"
+              onClick={() => void handleCopyCode()}
+              aria-label={t.copyCodeLabel}
+              className="inline-flex items-center justify-center gap-1.5 rounded-[10px] hover:bg-[#F7F3ED] transition-colors cursor-pointer"
               style={{
-                marginTop: 9,
-                fontSize: 12,
+                marginTop: 6,
+                minHeight: 44,
+                padding: "0 12px",
+                fontSize: 12.5,
                 fontWeight: 700,
-                letterSpacing: "0.14em",
-                color: "#57534E",
+                letterSpacing: codeCopied ? "0.02em" : "0.14em",
+                color: codeCopied ? "#1F7A4D" : "#57534E",
               }}
             >
-              {memberCode}
-            </p>
+              {codeCopied ? (
+                <span>{t.copied}</span>
+              ) : (
+                <>
+                  <span dir="ltr" className="tabular-nums">
+                    {memberCode}
+                  </span>
+                  <svg
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                  </svg>
+                </>
+              )}
+            </button>
           )}
           <p
             style={{

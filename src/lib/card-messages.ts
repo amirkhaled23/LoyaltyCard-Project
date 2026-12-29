@@ -44,13 +44,13 @@ export function cardMessageState(
   return "collecting";
 }
 
-/** "فاضل ٤ أختام" / "فاضل نقطتين", in the card's own language. */
+/** "فاضل 4 أختام" / "فاضل نقطتين", in the card's own language. */
 function moreUnitsAr(n: number, unit: "stamps" | "points"): string {
   if (unit === "stamps") return `فاضل ${stampsAr(n)}`;
   if (n === 1) return "فاضل نقطة واحدة";
   if (n === 2) return "فاضل نقطتين";
-  if (n >= 3 && n <= 10) return `فاضل ${arNum(n)} نقط`;
-  return `فاضل ${arNum(n)} نقطة`;
+  if (n >= 3 && n <= 10) return `فاضل ${n} نقط`;
+  return `فاضل ${n} نقطة`;
 }
 
 /**

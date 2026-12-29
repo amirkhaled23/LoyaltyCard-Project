@@ -18,6 +18,7 @@ interface CardState {
   build?: string | null;
   program?: string | null;
   points?: number | null;
+  points_target?: number | null;
   gifts_taken?: number[] | null;
   shop_name: string;
   brand_color: string;
@@ -53,7 +54,7 @@ const copy = {
     homeScreen: "Add the card to your home screen",
     sheetTitle: "Add the card to your home screen",
     sheetIos: "iPhone: tap Share, then “Add to Home Screen”.",
-    sheetAndroid: "Android: tap the ⋮ menu, then “Add to Home screen”.",
+    sheetAndroid: "Android: tap the ⋮ menu, then “Add to Home Screen”.",
     footer: "Seal · Digital loyalty card",
     offline: "You're offline — this is the last saved version of your card",
     redeemed: "Reward redeemed — a new card has started",
@@ -143,23 +144,6 @@ function ShareGlyph() {
   );
 }
 
-/** Metres between two points on the earth, good enough for a shop radius. */
-function metresBetween(
-  aLat: number,
-  aLng: number,
-  bLat: number,
-  bLng: number
-): number {
-  const R = 6371000;
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const dLat = toRad(bLat - aLat);
-  const dLng = toRad(bLng - aLng);
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
-}
-
 /**
  * Which wallet this device can actually add a pass to: Apple on an iPhone or
  * iPad, Google on Android, and nothing anywhere else. Read from the platform
@@ -229,9 +213,15 @@ export function CardView({
   const langRef = useRef(lang);
   langRef.current = lang;
   const [state, setState] = useState<CardState>(initialState);
-  // Points live in their own state: the card API keeps them fresh the same way
-  // it keeps stamps fresh.
+  // Points, program mode, and points target live in their own state so live
+  // updates reflect shop mode switches without requiring a manual reload.
   const [livePoints, setLivePoints] = useState(points);
+  const [liveProgram, setLiveProgram] = useState<"stamps" | "points">(program);
+  const [livePointsTarget, setLivePointsTarget] = useState(pointsTarget);
+  const programRef = useRef<"stamps" | "points">(program);
+  const pointsTargetRef = useRef(pointsTarget);
+  programRef.current = liveProgram;
+  pointsTargetRef.current = livePointsTarget;
   // The gifts already handed over this cycle, kept fresh the same way.
   const [liveGifts, setLiveGifts] = useState<number[]>(giftsTaken);
   const [offline, setOffline] = useState(false);
@@ -256,6 +246,12 @@ export function CardView({
     program === "points" ? points : initialState.stamps
   );
   const failedFetches = useRef(0);
+
+  useEffect(() => {
+    document.title = lang === "ar" ? "كارتك — سيل" : "Your card — Seal";
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  }, [lang]);
 
   useEffect(() => {
     setDeviceWallet(detectWalletDevice());
@@ -360,6 +356,22 @@ export function CardView({
           loadedOnce.current = true;
           setOffline(false);
           const next = (await res.json()) as CardState;
+          const nextProgram: "stamps" | "points" =
+            next.program === "points" || next.program === "stamps"
+              ? next.program
+              : programRef.current;
+          const nextPointsTarget =
+            typeof next.points_target === "number" && next.points_target > 0
+              ? next.points_target
+              : pointsTargetRef.current;
+          if (nextProgram !== programRef.current) {
+            programRef.current = nextProgram;
+            setLiveProgram(nextProgram);
+          }
+          if (nextPointsTarget !== pointsTargetRef.current) {
+            pointsTargetRef.current = nextPointsTarget;
+            setLivePointsTarget(nextPointsTarget);
+          }
           if (typeof next.points === "number") setLivePoints(next.points);
           if (Array.isArray(next.gifts_taken)) setLiveGifts(next.gifts_taken);
           // A card can sit open on a phone for days. When the site is rebuilt,
@@ -370,11 +382,11 @@ export function CardView({
             return;
           }
           const target =
-            program === "points"
-              ? pointsTarget
+            nextProgram === "points"
+              ? nextPointsTarget
               : next.reward_target;
           const counted =
-            program === "points"
+            nextProgram === "points"
               ? typeof next.points === "number"
                 ? next.points
                 : livePoints
@@ -385,14 +397,14 @@ export function CardView({
               banner(
                 cardMessageState(counted, target),
                 Math.max(0, target - counted),
-                program
+                nextProgram
               ),
               "ok",
               4000
             );
           } else if (counted < prevCount.current) {
             showToast(
-              banner("used", 0, program),
+              banner("used", 0, nextProgram),
               "redeem",
               2500
             );
@@ -564,10 +576,10 @@ export function CardView({
           memberName={state.member_name}
           memberSince={formatMemberSince(state.created_at, lang)}
           stamps={state.stamps}
-          program={program}
+          program={liveProgram}
           points={livePoints}
           giftsTaken={liveGifts}
-          rewardTarget={program === "points" ? pointsTarget : state.reward_target}
+          rewardTarget={liveProgram === "points" ? livePointsTarget : state.reward_target}
           rewardLabel={state.reward_label}
           qrSvg={qrSvg}
           memberCode={memberCode}
