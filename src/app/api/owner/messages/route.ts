@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { sendPassNotification, isPassletConfigured } from "@/lib/passlet";
+import { memberBalance, shopUnit } from "@/lib/loyalty";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -69,7 +70,7 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   const { data: shop } = await admin
     .from("shops")
-    .select("id, name, reward_target, comeback_days")
+    .select("id, name, reward_target, reward_label, loyalty_mode, points_target, comeback_days")
     .eq("owner_id", user.id)
     .order("created_at", { ascending: true })
     .limit(1)
@@ -77,7 +78,7 @@ export async function POST(request: Request) {
   if (!shop) return NextResponse.json({ error: "no_shop" }, { status: 404 });
 
   const fields =
-    "id, name, phone_last4, passlet_pass_id, last_visit_at, created_at, stamps";
+    "id, name, phone_last4, passlet_pass_id, last_visit_at, created_at, stamps, points";
 
   // One named member, by id or by what the owner typed.
   if (parsed.data.segment === "one") {
@@ -178,8 +179,12 @@ export async function POST(request: Request) {
       return new Date(reference).getTime() < cutoff;
     });
   } else if (parsed.data.segment === "near") {
-    const target = Number(shop.reward_target) || 0;
-    targets = all.filter((m) => target > 1 && Number(m.stamps ?? 0) === target - 1);
+    // The shop's own unit: a points member one point short of the points target
+    // was invisible here, because the filter only ever counted stamps.
+    const { unit, target } = shopUnit(shop);
+    targets = all.filter(
+      (m) => target > 1 && memberBalance(m, unit) === target - 1
+    );
   }
 
   return send(shop, targets, parsed.data, total);
