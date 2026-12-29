@@ -260,6 +260,7 @@ export function LandingHero() {
                     mode="stamps"
                     bg={design.bg}
                     qrSvg={qrSvg}
+                    code="4021 8837 1190"
                     lang={lang}
                   />
                 </div>

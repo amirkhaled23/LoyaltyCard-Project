@@ -45,6 +45,10 @@ const copy = {
       "This shop's card isn't on Google Wallet yet. Your browser card works everywhere.",
     appleMissing:
       "This shop's card isn't on Apple Wallet yet. Your browser card works everywhere.",
+    walletError:
+      "We couldn't open your wallet pass right now. Please try again in a moment — your browser card always works.",
+    walletPhoneHint:
+      "Open this link on your iPhone or Android phone to save it to Apple or Google Wallet.",
     browserCard: "Your browser card always works, with or without the wallet",
     googleUnavailable: "Google Wallet isn't available for this shop yet",
     homeScreen: "Add the card to your home screen",
@@ -71,6 +75,10 @@ const copy = {
       "كارت المحل ده لسه مش على Google Wallet. كارتك في المتصفح شغال في أي مكان.",
     appleMissing:
       "كارت المحل ده لسه مش على Apple Wallet. كارتك في المتصفح شغال في أي مكان.",
+    walletError:
+      "مقدرناش نفتح كارت المحفظة دلوقتي. جرّب تاني بعد لحظة — كارتك في المتصفح شغال دايمًا.",
+    walletPhoneHint:
+      "افتح اللينك ده من موبايلك (آيفون أو أندرويد) عشان تضيفه في Apple أو Google Wallet.",
     browserCard: "كارتك في المتصفح شغال دايمًا، بالمحفظة أو من غيرها",
     googleUnavailable: "محفظة Google لسه مش متاحة للمحل ده",
     homeScreen: "ضيف الكارت على الشاشة الرئيسية",
@@ -209,7 +217,7 @@ export function CardView({
   logoShape?: string;
   wallet: { configured: boolean; appleUrl: string | null; googleUrl: string | null };
   /** Which wallet the pass could not be added to, when the last try failed. */
-  walletNotice?: "apple" | "google" | null;
+  walletNotice?: "apple" | "google" | "error" | null;
 }) {
   const { lang, toggleLang } = useLanguage();
   const t = copy[lang];
@@ -226,10 +234,13 @@ export function CardView({
     null
   );
   const [sheetOpen, setSheetOpen] = useState(false);
+  const sheetTriggerRef = useRef<HTMLButtonElement>(null);
+  const sheetCloseRef = useRef<HTMLButtonElement>(null);
   const [qrPulse, setQrPulse] = useState(false);
   // Which wallet this device gets, and only that one. Read after mount so the
   // server render and the first paint agree.
   const [deviceWallet, setDeviceWallet] = useState<"apple" | "google" | null>(null);
+  const [deviceChecked, setDeviceChecked] = useState(false);
   const [celebrate, setCelebrate] = useState(false);
   const [flourish, setFlourish] = useState(false);
   const celebrateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -243,7 +254,21 @@ export function CardView({
 
   useEffect(() => {
     setDeviceWallet(detectWalletDevice());
+    setDeviceChecked(true);
   }, []);
+
+  useEffect(() => {
+    if (!sheetOpen) return;
+    sheetCloseRef.current?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSheetOpen(false);
+        sheetTriggerRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [sheetOpen]);
 
 
   const loadedOnce = useRef(false);
@@ -406,12 +431,22 @@ export function CardView({
       .subscribe();
 
     const poll = setInterval(() => {
-      void fetchLatest();
+      if (document.visibilityState === "visible") {
+        void fetchLatest();
+      }
     }, 5000);
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void fetchLatest();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
       active = false;
       clearInterval(poll);
+      document.removeEventListener("visibilitychange", onVisibility);
       void supabase.removeChannel(channel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -440,9 +475,13 @@ export function CardView({
       ? t.googleMissing
       : walletNotice === "apple"
         ? t.appleMissing
-        : wallet.configured
-          ? t.browserCard
-          : t.walletOff;
+        : walletNotice === "error"
+          ? t.walletError
+          : wallet.configured
+            ? deviceChecked && deviceWallet === null
+              ? t.walletPhoneHint
+              : t.browserCard
+            : t.walletOff;
 
   return (
     <main
@@ -533,13 +572,14 @@ export function CardView({
             {action.label}
           </a>
         ))}
-        {walletActions.length > 0 && (
+        {(walletActions.length > 0 || walletNotice || (deviceChecked && wallet.configured && deviceWallet === null)) && (
           <p
+            role={walletNotice ? "alert" : undefined}
             style={{
-              marginTop: 8,
+              marginTop: 10,
               fontSize: 12.5,
               fontWeight: 500,
-              color: "#78716C",
+              color: walletNotice === "error" ? "#C0362C" : "#57534E",
               textAlign: "center",
             }}
           >
@@ -549,10 +589,11 @@ export function CardView({
 
         {/* Home screen */}
         <button
+          ref={sheetTriggerRef}
           type="button"
           onClick={() => setSheetOpen(true)}
-          className="w-full flex items-center justify-center gap-2"
-          style={{ marginTop: 14, height: 44, fontSize: 13, fontWeight: 500, color: "#1C1917" }}
+          className="w-full flex items-center justify-center gap-2 cursor-pointer"
+          style={{ marginTop: 14, minHeight: 44, fontSize: 13, fontWeight: 500, color: "#1C1917" }}
         >
           <ShareGlyph />
           {t.homeScreen}
@@ -561,9 +602,9 @@ export function CardView({
         <p
           style={{
             marginTop: 24,
-            fontSize: 11,
+            fontSize: 11.5,
             fontWeight: 500,
-            color: "#78716C",
+            color: "#57534E",
             textAlign: "center",
           }}
         >
@@ -574,9 +615,15 @@ export function CardView({
       {sheetOpen && (
         <div
           className="fixed inset-0 z-50 bg-black/40 flex items-end justify-center"
-          onClick={() => setSheetOpen(false)}
+          onClick={() => {
+            setSheetOpen(false);
+            sheetTriggerRef.current?.focus();
+          }}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="home-sheet-title"
             className="w-full bg-white"
             style={{
               maxWidth: 480,
@@ -588,15 +635,19 @@ export function CardView({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h2 style={{ fontSize: 17, fontWeight: 700, color: "#1C1917" }}>
+              <h2 id="home-sheet-title" style={{ fontSize: 17, fontWeight: 700, color: "#1C1917" }}>
                 {t.sheetTitle}
               </h2>
               <button
+                ref={sheetCloseRef}
                 type="button"
-                onClick={() => setSheetOpen(false)}
+                onClick={() => {
+                  setSheetOpen(false);
+                  sheetTriggerRef.current?.focus();
+                }}
                 aria-label={t.close}
-                className="flex items-center justify-center"
-                style={{ width: 32, height: 32, color: "#78716C" }}
+                className="flex items-center justify-center rounded-full cursor-pointer"
+                style={{ width: 44, height: 44, color: "#57534E" }}
               >
                 <svg
                   width="18"

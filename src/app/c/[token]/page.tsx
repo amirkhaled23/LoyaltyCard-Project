@@ -201,7 +201,9 @@ export default async function CardPage({
       ? "google"
       : walletParam === "apple-missing"
         ? "apple"
-        : null;
+        : walletParam === "error"
+          ? "error"
+          : null;
 
   return (
     <LanguageProvider initialLang={cardLang} cookieName={CARD_LANG_COOKIE}>

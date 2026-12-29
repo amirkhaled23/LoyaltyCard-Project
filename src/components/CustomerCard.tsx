@@ -294,15 +294,16 @@ export function CustomerCard({
             type="button"
             onClick={onToggleLang}
             aria-label={t.switchLabel}
-            className="inline-flex items-center justify-center shrink-0"
+            className="inline-flex items-center justify-center shrink-0 cursor-pointer"
             style={{
-              height: 30,
-              padding: "0 11px",
+              minHeight: 44,
+              minWidth: 44,
+              padding: "0 13px",
               borderRadius: 999,
-              border: `1px solid ${hexWithAlpha(on, 0.3)}`,
+              border: `1px solid ${hexWithAlpha(on, 0.4)}`,
               color: on,
               background: "transparent",
-              fontSize: 12.5,
+              fontSize: 13,
               fontWeight: 600,
             }}
           >
@@ -324,7 +325,7 @@ export function CustomerCard({
         >
           {t.welcome(memberName)}
         </h1>
-        <p style={{ fontSize: 11.5, fontWeight: 500, marginTop: 3, opacity: 0.62 }}>
+        <p style={{ fontSize: 12, fontWeight: 500, marginTop: 3, opacity: 0.88 }}>
           {t.memberSince(memberSince)}
         </p>
       </div>
@@ -334,11 +335,11 @@ export function CustomerCard({
         <div className="flex items-center justify-between" style={{ gap: 8 }}>
           <p
             style={{
-              fontSize: 10.5,
+              fontSize: 11,
               fontWeight: 700,
               letterSpacing: "0.11em",
               textTransform: "uppercase",
-              opacity: 0.6,
+              opacity: 0.88,
             }}
           >
             {t.progress}
@@ -410,6 +411,7 @@ export function CustomerCard({
                 overflow: "hidden",
               }}
               role="progressbar"
+              aria-label={t.progress}
               aria-valuenow={filled}
               aria-valuemin={0}
               aria-valuemax={rewardTarget}
@@ -434,6 +436,7 @@ export function CustomerCard({
               size="card"
               textOn={on}
               shape={stampShape}
+              lang={lang}
             />
           )}
         </div>
@@ -450,11 +453,11 @@ export function CustomerCard({
         >
           <p
             style={{
-              fontSize: 10.5,
+              fontSize: 11,
               fontWeight: 700,
               letterSpacing: "0.11em",
               textTransform: "uppercase",
-              opacity: 0.6,
+              opacity: 0.88,
             }}
           >
             {t.rewards}
@@ -479,7 +482,7 @@ export function CustomerCard({
                     padding: "6px 8px",
                     borderRadius: 10,
                     background: isNext ? hexWithAlpha(on, 0.12) : "transparent",
-                    opacity: taken ? 0.72 : reached || isNext ? 1 : 0.6,
+                    opacity: taken ? 0.85 : reached || isNext ? 1 : 0.84,
                   }}
                 >
                   <span
@@ -539,7 +542,7 @@ export function CustomerCard({
                   <span
                     dir={lang === "ar" ? "rtl" : "ltr"}
                     className="tabular-nums shrink-0"
-                    style={{ fontSize: 11.5, fontWeight: 600, opacity: 0.68 }}
+                    style={{ fontSize: 11.5, fontWeight: 600, opacity: 0.88 }}
                   >
                     {tier.at} {isPoints ? t.pointsUnit(tier.at) : t.stampsUnit(tier.at)}
                   </span>
@@ -564,9 +567,9 @@ export function CustomerCard({
             // it beyond that.
             <p
               style={{
-                fontSize: 11.5,
+                fontSize: 12,
                 fontWeight: 400,
-                opacity: 0.7,
+                opacity: 0.9,
                 display: "flex",
                 alignItems: "center",
                 gap: 8,
@@ -583,15 +586,16 @@ export function CustomerCard({
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
-                  gap: 4,
-                  padding: "3px 9px",
+                  gap: 5,
+                  minHeight: 44,
+                  padding: "0 13px",
                   borderRadius: 999,
-                  border: `1px solid ${hexWithAlpha(on, 0.35)}`,
+                  border: `1px solid ${hexWithAlpha(on, 0.4)}`,
                   color: on,
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: 600,
                   textDecoration: "none",
-                  opacity: 0.95,
+                  opacity: 1,
                   whiteSpace: "nowrap",
                 }}
               >
@@ -614,7 +618,7 @@ export function CustomerCard({
             </p>
           )}
           {shopHours && (
-            <p style={{ fontSize: 11.5, fontWeight: 400, opacity: 0.7 }}>
+            <p style={{ fontSize: 12, fontWeight: 400, opacity: 0.88 }}>
               {shopHours}
             </p>
           )}
@@ -679,9 +683,9 @@ export function CustomerCard({
           <p
             style={{
               marginTop: 2,
-              fontSize: 10.5,
+              fontSize: 11.5,
               fontWeight: 600,
-              color: "#A8A29E",
+              color: "#57534E",
             }}
           >
             {t.showCode}

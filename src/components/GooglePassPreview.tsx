@@ -18,6 +18,8 @@ export interface GooglePassPreviewProps {
   /** The part of the picture the hero shows: the whole cover by default. */
   stripCrop?: StripCrop;
   qrSvg: string | null;
+  /** Optional human-readable code printed beneath the QR (Google alternateText). */
+  code?: string;
   /** Which language the field labels are written in. */
   lang?: "en" | "ar";
 }
@@ -49,6 +51,7 @@ export function GooglePassPreview({
   bg,
   stripCrop = FULL_STRIP,
   qrSvg,
+  code,
   lang = "en",
 }: GooglePassPreviewProps) {
   const text = googleCardText({ mode, count, target, rewardLabel, memberName, lang });
@@ -71,7 +74,7 @@ export function GooglePassPreview({
     letterSpacing: pt(0.9),
     fontWeight: 600,
     color: fg,
-    opacity: 0.7,
+    opacity: 0.86,
     textTransform: "uppercase" as const,
     lineHeight: 1,
   };
@@ -123,13 +126,13 @@ export function GooglePassPreview({
               </span>
             )}
           </div>
-          <div dir="auto" style={{ fontSize: pt(11), opacity: 0.85, marginTop: pt(8) }}>
+          <div dir="auto" style={{ fontSize: pt(11), opacity: 0.88, marginTop: pt(8) }}>
             {shopName}
           </div>
           <div
             dir="auto"
             style={{
-              fontSize: pt(22),
+              fontSize: pt(20),
               fontWeight: 700,
               lineHeight: 1.15,
               marginTop: pt(2),
@@ -140,7 +143,7 @@ export function GooglePassPreview({
               overflow: "hidden",
             }}
           >
-            {shopName}
+            {lang === "ar" ? "كارت الولاء" : "Loyalty Card"}
           </div>
         </div>
 
@@ -200,6 +203,21 @@ export function GooglePassPreview({
                 />
               ) : null}
             </div>
+            {code ? (
+              <div
+                dir="ltr"
+                style={{
+                  marginTop: pt(5),
+                  fontSize: pt(9.5),
+                  fontWeight: 600,
+                  letterSpacing: pt(1.1),
+                  opacity: 0.9,
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                {code}
+              </div>
+            ) : null}
           </div>
         </div>
 

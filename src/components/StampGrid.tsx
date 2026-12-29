@@ -12,6 +12,7 @@ interface StampGridProps {
   businessType?: string;
   /** The shop's chosen shape, drawn in every filled circle. */
   shape?: string;
+  lang?: "en" | "ar";
 }
 
 /** 4 columns, 5 at a goal of 10, 6 at 12, 3 at 6 (and 5 for a goal of 5). */
@@ -127,6 +128,7 @@ export function StampGrid({
   lightBg = false,
   textOn,
   shape,
+  lang = "en",
 }: StampGridProps) {
   const cell = size === "card" ? 46 : 38;
   const gap = size === "card" ? 10 : 8;
@@ -141,7 +143,7 @@ export function StampGrid({
   return (
     <div
       role="img"
-      aria-label={`${filled} من ${target}`}
+      aria-label={lang === "ar" ? `${filled} من ${target}` : `${filled} of ${target} stamps`}
       className="mx-auto w-full"
       style={{
         display: "grid",

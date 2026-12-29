@@ -67,7 +67,7 @@ export async function createLoyaltyClass(shop: {
       sourceUri: {
         uri:
           shop.logo_url ||
-          `${getSiteUrl()}/favicon.ico`,
+          `${getSiteUrl()}/api/shop-icon/${shop.slug}/512`,
       },
     },
     hexBackgroundColor: shop.brand_color || "#A8532A",
@@ -104,6 +104,7 @@ export function buildLoyaltyObject(params: {
   cardToken: string;
   shopSlug: string;
   brandColor: string;
+  memberCode?: string;
   mode?: "stamps" | "points";
   lang?: "en" | "ar";
 }) {
@@ -154,6 +155,7 @@ export function buildLoyaltyObject(params: {
     barcode: {
       type: "QR_CODE",
       value: `${getSiteUrl()}/c/${params.cardToken}`,
+      ...(params.memberCode ? { alternateText: params.memberCode } : {}),
     },
   };
 }
@@ -167,6 +169,7 @@ export async function createSaveWalletUrl(params: {
   cardToken: string;
   shopSlug: string;
   brandColor: string;
+  memberCode?: string;
   mode?: "stamps" | "points";
   lang?: "en" | "ar";
 }): Promise<string | null> {
