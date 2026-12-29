@@ -58,6 +58,18 @@ export function AppNav() {
 
   const fade = lang === "ar" ? "to left" : "to right";
 
+  // A fade alone was too quiet a cue: the last tab still read as a cut word.
+  // The arrow is the cue, and it is also the way to reach the rest of the bar.
+  function nudge(toward: "start" | "end") {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const step = Math.max(120, Math.round(el.clientWidth * 0.7));
+    // scrollLeft runs negative in Arabic, so the end of the bar is to the left.
+    const forward = toward === "end";
+    const sign = lang === "ar" ? (forward ? -1 : 1) : forward ? 1 : -1;
+    el.scrollBy({ left: sign * step, behavior: "smooth" });
+  }
+
   return (
     <nav className="sticky top-0 z-20 bg-[#FBF8F4]/95 backdrop-blur border-b border-[#EAE4DC]">
       <div className="relative max-w-[980px] mx-auto">
@@ -98,14 +110,60 @@ export function AppNav() {
           />
         )}
         {more.end && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 w-8"
-            style={{
-              insetInlineEnd: 0,
-              background: `linear-gradient(${fade === "to right" ? "to left" : "to right"}, #FBF8F4, rgba(251,248,244,0))`,
-            }}
-          />
+          <>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 w-12"
+              style={{
+                insetInlineEnd: 0,
+                background: `linear-gradient(${fade === "to right" ? "to left" : "to right"}, #FBF8F4, rgba(251,248,244,0))`,
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => nudge("end")}
+              aria-label={lang === "ar" ? "باقي التابات" : "More tabs"}
+              className="absolute top-1/2 -translate-y-1/2 w-7 h-7 rounded-full border border-[#EAE4DC] bg-white text-[#1C1917] shadow-sm flex items-center justify-center"
+              style={{ insetInlineEnd: 4 }}
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d={lang === "ar" ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6"} />
+              </svg>
+            </button>
+          </>
+        )}
+        {more.start && (
+          <button
+            type="button"
+            onClick={() => nudge("start")}
+            aria-label={lang === "ar" ? "أول التابات" : "First tabs"}
+            className="absolute top-1/2 -translate-y-1/2 w-7 h-7 rounded-full border border-[#EAE4DC] bg-white text-[#1C1917] shadow-sm flex items-center justify-center"
+            style={{ insetInlineStart: 4 }}
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M15 6l-6 6 6 6" />
+            </svg>
+          </button>
         )}
       </div>
     </nav>
