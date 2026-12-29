@@ -233,6 +233,22 @@ export async function POST(request: Request) {
     });
   }
 
+  // A stamp card stops at its target: a member on a full card takes no more
+  // stamps, so a card can never read 9 of 8. The reward is handed over and
+  // redeemed by staff, and that is what clears the card.
+  const stampsNow = Math.max(0, Math.round(Number(member.stamps) || 0));
+  if (stampsNow >= rewardTarget) {
+    return NextResponse.json({
+      stamps: stampsNow,
+      reward_target: rewardTarget,
+      reward_ready: true,
+      applied: false,
+      needs_confirm: false,
+      reward_issued: false,
+      full: true,
+    });
+  }
+
   // One tap is one stamp. apply_stamp's 60-second double-stamp guard is what
   // used to swallow a second stamp and answer needs_confirm; the ":confirm"
   // suffix is the function's own override, so stamping works whether or not the
