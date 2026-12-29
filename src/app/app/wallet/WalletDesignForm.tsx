@@ -107,9 +107,7 @@ function resizeCrop(
   const minW = Math.max(24, Math.min(dW, dH * af) * 0.12);
 
   if (mode === "move") {
-    const l = Math.min(Math.max(0, rect.l + dx), Math.max(0, dW - rect.w));
-    const t = Math.min(Math.max(0, rect.t + dy), Math.max(0, dH - h0));
-    return { l, t, w: rect.w };
+    return { l: rect.l + dx, t: rect.t + dy, w: rect.w };
   }
 
   const west = mode.includes("w");
@@ -125,17 +123,14 @@ function resizeCrop(
   const ax = west ? rect.l + rect.w : east ? rect.l : rect.l + rect.w / 2;
   const ay = north ? rect.t + h0 : south ? rect.t : rect.t + h0 / 2;
 
-  // How wide the window may get before an edge would leave the picture.
-  const roomX = west || east ? (west ? ax : dW - ax) : 2 * Math.min(ax, dW - ax);
-  const roomY = north || south ? (north ? ay : dH - ay) : 2 * Math.min(ay, dH - ay);
-  const limit = Math.min(roomX, roomY * af);
-  w = Math.max(minW, Math.min(w, Math.max(minW, limit)));
+  // The window is allowed to be bigger than the picture, on purpose: that is
+  // how a shop shows a whole picture whose shape is not the card's, with the
+  // card colour filling the rest. Only the size is bounded, not the position.
+  w = Math.max(minW, Math.min(w, Math.max(dW, dH * af) * 3));
   const h = w / af;
 
-  let l = west ? ax - w : east ? ax : ax - w / 2;
-  let t = north ? ay - h : south ? ay : ay - h / 2;
-  l = Math.min(Math.max(0, l), Math.max(0, dW - w));
-  t = Math.min(Math.max(0, t), Math.max(0, dH - h));
+  const l = west ? ax - w : east ? ax : ax - w / 2;
+  const t = north ? ay - h : south ? ay : ay - h / 2;
   return { l, t, w };
 }
 
@@ -176,6 +171,7 @@ const copy = {
     cropHint:
       "The whole picture is here. Drag the corners to choose how much of it shows, and drag inside the box to choose which part. What is inside the box is what the card shows.",
     cropBox: "What the card shows",
+    cropWhole: "Fit the whole picture",
     frameGoogle: "Google shows this part",
     frameInsetTitle: "What each card shows",
     frameReset: "Reset framing",
@@ -245,6 +241,7 @@ const copy = {
     cropHint:
       "دي الصورة كلها. اسحب الأركان تختار قد إيه منها يبان، واسحب جوّه المربع تختار أنهي جزء. اللي جوّه المربع هو اللي هيبان على الكارت.",
     cropBox: "اللي هيبان على الكارت",
+    cropWhole: "الصورة كلها",
     frameGoogle: "جوجل بيوري الجزء ده",
     frameInsetTitle: "الكارت بيوري إيه",
     frameReset: "رجّع التأطير",
@@ -506,6 +503,17 @@ export function WalletDesignForm({
     setCrop(frameToCrop(FULL_STRIP, ai));
   }
 
+  /**
+   * The window that holds the whole picture: as wide as the picture when the
+   * picture is wider than the card, otherwise as tall as it. The card colour
+   * fills whatever the picture does not cover.
+   */
+  function fitWholePicture() {
+    const w = ai >= STRIP_ASPECT ? 1 : STRIP_ASPECT / ai;
+    const h = (w * ai) / STRIP_ASPECT;
+    setCrop({ x: (1 - w) / 2, y: (1 - h) / 2, w });
+  }
+
   return (
     <div dir={ar ? "rtl" : "ltr"}>
       {/* One Save, in a bar that stays put: reachable at the top of the page and
@@ -690,6 +698,25 @@ export function WalletDesignForm({
                       }}
                     />
                     {crop && (
+                      <>
+                        {(() => {
+                          const h = (crop.w * ai) / STRIP_ASPECT;
+                          const top = Math.max(0, crop.y);
+                          const bottom = Math.max(0, 1 - crop.y - h);
+                          const midTop = Math.max(0, Math.min(1, crop.y));
+                          const midH = Math.max(0, Math.min(1 - midTop, h));
+                          const left = Math.max(0, crop.x);
+                          const right = Math.max(0, 1 - crop.x - crop.w);
+                          const shade = "rgba(15,15,15,0.55)";
+                          return (
+                            <>
+                              <span className="pointer-events-none absolute inset-x-0 top-0" style={{ height: `${top * 100}%`, background: shade }} />
+                              <span className="pointer-events-none absolute inset-x-0 bottom-0" style={{ height: `${bottom * 100}%`, background: shade }} />
+                              <span className="pointer-events-none absolute" style={{ top: `${midTop * 100}%`, height: `${midH * 100}%`, left: 0, width: `${left * 100}%`, background: shade }} />
+                              <span className="pointer-events-none absolute" style={{ top: `${midTop * 100}%`, height: `${midH * 100}%`, right: 0, width: `${right * 100}%`, background: shade }} />
+                            </>
+                          );
+                        })()}
                       <div
                         className="absolute cursor-move border-2 border-white"
                         style={{
@@ -703,7 +730,6 @@ export function WalletDesignForm({
                           // picture than for a landscape one, which is how the
                           // box ended up 1.2:1 on a real screen.
                           aspectRatio: `${STRIP_ASPECT}`,
-                          boxShadow: "0 0 0 9999px rgba(15,15,15,0.55)",
                         }}
                         onPointerDown={(e) => beginDrag(e, "move")}
                       >
@@ -720,11 +746,19 @@ export function WalletDesignForm({
                           />
                         ))}
                       </div>
+                      </>
                     )}
                   </div>
                 </div>
                 <p className="mt-2 text-[12px] leading-relaxed text-[#8A817A]">{t.cropHint}</p>
                 <div className="mt-2 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={fitWholePicture}
+                    className="rounded-[10px] border border-[#EAE4DC] bg-white px-3 py-1.5 text-[12px] font-medium text-[#1C1917]"
+                  >
+                    {t.cropWhole}
+                  </button>
                   <button
                     type="button"
                     onClick={resetCrop}
