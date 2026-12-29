@@ -168,7 +168,7 @@ const copy = {
     contrastLow:
       "This text is hard to read on this background. Pick a lighter or darker text colour.",
     contrastOk: (ratio: number) => `Contrast ${ratio.toFixed(1)}:1 — readable.`,
-    stripTitle: "Strip image",
+    stripTitle: "Card picture",
     stripHint:
       "The shop's picture on the card. It is drawn 288 × 172. Leave it empty and we draw your name on the card colour instead.",
     frameHint: "Drag the picture to move it inside the frame, and zoom until it sits the way you want.",
@@ -179,8 +179,8 @@ const copy = {
     frameGoogle: "Google shows this part",
     frameInsetTitle: "What each card shows",
     frameReset: "Reset framing",
-    stripUpload: "Upload an image",
-    stripReplace: "Replace the image",
+    stripUpload: "Upload a picture",
+    stripReplace: "Replace the picture",
     stripRemove: "Use the drawn strip",
     stripUploading: "Uploading…",
     stripFailed: "The image did not upload. Try a PNG or JPG under 2 MB.",
@@ -237,7 +237,7 @@ const copy = {
     resetColors: "رجّع لون المحل",
     contrastLow: "النص ده صعب يتقري على الخلفية دي. اختار لون أفتح أو أغمق.",
     contrastOk: (ratio: number) => `التباين ${ratio.toFixed(1)}:1 — مقروء.`,
-    stripTitle: "صورة الشريط",
+    stripTitle: "صورة الكارت",
     stripHint:
       "صورة المحل على الكارت. بتترسم ٢٨٨ × ١٧٢. لو سبتها فاضية بنكتب اسمك على لون الكارت.",
     frameHint: "اسحب الصورة تحرّكها جوّه الإطار، وكبّرها لحد ما تظبط زي ما تحب.",
