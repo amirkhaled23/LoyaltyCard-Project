@@ -157,12 +157,31 @@ export default async function MemberDetailPage({
           </a>
         </div>
 
-        <StampGrid
-          stamps={balance}
-          target={target}
-          brandColor={shop.brand_color || "#A8532A"}
-          lightBg
-        />
+        {/* A stamp card draws its slots; a points card counts up to hundreds,
+            so it gets a bar instead of a wall of 500 circles. */}
+        {unit === "stamps" ? (
+          <StampGrid
+            stamps={balance}
+            target={target}
+            brandColor={shop.brand_color || "#A8532A"}
+            lightBg
+          />
+        ) : (
+          <div className="space-y-2">
+            <div className="h-3 rounded-full bg-[#EAE4DC] overflow-hidden">
+              <div
+                className="h-full"
+                style={{
+                  width: `${Math.min(100, Math.round((balance / target) * 100))}%`,
+                  background: shop.brand_color || "#A8532A",
+                }}
+              />
+            </div>
+            <p className="text-[12px] text-[#57534E] tabular-nums" dir="ltr">
+              {balance} / {target}
+            </p>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-[14px] bg-[#FBF8F4] border border-[#EAE4DC] px-4 py-3">
