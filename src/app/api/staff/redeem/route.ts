@@ -101,6 +101,18 @@ export async function POST(request: Request) {
       staffLabel: "staff",
     });
 
+    // The event log is what the card reads to know the cycle restarted, and it
+    // is also where the member's own history comes from; a points redemption
+    // belongs in it exactly like a stamp one.
+    await admin.from("stamp_events").insert({
+      shop_id: session.shopId,
+      member_id: member.id,
+      kind: "redeem",
+      delta: -pointsTarget,
+      idempotency_key: `points-redeem:${parsed.data.idempotencyKey}`,
+      staff_label: "staff",
+    });
+
     try {
       await syncPass(
         {
