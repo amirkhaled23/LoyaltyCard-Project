@@ -4,5 +4,13 @@
       "path": "/api/cron/comeback",
       "schedule": "0 9 * * *"
     }
+  ],
+  "redirects": [
+    {
+      "source": "/((?!api/cron).*)",
+      "has": [{ "type": "host", "value": "stamp-eg.vercel.app" }],
+      "destination": "https://seal-eg.vercel.app/$1",
+      "permanent": true
+    }
   ]
 }
