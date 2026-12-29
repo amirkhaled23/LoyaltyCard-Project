@@ -69,7 +69,8 @@ export function GooglePassPreview({
     fontSize: pt(9),
     letterSpacing: pt(0.9),
     fontWeight: 600,
-    color: "#6B7280",
+    color: fg,
+    opacity: 0.7,
     textTransform: "uppercase" as const,
     lineHeight: 1,
   };
@@ -157,11 +158,12 @@ export function GooglePassPreview({
           </div>
         </div>
 
-        {/* Everything below the title band sits on white, which is how a Google
-            pass is drawn: the shop colour belongs to the header, not the body. */}
+        {/* The card's own colour runs under the fields and the code: Google
+            draws the code on the card, and a white slab behind it was a block
+            of white that a real pass does not have. */}
         <div
           style={{
-            backgroundColor: "#FFFFFF",
+            backgroundColor: "transparent",
             display: "flex",
             flexDirection: "column",
             flex: 1,
@@ -186,7 +188,15 @@ export function GooglePassPreview({
           >
           {qrSvg ? (
             <div
-              style={{ width: pt(G.barcode.sizePt), height: pt(G.barcode.sizePt), lineHeight: 0 }}
+              style={{
+                width: pt(113),
+                height: pt(113),
+                padding: pt(12),
+                boxSizing: "border-box",
+                backgroundColor: "#FFFFFF",
+                borderRadius: pt(14),
+                lineHeight: 0,
+              }}
               dangerouslySetInnerHTML={{
                 __html: qrSvg.replace(
                   "<svg ",
@@ -213,7 +223,7 @@ export function GooglePassPreview({
                 fontWeight: 600,
                 lineHeight: 1.3,
                 marginTop: pt(3),
-                color: "#1C1917",
+                color: fg,
               }}
             >
               {text.rewardValue}
