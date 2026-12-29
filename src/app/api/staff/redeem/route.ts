@@ -5,7 +5,6 @@ import { getStaffSession } from "@/lib/staff-session";
 import { patchLoyaltyObjectInBackground } from "@/lib/wallet";
 import { syncPass } from "@/lib/passlet";
 import { recordVisit } from "@/lib/visits";
-import { repairOverTarget } from "@/lib/stamps-server";
 import { resolveProgram, parseProgram, parsePointsTarget } from "@/lib/loyalty";
 
 const redeemSchema = z.object({
@@ -137,13 +136,6 @@ export async function POST(request: Request) {
       reward_target: shopRow.reward_target,
     });
   }
-
-  await repairOverTarget({
-    memberId: member.id,
-    shopId: member.shop_id,
-    stamps: member.stamps,
-    target: shopRow.reward_target,
-  });
 
   const { data, error } = await admin.rpc("redeem_reward", {
     p_member_id: parsed.data.memberId,
