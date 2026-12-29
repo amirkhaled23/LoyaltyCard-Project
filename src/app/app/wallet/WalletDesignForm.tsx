@@ -8,7 +8,7 @@ import { GooglePassPreview } from "@/components/GooglePassPreview";
 import { CARD_ACCENT_PRESETS, CARD_BG_PRESETS } from "@/lib/brand-presets";
 import { contrastRatio } from "@/lib/color";
 import { cardColorFromFile, cardColorFromUrl } from "@/lib/strip-color";
-import { cropStyle, FULL_STRIP, type StripCrop } from "@/lib/wallet-card";
+import { cropStyle, FULL_STRIP, STRIP_ASPECT, type StripCrop } from "@/lib/wallet-card";
 import { useLanguage } from "@/lib/i18n";
 
 export interface WalletDesignFormProps {
@@ -37,6 +37,106 @@ export interface WalletDesignFormProps {
     /** The sample holder's name: Google shows it, Apple's card does not. */
     memberName: string;
   };
+}
+
+/** The eight grips on the window: four corners, four edges. */
+const CROP_HANDLES: { mode: string; cls: string; pos: React.CSSProperties }[] = [
+  { mode: "nw", cls: "cursor-nwse-resize", pos: { left: -7, top: -7 } },
+  { mode: "n", cls: "cursor-ns-resize", pos: { left: "calc(50% - 7px)", top: -7 } },
+  { mode: "ne", cls: "cursor-nesw-resize", pos: { right: -7, top: -7 } },
+  { mode: "e", cls: "cursor-ew-resize", pos: { right: -7, top: "calc(50% - 7px)" } },
+  { mode: "se", cls: "cursor-nwse-resize", pos: { right: -7, bottom: -7 } },
+  { mode: "s", cls: "cursor-ns-resize", pos: { left: "calc(50% - 7px)", bottom: -7 } },
+  { mode: "sw", cls: "cursor-nesw-resize", pos: { left: -7, bottom: -7 } },
+  { mode: "w", cls: "cursor-ew-resize", pos: { left: -7, top: "calc(50% - 7px)" } },
+];
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * The window as the card reads it, from the window over the picture.
+ *
+ * The editor works in fractions of the picture because that is what the owner
+ * is pointing at. The card works in percentages of its own strip frame,
+ * because that is what it draws. Cover-fitting the picture into the frame is
+ * the bridge between the two, and it needs the picture's own shape.
+ */
+function cropToFrame(c: { x: number; y: number; w: number }, ai: number): StripCrop {
+  const af = STRIP_ASPECT;
+  const coverW = ai >= af ? ai / af : 1;
+  const coverH = coverW / ai;
+  const offX = (1 - coverW) / 2;
+  const offY = (1 / af - coverH) / 2;
+  return {
+    left: r2((offX + c.x * coverW) * 100),
+    top: r2((offY + c.y * coverH) * af * 100),
+    width: r2(c.w * coverW * 100),
+  };
+}
+
+/** The window over the picture, from what the card saved. */
+function frameToCrop(p: StripCrop, ai: number) {
+  const af = STRIP_ASPECT;
+  const coverW = ai >= af ? ai / af : 1;
+  const coverH = coverW / ai;
+  const offX = (1 - coverW) / 2;
+  const offY = (1 / af - coverH) / 2;
+  return {
+    x: (p.left / 100 - offX) / coverW,
+    y: (p.top / 100 / af - offY) / coverH,
+    w: p.width / 100 / coverW,
+  };
+}
+
+/**
+ * One drag on the window. The window keeps the strip's shape whatever it is
+ * dragged by, so a corner pulled sideways changes its height too, and it never
+ * leaves the picture: the edges stop at the picture's own edge.
+ */
+function resizeCrop(
+  rect: { l: number; t: number; w: number },
+  mode: string,
+  dx: number,
+  dy: number,
+  dW: number,
+  dH: number,
+  ai: number
+) {
+  const af = STRIP_ASPECT;
+  const h0 = rect.w / af;
+  const minW = Math.max(24, Math.min(dW, dH * af) * 0.12);
+
+  if (mode === "move") {
+    const l = Math.min(Math.max(0, rect.l + dx), Math.max(0, dW - rect.w));
+    const t = Math.min(Math.max(0, rect.t + dy), Math.max(0, dH - h0));
+    return { l, t, w: rect.w };
+  }
+
+  const west = mode.includes("w");
+  const east = mode.includes("e");
+  const north = mode.includes("n");
+  const south = mode.includes("s");
+
+  let w = rect.w;
+  if (east) w = rect.w + dx;
+  else if (west) w = rect.w - dx;
+  else w = (h0 + (south ? dy : -dy)) * af;
+
+  const ax = west ? rect.l + rect.w : east ? rect.l : rect.l + rect.w / 2;
+  const ay = north ? rect.t + h0 : south ? rect.t : rect.t + h0 / 2;
+
+  // How wide the window may get before an edge would leave the picture.
+  const roomX = west || east ? (west ? ax : dW - ax) : 2 * Math.min(ax, dW - ax);
+  const roomY = north || south ? (north ? ay : dH - ay) : 2 * Math.min(ay, dH - ay);
+  const limit = Math.min(roomX, roomY * af);
+  w = Math.max(minW, Math.min(w, Math.max(minW, limit)));
+  const h = w / af;
+
+  let l = west ? ax - w : east ? ax : ax - w / 2;
+  let t = north ? ay - h : south ? ay : ay - h / 2;
+  l = Math.min(Math.max(0, l), Math.max(0, dW - w));
+  t = Math.min(Math.max(0, t), Math.max(0, dH - h));
+  return { l, t, w };
 }
 
 const copy = {
@@ -73,6 +173,9 @@ const copy = {
       "The wide picture across the middle of the card. 375 × 144. Leave it empty and we draw your name on the card colour instead.",
     frameHint: "Drag the picture to move it inside the frame, and zoom until it sits the way you want.",
     frameZoom: "Zoom",
+    cropHint:
+      "The whole picture is here. Drag the corners to choose how much of it shows, and drag inside the box to choose which part. What is inside the box is what the card shows.",
+    cropBox: "What the card shows",
     frameGoogle: "Google shows this part",
     frameInsetTitle: "What each card shows",
     frameReset: "Reset framing",
@@ -139,6 +242,9 @@ const copy = {
       "الصورة العريضة اللي في نص الكارت. ٣٧٥ × ١٤٤. لو سبتها فاضية بنكتب اسمك على لون الكارت.",
     frameHint: "اسحب الصورة تحرّكها جوّه الإطار، وكبّرها لحد ما تظبط زي ما تحب.",
     frameZoom: "تكبير",
+    cropHint:
+      "دي الصورة كلها. اسحب الأركان تختار قد إيه منها يبان، واسحب جوّه المربع تختار أنهي جزء. اللي جوّه المربع هو اللي هيبان على الكارت.",
+    cropBox: "اللي هيبان على الكارت",
     frameGoogle: "جوجل بيوري الجزء ده",
     frameInsetTitle: "الكارت بيوري إيه",
     frameReset: "رجّع التأطير",
@@ -193,26 +299,24 @@ export function WalletDesignForm({
   // What the strip's own picture says the background should be, kept so the
   // owner can come back to it after trying a colour by hand.
   const [photoColor, setPhotoColor] = useState<string | null>(null);
-  // Which point of the strip stays in frame, and how close it is. Centre and 1x
-  // until the owner drags or zooms, which is how the picture sat before.
-  const startCrop = initial.stripCrop ?? FULL_STRIP;
-  const startInset = 1 - startCrop.width / 100;
-  const [stripFocus, setStripFocus] = useState({
-    x: startInset > 0.01 ? startCrop.left / startInset : 50,
-    y: startInset > 0.01 ? startCrop.top / startInset : 50,
-  });
-  const [stripZoom, setStripZoom] = useState(100 / startCrop.width);
-  // The strip's window, from the two numbers the tool holds. A zoom and a
-  // focus point describe the same window the card draws: a window 100/zoom
-  // wide, its corner pulled in by the focus point.
-  const cropNow = {
-    left: stripFocus.x * (1 - 1 / stripZoom),
-    top: stripFocus.y * (1 - 1 / stripZoom),
-    width: 100 / stripZoom,
-  };
-  const drag = useRef<{ x: number; y: number; fx: number; fy: number; w: number; h: number } | null>(
-    null
-  );
+  // The window onto the picture, in fractions of the picture itself: which part
+  // of it the card shows. The whole picture is on screen in the editor and this
+  // rectangle sits over it, so there is nothing to guess about.
+  const [nat, setNat] = useState<{ w: number; h: number } | null>(null);
+  const [crop, setCrop] = useState<{ x: number; y: number; w: number } | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{
+    mode: string;
+    x: number;
+    y: number;
+    rect: { l: number; t: number; w: number };
+  } | null>(null);
+  // The picture's own shape, until it loads, is assumed to be the frame's.
+  const ai = nat ? nat.w / nat.h : STRIP_ASPECT;
+  // The widest window this picture can give without running off its edges.
+  const maxCropW = Math.min(1, STRIP_ASPECT / ai);
+  // What the card will read: percentages of its strip frame.
+  const cropNow: StripCrop = crop ? cropToFrame(crop, ai) : initial.stripCrop ?? FULL_STRIP;
   // Which wallet the preview shows. Apple first, because its card is the one
   // the colours and the strip actually belong to.
   const [platform, setPlatform] = useState<"apple" | "google">("apple");
@@ -232,9 +336,9 @@ export function WalletDesignForm({
     fg !== initial.fg ||
     label !== initial.label ||
     stripUrl !== initial.stripUrl ||
-    stripFocus.x !== (startInset > 0.01 ? startCrop.left / startInset : 50) ||
-    stripFocus.y !== (startInset > 0.01 ? startCrop.top / startInset : 50) ||
-    stripZoom !== 100 / startCrop.width;
+    Math.abs(cropNow.left - (initial.stripCrop?.left ?? 0)) > 0.05 ||
+    Math.abs(cropNow.top - (initial.stripCrop?.top ?? 0)) > 0.05 ||
+    Math.abs(cropNow.width - (initial.stripCrop?.width ?? 100)) > 0.05;
 
   // A strip that is already saved: read its tone once, so "use the photo colour
   // again" works on a card the owner set up before this existed.
@@ -291,9 +395,9 @@ export function WalletDesignForm({
           fg_color: fg,
           label_color: label,
           strip_url: stripUrl,
-          strip_focus_x: stripFocus.x,
-          strip_focus_y: stripFocus.y,
-          strip_zoom: stripZoom,
+          strip_focus_x: cropNow.left,
+          strip_focus_y: cropNow.top,
+          strip_zoom: cropNow.width,
         }),
       });
       const data = (await res.json()) as {
@@ -354,6 +458,40 @@ export function WalletDesignForm({
       {saving ? t.saving : dirty ? t.save : t.savedShort}
     </button>
   );
+
+                  /** Start a drag: a corner or edge of the window, or the whole window. */
+  function beginDrag(e: React.PointerEvent, mode: string) {
+    const stage = stageRef.current;
+    if (!stage || !crop) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const r = stage.getBoundingClientRect();
+    dragRef.current = {
+      mode,
+      x: e.clientX,
+      y: e.clientY,
+      rect: { l: crop.x * r.width, t: crop.y * r.height, w: crop.w * r.width },
+    };
+    stage.setPointerCapture(e.pointerId);
+  }
+
+  function onStageMove(e: React.PointerEvent) {
+    const d = dragRef.current;
+    const stage = stageRef.current;
+    if (!d || !stage) return;
+    const r = stage.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const next = resizeCrop(d.rect, d.mode, e.clientX - d.x, e.clientY - d.y, r.width, r.height, ai);
+    setCrop({ x: next.l / r.width, y: next.t / r.height, w: next.w / r.width });
+  }
+
+  function endDrag() {
+    dragRef.current = null;
+  }
+
+  function resetCrop() {
+    setCrop(frameToCrop(FULL_STRIP, ai));
+  }
 
   return (
     <div dir={ar ? "rtl" : "ltr"}>
@@ -474,7 +612,8 @@ export function WalletDesignForm({
               <div className="mb-3 grid grid-cols-10 gap-1.5">
                 {CARD_ACCENT_PRESETS.map((hex) => {
                   const selected = label.toUpperCase() === hex;
-                  return (
+
+  return (
                     <button
                       key={hex}
                       type="button"
@@ -508,71 +647,82 @@ export function WalletDesignForm({
             <h2 className="font-display text-[16px] font-bold text-[#1C1917]">{t.stripTitle}</h2>
             <p className="mt-1 text-[12.5px] leading-relaxed text-[#8A817A]">{t.stripHint}</p>
 
-            <div
-              className={`relative mt-3 aspect-[375/144] overflow-hidden rounded-[12px] border border-dashed border-[#D6D0C8] bg-[#F1F3F5] ${
-                stripUrl ? "cursor-grab touch-none active:cursor-grabbing" : ""
-              }`}
-              onPointerDown={(e) => {
-                if (!stripUrl) return;
-                const r = e.currentTarget.getBoundingClientRect();
-                drag.current = {
-                  x: e.clientX,
-                  y: e.clientY,
-                  fx: stripFocus.x,
-                  fy: stripFocus.y,
-                  w: r.width || 1,
-                  h: r.height || 1,
-                };
-                e.currentTarget.setPointerCapture(e.pointerId);
-              }}
-              onPointerMove={(e) => {
-                const d = drag.current;
-                if (!d) return;
-                // Dragging the picture right moves the frame left over it.
-                const dx = ((e.clientX - d.x) / d.w) * 100;
-                const dy = ((e.clientY - d.y) / d.h) * 100;
-                const clamp = (n: number) => Math.min(100, Math.max(0, Math.round(n * 10) / 10));
-                setStripFocus({ x: clamp(d.fx - dx), y: clamp(d.fy - dy) });
-              }}
-              onPointerUp={() => {
-                drag.current = null;
-              }}
-              onPointerCancel={() => {
-                drag.current = null;
-              }}
-            >
-              {stripUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={stripUrl}
-                  alt=""
-                  draggable={false}
-                  className="h-full w-full select-none"
-                  style={cropStyle(cropNow)}
-                />
-              ) : (
-                <div className="flex h-full items-center justify-center text-[12px] font-medium text-[#A8A29E]">
-                  <bdi dir="ltr">375 × 144</bdi>
+            {stripUrl ? (
+              <div className="mt-3">
+                {/* The whole picture at its own shape, with the window over it.
+                    What sits inside the window is what the card shows, and
+                    everything outside it is dimmed so there is nothing to
+                    interpret. */}
+                <div className="flex justify-center rounded-[12px] border border-[#E4E7EB] bg-[#F1F3F5] p-2">
+                  <div
+                    ref={stageRef}
+                    className="relative touch-none select-none overflow-hidden rounded-[8px]"
+                    onPointerMove={onStageMove}
+                    onPointerUp={endDrag}
+                    onPointerCancel={endDrag}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={stripUrl}
+                      alt=""
+                      draggable={false}
+                      className="block max-h-[300px] w-auto max-w-full"
+                      onLoad={(e) => {
+                        const el = e.currentTarget;
+                        if (!el.naturalWidth || !el.naturalHeight) return;
+                        const next = { w: el.naturalWidth, h: el.naturalHeight };
+                        setNat(next);
+                        setCrop((c) => c ?? frameToCrop(cropNow, next.w / next.h));
+                      }}
+                    />
+                    {crop && (
+                      <div
+                        className="absolute cursor-move border-2 border-white"
+                        style={{
+                          left: `${crop.x * 100}%`,
+                          top: `${crop.y * 100}%`,
+                          width: `${crop.w * 100}%`,
+                          height: `${((crop.w * ai) / STRIP_ASPECT) * 100}%`,
+                          boxShadow: "0 0 0 9999px rgba(15,15,15,0.55)",
+                        }}
+                        onPointerDown={(e) => beginDrag(e, "move")}
+                      >
+                        <span className="pointer-events-none absolute -top-[26px] start-0 whitespace-nowrap rounded-[6px] bg-[#1C1917] px-2 py-[3px] text-[10.5px] font-medium text-white">
+                          {t.cropBox}
+                        </span>
+                        {CROP_HANDLES.map((h) => (
+                          <span
+                            key={h.mode}
+                            role="presentation"
+                            onPointerDown={(e) => beginDrag(e, h.mode)}
+                            className={`absolute rounded-[3px] border border-[#1C1917] bg-white ${h.cls}`}
+                            style={{ width: 12, height: 12, ...h.pos }}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
-              )}
-              <span className="pointer-events-none absolute inset-y-0 start-1/4 w-px bg-white/70" />
-              <span className="pointer-events-none absolute inset-y-0 end-1/4 w-px bg-white/70" />
-              {/* Google's hero band is 375 x 170 on its card, so the same picture
-                  lands differently there. The dashed box is the part Google will
-                  show, drawn inside the Apple frame so both are visible at once. */}
-              {stripUrl && (
-                <span
-                  className="pointer-events-none absolute inset-y-0 rounded-[3px] border border-dashed border-white/90"
-                  style={{
-                    // Centred on the frame, both edges drawn explicitly so it
-                    // reads the same in Arabic and English.
-                    left: `${((1 - (144 * (375 / 170)) / 375) / 2) * 100}%`,
-                    right: `${((1 - (144 * (375 / 170)) / 375) / 2) * 100}%`,
-                  }}
-                  aria-hidden
-                />
-              )}
-            </div>
+                <p className="mt-2 text-[12px] leading-relaxed text-[#8A817A]">{t.cropHint}</p>
+                <div className="mt-2 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={resetCrop}
+                    className="rounded-[10px] border border-[#EAE4DC] bg-white px-3 py-1.5 text-[12px] font-medium text-[#1C1917]"
+                  >
+                    {t.frameReset}
+                  </button>
+                  <span className="text-[11.5px] tabular-nums text-[#A8A29E]">
+                    <bdi dir="ltr">{Math.round((cropNow.width / 100) * 100)}%</bdi>
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-3 flex aspect-[375/144] items-center justify-center rounded-[12px] border border-dashed border-[#D6D0C8] bg-[#F1F3F5] text-[12px] font-medium text-[#A8A29E]">
+                <bdi dir="ltr">375 × 144</bdi>
+              </div>
+            )}
+
             <p className="mt-2 text-[12px] leading-relaxed text-[#8A817A]">{t.stripGuide}</p>
 
             {stripUrl && (
@@ -600,40 +750,6 @@ export function WalletDesignForm({
                       style={cropStyle(cropNow)}
                     />
                   </div>
-                </div>
-              </div>
-            )}
-
-            {stripUrl && (
-              <div className="mt-3 rounded-[12px] bg-[#FBF8F4] p-3">
-                <p className="text-[12px] leading-relaxed text-[#57534E]">{t.frameHint}</p>
-                <div className="mt-2 flex items-center gap-3">
-                  <span className="shrink-0 text-[12px] font-medium text-[#57534E]">
-                    {t.frameZoom}
-                  </span>
-                  <input
-                    type="range"
-                    min={0.4}
-                    max={3}
-                    step={0.05}
-                    value={stripZoom}
-                    onChange={(e) => setStripZoom(Number(e.target.value))}
-                    className="h-1 flex-1 accent-[#A8532A]"
-                    aria-label={t.frameZoom}
-                  />
-                  <span className="w-10 shrink-0 text-end text-[12px] tabular-nums text-[#8A817A]">
-                    {stripZoom.toFixed(2)}×
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStripFocus({ x: 50, y: 50 });
-                      setStripZoom(1);
-                    }}
-                    className="shrink-0 rounded-[10px] border border-[#EAE4DC] bg-white px-3 py-1.5 text-[12px] font-medium text-[#1C1917]"
-                  >
-                    {t.frameReset}
-                  </button>
                 </div>
               </div>
             )}
