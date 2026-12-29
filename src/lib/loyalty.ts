@@ -130,6 +130,39 @@ export function convertRungs(
 }
 
 /**
+ * The ladder's editable rows, moved into the other unit.
+ *
+ * The card page and the settings page both hold the rungs as text rows and save
+ * whatever is in them, so the rows themselves have to be in the unit the shop
+ * will be stored in: a stamps shop must never save 188 and 500 as stamps. Same
+ * maths as convertRungs, row for row, and a blank row stays blank.
+ */
+export function convertTierRows(
+  rows: { at: string; label: string }[],
+  fromTarget: number,
+  toTarget: number,
+  toMode: Program
+): { at: string; label: string }[] {
+  const filled = rows
+    .map((row, index) => ({ row, index, at: Math.round(Number(row.at)) }))
+    .filter((item) => Number.isFinite(item.at) && item.at > 0);
+  if (filled.length === 0) return rows;
+  const converted = convertRungs(
+    filled.map((item) => ({ at: item.at, label: item.row.label })),
+    fromTarget,
+    toTarget,
+    toMode
+  );
+  const out = rows.slice();
+  [...filled]
+    .sort((a, b) => a.at - b.at)
+    .forEach((item, i) => {
+      out[item.index] = { at: String(converted[i].at), label: item.row.label };
+    });
+  return out;
+}
+
+/**
  * The program a member sees. The shop decides it, and a shop still stored as
  * "both" lets the member's own choice break the tie.
  */

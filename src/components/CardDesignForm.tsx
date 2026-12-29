@@ -8,6 +8,7 @@ import { copy } from "@/lib/shop-copy";
 import { BrandColorPicker } from "@/components/BrandColorPicker";
 import { CardPreview } from "@/components/CardPreview";
 import { logoRadius, parseLogoShape, type LogoShape } from "@/lib/logo-shape";
+import { convertTierRows } from "@/lib/loyalty";
 import {
   DEFAULT_REWARD_ICON,
   REWARD_ICONS,
@@ -107,15 +108,6 @@ export function CardDesignForm({
   const [mode, setMode] = useState<"stamps" | "points">(() =>
     text(shop.loyalty_mode).trim().toLowerCase() === "points" ? "points" : "stamps"
   );
-  // What the shop is stored as right now, so a switch can be recognised.
-  const savedMode: "stamps" | "points" =
-    text(shop.loyalty_mode).trim().toLowerCase() === "points" ? "points" : "stamps";
-  // The switch, once the owner has seen how many members it moves.
-  const [modeConfirm, setModeConfirm] = useState<{
-    to: "stamps" | "points";
-    affected: number;
-    sample: { from: number; to: number }[];
-  } | null>(null);
   const [egpPerPoint, setEgpPerPoint] = useState(
     shop.egp_per_point === null || shop.egp_per_point === undefined
       ? "10"
@@ -286,6 +278,23 @@ export function CardDesignForm({
     }
   }
 
+  // The ladder is the owner's numbers in the unit he is looking at, so it moves
+  // with the toggle instead of staying on the old unit: a stamps shop sees
+  // stamps on the rungs and on the card preview, never 188 and 500 points.
+  function switchMode(next: "stamps" | "points") {
+    if (next === mode) return;
+    const fromTarget =
+      mode === "points"
+        ? Math.max(1, Number(pointsTarget) || 500)
+        : Math.max(2, Number(rewardTarget) || 8);
+    const toTarget =
+      next === "points"
+        ? Math.max(1, Number(pointsTarget) || 500)
+        : Math.max(2, Number(rewardTarget) || 8);
+    setTiers((prev) => convertTierRows(prev, fromTarget, toTarget, next));
+    setMode(next);
+  }
+
   function updateTier(index: number, patch: Partial<{ at: string; label: string }>) {
     setTiers((prev) =>
       prev.map((tier, i) => (i === index ? { ...tier, ...patch } : tier))
@@ -346,32 +355,8 @@ export function CardDesignForm({
       return;
     }
 
-    // The card type belongs to the shop, so a switch moves every member and the
-    // ladder with them. It happens inside this one save: the owner is shown the
-    // numbers after it lands, not asked to confirm a second time, because a
-    // second step left the form looking saved while nothing had been written.
-    const switchingMode = mode !== savedMode;
-    let switchPreview: { affected: number; sample: { from: number; to: number }[] } | null =
-      null;
-    if (switchingMode) {
-      try {
-        const res = await fetch(
-          `/api/owner/mode-preview?shop=${encodeURIComponent(shop.id)}&mode=${mode}`
-        );
-        const data = (await res.json().catch(() => ({}))) as {
-          affected?: number;
-          sample?: { from: number; to: number }[];
-        };
-        if (res.ok) {
-          switchPreview = {
-            affected: Number(data.affected ?? 0),
-            sample: Array.isArray(data.sample) ? data.sample : [],
-          };
-        }
-      } catch {
-        // The numbers are a courtesy; the save below still converts.
-      }
-    }
+    // A switch changes how members earn and what the target is. Their balances
+    // stay exactly as they are, so there is no conversion to preview here.
 
     // A row with a count and no text is still the owner's intent: keep it and
     // let the card show the reward name on that rung.
@@ -417,9 +402,7 @@ export function CardDesignForm({
       setMissingColumns(Array.isArray(data.missing_columns) ? data.missing_columns : []);
       setMsg({
         ok: true,
-        text: switchPreview
-          ? `${t.saved} ${t.modeSwitchDone(switchPreview.affected)}`
-          : t.saved,
+        text: t.saved,
       });
       router.refresh();
     } catch {
@@ -431,65 +414,6 @@ export function CardDesignForm({
 
   const fields = (
     <>
-      {modeConfirm && (
-          <div className="rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] p-4 space-y-2">
-            <p className="text-[14px] font-semibold text-[#1C1917]">
-              {t.modeSwitchTitle}
-            </p>
-            <p className="text-[13px] leading-relaxed text-[#57534E]">
-              {t.modeSwitchHint(
-                modeConfirm.affected,
-                modeConfirm.to === "points"
-                  ? lang === "ar"
-                    ? "النقاط"
-                    : "points"
-                  : lang === "ar"
-                    ? "الأختام"
-                    : "stamps"
-              )}
-            </p>
-            {modeConfirm.sample.length > 0 && (
-              <p className="text-[12.5px] text-[#57534E]">
-                {modeConfirm.sample
-                  .map((row) =>
-                    t.modeSwitchSample(
-                      row.from,
-                      row.to,
-                      modeConfirm.to === "points"
-                        ? lang === "ar"
-                          ? "نقطة"
-                          : "points"
-                        : lang === "ar"
-                          ? "ختم"
-                          : "stamps"
-                    )
-                  )
-                  .join(" · ")}
-              </p>
-            )}
-            <div className="flex gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setModeConfirm(null)}
-                className="h-10 px-3 rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-semibold text-[#57534E]"
-              >
-                {t.modeSwitchCancel}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setModeConfirm(null);
-                  void handleSave({
-                    preventDefault() {},
-                  } as React.FormEvent);
-                }}
-                className="h-10 px-3 rounded-[10px] bg-[#A8532A] text-white text-[13px] font-semibold"
-              >
-                {t.modeSwitchConfirm}
-              </button>
-            </div>
-          </div>
-      )}
       {migrationPending && (
         <p className="text-[12px] font-medium text-amber-700" role="status">
           {t.migrationPending}{" "}
@@ -617,7 +541,7 @@ export function CardDesignForm({
                 <button
                   key={option}
                   type="button"
-                  onClick={() => setMode(option)}
+                  onClick={() => switchMode(option)}
                   aria-pressed={active}
                   className={`min-h-[44px] px-4 rounded-[12px] border text-[14px] font-semibold ${
                     active

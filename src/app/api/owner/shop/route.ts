@@ -5,8 +5,7 @@ import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { createLoyaltyClass } from "@/lib/wallet";
 import { toWesternDigits } from "@/lib/phone";
 import { syncPass } from "@/lib/passlet";
-import { convertRungs, parseMode, parseRungs } from "@/lib/loyalty";
-import { planConversion } from "@/lib/loyalty-convert";
+import { parseMode } from "@/lib/loyalty";
 
 const createShopSchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -185,18 +184,13 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "تأكد من صحة البيانات" }, { status: 400 });
   }
 
-  // Read the mode before it is overwritten: the conversion below needs to know
-  // which card the members hold now. Each optional column on its own query, so
-  // a database that has not been migrated still reads the mode.
+  // Read the mode before it is overwritten: the passes below are redrawn in the
+  // unit the shop ends this request on. Each optional column on its own query,
+  // so a database that has not been migrated still reads the mode.
   const adminReader = createAdminClient();
   const { data: before } = await adminReader
     .from("shops")
-    .select("loyalty_mode, reward_target")
-    .eq("id", parsed.data.id)
-    .maybeSingle();
-  const { data: tiersBefore } = await adminReader
-    .from("shops")
-    .select("reward_tiers")
+    .select("loyalty_mode")
     .eq("id", parsed.data.id)
     .maybeSingle();
   const { data: pointsBefore } = await adminReader
@@ -209,13 +203,8 @@ export async function PATCH(request: Request) {
     parsed.data.loyalty_mode === "points" || parsed.data.loyalty_mode === "stamps"
       ? parsed.data.loyalty_mode
       : previousMode;
-  // The targets this save is about to store, not the ones it replaces: the
-  // ladder and the members convert into the card the shop will have after this
-  // request, otherwise a rung can land above its own target.
-  const stampsTarget = Math.max(
-    2,
-    Number(parsed.data.reward_target ?? before?.reward_target) || 8
-  );
+  // The target this save is about to store, used to redraw every pass in the
+  // unit the shop earns in after this request.
   const pointsTargetStored = Math.max(
     1,
     Number(parsed.data.points_target ?? pointsBefore?.points_target) || 500
@@ -285,22 +274,6 @@ export async function PATCH(request: Request) {
   }
   if (parsed.data.points_target !== undefined) {
     updates.points_target = parsed.data.points_target;
-  }
-
-  // The ladder belongs to the card type: a switch converts the rungs this shop
-  // actually stores by the same ratio the members' balances use, so the card can
-  // never show "3 points" out of 500. The server does the maths, from the stored
-  // rungs, so the saved ladder and the preview cannot disagree.
-  if (nextMode !== previousMode) {
-    const storedRungs = parseRungs(tiersBefore?.reward_tiers);
-    if (storedRungs.length > 0) {
-      updates.reward_tiers = convertRungs(
-        storedRungs,
-        previousMode === "points" ? pointsTargetStored : stampsTarget,
-        nextMode === "points" ? pointsTargetStored : stampsTarget,
-        nextMode
-      );
-    }
   }
 
   // A filter that matches no row still answers "ok" from PostgREST, so a save
@@ -408,45 +381,15 @@ export async function PATCH(request: Request) {
 
   const admin = createAdminClient();
 
-  // The card type belongs to the shop, so a switch moves every member with it.
-  // Their progress is converted by the shop's own ratio; nothing is dropped.
-  let converted = 0;
-  if (nextMode !== previousMode && !missingColumns.includes("loyalty_mode")) {
-    const { data: rows } = await admin
-      .from("members")
-      .select("id, stamps, points")
-      .eq("shop_id", parsed.data.id);
+  // A mode switch changes how members earn and what the target is. It does not
+  // touch a single stored balance and it does not rewrite anybody's history: a
+  // member who earned 499 points still has 499 points, and the same is true of
+  // a stamp card. Rescaling them on the way through used to cost the member
+  // points for nothing (499 of 500 came back as 437 after a round trip).
 
-    const plan = planConversion({
-      rows: (rows || []) as { id: string; stamps: number; points: number }[],
-      from: previousMode,
-      to: nextMode,
-      stampsTarget,
-      pointsTarget: pointsTargetStored,
-    });
-
-    for (const group of plan.groups) {
-      if (group.ids.length === 0) continue;
-      const payload =
-        nextMode === "points"
-          ? { program: "points", points: group.value }
-          : { program: "stamps", stamps: group.value };
-      const { error: convertError } = await admin
-        .from("members")
-        .update(payload)
-        .eq("shop_id", parsed.data.id)
-        .in("id", group.ids);
-      if (convertError) {
-        console.error("[mode] conversion group failed:", convertError.message);
-        continue;
-      }
-      converted += group.ids.length;
-    }
-  }
-
-  // Passes are redrawn after the conversion, never before it: a member switched
-  // to points must not be handed a pass that still says STAMPS, or one that
-  // reads POINTS 0 / 500 while their card shows the converted balance.
+  // Passes are redrawn in the unit the shop earns in now: a shop switched to
+  // points must not leave a pass on the member's phone that still says STAMPS,
+  // and one switched to stamps must not keep a POINTS x / 500 header.
   const { data: members } = await admin
     .from("members")
     .select(
@@ -465,7 +408,8 @@ export async function PATCH(request: Request) {
       reward_target: parsed.data.reward_target,
       reward_label: parsed.data.reward_label,
       // The mode may have just changed, so every pass is redrawn in the unit the
-      // shop earns in now: STAMPS 3 / 6 becomes POINTS 250 / 500.
+      // shop earns in now. The balance is the member's own, untouched: a card
+      // that earned stamps reads its stamps, and points reads its points.
       mode: nextMode,
       points_target: pointsTargetStored,
     };
@@ -497,7 +441,6 @@ export async function PATCH(request: Request) {
     ok: true,
     migration_pending: migrationPending,
     missing_columns: missingColumns,
-    converted,
   });
 }
 

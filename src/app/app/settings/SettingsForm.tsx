@@ -348,35 +348,8 @@ export function SettingsForm({
       return;
     }
 
-    // The card type belongs to the shop, so a switch moves every member and the
-    // ladder with them. It happens inside this one save: the owner is shown the
-    // numbers after it lands, not asked to confirm a second time, because a
-    // second step left the form looking saved while nothing had been written.
-    const switchingMode = mode !== savedMode;
-    let switchPreview: { affected: number; sample: { from: number; to: number }[] } | null =
-      null;
-    if (switchingMode) {
-      try {
-        const res = await fetch(
-          `/api/owner/mode-preview?shop=${encodeURIComponent(shop.id)}&mode=${mode}`
-        );
-        const data = (await res.json().catch(() => ({}))) as {
-          affected?: number;
-          sample?: { from: number; to: number }[];
-        };
-        if (res.ok) {
-          switchPreview = {
-            affected: Number(data.affected ?? 0),
-            sample: Array.isArray(data.sample) ? data.sample : [],
-          };
-        }
-      } catch {
-        // The numbers are a courtesy; the save below still converts.
-      }
-    }
-
-    // The ladder is converted on the server, from the rungs this shop actually
-    // stores, so the preview here and the saved ladder can never disagree.
+    // Nothing on this page changes the card type, and a switch made on the card
+    // page leaves every member's balance alone, so there is nothing to convert.
 
     // A row with a count and no text is still the owner's intent: keep it and
     // let the card show the reward name on that rung.
@@ -437,9 +410,7 @@ export function SettingsForm({
       setMissingColumns(Array.isArray(data.missing_columns) ? data.missing_columns : []);
       setShopMsg({
         ok: true,
-        text: switchPreview
-          ? `${t.saved} ${t.modeSwitchDone(switchPreview.affected)}`
-          : t.saved,
+        text: t.saved,
       });
       router.refresh();
     } catch {
