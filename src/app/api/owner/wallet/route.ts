@@ -1,6 +1,10 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
+import {
+  ensureLoyaltyClass,
+  isGoogleWalletEnabled,
+} from "@/lib/google-wallet";
 
 /**
  * The wallet card's own colours and strip, saved per shop.
@@ -137,6 +141,29 @@ export async function POST(request: Request) {
       { error: "حصلت مشكلة، جرّب تاني", code: "save_failed" },
       { status: 500 }
     );
+  }
+
+  if (isGoogleWalletEnabled()) {
+    const shopId = shop.id;
+    after(async () => {
+      try {
+        const { data: fullShop } = await admin
+          .from("shops")
+          .select(
+            "id, name, slug, brand_color, logo_url, wallet_bg_color, wallet_strip_url, strip_focus_x, strip_focus_y, strip_zoom, reward_target, reward_label, reward_tiers, loyalty_mode, points_target"
+          )
+          .eq("id", shopId)
+          .maybeSingle();
+        if (fullShop) {
+          await ensureLoyaltyClass(fullShop);
+        }
+      } catch (err) {
+        console.error(
+          "[Seal Google Wallet] Class sync after design save failed:",
+          err instanceof Error ? err.message : String(err)
+        );
+      }
+    });
   }
 
   return NextResponse.json({

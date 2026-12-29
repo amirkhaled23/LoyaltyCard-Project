@@ -8,6 +8,7 @@
  * required credential is missing, every exported function returns null/false
  * cleanly without throwing.
  */
+import { createHash } from "crypto";
 import { SignJWT, importPKCS8 } from "jose";
 import { createAdminClient } from "./supabase/server";
 import { getSiteUrl } from "./env";
@@ -18,6 +19,7 @@ import {
   resolveProgram,
 } from "./loyalty";
 import { detectCardLang } from "./card-messages";
+import { walletDesign } from "./wallet-card";
 
 const WALLET_API_BASE = "https://walletobjects.googleapis.com/walletobjects/v1";
 const OAUTH_TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -37,6 +39,11 @@ export interface GoogleWalletShop {
   slug: string;
   brand_color?: string | null;
   logo_url?: string | null;
+  wallet_bg_color?: string | null;
+  wallet_strip_url?: string | null;
+  strip_focus_x?: number | null;
+  strip_focus_y?: number | null;
+  strip_zoom?: number | null;
   reward_target: number;
   reward_label: string;
   reward_tiers?: unknown;
@@ -209,35 +216,107 @@ async function readGoogleErrorMessage(res: Response): Promise<string> {
   }
 }
 
+function heroImageUrlForShop(
+  shop: GoogleWalletShop,
+  publicOrigin: string
+): string | null {
+  const design = walletDesign(shop);
+  if (!design.stripUrl || !design.stripUrl.startsWith("https://")) return null;
+  const hash = createHash("sha256")
+    .update(
+      `${design.stripUrl}|${design.bg}|${design.stripCrop.left}|${design.stripCrop.top}|${design.stripCrop.width}`
+    )
+    .digest("hex")
+    .slice(0, 8);
+  return `${publicOrigin}/api/wallet/hero/${encodeURIComponent(
+    shop.slug
+  )}?v=${hash}`;
+}
+
 export async function ensureLoyaltyClass(
   shop: GoogleWalletShop
 ): Promise<string | null> {
   if (!isGoogleWalletEnabled()) return null;
   const cfg = getConfig()!;
   const classId = `${cfg.issuerId}.shop_${sanitizeWalletIdPart(shop.id)}`;
-  const color = normalizeHexColor(shop.brand_color);
+  const design = walletDesign(shop);
+  const color = normalizeHexColor(design.bg);
   const publicOrigin = getPublicSiteUrl();
   const rawLogo = (shop.logo_url || "").trim();
   const logoUri =
     rawLogo && rawLogo.startsWith("https://")
       ? rawLogo
       : `${publicOrigin}/api/shop-icon/${encodeURIComponent(shop.slug)}/512`;
+  const heroUri = heroImageUrlForShop(shop, publicOrigin);
 
-  const cacheKey = `${classId}|${shop.name}|${color}|${logoUri}`;
+  const lang = detectCardLang({
+    rewardLabel: shop.reward_label,
+    shopName: shop.name,
+  });
+  const issuerName = shop.name;
+  const programName = lang === "ar" ? "كارت الولاء" : "Loyalty Card";
+  const langTag = lang === "ar" ? "ar" : "en-US";
+
+  const cacheKey = `v2|${classId}|${issuerName}|${programName}|${color}|${logoUri}|${heroUri || ""}`;
   const cachedUntil = classCache.get(cacheKey);
   if (cachedUntil && cachedUntil > Date.now()) {
     return classId;
   }
 
+  const classTemplateInfo = {
+    cardTemplateOverride: {
+      cardRowTemplateInfos: [
+        {
+          twoItems: {
+            startItem: {
+              firstValue: {
+                fields: [{ fieldPath: "object.loyaltyPoints" }],
+              },
+            },
+            endItem: {
+              firstValue: {
+                fields: [
+                  { fieldPath: "object.textModulesData['next_reward']" },
+                ],
+              },
+            },
+          },
+        },
+      ],
+    },
+  };
+
+  const linksModuleData = {
+    uris: [
+      {
+        uri: publicOrigin,
+        description: "Powered by Seal",
+        id: "seal_home",
+      },
+    ],
+  };
+
+  const heroImage = heroUri
+    ? {
+        sourceUri: { uri: heroUri },
+        contentDescription: {
+          defaultValue: {
+            language: "en-US",
+            value: `${shop.name} card banner`,
+          },
+        },
+      }
+    : undefined;
+
   const body = {
     id: classId,
-    issuerName: "Seal",
-    programName: shop.name,
+    issuerName,
+    programName,
     localizedIssuerName: {
-      defaultValue: { language: "en-US", value: "Seal" },
+      defaultValue: { language: langTag, value: issuerName },
     },
     localizedProgramName: {
-      defaultValue: { language: "en-US", value: shop.name },
+      defaultValue: { language: langTag, value: programName },
     },
     hexBackgroundColor: color,
     programLogo: {
@@ -246,39 +325,11 @@ export async function ensureLoyaltyClass(
         defaultValue: { language: "en-US", value: `${shop.name} logo` },
       },
     },
+    ...(heroImage ? { heroImage } : {}),
+    linksModuleData,
     reviewStatus: "UNDER_REVIEW",
     countryCode: "EG",
-    classTemplateInfo: {
-      cardTemplateOverride: {
-        cardRowTemplateInfos: [
-          {
-            twoItems: {
-              startItem: {
-                firstValue: {
-                  fields: [{ fieldPath: "object.textModulesData['stamps']" }],
-                },
-              },
-              endItem: {
-                firstValue: {
-                  fields: [{ fieldPath: "object.loyaltyPoints" }],
-                },
-              },
-            },
-          },
-          {
-            oneItem: {
-              item: {
-                firstValue: {
-                  fields: [
-                    { fieldPath: "object.textModulesData['next_reward']" },
-                  ],
-                },
-              },
-            },
-          },
-        ],
-      },
-    },
+    classTemplateInfo,
   };
 
   const token = await getAccessToken(cfg);
@@ -293,7 +344,6 @@ export async function ensureLoyaltyClass(
   });
 
   if (createRes.status === 409) {
-    let existingReviewStatus = "";
     let needsPatch = true;
     try {
       const getRes = await fetch(
@@ -310,25 +360,52 @@ export async function ensureLoyaltyClass(
           localizedIssuerName?: { defaultValue?: { value?: string } };
           localizedProgramName?: { defaultValue?: { value?: string } };
           programLogo?: { sourceUri?: { uri?: string } };
-          classTemplateInfo?: unknown;
+          heroImage?: { sourceUri?: { uri?: string } };
+          classTemplateInfo?: {
+            cardTemplateOverride?: {
+              cardRowTemplateInfos?: Array<{
+                twoItems?: {
+                  startItem?: {
+                    firstValue?: { fields?: Array<{ fieldPath?: string }> };
+                  };
+                  endItem?: {
+                    firstValue?: { fields?: Array<{ fieldPath?: string }> };
+                  };
+                };
+              }>;
+            };
+          };
         };
-        existingReviewStatus = String(existing.reviewStatus || "").toLowerCase();
+        const existingReviewStatus = String(
+          existing.reviewStatus || ""
+        ).toLowerCase();
         const sameColor =
           (existing.hexBackgroundColor || "").toUpperCase() === color;
         const sameIssuer =
-          existing.localizedIssuerName?.defaultValue?.value === "Seal";
+          existing.localizedIssuerName?.defaultValue?.value === issuerName;
         const sameProgram =
-          existing.localizedProgramName?.defaultValue?.value === shop.name;
-        const sameLogo =
-          existing.programLogo?.sourceUri?.uri === logoUri;
-        const hasTemplate = Boolean(existing.classTemplateInfo);
+          existing.localizedProgramName?.defaultValue?.value === programName;
+        const sameLogo = existing.programLogo?.sourceUri?.uri === logoUri;
+        const sameHero =
+          (existing.heroImage?.sourceUri?.uri || "") === (heroUri || "");
+        const rows =
+          existing.classTemplateInfo?.cardTemplateOverride
+            ?.cardRowTemplateInfos || [];
+        const sameTemplate =
+          rows.length === 1 &&
+          rows[0]?.twoItems?.startItem?.firstValue?.fields?.[0]?.fieldPath ===
+            "object.loyaltyPoints" &&
+          rows[0]?.twoItems?.endItem?.firstValue?.fields?.[0]?.fieldPath ===
+            "object.textModulesData['next_reward']";
+
         if (
           existingReviewStatus !== "draft" &&
           sameColor &&
           sameIssuer &&
           sameProgram &&
           sameLogo &&
-          hasTemplate
+          sameHero &&
+          sameTemplate
         ) {
           needsPatch = false;
         }
@@ -346,6 +423,8 @@ export async function ensureLoyaltyClass(
         hexBackgroundColor: body.hexBackgroundColor,
         programLogo: body.programLogo,
         classTemplateInfo: body.classTemplateInfo,
+        linksModuleData: body.linksModuleData,
+        ...(heroImage ? { heroImage } : {}),
         // Google Wallet rejects PATCH on an APPROVED class unless reviewStatus
         // is explicitly set to UNDER_REVIEW.
         reviewStatus: "UNDER_REVIEW",
@@ -425,6 +504,15 @@ export function buildLoyaltyObject(
   const memberCode = memberCodeFromPhone(customer.phone);
   const cardUrl = `${getSiteUrl()}/c/${customer.card_token}`;
 
+  const pointsLabel =
+    lang === "ar"
+      ? program === "points"
+        ? "نقاط"
+        : "أختام"
+      : program === "points"
+        ? "POINTS"
+        : "STAMPS";
+
   return {
     id: objectId,
     classId,
@@ -437,20 +525,16 @@ export function buildLoyaltyObject(
       ...(memberCode ? { alternateText: memberCode } : {}),
     },
     loyaltyPoints: {
-      label: "Points",
+      label: pointsLabel,
       balance: {
-        int: points,
+        // Unicode LRI/PDI isolates prevent Arabic RTL reversal of "3 / 6"
+        string: `\u2066${activeCount} / ${activeTarget}\u2069`,
       },
     },
     textModulesData: [
       {
-        id: "stamps",
-        header: lang === "ar" ? "الأختام" : "Stamps",
-        body: `${stamps} of ${rewardTarget}`,
-      },
-      {
         id: "next_reward",
-        header: lang === "ar" ? "المكافأة الجاية" : "Next reward",
+        header: lang === "ar" ? "المكافأة" : "REWARD",
         body: nextRewardBody,
       },
     ],
@@ -467,9 +551,10 @@ export async function createGoogleWalletSaveUrl(
   await ensureLoyaltyClass(shop);
   const loyaltyObject = buildLoyaltyObject(customer, shop);
 
-  const stampsText = loyaltyObject.textModulesData[0]?.body || "";
-  const rewardText = loyaltyObject.textModulesData[1]?.body || "";
-  const cacheKey = `${loyaltyObject.id}|${stampsText}|${loyaltyObject.loyaltyPoints.balance.int}|${rewardText}`;
+  const design = walletDesign(shop);
+  const heroUri = heroImageUrlForShop(shop, getPublicSiteUrl()) || "";
+  const rewardText = loyaltyObject.textModulesData[0]?.body || "";
+  const cacheKey = `v2|${loyaltyObject.id}|${loyaltyObject.loyaltyPoints.label}|${loyaltyObject.loyaltyPoints.balance.string}|${rewardText}|${design.bg}|${heroUri}`;
   const cached = saveUrlCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.url;
