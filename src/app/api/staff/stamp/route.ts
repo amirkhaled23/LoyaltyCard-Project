@@ -86,8 +86,14 @@ export async function POST(request: Request) {
     const pointsTarget = parsePointsTarget(loyalty?.points_target);
     const current = Math.max(0, Number(memberExtras?.points ?? 0) || 0);
     const earned = pointsForAmount(Number(parsed.data.amount ?? 0), egpPerPoint);
+    // A card never banks past its target: this spend fills the card, pays the
+    // reward in the same request and starts the member again at zero.
+    const remaining = Math.max(0, pointsTarget - current);
+    // A card never banks past its target: this spend fills the card and stops
+    // there. The reward is handed over and redeemed by staff, as it is today.
+    const award = Math.min(earned, remaining);
 
-    if (earned < 1) {
+    if (earned < 1 || remaining < 1) {
       return NextResponse.json(
         {
           error: `المبلغ أقل من نقطة واحدة — النقطة بـ ${egpPerPoint} جنيه`,
@@ -144,9 +150,10 @@ export async function POST(request: Request) {
     let next = current;
     let saved = false;
     for (let attempt = 0; attempt < 4 && !saved; attempt += 1) {
+      const targetPoints = base + award;
       const guarded = admin
         .from("members")
-        .update({ points: base + earned })
+        .update({ points: targetPoints })
         .eq("id", member.id)
         .eq("shop_id", session.shopId);
       const { data: updated, error: pointsError } = await (base > 0
@@ -219,10 +226,11 @@ export async function POST(request: Request) {
     return NextResponse.json({
       points: next,
       points_target: pointsTarget,
-      awarded: earned,
+      awarded: award,
       reward_ready: next >= pointsTarget,
       applied: true,
       needs_confirm: false,
+      reward_issued: false,
     });
   }
 
@@ -246,6 +254,8 @@ export async function POST(request: Request) {
     reward_ready: boolean;
     applied: boolean;
     needs_confirm: boolean;
+    reward_issued?: boolean;
+    reward_label?: string | null;
   };
 
   if (result.applied) {
