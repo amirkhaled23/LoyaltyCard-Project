@@ -21,7 +21,9 @@ export const WALLET_GEOMETRY = {
   radiusPt: 12,
   paddingPt: 16,
   header: { topPt: 14, labelPt: 11, countPt: 24 },
-  /** The photo block: 288 x 172 pt, centred. Its shape is the crop's shape. */
+  /** The photo block: 285 x 170 pt, centred - 76% of the card's width, which
+   *  is how wide the picture sits on a real store card. Its shape is the
+   *  crop window's shape. */
   photo: { topPt: 44, widthPt: 285, heightPt: 170 },
   fields: { labelPt: 240, valuePt: 258, labelSizePt: 11, valueSizePt: 17 },
   qr: { topPt: 381, sizePt: 113, tilePt: 145, radiusPt: 14 },
@@ -71,7 +73,7 @@ export interface StripCrop {
  * The crop window is locked to it, so the window the owner drags is exactly the
  * shape the card shows - on Apple and, through the same window, on Google.
  */
-export const STRIP_ASPECT = 288 / 172;
+export const STRIP_ASPECT = 285 / 170;
 
 /** A shop that has never framed its picture: the whole cover, centred. */
 export const FULL_STRIP: StripCrop = { left: 0, top: 0, width: 100 };
