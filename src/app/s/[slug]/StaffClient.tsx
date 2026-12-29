@@ -1044,9 +1044,11 @@ export function StaffClient({
   // Every count, target and reward-ready state on this screen goes through
   // these three, so a points shop never shows stamps.
   function countOf(m: CachedMember): number {
+    // The member's real count, not clamped to the target: a card with 18 stamps
+    // of 8 has two rewards waiting, and the row has to say so.
     return onPointsCard(m)
       ? Math.max(0, Number(m.points ?? 0) || 0)
-      : clampStamps(m.stamps, shop.rewardTarget);
+      : Math.max(0, Number(m.stamps ?? 0) || 0);
   }
   function targetOf(m: CachedMember): number {
     return onPointsCard(m) ? shop.pointsTarget : shop.rewardTarget;

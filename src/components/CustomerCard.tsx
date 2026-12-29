@@ -6,7 +6,6 @@ import { GiftIcon, StampGrid } from "@/components/StampGrid";
 import { RewardIcon } from "@/lib/reward-icons";
 import { cardLine, cardMessageState } from "@/lib/card-messages";
 import type { Language } from "@/lib/i18n";
-import { clampStamps } from "@/lib/stamps";
 
 export const MONTHS: Record<Language, string[]> = {
   en: [
@@ -184,11 +183,16 @@ export function CustomerCard({
   const brand = brandColor || "#A8532A";
   const on = textOnBrand(brand);
   const hairline = hexWithAlpha(on, 0.16);
-  // A card never shows a count past its own target, whatever the row says.
+  // The card tells the member what they actually hold. It used to clamp the
+  // count to the target, so a card with 18 stamps of 8 read "8 / 8" and the two
+  // rewards already earned disappeared. The bar and the stamp grid still stop
+  // at a full card, because that is all the shape can draw.
   const isPoints = program === "points";
-  const shown = isPoints
-    ? Math.min(Math.max(0, Math.round(points)), rewardTarget)
-    : clampStamps(stamps, rewardTarget);
+  const balance = isPoints
+    ? Math.max(0, Math.round(Number(points) || 0))
+    : Math.max(0, Math.round(Number(stamps) || 0));
+  const shown = balance;
+  const filled = Math.min(balance, rewardTarget);
   const unit: "stamps" | "points" = isPoints ? "points" : "stamps";
   const remaining = Math.max(0, rewardTarget - shown);
   const rewardReady = shown >= rewardTarget;
@@ -387,7 +391,7 @@ export function CustomerCard({
                 overflow: "hidden",
               }}
               role="progressbar"
-              aria-valuenow={shown}
+              aria-valuenow={filled}
               aria-valuemin={0}
               aria-valuemax={rewardTarget}
             >
@@ -396,7 +400,7 @@ export function CustomerCard({
                   height: "100%",
                   width: `${Math.min(
                     100,
-                    (shown / Math.max(1, rewardTarget)) * 100
+                    (filled / Math.max(1, rewardTarget)) * 100
                   )}%`,
                   borderRadius: 999,
                   background: on,
@@ -405,7 +409,7 @@ export function CustomerCard({
             </div>
           ) : (
             <StampGrid
-              stamps={shown}
+              stamps={filled}
               target={rewardTarget}
               brandColor={brand}
               size="card"
