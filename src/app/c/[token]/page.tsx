@@ -66,7 +66,7 @@ function parseTiers(raw: unknown): { at: number; label: string; icon?: string }[
     if (!entry || typeof entry !== "object") continue;
     const at = Number((entry as { at?: unknown }).at);
     const label = (entry as { label?: unknown }).label;
-    if (!Number.isFinite(at) || at <= 0 || at > 999) continue;
+    if (!Number.isFinite(at) || at <= 0 || at > 1000000) continue;
     // A count with no text is still a rung: the card shows the shop's reward
     // name for it rather than dropping the row the owner just typed.
     const icon = (entry as { icon?: unknown }).icon;

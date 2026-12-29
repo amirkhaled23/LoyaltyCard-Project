@@ -55,8 +55,16 @@ export function LanguageProvider({
     document.cookie = `${cookieName}=${lang}; path=/; max-age=31536000; samesite=lax`;
   }, [lang, cookieName]);
 
-  const setLang = (next: Language) => setLangState(next);
-  const toggleLang = () => setLangState((prev) => (prev === "en" ? "ar" : "en"));
+  const setLang = (next: Language) => {
+    document.cookie = `${cookieName}=${next}; path=/; max-age=31536000; samesite=lax`;
+    setLangState(next);
+  };
+  const toggleLang = () =>
+    setLangState((prev) => {
+      const next = prev === "en" ? "ar" : "en";
+      document.cookie = `${cookieName}=${next}; path=/; max-age=31536000; samesite=lax`;
+      return next;
+    });
 
   return (
     <LanguageContext.Provider

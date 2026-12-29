@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { sendPassNotification, isPassletConfigured } from "@/lib/passlet";
+import { detectCardLang } from "@/lib/card-messages";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,8 +13,15 @@ const COOLDOWN_MS = 45 * DAY_MS;
 const MAX_PER_SHOP = 60;
 const BUDGET_MS = 40_000;
 
-const DEFAULT_LINE = (name: string, days: number) =>
-  `${name}، بقالك ${days} يوم مجيتش. وحشتنا والله، عدّي علينا`;
+const DEFAULT_LINE = (
+  name: string,
+  shop: string,
+  days: number,
+  lang: "en" | "ar"
+) =>
+  lang === "en"
+    ? `Hey ${name}, it's been ${days} days since your last visit at ${shop} — we miss you!`
+    : `${name}، بقالك ${days} يوم مجيتش. وحشتنا والله، عدّي علينا`;
 
 function render(template: string, vars: { name: string; shop: string; days: number }) {
   return template
@@ -62,7 +70,7 @@ export async function GET(request: Request) {
 
   const { data: shops, error: shopError } = await admin
     .from("shops")
-    .select("id, name, comeback_enabled, comeback_days, comeback_message")
+    .select("id, name, reward_label, comeback_enabled, comeback_days, comeback_message")
     .eq("comeback_enabled", true);
 
   if (shopError) {
@@ -99,8 +107,13 @@ export async function GET(request: Request) {
 
     for (const member of due) {
       if (Date.now() - started > BUDGET_MS) break;
+      const cardLang = detectCardLang({
+        rewardLabel: shop.reward_label,
+        shopName: shop.name,
+      });
       const template =
-        (shop.comeback_message || "").trim() || DEFAULT_LINE(member.name || "", days);
+        (shop.comeback_message || "").trim() ||
+        DEFAULT_LINE(member.name || "", shop.name || "", days, cardLang);
       const message = render(template, {
         name: member.name || "",
         shop: shop.name || "",

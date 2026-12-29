@@ -49,11 +49,13 @@ export function AppNav() {
   // tab you cannot see.
   useEffect(() => {
     const el = scrollerRef.current;
-    const active = el?.querySelector<HTMLElement>('[aria-current="page"]');
-    // scrollIntoView handles Arabic (RTL) scrolling itself, which a hand
-    // computed scrollLeft does not.
-    active?.scrollIntoView({ inline: "center", block: "nearest" });
+    if (typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches) {
+      const active = el?.querySelector<HTMLElement>('[aria-current="page"]');
+      active?.scrollIntoView({ inline: "center", block: "nearest" });
+    }
     syncMore();
+    window.addEventListener("resize", syncMore);
+    return () => window.removeEventListener("resize", syncMore);
   }, [pathname, lang, syncMore]);
 
   const fade = lang === "ar" ? "to left" : "to right";
@@ -71,12 +73,12 @@ export function AppNav() {
   }
 
   return (
-    <nav className="sticky top-0 z-20 bg-[#FBF8F4]/95 backdrop-blur border-b border-[#EAE4DC]">
+    <nav className="md:sticky md:top-0 z-20 bg-[#FBF8F4]/95 backdrop-blur border-b border-[#EAE4DC]">
       <div className="relative max-w-[980px] mx-auto">
         <div
           ref={scrollerRef}
           onScroll={syncMore}
-          className="px-4 md:px-8 flex items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="px-3 py-2 flex flex-wrap items-center gap-1.5 md:flex-nowrap md:gap-0.5 md:px-8 md:py-0 md:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
         {SECTIONS.map((section) => {
           const active =
@@ -88,10 +90,10 @@ export function AppNav() {
               key={section.href}
               href={section.href}
               aria-current={active ? "page" : undefined}
-              className={`h-[46px] px-2.5 inline-flex items-center whitespace-nowrap text-[13px] font-medium border-b-2 -mb-px transition-colors ${
+              className={`h-[32px] px-2 rounded-[9px] inline-flex items-center whitespace-nowrap text-[12px] font-medium transition-colors md:h-[46px] md:px-2.5 md:rounded-none md:bg-transparent md:text-[13px] md:border-b-2 md:-mb-px ${
                 active
-                  ? "border-[#A8532A] text-[#1C1917]"
-                  : "border-transparent text-[#6B665F] hover:text-[#1C1917]"
+                  ? "bg-[#F3EFEA] text-[#1C1917] font-semibold md:font-medium md:border-[#A8532A]"
+                  : "text-[#6B665F] hover:text-[#1C1917] md:border-transparent"
               }`}
             >
               {lang === "ar" ? section.ar : section.en}
@@ -102,7 +104,7 @@ export function AppNav() {
         {more.start && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 w-8"
+            className="hidden md:block pointer-events-none absolute inset-y-0 w-8"
             style={{
               insetInlineStart: 0,
               background: `linear-gradient(${fade}, #FBF8F4, rgba(251,248,244,0))`,
@@ -113,7 +115,7 @@ export function AppNav() {
           <>
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 w-12"
+              className="hidden md:block pointer-events-none absolute inset-y-0 w-12"
               style={{
                 insetInlineEnd: 0,
                 background: `linear-gradient(${fade === "to right" ? "to left" : "to right"}, #FBF8F4, rgba(251,248,244,0))`,
@@ -123,7 +125,7 @@ export function AppNav() {
               type="button"
               onClick={() => nudge("end")}
               aria-label={lang === "ar" ? "باقي التابات" : "More tabs"}
-              className="absolute top-1/2 -translate-y-1/2 w-7 h-7 rounded-full border border-[#EAE4DC] bg-white text-[#1C1917] shadow-sm flex items-center justify-center"
+              className="hidden md:flex absolute top-1/2 -translate-y-1/2 w-7 h-7 rounded-full border border-[#EAE4DC] bg-white text-[#1C1917] shadow-sm items-center justify-center"
               style={{ insetInlineEnd: 4 }}
             >
               <svg
@@ -147,7 +149,7 @@ export function AppNav() {
             type="button"
             onClick={() => nudge("start")}
             aria-label={lang === "ar" ? "أول التابات" : "First tabs"}
-            className="absolute top-1/2 -translate-y-1/2 w-7 h-7 rounded-full border border-[#EAE4DC] bg-white text-[#1C1917] shadow-sm flex items-center justify-center"
+            className="hidden md:flex absolute top-1/2 -translate-y-1/2 w-7 h-7 rounded-full border border-[#EAE4DC] bg-white text-[#1C1917] shadow-sm items-center justify-center"
             style={{ insetInlineStart: 4 }}
           >
             <svg

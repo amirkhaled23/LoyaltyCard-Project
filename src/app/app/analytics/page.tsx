@@ -10,7 +10,7 @@ import {
   type EventRow,
   type MemberRow,
 } from "@/lib/analytics";
-import { parseMode, parsePointsTarget } from "@/lib/loyalty";
+import { parseEgpPerPoint, parseMode, parsePointsTarget } from "@/lib/loyalty";
 import { AnalyticsClient } from "./AnalyticsClient";
 
 export const dynamic = "force-dynamic";
@@ -76,7 +76,7 @@ export default async function AnalyticsPage({
       // different stories about the same visit.
       supabase
         .from("stamp_events")
-        .select("kind, created_at, member_id")
+        .select("kind, delta, staff_label, created_at, member_id")
         .eq("shop_id", shop.id)
         .gte("created_at", since)
         .order("created_at", { ascending: false })
@@ -91,7 +91,7 @@ export default async function AnalyticsPage({
       // points migration still opens the page, on stamps.
       supabase
         .from("shops")
-        .select("loyalty_mode, points_target")
+        .select("loyalty_mode, points_target, egp_per_point")
         .eq("id", shop.id)
         .maybeSingle(),
     ]);
@@ -107,6 +107,7 @@ export default async function AnalyticsPage({
     rewardTarget: shop.reward_target,
     program: parseMode(loyalty?.loyalty_mode) === "points" ? "points" : "stamps",
     pointsTarget: parsePointsTarget(loyalty?.points_target),
+    egpPerPoint: parseEgpPerPoint(loyalty?.egp_per_point),
     today,
     from,
     to,

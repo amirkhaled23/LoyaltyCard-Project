@@ -85,7 +85,7 @@ export async function POST(request: Request) {
     const next = 0;
     const { error: pointsError } = await admin
       .from("members")
-      .update({ points: next })
+      .update({ points: next, last_visit_at: new Date().toISOString() })
       .eq("id", member.id)
       .eq("shop_id", session.shopId);
 

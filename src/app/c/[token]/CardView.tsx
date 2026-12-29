@@ -267,7 +267,8 @@ export function CardView({
       left,
       Math.random() * 1000,
       lastBanner.current,
-      unit
+      unit,
+      langRef.current
     );
     lastBanner.current = text;
     return text;

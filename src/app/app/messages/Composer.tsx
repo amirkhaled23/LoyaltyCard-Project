@@ -12,12 +12,18 @@ const copy = {
     segment: "Who gets it",
     all: "All members",
     lapsed: "Away 21+ days",
-    near: "One step from a reward",
+    near: "Close to a reward",
     one: "One member",
     onePlaceholder: "Name, phone, or card link",
     reach: (n: number) => (n === 1 ? "Reaches 1 pass" : `Reaches ${n} passes`),
     reachOf: (n: number, total: number) => `Reaches ${n} of ${total} members`,
+    reachMatched: (n: number, matched: number, withPass: number, total: number) =>
+      `Reaches ${n} of ${matched} in this group (${withPass} of ${total} have a wallet card)`,
     reachEmpty: "Nobody in this group right now",
+    reachEmptyWithPass: (withPass: number, total: number) =>
+      `Nobody in this group right now (${withPass} of ${total} members have a wallet card).`,
+    reachGroupNoPass: (matched: number, withPass: number, total: number) =>
+      `${matched} ${matched === 1 ? "customer is" : "customers are"} in this group, but none has a wallet card yet (${withPass} of ${total} overall do).`,
     reachNoPass: (total: number) =>
       `None of your ${total} members has a wallet pass yet, so there is nowhere for a message to land.`,
     send: "Send",
@@ -43,12 +49,18 @@ const copy = {
     segment: "مين هيوصله",
     all: "كل العملاء",
     lapsed: "غايبين ٢١ يوم أو أكتر",
-    near: "فاضلهم خطوة للمكافأة",
+    near: "قريبين من المكافأة",
     one: "عميل واحد",
     onePlaceholder: "اسم، رقم موبايل، أو لينك الكارت",
     reach: (n: number) => (n === 1 ? "هيوصل لكارت واحد" : `هيوصل لـ ${n} كارت`),
     reachOf: (n: number, total: number) => `هيوصل لـ ${n} من ${total} عميل`,
+    reachMatched: (n: number, matched: number, withPass: number, total: number) =>
+      `هيوصل لـ ${n} من ${matched} في الفئة دي (${withPass} من ${total} عندهم كارت محفظة)`,
     reachEmpty: "مفيش حد في المجموعة دي دلوقتي",
+    reachEmptyWithPass: (withPass: number, total: number) =>
+      `مفيش عملاء في الفئة دي دلوقتي (${withPass} من ${total} عندهم كارت محفظة).`,
+    reachGroupNoPass: (matched: number, withPass: number, total: number) =>
+      `في ${matched} ${matched === 1 ? "عميل" : "عملاء"} في الفئة دي، بس ولا واحد منهم عنده كارت محفظة لسه (${withPass} من ${total} إجمالاً عندهم).`,
     reachNoPass: (total: number) =>
       `مفيش ولا عميل من ${total} عنده كارت في المحفظة لسه، فمفيش مكان الرسالة توصل فيه.`,
     send: "ابعت",
@@ -79,6 +91,8 @@ export function Composer({ shopName }: { shopName: string }) {
   const [query, setQuery] = useState("");
   const [count, setCount] = useState<number | null>(null);
   const [total, setTotal] = useState(0);
+  const [withPass, setWithPass] = useState(0);
+  const [matched, setMatched] = useState(0);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [result, setResult] = useState<{
@@ -106,10 +120,23 @@ export function Composer({ shopName }: { shopName: string }) {
             dry_run: true,
           }),
         });
-        const data = (await res.json()) as { count?: number; total?: number };
+        const data = (await res.json()) as {
+          count?: number;
+          total?: number;
+          with_pass?: number;
+          matched?: number;
+        };
         if (!cancelled) {
-          setCount(typeof data.count === "number" ? data.count : 0);
-          setTotal(typeof data.total === "number" ? data.total : 0);
+          const nextCount = typeof data.count === "number" ? data.count : 0;
+          const nextTotal = typeof data.total === "number" ? data.total : 0;
+          setCount(nextCount);
+          setTotal(nextTotal);
+          setWithPass(
+            typeof data.with_pass === "number" ? data.with_pass : nextCount
+          );
+          setMatched(
+            typeof data.matched === "number" ? data.matched : nextCount
+          );
         }
       } catch {
         if (!cancelled) setCount(null);
@@ -269,11 +296,19 @@ export function Composer({ shopName }: { shopName: string }) {
             ? t.reach(1)
             : count === null
               ? ""
-              : count === 0
-                ? total > 0
+              : count > 0
+                ? segment === "all"
+                  ? t.reachOf(count, total)
+                  : matched > count
+                    ? t.reachMatched(count, matched, withPass, total)
+                    : t.reach(count)
+                : withPass === 0 && total > 0
                   ? t.reachNoPass(total)
-                  : t.reachEmpty
-                : t.reachOf(count, total)}
+                  : matched === 0
+                    ? withPass > 0
+                      ? t.reachEmptyWithPass(withPass, total)
+                      : t.reachEmpty
+                    : t.reachGroupNoPass(matched, withPass, total)}
         </p>
       </div>
 

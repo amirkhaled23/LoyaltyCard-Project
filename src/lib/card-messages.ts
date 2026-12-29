@@ -225,18 +225,84 @@ const TOAST_POOLS_POINTS: Record<CardMessageState, Line[]> = {
 };
 
 /**
- * The Egyptian banner shown right after a stamp or a redeem. Same seed in, same
- * words out, so it does not flicker while it is on screen. Pass the line shown
- * last and it will not come back a second time in a row.
+ * Infer a card's primary language from its own reward name (falling back to the
+ * shop name). Used when sending wallet notifications outside a browser session.
+ */
+export function detectCardLang(input: {
+  rewardLabel?: string | null;
+  shopName?: string | null;
+}): "en" | "ar" {
+  const reward = String(input.rewardLabel || "").trim();
+  if (/[\u0600-\u06FF]/.test(reward)) return "ar";
+  if (/[A-Za-z]/.test(reward)) return "en";
+  const shop = String(input.shopName || "").trim();
+  if (/[\u0600-\u06FF]/.test(shop)) return "ar";
+  return "en";
+}
+
+// English toast pools, matching the unit the card actually counts.
+const toastCollectingEnStamps: Line[] = [
+  (left) => `${left} more ${unitWord(left, "stamps")} to unlock your reward 🎁`,
+  (left) => `Stamp added! ${left} more ${unitWord(left, "stamps")} to go ✨`,
+  (left) => `Nice! Only ${left} more ${unitWord(left, "stamps")} left 🔥`,
+];
+
+const toastCollectingEnPoints: Line[] = [
+  (left) => `${left} more ${unitWord(left, "points")} to unlock your reward 🎁`,
+  (left) => `Points added! ${left} more ${unitWord(left, "points")} to go ✨`,
+  (left) => `Nice! Only ${left} more ${unitWord(left, "points")} left 🔥`,
+];
+
+const toastReadyEnStamps: Line[] = [
+  () => "Your card is full — your reward is ready! 🎉",
+  () => "You made it! Claim your reward on your next visit 🏆",
+];
+
+const toastReadyEnPoints: Line[] = [
+  () => "Points goal reached — your reward is ready! 🎉",
+  () => "You made it! Claim your reward on your next visit 🏆",
+];
+
+const toastUsedEn: Line[] = [
+  () => "Reward redeemed — a fresh cycle has started! 🔄",
+  () => "Enjoy your reward! Ready to earn again ✨",
+];
+
+const TOAST_POOLS_EN_STAMPS: Record<CardMessageState, Line[]> = {
+  collecting: toastCollectingEnStamps,
+  oneLeft: toastCollectingEnStamps,
+  ready: toastReadyEnStamps,
+  used: toastUsedEn,
+};
+
+const TOAST_POOLS_EN_POINTS: Record<CardMessageState, Line[]> = {
+  collecting: toastCollectingEnPoints,
+  oneLeft: toastCollectingEnPoints,
+  ready: toastReadyEnPoints,
+  used: toastUsedEn,
+};
+
+/**
+ * The banner shown right after a stamp or a redeem. Same seed in, same words
+ * out, so it does not flicker while it is on screen. Pass the line shown last
+ * and it will not come back a second time in a row.
  */
 export function toastLine(
   state: CardMessageState,
   left: number,
   seed: number,
   avoid?: string | null,
-  unit: "stamps" | "points" = "stamps"
+  unit: "stamps" | "points" = "stamps",
+  lang: "en" | "ar" = "ar"
 ): string {
-  const pool = unit === "points" ? TOAST_POOLS_POINTS[state] : TOAST_POOLS[state];
+  const pool =
+    lang === "en"
+      ? unit === "points"
+        ? TOAST_POOLS_EN_POINTS[state]
+        : TOAST_POOLS_EN_STAMPS[state]
+      : unit === "points"
+        ? TOAST_POOLS_POINTS[state]
+        : TOAST_POOLS[state];
   const count = Math.max(0, left);
   const index = Math.abs(Math.floor(seed)) % pool.length;
   const first = pool[index](count);

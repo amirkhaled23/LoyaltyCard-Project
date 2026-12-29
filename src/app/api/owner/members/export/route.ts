@@ -38,26 +38,43 @@ export async function GET() {
 
   const { data: members } = await admin
     .from("members")
-    .select("name, phone, stamps, points, created_at, last_visit_at")
+    .select("id, name, phone, stamps, points, created_at, last_visit_at")
     .eq("shop_id", shop.id)
     .order("created_at", { ascending: true });
+
+  // Fall back to the latest stamp/redeem event when last_visit_at was never
+  // populated (for example, older points-mode visits before this fix).
+  const { data: events } = await admin
+    .from("stamp_events")
+    .select("member_id, created_at")
+    .eq("shop_id", shop.id)
+    .in("kind", ["stamp", "redeem"])
+    .order("created_at", { ascending: false });
+
+  const latestVisitByMember = new Map<string, string>();
+  for (const ev of events || []) {
+    if (ev.member_id && ev.created_at && !latestVisitByMember.has(ev.member_id)) {
+      latestVisitByMember.set(ev.member_id, ev.created_at);
+    }
+  }
 
   // The column is named after the shop's own unit, so a points export is not
   // labelled stamps and a stamps export is not labelled points.
   const { unit } = shopUnit(shop);
   const rows = [
     ["name", "phone", unit, "joined", "last_visit"].map(cell).join(","),
-    ...(members || []).map((m) =>
-      [
+    ...(members || []).map((m) => {
+      const lastVisit = m.last_visit_at || latestVisitByMember.get(m.id) || null;
+      return [
         m.name,
         m.phone,
         memberBalance(m, unit),
         m.created_at ? new Date(m.created_at).toISOString() : "",
-        m.last_visit_at ? new Date(m.last_visit_at).toISOString() : "",
+        lastVisit ? new Date(lastVisit).toISOString() : "",
       ]
         .map(cell)
-        .join(",")
-    ),
+        .join(",");
+    }),
   ];
 
   const stamp = new Date().toISOString().slice(0, 10);

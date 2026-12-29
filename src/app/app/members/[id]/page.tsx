@@ -1,9 +1,10 @@
+import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { createClient, getViewer } from "@/lib/supabase/server";
 import { AppSubHeader } from "@/components/AppSubHeader";
 import { StampGrid } from "@/components/StampGrid";
 import { MemberEditor } from "./MemberEditor";
-import { memberBalance, shopUnit } from "@/lib/loyalty";
+import { memberBalance, parseEgpPerPoint, shopUnit } from "@/lib/loyalty";
 
 export const dynamic = "force-dynamic";
 
@@ -19,41 +20,63 @@ const HISTORY_LIMIT = 8;
 
 function visitLabel(
   kind: string,
+  delta: number | null,
   lang: "ar" | "en",
   unit: "points" | "stamps" = "stamps",
-  staffLabel: string | null = null
+  staffLabel: string | null = null,
+  egpPerPoint = 10
 ): string {
   // A gift along the way is logged as a zero adjustment carrying the rung in
   // its label, so the history says what actually happened.
   if (kind === "adjust" && (staffLabel || "").startsWith("gift:")) {
     return lang === "ar" ? "هدية اتسلّمت" : "Gift handed over";
   }
-  if (lang === "en") {
-    switch (kind) {
-      case "redeem":
-        return "Reward redeemed";
-      case "join":
-        return "Joined";
-      case "undo":
-        return "Redemption undone";
-      case "adjust":
-        return "Card adjusted";
-      default:
-        return unit === "points" ? "Point" : "Stamp";
+  if (kind === "join") {
+    return lang === "en" ? "Joined" : "انضم للكارت";
+  }
+  if (kind === "undo") {
+    return lang === "en" ? "Redemption undone" : "رجّعنا المكافأة";
+  }
+  if (kind === "adjust") {
+    const d = Number(delta ?? 0);
+    if (d !== 0) {
+      const signed = d > 0 ? `+${d}` : String(d);
+      return lang === "en"
+        ? `Card adjusted (${signed})`
+        : `تعديل على الكارت (${signed})`;
     }
+    return lang === "en" ? "Card adjusted" : "تعديل على الكارت";
   }
-  switch (kind) {
-    case "redeem":
-      return "مكافأة اتصرفت";
-    case "join":
-      return "انضم للكارت";
-    case "undo":
-      return "رجّعنا المكافأة";
-    case "adjust":
-      return "تعديل على الكارت";
-    default:
-      return unit === "points" ? "نقطة" : "ختم";
+  if (kind === "redeem") {
+    const spent = Math.abs(Number(delta ?? 0)) || 0;
+    if (spent > 0) {
+      if (lang === "en") {
+        return `Reward redeemed (-${spent} ${unit === "points" ? "pts" : "stamps"})`;
+      }
+      return `مكافأة اتصرفت (-${spent} ${unit === "points" ? "نقطة" : "أختام"})`;
+    }
+    return lang === "en" ? "Reward redeemed" : "مكافأة اتصرفت";
   }
+
+  // kind === "stamp" (earn)
+  if (unit === "points") {
+    const pts = Math.max(1, Math.abs(Number(delta ?? 0)) || 1);
+    const egp = Math.round(pts * egpPerPoint);
+    if (lang === "en") {
+      return egp > 0
+        ? `+${pts} ${pts === 1 ? "pt" : "pts"} (${egp} EGP)`
+        : `+${pts} ${pts === 1 ? "pt" : "pts"}`;
+    }
+    const w = pts === 1 ? "نقطة" : pts === 2 ? "نقطتين" : pts <= 10 ? "نقط" : "نقطة";
+    return egp > 0 ? `+${pts} ${w} · ${egp} ج.م` : `+${pts} ${w}`;
+  }
+
+  const n = Math.max(1, Math.abs(Number(delta ?? 0)) || 1);
+  if (lang === "en") {
+    return `+${n} ${n === 1 ? "stamp" : "stamps"}`;
+  }
+  const w = n === 1 ? "ختم" : n === 2 ? "ختمين" : n <= 10 ? "أختام" : "ختم";
+  return `+${n} ${w}`;
 }
 
 function whoLabel(staffLabel: string | null, lang: "ar" | "en"): string {
@@ -67,8 +90,8 @@ function whoLabel(staffLabel: string | null, lang: "ar" | "en"): string {
   return who;
 }
 
-function formatWhen(iso: string): string {
-  return new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
+function formatWhen(iso: string, lang: "ar" | "en"): string {
+  return new Intl.DateTimeFormat(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
     day: "2-digit",
     month: "short",
     hour: "2-digit",
@@ -82,6 +105,8 @@ export default async function MemberDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const lang: "ar" | "en" =
+    (await cookies()).get("stamp_lang")?.value === "ar" ? "ar" : "en";
   const supabase = await createClient();
   const viewer = await getViewer();
 
@@ -89,7 +114,9 @@ export default async function MemberDetailPage({
 
   const { data: shop } = await supabase
     .from("shops")
-    .select("id, name, brand_color, reward_target, reward_label, loyalty_mode, points_target")
+    .select(
+      "id, name, brand_color, reward_target, reward_label, loyalty_mode, points_target, egp_per_point"
+    )
     .eq("owner_id", viewer.id)
     .order("created_at", { ascending: true })
     .limit(1)
@@ -108,9 +135,24 @@ export default async function MemberDetailPage({
 
   // The shop's own unit, so a points member is never shown a stamp grid.
   const { unit, target } = shopUnit(shop);
+  const egpPerPoint = parseEgpPerPoint(shop.egp_per_point);
   const balance = memberBalance(member, unit);
-  const currentLabelAr = unit === "points" ? "النقط الحالية" : "الأختام الحالية";
-  const secondLabelAr = unit === "points" ? "المطلوبة للمكافأة" : "إجمالي الأختام";
+  const currentLabel =
+    lang === "ar"
+      ? unit === "points"
+        ? "النقط الحالية"
+        : "الأختام الحالية"
+      : unit === "points"
+        ? "Current points"
+        : "Current stamps";
+  const secondLabel =
+    lang === "ar"
+      ? unit === "points"
+        ? "المطلوبة للمكافأة"
+        : "إجمالي الأختام"
+      : unit === "points"
+        ? "Points for reward"
+        : "Lifetime stamps";
   const secondValue = unit === "points" ? target : member.lifetime_stamps;
 
   const { data: events } = await supabase
@@ -166,7 +208,7 @@ export default async function MemberDetailPage({
             rel="noopener noreferrer"
             className="h-10 px-4 rounded-[12px] bg-[#25D366] text-white text-[13px] font-semibold inline-flex items-center shrink-0"
           >
-            واتساب
+            {lang === "ar" ? "واتساب" : "WhatsApp"}
           </a>
         </div>
 
@@ -198,13 +240,13 @@ export default async function MemberDetailPage({
 
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-[14px] bg-[#FBF8F4] border border-[#EAE4DC] px-4 py-3">
-            <p className="text-[12px] text-[#57534E]">{currentLabelAr}</p>
+            <p className="text-[12px] text-[#57534E]">{currentLabel}</p>
             <p className="text-[18px] font-bold text-[#1C1917] tabular-nums">
               {balance}
             </p>
           </div>
           <div className="rounded-[14px] bg-[#FBF8F4] border border-[#EAE4DC] px-4 py-3">
-            <p className="text-[12px] text-[#57534E]">{secondLabelAr}</p>
+            <p className="text-[12px] text-[#57534E]">{secondLabel}</p>
             <p className="text-[18px] font-bold text-[#1C1917] tabular-nums">
               {secondValue}
             </p>
@@ -212,9 +254,13 @@ export default async function MemberDetailPage({
         </div>
 
         <div className="space-y-2 pt-2 border-t border-[#EAE4DC]">
-          <h3 className="text-[14px] font-bold text-[#1C1917]">آخر الزيارات</h3>
+          <h3 className="text-[14px] font-bold text-[#1C1917]">
+            {lang === "ar" ? "آخر الزيارات" : "Recent visits"}
+          </h3>
           {history.length === 0 ? (
-            <p className="text-[13px] text-[#57534E]">لسه مفيش زيارات مسجلة.</p>
+            <p className="text-[13px] text-[#57534E]">
+              {lang === "ar" ? "لسه مفيش زيارات مسجلة." : "No visits recorded yet."}
+            </p>
           ) : (
             <div className="divide-y divide-[#EAE4DC]">
               {history.map((v) => (
@@ -224,14 +270,14 @@ export default async function MemberDetailPage({
                 >
                   <div className="flex flex-col">
                     <span className="font-medium text-[#1C1917]">
-                      {visitLabel(v.kind, "ar", unit, v.staff_label)}
+                      {visitLabel(v.kind, v.delta, lang, unit, v.staff_label, egpPerPoint)}
                     </span>
                     <span className="text-[12px] text-[#57534E]">
-                      {whoLabel(v.staff_label, "ar")}
+                      {whoLabel(v.staff_label, lang)}
                     </span>
                   </div>
                   <span className="text-[#57534E] tabular-nums" dir="ltr">
-                    {formatWhen(v.created_at)}
+                    {formatWhen(v.created_at, lang)}
                   </span>
                 </div>
               ))}

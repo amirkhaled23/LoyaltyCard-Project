@@ -5,10 +5,14 @@
  * a reader can trace back to an event.
  */
 
+import { isNearReward } from "@/lib/loyalty";
+
 export const SHOP_TZ = "Africa/Cairo";
 
 export interface EventRow {
   kind: string;
+  delta?: number | null;
+  staff_label?: string | null;
   created_at: string;
   member_id: string;
 }
@@ -99,11 +103,18 @@ export interface Summary {
   /** Visits today and yesterday, whatever the range is. */
   todayVisits: number;
   yesterdayVisits: number;
-  /** The last few things that happened, newest first, with names. */
-  activity: { key: string; name: string; kind: "stamp" | "redeem"; when: string }[];
+  /** The last few things that happened, newest first, with names and amounts. */
+  activity: {
+    key: string;
+    name: string;
+    kind: "stamp" | "redeem";
+    delta: number;
+    when: string;
+  }[];
   /** Which card this shop runs, and what its members hold. */
   program: "stamps" | "points";
   programTarget: number;
+  egpPerPoint: number;
   totalBalance: number;
   averageBalance: number;
   buckets: { once: number; twice: number; fourPlus: number };
@@ -137,6 +148,7 @@ export function summarise(input: {
   /** The shop's card type and points target, when it runs points. */
   program?: "stamps" | "points";
   pointsTarget?: number;
+  egpPerPoint?: number;
   /** Today in the shop's timezone, for the scans-today counter. */
   today?: string;
   from: string;
@@ -157,36 +169,53 @@ export function summarise(input: {
   const inRange = (key: string) => key >= from && key <= to;
 
   const nameById = new Map(members.map((m) => [m.id, m]));
-  const stampEvents = events.filter((e) => e.kind === "stamp");
+  // Only genuine positive earn events by staff count as visits; system clamps
+  // and adjustments are excluded.
+  const stampEvents = events.filter(
+    (e) =>
+      e.kind === "stamp" &&
+      (e.delta === undefined || e.delta === null || Number(e.delta) > 0) &&
+      e.staff_label !== "system"
+  );
 
-  // Per member: how many stamps inside the range, and the first day they ever
-  // came, which is what separates a return visit from a first one.
-  const byMember = new Map<string, { visits: number; firstKey: string }>();
-  let rangeVisits = 0;
+  // Deduplicate visits per (member_id, calendar day) so a customer stamped
+  // multiple times in one day counts as one visit, matching the footnote.
+  const memberVisitDays = new Map<string, Set<string>>();
   for (const event of stampEvents) {
     const key = dayKey(event.created_at);
-    const entry = byMember.get(event.member_id) || { visits: 0, firstKey: key };
-    if (inRange(key)) {
-      entry.visits += 1;
-      rangeVisits += 1;
+    if (!key) continue;
+    let daysSet = memberVisitDays.get(event.member_id);
+    if (!daysSet) {
+      daysSet = new Set<string>();
+      memberVisitDays.set(event.member_id, daysSet);
     }
-    if (key && (!entry.firstKey || key < entry.firstKey)) entry.firstKey = key;
-    byMember.set(event.member_id, entry);
+    daysSet.add(key);
   }
 
-  const rangeCustomers: RangeCustomer[] = [...byMember.entries()]
-    .filter(([, entry]) => entry.visits > 0)
-    .map(([id, entry]) => {
+  // Per member: distinct visit days inside the range, and the first day they
+  // ever came, which is what separates a return visit from a first one.
+  let rangeVisits = 0;
+  const rangeCustomers: RangeCustomer[] = [];
+  for (const [id, daysSet] of memberVisitDays.entries()) {
+    let visits = 0;
+    let firstKey = "";
+    for (const key of daysSet) {
+      if (!firstKey || key < firstKey) firstKey = key;
+      if (inRange(key)) visits += 1;
+    }
+    if (visits > 0) {
+      rangeVisits += visits;
       const member = nameById.get(id);
-      return {
+      rangeCustomers.push({
         id,
         name: member?.name || "—",
         phone: member?.phone || null,
-        visits: entry.visits,
-        cameBack: Boolean(entry.firstKey) && entry.firstKey < from,
-      };
-    })
-    .sort((a, b) => b.visits - a.visits || a.name.localeCompare(b.name));
+        visits,
+        cameBack: Boolean(firstKey) && firstKey < from,
+      });
+    }
+  }
+  rangeCustomers.sort((a, b) => b.visits - a.visits || a.name.localeCompare(b.name));
 
   let once = 0;
   let twice = 0;
@@ -197,17 +226,37 @@ export function summarise(input: {
     else once += 1;
   }
 
-  // A card is complete the moment a run of stamps reaches the shop's target.
-  // Redeeming starts a new card; an undo takes one stamp back off.
-  const target = input.rewardTarget > 0 ? input.rewardTarget : 0;
+  // Which card the shop runs, and what its members are holding on it. The card
+  // type belongs to the shop, so this is one number for the whole page.
+  const program: "stamps" | "points" = input.program === "points" ? "points" : "stamps";
+  const pointsTarget = Math.max(1, Number(input.pointsTarget ?? 500) || 500);
+  const egpPerPoint =
+    Number.isFinite(Number(input.egpPerPoint)) && Number(input.egpPerPoint) >= 1
+      ? Number(input.egpPerPoint)
+      : 10;
+  const programTarget =
+    program === "points" ? pointsTarget : Math.max(2, input.rewardTarget || 8);
+  const balanceOf = (m: MemberRow) =>
+    program === "points"
+      ? Math.max(0, Number(m.points ?? 0) || 0)
+      : Math.max(0, Number(m.stamps ?? 0) || 0);
+
+  // A card is complete the moment a run reaches the shop's target.
+  // Redeeming starts a new card; an undo takes back off.
+  const target = program === "points" ? programTarget : input.rewardTarget > 0 ? input.rewardTarget : 0;
   const run = new Map<string, number>();
   let completedCards = 0;
   let rewardsTaken = 0;
   const redeemers = new Set<string>();
   for (const event of events) {
+    if (event.staff_label === "system") continue;
     const key = dayKey(event.created_at);
     if (event.kind === "stamp") {
-      const next = (run.get(event.member_id) ?? 0) + 1;
+      const amount = Math.max(1, Number(event.delta ?? 1) || 1);
+      if (event.delta !== undefined && event.delta !== null && Number(event.delta) <= 0) {
+        continue;
+      }
+      const next = (run.get(event.member_id) ?? 0) + (program === "points" ? amount : 1);
       if (target > 0 && next >= target) {
         if (inRange(key)) completedCards += 1;
         run.set(event.member_id, 0);
@@ -230,8 +279,8 @@ export function summarise(input: {
     return inRange(dayKey(m.created_at));
   }).length;
 
-  // A range long enough to be unreadable as days becomes weeks. Distinct
-  // customers are counted per bucket, never summed from the days inside it.
+  // A range long enough to be unreadable as days becomes weeks. Each
+  // (member_id, day) counts once, and distinct customers are tracked per bucket.
   const granularity: "day" | "week" = keys.length > 31 ? "week" : "day";
   const seriesMap = new Map<string, { visits: number; customers: Set<string> }>();
   for (const key of keys) {
@@ -240,14 +289,15 @@ export function summarise(input: {
       seriesMap.set(bucketKey, { visits: 0, customers: new Set<string>() });
     }
   }
-  for (const event of stampEvents) {
-    const key = dayKey(event.created_at);
-    if (!inRange(key)) continue;
-    const bucketKey = granularity === "day" ? key : weekKeyOf(key);
-    const bucket = seriesMap.get(bucketKey);
-    if (!bucket) continue;
-    bucket.visits += 1;
-    bucket.customers.add(event.member_id);
+  for (const [memberId, daysSet] of memberVisitDays.entries()) {
+    for (const key of daysSet) {
+      if (!inRange(key)) continue;
+      const bucketKey = granularity === "day" ? key : weekKeyOf(key);
+      const bucket = seriesMap.get(bucketKey);
+      if (!bucket) continue;
+      bucket.visits += 1;
+      bucket.customers.add(memberId);
+    }
   }
   const series: SeriesPoint[] = [...seriesMap.entries()].map(([key, bucket]) => ({
     key,
@@ -270,8 +320,8 @@ export function summarise(input: {
   // that page in loses nothing.
   const nowMs = Date.now();
   const twentyOneDays = 21 * 24 * 3600_000;
-  const oneAway = members.filter(
-    (m) => input.rewardTarget > 1 && Number(m.stamps ?? 0) === input.rewardTarget - 1
+  const oneAway = members.filter((m) =>
+    isNearReward(balanceOf(m), programTarget, program)
   ).length;
   const lapsed = members.filter((m) => {
     const reference = m.last_visit_at || m.created_at;
@@ -286,16 +336,6 @@ export function summarise(input: {
     return new Date(m.last_visit_at).getTime() > new Date(nudged).getTime();
   }).length;
 
-  // Which card the shop runs, and what its members are holding on it. The card
-  // type belongs to the shop, so this is one number for the whole page.
-  const program: "stamps" | "points" = input.program === "points" ? "points" : "stamps";
-  const pointsTarget = Math.max(1, Number(input.pointsTarget ?? 500) || 500);
-  const programTarget =
-    program === "points" ? pointsTarget : Math.max(2, input.rewardTarget || 8);
-  const balanceOf = (m: MemberRow) =>
-    program === "points"
-      ? Math.max(0, Number(m.points ?? 0) || 0)
-      : Math.max(0, Number(m.stamps ?? 0) || 0);
   const totalBalance = members.reduce((sum, m) => sum + balanceOf(m), 0);
   const averageBalance =
     members.length > 0 ? Math.round(totalBalance / members.length) : 0;
@@ -308,27 +348,28 @@ export function summarise(input: {
   const prevCustomers = new Set<string>();
   let prevVisits = 0;
   let prevRewards = 0;
-  for (const event of events) {
-    const key = dayKey(event.created_at);
-    if (key < prevFrom || key > prevTo) continue;
-    if (event.kind === "redeem") {
-      prevRewards += 1;
-      continue;
+  for (const [memberId, daysSet] of memberVisitDays.entries()) {
+    for (const key of daysSet) {
+      if (key >= prevFrom && key <= prevTo) {
+        prevVisits += 1;
+        prevCustomers.add(memberId);
+      }
     }
-    if (event.kind !== "stamp") continue;
-    prevVisits += 1;
-    prevCustomers.add(event.member_id);
+  }
+  for (const event of events) {
+    if (event.kind !== "redeem" || event.staff_label === "system") continue;
+    const key = dayKey(event.created_at);
+    if (key >= prevFrom && key <= prevTo) prevRewards += 1;
   }
 
-  // Today and yesterday, so the counter reads the same whatever range is shown.
+  // Today and yesterday, deduplicated by member day so each customer counts once.
   const todayKeyValue = input.today || todayKey();
   const yesterdayKeyValue = shiftKey(todayKeyValue, -1);
   let todayVisits = 0;
   let yesterdayVisits = 0;
-  for (const event of stampEvents) {
-    const key = dayKey(event.created_at);
-    if (key === todayKeyValue) todayVisits += 1;
-    else if (key === yesterdayKeyValue) yesterdayVisits += 1;
+  for (const daysSet of memberVisitDays.values()) {
+    if (daysSet.has(todayKeyValue)) todayVisits += 1;
+    if (daysSet.has(yesterdayKeyValue)) yesterdayVisits += 1;
   }
 
   return {
@@ -353,7 +394,12 @@ export function summarise(input: {
     activity: events
       .filter(
         (event) =>
-          (event.kind === "stamp" || event.kind === "redeem") &&
+          event.staff_label !== "system" &&
+          ((event.kind === "stamp" &&
+            (event.delta === undefined ||
+              event.delta === null ||
+              Number(event.delta) > 0)) ||
+            event.kind === "redeem") &&
           inRange(dayKey(event.created_at))
       )
       .slice(-14)
@@ -362,10 +408,12 @@ export function summarise(input: {
         key: `${event.member_id}-${event.created_at}-${index}`,
         name: nameById.get(event.member_id)?.name || "—",
         kind: event.kind === "redeem" ? ("redeem" as const) : ("stamp" as const),
+        delta: Number(event.delta ?? 0) || 0,
         when: event.created_at,
       })),
     program,
     programTarget,
+    egpPerPoint,
     totalBalance,
     averageBalance,
     buckets: { once, twice, fourPlus },

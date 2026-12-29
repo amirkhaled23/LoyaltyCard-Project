@@ -173,3 +173,45 @@ export function resolveProgram(
   const mode = parseMode(shopModeRaw);
   return mode === "both" ? parseProgram(memberProgramRaw) : mode;
 }
+
+/**
+ * The reward name shown on the wallet pass, matching the customer card's exact
+ * rule: the top rung when at/above target, else the next rung up within target,
+ * else the rung on the target, else the shop's reward_label.
+ */
+export function cardRewardLabel(input: {
+  rewardLabel: string;
+  rewardTiers?: unknown;
+  count?: number;
+  target: number;
+}): string {
+  const rungs = parseRungs(input.rewardTiers);
+  const shown = typeof input.count === "number" ? input.count : 0;
+  const top = rungs.length > 0 ? rungs[rungs.length - 1] : null;
+  if (shown >= input.target && top && top.label.trim()) {
+    return top.label.trim();
+  }
+  const next = rungs.find((r) => r.at > shown && r.at <= input.target && r.label.trim());
+  if (next) return next.label.trim();
+  const exact = rungs.find((r) => r.at === input.target && r.label.trim());
+  if (exact) return exact.label.trim();
+  return String(input.rewardLabel || "").trim();
+}
+
+/**
+ * Whether a member is close to completing their card:
+ * - On stamps: 1 stamp short of target.
+ * - On points: at least 80% of target (or 1 point short on tiny targets).
+ */
+export function isNearReward(
+  balance: number,
+  target: number,
+  unit: Program
+): boolean {
+  if (target <= 1 || balance < 0 || balance >= target) return false;
+  if (unit === "points") {
+    const threshold = Math.min(target - 1, Math.floor(target * 0.8));
+    return balance >= threshold;
+  }
+  return balance === target - 1;
+}

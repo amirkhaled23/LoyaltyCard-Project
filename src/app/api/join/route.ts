@@ -60,8 +60,25 @@ export async function POST(request: Request) {
 
   const parsed = joinSchema.safeParse(body);
   if (!parsed.success) {
+    const issues = parsed.error.issues;
+    if (issues.some((i) => i.path[0] === "phone")) {
+      return NextResponse.json(
+        {
+          error: "رقم الموبايل مش مظبوط — لازم يكون ١٠ أرقام على الأقل",
+          field: "phone",
+          code: "invalid_phone",
+        },
+        { status: 400 }
+      );
+    }
+    if (issues.some((i) => i.path[0] === "name")) {
+      return NextResponse.json(
+        { error: "اكتب اسمك", field: "name", code: "invalid_name" },
+        { status: 400 }
+      );
+    }
     return NextResponse.json(
-      { error: "تأكد من الاسم ورقم الموبايل" },
+      { error: "بيانات غير صالحة", code: "bad_request" },
       { status: 400 }
     );
   }
@@ -69,7 +86,11 @@ export async function POST(request: Request) {
   const normalizedPhone = normalizePhone(parsed.data.phone);
   if (!normalizedPhone) {
     return NextResponse.json(
-      { error: "رقم الموبايل لازم يكون ١٠ أرقام على الأقل" },
+      {
+        error: "رقم الموبايل مش مظبوط — لازم يكون ١٠ أرقام على الأقل",
+        field: "phone",
+        code: "invalid_phone",
+      },
       { status: 400 }
     );
   }

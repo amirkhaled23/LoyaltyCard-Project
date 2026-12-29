@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { sendPassNotification, isPassletConfigured } from "@/lib/passlet";
-import { memberBalance, shopUnit } from "@/lib/loyalty";
+import { isNearReward, memberBalance, shopUnit } from "@/lib/loyalty";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,6 +30,7 @@ interface Target {
   last_visit_at: string | null;
   created_at: string | null;
   stamps: number | null;
+  points?: number | null;
 }
 
 function render(template: string, vars: { name: string; shop: string }) {
@@ -150,44 +151,40 @@ export async function POST(request: Request) {
         { status: 409 }
       );
     }
-    return send(shop, targets, parsed.data, 0);
+    return send(shop, targets, parsed.data, 0, 1, 1);
   }
 
-  // Everyone on the roster, and everyone a wallet message can actually reach.
-  // The difference is the whole point of the empty state: members exist, but
-  // without a wallet pass there is nowhere for a message to land.
-  const { count: totalMembers } = await admin
-    .from("members")
-    .select("id", { count: "exact", head: true })
-    .eq("shop_id", shop.id);
-  const total = Number(totalMembers) || 0;
-
-  const { data: rows } = await admin
+  // Everyone on the roster, so the UI knows both how many customers match the
+  // segment and how many of the shop's customers actually hold a wallet pass.
+  const { data: allRows } = await admin
     .from("members")
     .select(fields)
-    .eq("shop_id", shop.id)
-    .not("passlet_pass_id", "is", null);
+    .eq("shop_id", shop.id);
 
-  const all = (rows as Target[]) || [];
-  let targets = all;
+  const allMembers = (allRows as Target[]) || [];
+  const total = allMembers.length;
+  const withPass = allMembers.filter((m) => Boolean(m.passlet_pass_id)).length;
+
+  let matched = allMembers;
   if (parsed.data.segment === "lapsed") {
     const days = Number(shop.comeback_days) > 0 ? Number(shop.comeback_days) : 21;
     const cutoff = Date.now() - days * DAY_MS;
-    targets = all.filter((m) => {
+    matched = allMembers.filter((m) => {
       const reference = m.last_visit_at || m.created_at;
       if (!reference) return false;
       return new Date(reference).getTime() < cutoff;
     });
   } else if (parsed.data.segment === "near") {
-    // The shop's own unit: a points member one point short of the points target
-    // was invisible here, because the filter only ever counted stamps.
+    // Match the shop's own unit: 1 stamp left on stamps, or >= 80% on points.
     const { unit, target } = shopUnit(shop);
-    targets = all.filter(
-      (m) => target > 1 && memberBalance(m, unit) === target - 1
+    matched = allMembers.filter((m) =>
+      isNearReward(memberBalance(m, unit), target, unit)
     );
   }
 
-  return send(shop, targets, parsed.data, total);
+  const targets = matched.filter((m) => Boolean(m.passlet_pass_id));
+
+  return send(shop, targets, parsed.data, total, withPass, matched.length);
 }
 
 async function send(
@@ -199,7 +196,9 @@ async function send(
     confirm?: boolean;
     dry_run?: boolean;
   },
-  totalMembers: number
+  totalMembers: number,
+  withPass: number,
+  matchedCount: number
 ) {
   const count = targets.length;
 
@@ -207,6 +206,8 @@ async function send(
     return NextResponse.json({
       count,
       total: totalMembers,
+      with_pass: withPass,
+      matched: matchedCount,
       sample: targets.slice(0, 6).map((m) => ({
         id: m.id,
         name: m.name,

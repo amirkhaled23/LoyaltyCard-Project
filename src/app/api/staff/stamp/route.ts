@@ -112,7 +112,7 @@ export async function POST(request: Request) {
       shop_id: session.shopId,
       member_id: member.id,
       kind: "stamp",
-      delta: 1,
+      delta: earned,
       idempotency_key: claimKey,
       staff_label: "staff",
     });
@@ -152,7 +152,7 @@ export async function POST(request: Request) {
       const targetPoints = base + earned;
       const guarded = admin
         .from("members")
-        .update({ points: targetPoints })
+        .update({ points: targetPoints, last_visit_at: new Date().toISOString() })
         .eq("id", member.id)
         .eq("shop_id", session.shopId);
       const { data: updated, error: pointsError } = await (base > 0

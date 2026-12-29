@@ -114,7 +114,7 @@ const copy: Record<
     online: "Online",
     offline: "Offline",
     offlineNote: "You're offline. Stamps are counted and will sync automatically.",
-    searchPlaceholder: "Last 4 digits, or the whole number",
+    searchPlaceholder: "Phone or last 4 digits",
     scan: "Scan card",
     preparing: "Loading customers",
     empty: "No customer with those digits",
@@ -190,7 +190,7 @@ const copy: Record<
     offlineNote: "النت واقف. الستامبس بتتحسب وتترفع لوحدها.",
     // The isolate marks keep the digit inside the sentence: without them the
     // bidi algorithm throws the ٤ to the far edge and cuts the words around it.
-    searchPlaceholder: "آخر \u2066٤\u2069 أرقام أو الرقم كامل",
+    searchPlaceholder: "آخر \u2066٤\u2069 أرقام أو الرقم",
     scan: "امسح الكارت",
     preparing: "بنجهز الزباين",
     empty: "مفيش زبون بالأرقام دي",
@@ -224,7 +224,7 @@ const copy: Record<
     rewardNotReady: "المكافأة مش جاهزة على الكارت ده",
     undoRedeemFailed: "مقدرناش نرجّع المكافأة",
     rewardUndone: (n, target) => `رجّعنا المكافأة — ${n} من ${target}`,
-    cameraFailed: "الكاميرا مش شغالة — اكتب آخر ٤ أرقام.",
+    cameraFailed: "الكاميرا مش شغالة — اكتب آخر \u2066٤\u2069 أرقام.",
     cameraDenied: "الكاميرا مقفولة. اسمح بيها من إعدادات المتصفح، أو صوّر الكارت.",
     scanNoCard: "ده مش كارت عميل. وجّه الكاميرا على الـ QR اللي على كارته.",
     scanJoinCode: "ده كود تسجيل المحل، مش كارت عميل. اطلب من الزبون يفتح كارته.",
@@ -1236,22 +1236,25 @@ export function StaffClient({
   return (
     <main className="min-h-dvh bg-[#FBF8F4] pb-24">
       {/* Top bar */}
-      <header className="sticky top-0 z-10 bg-[#FBF8F4]/95 border-b border-[#EAE4DC] px-5 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-10 bg-[#FBF8F4]/95 border-b border-[#EAE4DC] px-4 sm:px-5 py-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
           <a
             href="/app"
-            className="h-9 px-3 inline-flex items-center rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-medium text-[#57534E] hover:text-[#1C1917] transition-colors"
+            className="h-9 px-3 shrink-0 whitespace-nowrap inline-flex items-center rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-medium text-[#57534E] hover:text-[#1C1917] transition-colors"
           >
             {t.dashboard}
           </a>
-          <span className="font-semibold text-[16px] text-[#1C1917]">
+          <span
+            className="font-semibold text-[15px] sm:text-[16px] text-[#1C1917] truncate min-w-0"
+            title={shop.name}
+          >
             {shop.name}
           </span>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <LanguageToggle />
           <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold whitespace-nowrap shrink-0 ${
               online
                 ? "bg-emerald-50 text-emerald-800"
                 : "bg-amber-50 text-amber-800"
@@ -1285,7 +1288,7 @@ export function StaffClient({
         <div className="flex flex-col sm:flex-row gap-2">
           <div className="relative flex-1 min-w-0">
             <svg
-              className="w-5 h-5 text-[#57534E] absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="w-5 h-5 text-[#57534E] absolute end-4 top-1/2 -translate-y-1/2 pointer-events-none"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -1303,7 +1306,7 @@ export function StaffClient({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t.searchPlaceholder}
-              className="w-full h-[60px] pr-12 pl-4 rounded-[16px] bg-white border border-[#EAE4DC] text-[20px] text-[#1C1917] placeholder:text-[16px] placeholder:text-[#57534E] tabular-nums focus:outline-2 focus:outline-[#A8532A]"
+              className="w-full h-[60px] pe-11 ps-3.5 rounded-[16px] bg-white border border-[#EAE4DC] text-[20px] text-[#1C1917] placeholder:text-[14px] placeholder:text-[#57534E] tabular-nums focus:outline-2 focus:outline-[#A8532A]"
             />
           </div>
           <button

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 import { cardLine } from "@/lib/card-messages";
+import { isNearReward } from "@/lib/loyalty";
 
 interface MessageMember {
   id: string;
@@ -39,7 +40,7 @@ export function MessagesClient({
     // A points member's balance is their points: counting stamps here left the
     // "close to reward" audience empty on every points shop.
     const balance = unit === "points" ? m.points ?? 0 : m.stamps;
-    if (segment === "close") return balance >= rewardTarget - 1 && balance < rewardTarget;
+    if (segment === "close") return isNearReward(balance, rewardTarget, unit);
     if (segment === "lapsed") {
       const ref = m.last_visit_at ?? m.created_at;
       return ref ? now - new Date(ref).getTime() > twentyOneDaysMs : false;

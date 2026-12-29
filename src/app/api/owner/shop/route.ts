@@ -407,6 +407,7 @@ export async function PATCH(request: Request) {
       logo_url: parsed.data.logo_url || null,
       reward_target: parsed.data.reward_target,
       reward_label: parsed.data.reward_label,
+      reward_tiers: updates.reward_tiers,
       // The mode may have just changed, so every pass is redrawn in the unit the
       // shop earns in now. The balance is the member's own, untouched: a card
       // that earned stamps reads its stamps, and points reads its points.

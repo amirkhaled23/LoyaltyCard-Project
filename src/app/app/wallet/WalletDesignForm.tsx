@@ -36,6 +36,8 @@ export interface WalletDesignFormProps {
     qrSvg: string | null;
     /** The sample holder's name: Google shows it, Apple's card does not. */
     memberName: string;
+    /** True when the shop has no members yet and the balance is a sample. */
+    isSample?: boolean;
   };
 }
 
@@ -146,7 +148,9 @@ const copy = {
     platformGoogle: "Google Wallet",
     previewTitle: "Preview",
     previewHint: "Both cards are drawn from the same values, so they change together.",
-    sampleNote: "Counts shown are a sample.",
+    sampleBadge: "Example preview",
+    sampleNote: "Example preview — counts shown are sample values.",
+    liveMemberNote: (name: string) => `Live preview for ${name}`,
     googleNote:
       "Google picks the text colours itself and crops the logo into a circle; the text and label colours above are Apple's.",
     colorsTitle: "Colours",
@@ -217,7 +221,9 @@ const copy = {
     platformGoogle: "Google Wallet",
     previewTitle: "المعاينة",
     previewHint: "الكارتين مرسومين من نفس القيم، فبيتغيروا مع بعض.",
-    sampleNote: "الأرقام دي مثال.",
+    sampleBadge: "معاينة تجريبية",
+    sampleNote: "معاينة تجريبية — الأرقام دي مثال.",
+    liveMemberNote: (name: string) => `معاينة حقيقية لكارت ${name}`,
     googleNote:
       "جوجل بيختار لون النص بنفسه وبيقص اللوجو دايرة؛ لون النص والعناوين اللي فوق بتاع أبل.",
     colorsTitle: "الألوان",
@@ -947,6 +953,14 @@ export function WalletDesignForm({
               ))}
             </div>
 
+            {preview.isSample && (
+              <div className="mt-3 flex justify-center">
+                <span className="inline-flex items-center rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                  {t.sampleBadge}
+                </span>
+              </div>
+            )}
+
             <div className="mt-4 rounded-[16px] bg-[#F1F3F5] p-4">
               <div className="mx-auto w-full max-w-[300px]">
                 {platform === "apple" ? (
@@ -985,7 +999,9 @@ export function WalletDesignForm({
             </div>
 
             <p className="mt-3 text-[12px] leading-relaxed text-[#8A817A]">{t.stickyHint}</p>
-            <p className="mt-1 text-[11.5px] leading-relaxed text-[#A8A29E]">{t.sampleNote}</p>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-[#A8A29E]">
+              {preview.isSample ? t.sampleNote : t.liveMemberNote(preview.memberName)}
+            </p>
           </div>
         </aside>
       </div>

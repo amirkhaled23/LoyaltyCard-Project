@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage, type Language } from "@/lib/i18n";
+import { normalizePhone } from "@/lib/phone";
 
 interface JoinFormProps {
   slug: string;
@@ -24,6 +25,7 @@ const copy: Record<
     phoneLabel: string;
     errName: string;
     errPhone: string;
+    errPhoneInvalid: string;
     errGeneric: string;
     errNetwork: string;
     loading: string;
@@ -46,6 +48,7 @@ const copy: Record<
     phoneLabel: "Mobile number",
     errName: "Type your name",
     errPhone: "Type your mobile number",
+    errPhoneInvalid: "Enter a valid mobile number (at least 10 digits)",
     errGeneric: "Something went wrong, try again",
     errNetwork: "The connection failed, try again",
     loading: "One moment…",
@@ -69,6 +72,7 @@ const copy: Record<
     phoneLabel: "رقم الموبايل",
     errName: "اكتب اسمك",
     errPhone: "اكتب رقم موبايلك",
+    errPhoneInvalid: "رقم الموبايل مش مظبوط — لازم يكون ١٠ أرقام على الأقل",
     errGeneric: "حصلت مشكلة، جرّب تاني",
     errNetwork: "النت فيه مشكلة، جرّب تاني",
     loading: "لحظة...",
@@ -123,6 +127,10 @@ export function JoinForm({
       setError(t.errPhone);
       return;
     }
+    if (!normalizePhone(phone.trim())) {
+      setError(t.errPhoneInvalid);
+      return;
+    }
 
     setLoading(true);
     try {
@@ -142,6 +150,8 @@ export function JoinForm({
         already_member?: boolean;
         existing?: boolean;
         error?: string;
+        field?: string;
+        code?: string;
       };
 
       if (res.ok && data.already_member) {
@@ -158,7 +168,13 @@ export function JoinForm({
       }
 
       if (!res.ok || !data.cardPath) {
-        setError(data.error || t.errGeneric);
+        if (data.code === "invalid_phone" || data.field === "phone") {
+          setError(t.errPhoneInvalid);
+        } else if (data.code === "invalid_name" || data.field === "name") {
+          setError(t.errName);
+        } else {
+          setError(data.error || t.errGeneric);
+        }
         setLoading(false);
         return;
       }

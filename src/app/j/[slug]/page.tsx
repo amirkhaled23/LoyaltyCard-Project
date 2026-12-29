@@ -6,7 +6,12 @@ import { isWalletConfigured, getMissingEnvVars, getSiteUrl } from "@/lib/env";
 import { SetupScreen } from "@/components/SetupScreen";
 import { getShopSubscription } from "@/lib/billing";
 import { logoRadius, parseLogoShape } from "@/lib/logo-shape";
-import { LanguageToggle, type Language } from "@/lib/i18n";
+import {
+  CARD_LANG_COOKIE,
+  LanguageProvider,
+  LanguageToggle,
+  type Language,
+} from "@/lib/i18n";
 import { JoinForm } from "./JoinForm";
 import { parseMode, parseEgpPerPoint, parsePointsTarget } from "@/lib/loyalty";
 
@@ -20,7 +25,8 @@ export async function generateMetadata({
   const { slug } = await params;
   const base = getSiteUrl();
   const cookieStore = await cookies();
-  const lang: Language = cookieStore.get("stamp_lang")?.value === "ar" ? "ar" : "en";
+  const lang: Language =
+    cookieStore.get(CARD_LANG_COOKIE)?.value === "ar" ? "ar" : "en";
 
   // Each shop gets its own manifest and home-screen icon, so adding the card to
   // the home screen opens that shop's join page, not the owner dashboard.
@@ -60,7 +66,8 @@ export default async function JoinPage({
 
   const { slug } = await params;
   const cookieStore = await cookies();
-  const lang: Language = cookieStore.get("stamp_lang")?.value === "ar" ? "ar" : "en";
+  const lang: Language =
+    cookieStore.get(CARD_LANG_COOKIE)?.value === "ar" ? "ar" : "en";
   const t = copy[lang];
 
   const admin = createAdminClient();
@@ -97,70 +104,72 @@ export default async function JoinPage({
   const walletEnabled = isWalletConfigured();
 
   return (
-    <main
-      dir={lang === "ar" ? "rtl" : "ltr"}
-      className="min-h-dvh flex items-center justify-center p-5 md:p-8 bg-[#FBF8F4]"
-    >
-      <div className="w-full max-w-[400px]">
-        <div className="flex justify-end mb-3">
-          <LanguageToggle />
-        </div>
-        <div className="w-full bg-white rounded-[16px] p-6 border border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,.06),0_8px_24px_rgba(28,25,23,.06)]">
-          <div className="mb-4">
-            {shop.logo_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={shop.logo_url}
-                alt={shop.name}
-                className="object-contain border border-[#EAE4DC]"
-                style={{
-                  width: 56,
-                  height: 56,
-                  borderRadius: logoRadius(logoShape, 56),
-                }}
-              />
-            ) : (
-              <div
-                className="flex items-center justify-center text-white font-display font-bold"
-                style={{
-                  width: 56,
-                  height: 56,
-                  borderRadius: logoRadius(logoShape, 56),
-                  backgroundColor: shop.brand_color || "#A8532A",
-                  fontSize: 24,
-                }}
-              >
-                {shop.name.trim().slice(0, 1)}
-              </div>
-            )}
+    <LanguageProvider initialLang={lang} cookieName={CARD_LANG_COOKIE}>
+      <main
+        dir={lang === "ar" ? "rtl" : "ltr"}
+        className="min-h-dvh flex items-center justify-center p-5 md:p-8 bg-[#FBF8F4]"
+      >
+        <div className="w-full max-w-[400px]">
+          <div className="flex justify-end mb-3">
+            <LanguageToggle />
           </div>
+          <div className="w-full bg-white rounded-[16px] p-6 border border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,.06),0_8px_24px_rgba(28,25,23,.06)]">
+            <div className="mb-4">
+              {shop.logo_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={shop.logo_url}
+                  alt={shop.name}
+                  className="object-contain border border-[#EAE4DC]"
+                  style={{
+                    width: 56,
+                    height: 56,
+                    borderRadius: logoRadius(logoShape, 56),
+                  }}
+                />
+              ) : (
+                <div
+                  className="flex items-center justify-center text-white font-display font-bold"
+                  style={{
+                    width: 56,
+                    height: 56,
+                    borderRadius: logoRadius(logoShape, 56),
+                    backgroundColor: shop.brand_color || "#A8532A",
+                    fontSize: 24,
+                  }}
+                >
+                  {shop.name.trim().slice(0, 1)}
+                </div>
+              )}
+            </div>
 
-          <span className="block text-[15px] font-semibold text-[#57534E] mb-1">
-            {shop.name}
-          </span>
-          <h1 className="font-display text-[22px] font-semibold text-[#1C1917] mb-1">
-            {t.heading}
-          </h1>
-          <p className="text-[15px] text-[#57534E] mb-6">{t.subtitle}</p>
+            <span className="block text-[15px] font-semibold text-[#57534E] mb-1">
+              {shop.name}
+            </span>
+            <h1 className="font-display text-[22px] font-semibold text-[#1C1917] mb-1">
+              {t.heading}
+            </h1>
+            <p className="text-[15px] text-[#57534E] mb-6">{t.subtitle}</p>
 
-          {isExpired && (
-            <p className="mb-4 rounded-[12px] bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-[13px] font-medium text-amber-900">
-              {t.expired}
-            </p>
-          )}
+            {isExpired && (
+              <p className="mb-4 rounded-[12px] bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-[13px] font-medium text-amber-900">
+                {t.expired}
+              </p>
+            )}
 
-          <JoinForm
-            slug={shop.slug}
-            brandColor={shop.brand_color || "#A8532A"}
-            walletEnabled={walletEnabled}
-            mode={parseMode(loyalty?.loyalty_mode)}
-            egpPerPoint={parseEgpPerPoint(loyalty?.egp_per_point)}
-            pointsTarget={parsePointsTarget(loyalty?.points_target)}
-            stampsTarget={shop.reward_target}
-            rewardLabel={shop.reward_label}
-          />
+            <JoinForm
+              slug={shop.slug}
+              brandColor={shop.brand_color || "#A8532A"}
+              walletEnabled={walletEnabled}
+              mode={parseMode(loyalty?.loyalty_mode)}
+              egpPerPoint={parseEgpPerPoint(loyalty?.egp_per_point)}
+              pointsTarget={parsePointsTarget(loyalty?.points_target)}
+              stampsTarget={shop.reward_target}
+              rewardLabel={shop.reward_label}
+            />
+          </div>
         </div>
-      </div>
-    </main>
+      </main>
+    </LanguageProvider>
   );
 }

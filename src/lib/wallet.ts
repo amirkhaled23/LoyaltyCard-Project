@@ -1,5 +1,6 @@
 import { SignJWT, importPKCS8 } from "jose";
 import { getSiteUrl, isWalletConfigured } from "./env";
+import { detectCardLang, unitWord } from "./card-messages";
 
 let loggedBootStatus = false;
 
@@ -103,15 +104,32 @@ export function buildLoyaltyObject(params: {
   cardToken: string;
   shopSlug: string;
   brandColor: string;
+  mode?: "stamps" | "points";
+  lang?: "en" | "ar";
 }) {
   const issuerId = process.env.GOOGLE_WALLET_ISSUER_ID!;
   const classId = `${issuerId}.shop_${params.shopSlug.replace(/-/g, "_")}`;
   const objectId = `${issuerId}.member_${params.memberId}`;
+  const mode = params.mode || "stamps";
+  const lang = params.lang || detectCardLang({ rewardLabel: params.rewardLabel });
   const remaining = Math.max(0, params.rewardTarget - params.stamps);
+  const label =
+    lang === "ar"
+      ? mode === "points"
+        ? "نقاط"
+        : "ستامب"
+      : mode === "points"
+        ? "POINTS"
+        : "STAMPS";
+  const header = lang === "ar" ? "المكافأة" : "REWARD";
   const rewardLine =
-    remaining === 0
-      ? "مكافأتك جاهزة"
-      : `باقي ${remaining} على ${params.rewardLabel}`;
+    lang === "ar"
+      ? remaining === 0
+        ? "مكافأتك جاهزة"
+        : `باقي ${remaining} ${mode === "points" ? "نقطة" : "ختم"} على ${params.rewardLabel}`
+      : remaining === 0
+        ? "Your reward is ready"
+        : `${remaining} more ${unitWord(remaining, mode)} for ${params.rewardLabel}`;
 
   return {
     id: objectId,
@@ -121,7 +139,7 @@ export function buildLoyaltyObject(params: {
     accountId: params.memberId,
     hexBackgroundColor: params.brandColor || "#A8532A",
     loyaltyPoints: {
-      label: "ستامب",
+      label,
       balance: {
         string: String(params.stamps),
       },
@@ -129,7 +147,7 @@ export function buildLoyaltyObject(params: {
     textModulesData: [
       {
         id: "reward_status",
-        header: "المكافأة",
+        header,
         body: rewardLine,
       },
     ],
@@ -149,6 +167,8 @@ export async function createSaveWalletUrl(params: {
   cardToken: string;
   shopSlug: string;
   brandColor: string;
+  mode?: "stamps" | "points";
+  lang?: "en" | "ar";
 }): Promise<string | null> {
   logWalletBootStatusOnce();
   if (!isWalletConfigured()) return null;
@@ -180,6 +200,8 @@ export async function patchLoyaltyObjectInBackground(params: {
   stamps: number;
   rewardTarget: number;
   rewardLabel: string;
+  mode?: "stamps" | "points";
+  lang?: "en" | "ar";
 }) {
   if (!isWalletConfigured()) return;
 
@@ -188,11 +210,26 @@ export async function patchLoyaltyObjectInBackground(params: {
     if (!token) return;
     const issuerId = process.env.GOOGLE_WALLET_ISSUER_ID!;
     const objectId = `${issuerId}.member_${params.memberId}`;
+    const mode = params.mode || "stamps";
+    const lang = params.lang || detectCardLang({ rewardLabel: params.rewardLabel });
     const remaining = Math.max(0, params.rewardTarget - params.stamps);
+    const label =
+      lang === "ar"
+        ? mode === "points"
+          ? "نقاط"
+          : "ستامب"
+        : mode === "points"
+          ? "POINTS"
+          : "STAMPS";
+    const header = lang === "ar" ? "المكافأة" : "REWARD";
     const rewardLine =
-      remaining === 0
-        ? "مكافأتك جاهزة"
-        : `باقي ${remaining} على ${params.rewardLabel}`;
+      lang === "ar"
+        ? remaining === 0
+          ? "مكافأتك جاهزة"
+          : `باقي ${remaining} ${mode === "points" ? "نقطة" : "ختم"} على ${params.rewardLabel}`
+        : remaining === 0
+          ? "Your reward is ready"
+          : `${remaining} more ${unitWord(remaining, mode)} for ${params.rewardLabel}`;
 
     const res = await fetch(
       `https://walletobjects.googleapis.com/walletobjects/v1/loyaltyObject/${encodeURIComponent(
@@ -206,13 +243,13 @@ export async function patchLoyaltyObjectInBackground(params: {
         },
         body: JSON.stringify({
           loyaltyPoints: {
-            label: "ستامب",
+            label,
             balance: { string: String(params.stamps) },
           },
           textModulesData: [
             {
               id: "reward_status",
-              header: "المكافأة",
+              header,
               body: rewardLine,
             },
           ],

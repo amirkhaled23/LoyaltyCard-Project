@@ -42,14 +42,14 @@ export function MembersClient({
       <div className="flex items-center gap-2">
         <input
           type="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder={
-          lang === "ar"
-            ? "ابحث بالاسم أو آخر \u2066٤\u2069 أرقام"
-            : "Search by name or last 4 digits"
-        }
-          className="flex-1 min-w-0 h-[52px] px-4 rounded-[16px] bg-white border border-[#EAE4DC] text-[16px]"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={
+            lang === "ar"
+              ? "الاسم أو آخر \u2066٤\u2069 أرقام"
+              : "Name or last 4 digits"
+          }
+          className="flex-1 min-w-0 h-[52px] px-4 rounded-[16px] bg-white border border-[#EAE4DC] text-[16px] placeholder:text-[14px]"
         />
         <a
           href="/api/owner/members/export"

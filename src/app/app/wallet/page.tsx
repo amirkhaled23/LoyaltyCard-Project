@@ -4,7 +4,12 @@ import { AppSubHeader } from "@/components/AppSubHeader";
 import { loadShopSettings } from "@/lib/shop-settings";
 import { qrSvgFor } from "@/lib/qr-svg";
 import { getSiteUrl } from "@/lib/env";
-import { parseMode, parsePointsTarget } from "@/lib/loyalty";
+import {
+  cardRewardLabel,
+  memberBalance,
+  parseMode,
+  parsePointsTarget,
+} from "@/lib/loyalty";
 import { previewCount, walletDesign } from "@/lib/wallet-card";
 import { WalletDesignForm } from "./WalletDesignForm";
 
@@ -58,21 +63,37 @@ export default async function WalletCardPage() {
     mode === "points"
       ? parsePointsTarget(shop.points_target)
       : Math.max(2, Number(shop.reward_target) || 8);
-  const count = previewCount(mode, target);
 
-  // A real member's card token, so the QR and the line under it are the real
-  // thing rather than a placeholder. A shop with no members yet gets its join
-  // link instead.
+  // A real member's card token and balance, so the preview matches their live
+  // card. A shop with no members yet shows a clearly labelled example instead.
   const admin = createAdminClient();
   const { data: sample } = await admin
     .from("members")
-    .select("card_token, name")
+    .select("card_token, name, stamps, points")
     .eq("shop_id", shop.id)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
 
-  const sampleRow = sample as { card_token?: string; name?: string } | null;
+  const sampleRow = sample as {
+    card_token?: string;
+    name?: string;
+    stamps?: number | null;
+    points?: number | null;
+  } | null;
+  const isSample = !sampleRow;
+  const count = sampleRow
+    ? mode === "points"
+      ? memberBalance(sampleRow, "points")
+      : Math.min(target, memberBalance(sampleRow, "stamps"))
+    : previewCount(mode, target);
+  const rewardLabel =
+    cardRewardLabel({
+      rewardLabel: shop.reward_label,
+      rewardTiers: shop.reward_tiers,
+      count,
+      target,
+    }) || shop.reward_label;
   const token = String(sampleRow?.card_token || "");
   const memberName = String(sampleRow?.name || "Ahmed");
   const qrValue = token
@@ -96,7 +117,7 @@ export default async function WalletCardPage() {
           name: shop.name,
           slug: shop.slug,
           logoUrl: shop.logo_url,
-          rewardLabel: shop.reward_label,
+          rewardLabel,
           brandColor: shop.brand_color,
           mode,
         }}
@@ -108,6 +129,7 @@ export default async function WalletCardPage() {
           code: token || shop.slug,
           qrSvg,
           memberName,
+          isSample,
         }}
       />
     </main>

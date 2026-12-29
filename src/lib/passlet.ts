@@ -15,9 +15,10 @@
  * walletReadyForShop() returns false and the shop gets no wallet button.
  */
 import { createAdminClient } from "@/lib/supabase/server";
-import { cardMessageState, toastLine } from "@/lib/card-messages";
+import { cardMessageState, detectCardLang, toastLine } from "@/lib/card-messages";
 import { sanitizeUrl } from "@/lib/links";
 import {
+  cardRewardLabel,
   parseMode,
   parsePointsTarget,
   resolveProgram,
@@ -52,6 +53,8 @@ export interface PassletShop {
   logo_url?: string | null;
   reward_target: number;
   reward_label: string;
+  /** The shop's reward ladder, so the pass names the same reward as the card. */
+  reward_tiers?: unknown;
   /** Stamps or points: the pass counts in the card's own unit. */
   mode?: LoyaltyMode;
   /** What a points reward costs. Only used in points mode. */
@@ -252,8 +255,15 @@ export function passVariables(
     counterlabel: counter.label,
     counterLine: `\u2066${counter.label} ${counter.count} / ${counter.target}\u2069`,
     // Under the card's REWARD label this is the reward itself, not the
-    // progress: stampLine already says how many stamps are left.
-    rewardLine: String(shop.reward_label),
+    // progress: stampLine already says how many stamps are left. Use the same
+    // ladder resolution as the web card so pass and card never disagree.
+    rewardLine:
+      cardRewardLabel({
+        rewardLabel: shop.reward_label,
+        rewardTiers: shop.reward_tiers,
+        count: counter.count,
+        target: counter.target,
+      }) || String(shop.reward_label),
     cardUrl: `${siteUrl}/c/${member.card_token}`,
     // The template already labels this line ("عضو منذ"), so the value is the
     // date alone; otherwise the phrase appears twice.
@@ -603,20 +613,20 @@ function variablesDiffer(
 }
 
 /**
- * The lock-screen line for a stamp, in the card's own voice.
+ * The lock-screen line for a stamp, in the card's own voice and language.
  *
- * Arabic only, always: these are the Egyptian lines the card page flashes, taken
- * from the same function so the two can never drift. The seed is the new count,
- * so each stamp gets a different line and the same stamp never changes its words.
+ * The seed is the new count, so each stamp gets a different line and the same
+ * stamp never changes its words.
  */
 export function stampNotificationBody(
   count: number,
   target: number,
-  mode: "stamps" | "points" = "stamps"
+  mode: "stamps" | "points" = "stamps",
+  lang: "en" | "ar" = "en"
 ): string {
   const state = cardMessageState(count, target);
   const left = Math.max(0, target - count);
-  return toastLine(state, left, count, null, mode);
+  return toastLine(state, left, count, null, mode, lang);
 }
 
 /**
@@ -721,13 +731,15 @@ export async function notifyPassChange(input: {
   count: number;
   target: number;
   mode?: "stamps" | "points";
+  lang?: "en" | "ar";
   reason: "stamp" | "redeem";
 }): Promise<void> {
   const mode = input.mode || "stamps";
+  const lang = input.lang || "en";
   const body =
     input.reason === "redeem"
-      ? toastLine("used", Math.max(0, input.target - input.count), input.count, null, mode)
-      : stampNotificationBody(input.count, input.target, mode);
+      ? toastLine("used", Math.max(0, input.target - input.count), input.count, null, mode, lang)
+      : stampNotificationBody(input.count, input.target, mode, lang);
   const idempotencyKey = `${input.reason}:${input.passId}:${input.revision}`;
   // A stamp is worth a Google message when it is the first one or the one that
   // fills the card. A redeem always is.
@@ -809,6 +821,20 @@ async function fillCounterContext(
   }
   if (shop.mode === undefined) shop.mode = "stamps";
 
+  if (shop.reward_tiers === undefined) {
+    try {
+      const { data } = await admin
+        .from("shops")
+        .select("reward_tiers")
+        .eq("id", shop.id)
+        .maybeSingle();
+      shop.reward_tiers =
+        (data as { reward_tiers?: unknown } | null)?.reward_tiers ?? null;
+    } catch {
+      // No reward_tiers column: fall back to reward_label.
+    }
+  }
+
   if (member.points === undefined || member.program === undefined) {
     try {
       const { data } = await admin
@@ -866,12 +892,17 @@ export async function syncPass(
     // A stamp that changed the pass is worth a lock-screen line. Not awaited:
     // the wallet's answer never delays the stamp.
     if (options.notify) {
+      const lang = detectCardLang({
+        rewardLabel: nextVars.rewardLine,
+        shopName: shop.name,
+      });
       void notifyPassChange({
         passId: updated.id,
         revision: updated.revision,
         count: counter.count,
         target: counter.target,
         mode: counter.program,
+        lang,
         reason: options.notify,
       });
     }

@@ -312,11 +312,29 @@ export function AnalyticsClient({
                     {item.name}
                     <span style={{ color: MUTED }}>
                       {" · "}
-                      {item.kind === "redeem"
-                    ? t.redeemed
-                    : summary.program === "points"
-                      ? t.earnedPoints
-                      : t.earnedStamp}
+                      {(() => {
+                        if (item.kind === "redeem") {
+                          const spent = Math.abs(item.delta || 0);
+                          if (summary.program === "points" && spent > 0) {
+                            return lang === "ar"
+                              ? `${t.redeemed} (-${spent} نقطة)`
+                              : `${t.redeemed} (-${spent} pts)`;
+                          }
+                          return t.redeemed;
+                        }
+                        if (summary.program === "points") {
+                          const pts = Math.max(1, Math.abs(item.delta || 0) || 1);
+                          const egp = Math.round(pts * summary.egpPerPoint);
+                          return lang === "ar"
+                            ? `خد +${pts} نقطة (${egp} ج.م)`
+                            : `earned +${pts} ${pts === 1 ? "pt" : "pts"} (${egp} EGP)`;
+                        }
+                        const n = Math.max(1, Math.abs(item.delta || 0) || 1);
+                        if (lang === "ar") {
+                          return n > 1 ? `خد +${n} أختام` : `خد +1 ختم`;
+                        }
+                        return n > 1 ? `earned +${n} stamps` : t.earnedStamp;
+                      })()}
                     </span>
                   </span>
                   <span className="shrink-0 text-[11.5px] tabular-nums" style={{ color: MUTED }}>

@@ -6,6 +6,7 @@ import {
   getPassNotification,
   isPassletConfigured,
 } from "@/lib/passlet";
+import { detectCardLang } from "@/lib/card-messages";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,8 +22,15 @@ const bodySchema = z.object({
   days: z.coerce.number().int().min(1).max(365).optional(),
 });
 
-const DEFAULT_LINE = (name: string, days: number) =>
-  `${name}، بقالك ${days} يوم مجيتش. وحشتنا والله، عدّي علينا`;
+const DEFAULT_LINE = (
+  name: string,
+  shop: string,
+  days: number,
+  lang: "en" | "ar"
+) =>
+  lang === "en"
+    ? `Hey ${name}, it's been ${days} days since your last visit at ${shop} — we miss you!`
+    : `${name}، بقالك ${days} يوم مجيتش. وحشتنا والله، عدّي علينا`;
 
 function render(
   template: string,
@@ -104,7 +112,7 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   const { data: shop } = await admin
     .from("shops")
-    .select("id, name, comeback_message, comeback_days")
+    .select("id, name, reward_label, comeback_message, comeback_days")
     .eq("owner_id", user.id)
     .order("created_at", { ascending: true })
     .limit(1)
@@ -203,10 +211,14 @@ export async function POST(request: Request) {
       : Number(shop.comeback_days) > 0
       ? Number(shop.comeback_days)
       : 21;
+  const cardLang = detectCardLang({
+    rewardLabel: shop.reward_label,
+    shopName: shop.name,
+  });
   const template =
     (parsed.data.message || "").trim() ||
     (shop.comeback_message || "").trim() ||
-    DEFAULT_LINE(member.name || "", days);
+    DEFAULT_LINE(member.name || "", shop.name || "", days, cardLang);
   const message = render(template, {
     name: member.name || "",
     shop: shop.name || "",
