@@ -97,6 +97,9 @@ export function CardDesignForm({
   const setName = setOwnName;
   const [brandColor, setBrandColor] = useState(text(shop.brand_color) || "#A8532A");
   const [logoUrl, setLogoUrl] = useState(text(shop.logo_url));
+  // A logo that was uploaded or cropped lives only in this state until the card
+  // is saved, so the form has to say so and has to ask before it is dropped.
+  const [logoDirty, setLogoDirty] = useState(false);
   const [rewardTarget, setRewardTarget] = useState(
     Number.isFinite(Number(shop.reward_target)) && Number(shop.reward_target) >= 2
       ? Number(shop.reward_target)
@@ -230,6 +233,7 @@ export function CardDesignForm({
       if (!blob) throw new Error("no_blob");
       const url = await uploadLogoBlob(blob, "logo-square.png");
       setLogoUrl(url);
+      setLogoDirty(true);
       setCropSrc(null);
     } catch {
       setLogoError(t.saveError);
@@ -244,6 +248,31 @@ export function CardDesignForm({
     setCropZoom(1);
     setCropOffset({ x: 0, y: 0 });
   }
+
+  // Closing the tab, reloading, or following a link out of this page drops the
+  // logo silently otherwise: it is a file in storage that nothing points at yet.
+  useEffect(() => {
+    if (!logoDirty) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = t.logoLeave;
+      return t.logoLeave;
+    };
+    const onClick = (event: MouseEvent) => {
+      const link = (event.target as HTMLElement | null)?.closest("a[href]");
+      if (!link) return;
+      if (!window.confirm(t.logoLeave)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [logoDirty, t.logoLeave]);
 
   async function handleLogoFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -271,6 +300,7 @@ export function CardDesignForm({
         return;
       }
       setLogoUrl(data.url);
+      setLogoDirty(true);
     } catch {
       setLogoError(t.saveError);
     } finally {
@@ -404,6 +434,7 @@ export function CardDesignForm({
         ok: true,
         text: t.saved,
       });
+      setLogoDirty(false);
       router.refresh();
     } catch {
       setMsg({ ok: false, text: t.saveError });
@@ -458,6 +489,11 @@ export function CardDesignForm({
                 />
               </label>
               <p className="text-[12px] text-[#57534E]">{t.logoHint}</p>
+              {logoDirty && (
+                <p className="text-[12px] font-semibold text-[#A8532A]" role="status">
+                  {t.logoUnsaved}
+                </p>
+              )}
             </div>
           </div>
           {logoError && (
@@ -469,7 +505,10 @@ export function CardDesignForm({
             type="url"
             dir="ltr"
             value={logoUrl}
-            onChange={(e) => setLogoUrl(e.target.value)}
+            onChange={(e) => {
+              setLogoUrl(e.target.value);
+              setLogoDirty(true);
+            }}
             placeholder={t.logoUrlLabel}
             className="w-full h-[44px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13px]"
           />

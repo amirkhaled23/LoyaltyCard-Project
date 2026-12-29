@@ -87,6 +87,7 @@ const copy = {
     showCode: "Show this code to staff",
     switchTo: "عربي",
     switchLabel: "Switch to Arabic",
+    directions: "Directions",
   },
   ar: {
     welcome: (name: string) => `أهلاً يا ${name}`,
@@ -114,6 +115,7 @@ const copy = {
     showCode: "ورّي الكود للموظف",
     switchTo: "EN",
     switchLabel: "Switch to English",
+    directions: "الاتجاهات",
   },
 };
 
@@ -525,8 +527,58 @@ export function CustomerCard({
           }}
         >
           {shopAddress && (
-            <p style={{ fontSize: 11.5, fontWeight: 400, opacity: 0.7 }}>
-              {shopAddress}
+            // The setup screen promises the address comes with a way to get
+            // there. The address is the destination; nothing is guessed from
+            // it beyond that.
+            <p
+              style={{
+                fontSize: 11.5,
+                fontWeight: 400,
+                opacity: 0.7,
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                flexWrap: "wrap",
+              }}
+            >
+              <span dir="auto">{shopAddress}</span>
+              <a
+                href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+                  shopAddress
+                )}`}
+                target="_blank"
+                rel="noreferrer"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  padding: "3px 9px",
+                  borderRadius: 999,
+                  border: `1px solid ${hexWithAlpha(on, 0.35)}`,
+                  color: on,
+                  fontSize: 11,
+                  fontWeight: 600,
+                  textDecoration: "none",
+                  opacity: 0.95,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                <svg
+                  width="11"
+                  height="11"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z" />
+                  <circle cx="12" cy="10" r="2.6" />
+                </svg>
+                {t.directions}
+              </a>
             </p>
           )}
           {shopHours && (
