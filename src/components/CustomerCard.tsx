@@ -194,7 +194,7 @@ export function CustomerCard({
   const shown = balance;
   const filled = Math.min(balance, rewardTarget);
   const unit: "stamps" | "points" = isPoints ? "points" : "stamps";
-  const remaining = Math.max(0, rewardTarget - shown);
+
   const rewardReady = shown >= rewardTarget;
 
   const tiers = (rewardTiers || [])
@@ -203,7 +203,15 @@ export function CustomerCard({
     .sort((a, b) => a.at - b.at);
   // One rung is a ladder too; a row with no count is the only thing ignored.
   const ladder = tiers;
-  const nextTier = ladder.find((tier) => tier.at > shown);
+  // Only rungs the card itself counts up to: a rung past the target would name
+  // a reward the "x / target" line never reaches.
+  const nextTier = ladder.find(
+    (tier) => tier.at > shown && tier.at <= rewardTarget
+  );
+  // Measured to the reward the title names. It used to be measured to the
+  // shop's target while the ladder sold the same reward earlier, so a member
+  // read "Free coffee - 350 more points" beside a Free coffee rung at 188.
+  const remaining = Math.max(0, (nextTier ? nextTier.at : rewardTarget) - shown);
 
   // The hero line is the shop's reward name, except when the card is full: then
   // it must name the reward the balance actually buys, which is the top rung of
@@ -213,7 +221,9 @@ export function CustomerCard({
   const rewardName =
     shown >= rewardTarget && topRung && topRung.label
       ? topRung.label
-      : rewardLabel;
+      : nextTier && nextTier.label
+        ? nextTier.label
+        : rewardLabel;
 
   return (
     <section
