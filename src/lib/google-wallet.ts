@@ -1,0 +1,709 @@
+/**
+ * Native Google Wallet Loyalty API integration for Seal.
+ *
+ * Server-only: reads service account credentials exclusively from environment
+ * variables and must never be imported from client components.
+ *
+ * Feature-flagged behind GOOGLE_WALLET_ENABLED. When the flag is off or any
+ * required credential is missing, every exported function returns null/false
+ * cleanly without throwing.
+ */
+import { SignJWT, importPKCS8 } from "jose";
+import { createAdminClient } from "./supabase/server";
+import { getSiteUrl } from "./env";
+import {
+  cardRewardLabel,
+  parsePointsTarget,
+  parseRungs,
+  resolveProgram,
+} from "./loyalty";
+import { detectCardLang } from "./card-messages";
+
+const WALLET_API_BASE = "https://walletobjects.googleapis.com/walletobjects/v1";
+const OAUTH_TOKEN_URL = "https://oauth2.googleapis.com/token";
+const WALLET_SCOPE = "https://www.googleapis.com/auth/wallet_object.issuer";
+const FALLBACK_PUBLIC_ORIGIN = "https://seal-eg.vercel.app";
+const REQUEST_TIMEOUT_MS = 10_000;
+
+const TOKEN_TTL_BUFFER_MS = 5 * 60 * 1000; // refresh 5 min before expiry
+const CLASS_CACHE_TTL_MS = 10 * 60 * 1000;
+const SAVE_URL_CACHE_TTL_MS = 60 * 1000;
+const GOOGLE_NOTIFY_WINDOW_MS = 24 * 60 * 60 * 1000;
+const GOOGLE_NOTIFY_MAX_PER_WINDOW = 3;
+
+export interface GoogleWalletShop {
+  id: string;
+  name: string;
+  slug: string;
+  brand_color?: string | null;
+  logo_url?: string | null;
+  reward_target: number;
+  reward_label: string;
+  reward_tiers?: unknown;
+  loyalty_mode?: string | null;
+  points_target?: number | null;
+}
+
+export interface GoogleWalletCustomer {
+  id: string;
+  name: string;
+  phone?: string | null;
+  stamps: number;
+  points?: number | null;
+  program?: string | null;
+  card_token: string;
+}
+
+interface GoogleWalletConfig {
+  issuerId: string;
+  saEmail: string;
+  privateKeyPem: string;
+}
+
+function cleanEnvValue(raw: string | undefined): string {
+  if (!raw) return "";
+  let v = raw.trim();
+  if (
+    (v.startsWith('"') && v.endsWith('"')) ||
+    (v.startsWith("'") && v.endsWith("'"))
+  ) {
+    v = v.slice(1, -1).trim();
+  }
+  return v;
+}
+
+function getConfig(): GoogleWalletConfig | null {
+  const issuerId = cleanEnvValue(process.env.GOOGLE_WALLET_ISSUER_ID);
+  const saEmail = cleanEnvValue(process.env.GOOGLE_WALLET_SA_EMAIL);
+  const rawKey = cleanEnvValue(process.env.GOOGLE_WALLET_SA_PRIVATE_KEY);
+  if (!issuerId || !saEmail || !rawKey) return null;
+  const privateKeyPem = rawKey.replace(/\\n/g, "\n");
+  return { issuerId, saEmail, privateKeyPem };
+}
+
+/**
+ * True only when the GOOGLE_WALLET_ENABLED feature flag is explicitly enabled
+ * and all required server-side credentials are present.
+ */
+export function isGoogleWalletEnabled(): boolean {
+  const flag = cleanEnvValue(process.env.GOOGLE_WALLET_ENABLED).toLowerCase();
+  if (flag !== "true" && flag !== "1") return false;
+  return Boolean(getConfig());
+}
+
+function getPublicSiteUrl(): string {
+  const site = getSiteUrl();
+  if (
+    site.startsWith("http://localhost") ||
+    site.startsWith("http://127.") ||
+    !site.startsWith("https://")
+  ) {
+    return FALLBACK_PUBLIC_ORIGIN;
+  }
+  return site;
+}
+
+function normalizeHexColor(raw: string | null | undefined): string {
+  const value = (raw || "").trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(value)) return value.toUpperCase();
+  if (/^#[0-9a-fA-F]{3}$/.test(value)) {
+    const r = value[1];
+    const g = value[2];
+    const b = value[3];
+    return `#${r}${r}${g}${g}${b}${b}`.toUpperCase();
+  }
+  return "#A8532A";
+}
+
+function sanitizeWalletIdPart(v: string): string {
+  return v.replace(/[^a-zA-Z0-9._-]/g, "_");
+}
+
+export function loyaltyClassId(shopId: string): string {
+  const cfg = getConfig();
+  if (!cfg) throw new Error("Google Wallet is not configured");
+  return `${cfg.issuerId}.shop_${sanitizeWalletIdPart(shopId)}`;
+}
+
+export function loyaltyObjectId(customerId: string): string {
+  const cfg = getConfig();
+  if (!cfg) throw new Error("Google Wallet is not configured");
+  return `${cfg.issuerId}.cust_${sanitizeWalletIdPart(customerId)}`;
+}
+
+function memberCodeFromPhone(phone: string | null | undefined): string {
+  const digits = (phone || "").replace(/\D/g, "");
+  if (digits.length < 8) return "";
+  const tail = digits.slice(-8);
+  return `${tail.slice(0, 4)} ${tail.slice(4)}`;
+}
+
+// --- In-memory caches ---
+let cachedAccessToken: { token: string; expiresAt: number } | null = null;
+const classCache = new Map<string, number>();
+const saveUrlCache = new Map<string, { url: string; expiresAt: number }>();
+const notifyMemoryMap = new Map<string, number[]>();
+
+async function getAccessToken(cfg: GoogleWalletConfig): Promise<string> {
+  const now = Date.now();
+  if (
+    cachedAccessToken &&
+    cachedAccessToken.expiresAt - TOKEN_TTL_BUFFER_MS > now
+  ) {
+    return cachedAccessToken.token;
+  }
+
+  const key = await importPKCS8(cfg.privateKeyPem, "RS256");
+  const assertion = await new SignJWT({ scope: WALLET_SCOPE })
+    .setProtectedHeader({ alg: "RS256", typ: "JWT" })
+    .setIssuer(cfg.saEmail)
+    .setAudience(OAUTH_TOKEN_URL)
+    .setIssuedAt()
+    .setExpirationTime("1h")
+    .sign(key);
+
+  const res = await fetch(OAUTH_TOKEN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion,
+    }),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+
+  if (!res.ok) {
+    let detail = "";
+    try {
+      const errBody = (await res.json()) as {
+        error?: string;
+        error_description?: string;
+      };
+      detail = errBody.error_description || errBody.error || "";
+    } catch {
+      // ignore non-JSON body
+    }
+    throw new Error(
+      `Google OAuth token failed (${res.status})${detail ? `: ${detail}` : ""}`
+    );
+  }
+
+  const data = (await res.json()) as {
+    access_token: string;
+    expires_in?: number;
+  };
+  const expiresInMs = Math.max(60, Number(data.expires_in) || 3600) * 1000;
+  cachedAccessToken = {
+    token: data.access_token,
+    expiresAt: now + expiresInMs,
+  };
+  return data.access_token;
+}
+
+async function readGoogleErrorMessage(res: Response): Promise<string> {
+  try {
+    const data = (await res.json()) as { error?: { message?: string } };
+    return data?.error?.message || "";
+  } catch {
+    return "";
+  }
+}
+
+export async function ensureLoyaltyClass(
+  shop: GoogleWalletShop
+): Promise<string | null> {
+  if (!isGoogleWalletEnabled()) return null;
+  const cfg = getConfig()!;
+  const classId = `${cfg.issuerId}.shop_${sanitizeWalletIdPart(shop.id)}`;
+  const color = normalizeHexColor(shop.brand_color);
+  const publicOrigin = getPublicSiteUrl();
+  const rawLogo = (shop.logo_url || "").trim();
+  const logoUri =
+    rawLogo && rawLogo.startsWith("https://")
+      ? rawLogo
+      : `${publicOrigin}/api/shop-icon/${encodeURIComponent(shop.slug)}/512`;
+
+  const cacheKey = `${classId}|${shop.name}|${color}|${logoUri}`;
+  const cachedUntil = classCache.get(cacheKey);
+  if (cachedUntil && cachedUntil > Date.now()) {
+    return classId;
+  }
+
+  const body = {
+    id: classId,
+    issuerName: "Seal",
+    programName: shop.name,
+    localizedIssuerName: {
+      defaultValue: { language: "en-US", value: "Seal" },
+    },
+    localizedProgramName: {
+      defaultValue: { language: "en-US", value: shop.name },
+    },
+    hexBackgroundColor: color,
+    programLogo: {
+      sourceUri: { uri: logoUri },
+      contentDescription: {
+        defaultValue: { language: "en-US", value: `${shop.name} logo` },
+      },
+    },
+    reviewStatus: "DRAFT",
+    countryCode: "EG",
+    classTemplateInfo: {
+      cardTemplateOverride: {
+        cardRowTemplateInfos: [
+          {
+            twoItems: {
+              startItem: {
+                firstValue: {
+                  fields: [{ fieldPath: "object.textModulesData['stamps']" }],
+                },
+              },
+              endItem: {
+                firstValue: {
+                  fields: [{ fieldPath: "object.loyaltyPoints" }],
+                },
+              },
+            },
+          },
+          {
+            oneItem: {
+              item: {
+                firstValue: {
+                  fields: [
+                    { fieldPath: "object.textModulesData['next_reward']" },
+                  ],
+                },
+              },
+            },
+          },
+        ],
+      },
+    },
+  };
+
+  const token = await getAccessToken(cfg);
+  const createRes = await fetch(`${WALLET_API_BASE}/loyaltyClass`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+
+  if (createRes.status === 409) {
+    const patchRes = await fetch(
+      `${WALLET_API_BASE}/loyaltyClass/${encodeURIComponent(classId)}`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          issuerName: body.issuerName,
+          programName: body.programName,
+          localizedIssuerName: body.localizedIssuerName,
+          localizedProgramName: body.localizedProgramName,
+          hexBackgroundColor: body.hexBackgroundColor,
+          programLogo: body.programLogo,
+          classTemplateInfo: body.classTemplateInfo,
+        }),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      }
+    );
+    if (!patchRes.ok) {
+      const msg = await readGoogleErrorMessage(patchRes);
+      throw new Error(
+        `Google Wallet loyaltyClass PATCH failed (${patchRes.status})${
+          msg ? `: ${msg}` : ""
+        }`
+      );
+    }
+  } else if (!createRes.ok) {
+    const msg = await readGoogleErrorMessage(createRes);
+    throw new Error(
+      `Google Wallet loyaltyClass POST failed (${createRes.status})${
+        msg ? `: ${msg}` : ""
+      }`
+    );
+  }
+
+  classCache.set(cacheKey, Date.now() + CLASS_CACHE_TTL_MS);
+  return classId;
+}
+
+export function buildLoyaltyObject(
+  customer: GoogleWalletCustomer,
+  shop: GoogleWalletShop
+) {
+  const cfg = getConfig();
+  if (!cfg) throw new Error("Google Wallet is not configured");
+
+  const classId = `${cfg.issuerId}.shop_${sanitizeWalletIdPart(shop.id)}`;
+  const objectId = `${cfg.issuerId}.cust_${sanitizeWalletIdPart(customer.id)}`;
+
+  const stamps = Math.max(0, Math.round(Number(customer.stamps) || 0));
+  const points = Math.max(0, Math.round(Number(customer.points) || 0));
+  const rewardTarget = Math.max(1, Math.round(Number(shop.reward_target) || 8));
+  const pointsTarget = parsePointsTarget(shop.points_target);
+  const program = resolveProgram(shop.loyalty_mode, customer.program);
+  const activeCount = program === "points" ? points : stamps;
+  const activeTarget = program === "points" ? pointsTarget : rewardTarget;
+
+  const nextReward =
+    cardRewardLabel({
+      rewardLabel: shop.reward_label,
+      rewardTiers: shop.reward_tiers,
+      count: activeCount,
+      target: activeTarget,
+    }) || shop.reward_label;
+
+  const lang = detectCardLang({
+    rewardLabel: nextReward,
+    shopName: shop.name,
+  });
+  const rewardReady = activeCount >= activeTarget;
+  const nextRewardBody = rewardReady
+    ? lang === "ar"
+      ? `${nextReward} — جاهزة للاستلام`
+      : `${nextReward} — Ready to claim`
+    : nextReward;
+
+  const memberCode = memberCodeFromPhone(customer.phone);
+  const cardUrl = `${getSiteUrl()}/c/${customer.card_token}`;
+
+  return {
+    id: objectId,
+    classId,
+    state: "ACTIVE" as const,
+    accountName: customer.name,
+    accountId: (customer.phone || "").trim() || customer.id,
+    barcode: {
+      type: "QR_CODE" as const,
+      value: cardUrl,
+      ...(memberCode ? { alternateText: memberCode } : {}),
+    },
+    loyaltyPoints: {
+      label: "Points",
+      balance: {
+        int: points,
+      },
+    },
+    textModulesData: [
+      {
+        id: "stamps",
+        header: lang === "ar" ? "الأختام" : "Stamps",
+        body: `${stamps} of ${rewardTarget}`,
+      },
+      {
+        id: "next_reward",
+        header: lang === "ar" ? "المكافأة الجاية" : "Next reward",
+        body: nextRewardBody,
+      },
+    ],
+  };
+}
+
+export async function createGoogleWalletSaveUrl(
+  customer: GoogleWalletCustomer,
+  shop: GoogleWalletShop
+): Promise<string | null> {
+  if (!isGoogleWalletEnabled()) return null;
+  const cfg = getConfig()!;
+
+  await ensureLoyaltyClass(shop);
+  const loyaltyObject = buildLoyaltyObject(customer, shop);
+
+  const stampsText = loyaltyObject.textModulesData[0]?.body || "";
+  const rewardText = loyaltyObject.textModulesData[1]?.body || "";
+  const cacheKey = `${loyaltyObject.id}|${stampsText}|${loyaltyObject.loyaltyPoints.balance.int}|${rewardText}`;
+  const cached = saveUrlCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.url;
+  }
+
+  // Keep an already-created object in sync when the customer taps the save link again.
+  try {
+    const token = await getAccessToken(cfg);
+    await fetch(
+      `${WALLET_API_BASE}/loyaltyObject/${encodeURIComponent(loyaltyObject.id)}`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          state: loyaltyObject.state,
+          accountName: loyaltyObject.accountName,
+          accountId: loyaltyObject.accountId,
+          barcode: loyaltyObject.barcode,
+          loyaltyPoints: loyaltyObject.loyaltyPoints,
+          textModulesData: loyaltyObject.textModulesData,
+        }),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      }
+    );
+  } catch {
+    // Non-fatal: the save JWT creates or refreshes the object on save.
+  }
+
+  const key = await importPKCS8(cfg.privateKeyPem, "RS256");
+  const jwt = await new SignJWT({
+    iss: cfg.saEmail,
+    aud: "google",
+    typ: "savetowallet",
+    origins: [getSiteUrl()],
+    payload: {
+      loyaltyObjects: [loyaltyObject],
+    },
+  })
+    .setProtectedHeader({ alg: "RS256", typ: "JWT" })
+    .setIssuedAt()
+    .sign(key);
+
+  const url = `https://pay.google.com/gp/v/save/${jwt}`;
+  saveUrlCache.set(cacheKey, {
+    url,
+    expiresAt: Date.now() + SAVE_URL_CACHE_TTL_MS,
+  });
+  return url;
+}
+
+/**
+ * Returns the newly unlocked reward label when an increment crosses a reward
+ * milestone or the target, or null for routine stamp/point changes.
+ */
+export function detectUnlockedReward(params: {
+  prevCount: number;
+  nextCount: number;
+  target: number;
+  rewardLabel: string;
+  rewardTiers?: unknown;
+}): string | null {
+  const prev = Math.max(0, Math.round(Number(params.prevCount) || 0));
+  const next = Math.max(0, Math.round(Number(params.nextCount) || 0));
+  const target = Math.max(1, Math.round(Number(params.target) || 1));
+  if (next <= prev) return null;
+
+  const rungs = parseRungs(params.rewardTiers);
+  if (prev < target && next >= target) {
+    const exact = rungs.find((r) => r.at === target && r.label.trim());
+    const top = rungs.length > 0 ? rungs[rungs.length - 1] : null;
+    if (exact) return exact.label.trim();
+    if (top && top.at >= target && top.label.trim()) return top.label.trim();
+    return String(params.rewardLabel || "").trim() || null;
+  }
+
+  const crossed = rungs.filter(
+    (r) => r.at > 0 && r.at < target && prev < r.at && next >= r.at
+  );
+  if (crossed.length > 0) {
+    const highest = crossed[crossed.length - 1];
+    return highest.label.trim() || String(params.rewardLabel || "").trim() || null;
+  }
+
+  return null;
+}
+
+function memoryNotifyCount(objectId: string): number {
+  const now = Date.now();
+  return (notifyMemoryMap.get(objectId) || []).filter(
+    (at) => now - at < GOOGLE_NOTIFY_WINDOW_MS
+  ).length;
+}
+
+function rememberNotify(objectId: string): void {
+  const now = Date.now();
+  const recent = (notifyMemoryMap.get(objectId) || []).filter(
+    (at) => now - at < GOOGLE_NOTIFY_WINDOW_MS
+  );
+  notifyMemoryMap.set(objectId, [...recent, now]);
+}
+
+async function nativeGoogleNotifyCount24h(objectId: string): Promise<number> {
+  try {
+    const admin = createAdminClient();
+    const since = new Date(Date.now() - GOOGLE_NOTIFY_WINDOW_MS).toISOString();
+    const { count, error } = await admin
+      .from("pass_notifications")
+      .select("id", { count: "exact", head: true })
+      .eq("passlet_pass_id", objectId)
+      .eq("platform", "google_native")
+      .gte("sent_at", since);
+    if (error) return memoryNotifyCount(objectId);
+    return count ?? 0;
+  } catch {
+    return memoryNotifyCount(objectId);
+  }
+}
+
+async function recordNativeGoogleNotify(objectId: string): Promise<void> {
+  rememberNotify(objectId);
+  try {
+    const admin = createAdminClient();
+    await admin
+      .from("pass_notifications")
+      .insert({ passlet_pass_id: objectId, platform: "google_native" });
+  } catch (err) {
+    console.warn(
+      "[Seal Google Wallet] Could not persist notification count:",
+      err instanceof Error ? err.message : String(err)
+    );
+  }
+}
+
+async function sendRewardUnlockedNotification(
+  cfg: GoogleWalletConfig,
+  token: string,
+  objectId: string,
+  shopName: string,
+  rewardLabel: string
+): Promise<boolean> {
+  const used = await nativeGoogleNotifyCount24h(objectId);
+  if (used >= GOOGLE_NOTIFY_MAX_PER_WINDOW) {
+    console.info(
+      `[Seal Google Wallet] Skipping notify for ${objectId}: 24h cap (${GOOGLE_NOTIFY_MAX_PER_WINDOW}) reached`
+    );
+    return false;
+  }
+
+  const lang = detectCardLang({ rewardLabel, shopName });
+  const body =
+    lang === "ar"
+      ? `مبروك! مكافأتك جاهزة في ${shopName}: ${rewardLabel}`
+      : `Congrats! Your reward is unlocked at ${shopName}: ${rewardLabel}`;
+
+  const res = await fetch(
+    `${WALLET_API_BASE}/loyaltyObject/${encodeURIComponent(objectId)}/addMessage`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        message: {
+          id: `reward_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          header: `${shopName} · Seal`,
+          body,
+          messageType: "TEXT_AND_NOTIFY",
+        },
+      }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    }
+  );
+
+  if (!res.ok) {
+    const msg = await readGoogleErrorMessage(res);
+    console.error(
+      `[Seal Google Wallet] addMessage failed (${res.status}) for ${objectId}${
+        msg ? `: ${msg}` : ""
+      }`
+    );
+    return false;
+  }
+
+  await recordNativeGoogleNotify(objectId);
+  console.info(
+    `[Seal Google Wallet] Reward notification sent for ${objectId} (${used + 1}/${GOOGLE_NOTIFY_MAX_PER_WINDOW} in 24h)`
+  );
+  return true;
+}
+
+/**
+ * Patches the customer's Google Wallet LoyaltyObject with current stamps, points,
+ * and next reward. Sends a TEXT_AND_NOTIFY message ONLY when unlockedRewardLabel
+ * is provided (and strictly within Google's 3 notifications / 24h limit).
+ */
+export async function patchGoogleLoyaltyObject(
+  customer: GoogleWalletCustomer,
+  shop: GoogleWalletShop,
+  options?: { unlockedRewardLabel?: string | null }
+): Promise<{ ok: boolean; status: number; notified: boolean }> {
+  if (!isGoogleWalletEnabled()) {
+    return { ok: false, status: 0, notified: false };
+  }
+  const cfg = getConfig()!;
+  const loyaltyObject = buildLoyaltyObject(customer, shop);
+  const objectId = loyaltyObject.id;
+
+  const patchOnce = async (): Promise<Response> => {
+    const token = await getAccessToken(cfg);
+    return fetch(
+      `${WALLET_API_BASE}/loyaltyObject/${encodeURIComponent(objectId)}`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          state: loyaltyObject.state,
+          accountName: loyaltyObject.accountName,
+          accountId: loyaltyObject.accountId,
+          barcode: loyaltyObject.barcode,
+          loyaltyPoints: loyaltyObject.loyaltyPoints,
+          textModulesData: loyaltyObject.textModulesData,
+        }),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      }
+    );
+  };
+
+  try {
+    let res: Response;
+    try {
+      res = await patchOnce();
+      if (res.status >= 500) {
+        res = await patchOnce();
+      }
+    } catch {
+      res = await patchOnce();
+    }
+
+    if (res.status === 404) {
+      return { ok: false, status: 404, notified: false };
+    }
+
+    if (!res.ok) {
+      const msg = await readGoogleErrorMessage(res);
+      console.error(
+        `[Seal Google Wallet] loyaltyObject PATCH failed (${res.status}) for ${objectId}${
+          msg ? `: ${msg}` : ""
+        }`
+      );
+      return { ok: false, status: res.status, notified: false };
+    }
+
+    let notified = false;
+    const unlocked = (options?.unlockedRewardLabel || "").trim();
+    if (unlocked) {
+      try {
+        const token = await getAccessToken(cfg);
+        notified = await sendRewardUnlockedNotification(
+          cfg,
+          token,
+          objectId,
+          shop.name,
+          unlocked
+        );
+      } catch (notifyErr) {
+        console.error(
+          "[Seal Google Wallet] Notify error:",
+          notifyErr instanceof Error ? notifyErr.message : String(notifyErr)
+        );
+      }
+    }
+
+    return { ok: true, status: res.status, notified };
+  } catch (err) {
+    console.error(
+      "[Seal Google Wallet] PATCH error:",
+      err instanceof Error ? err.message : String(err)
+    );
+    return { ok: false, status: 0, notified: false };
+  }
+}
