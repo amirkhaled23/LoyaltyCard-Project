@@ -129,7 +129,7 @@ export function PlanCard({
         )}
         <p className="mt-2 text-[13.5px] text-[#57534E]">{desc}</p>
 
-        <p className="mt-5 text-[11px] font-bold uppercase tracking-wide text-[#A8A29E]">
+        <p className="mt-5 text-[11px] font-bold uppercase tracking-wide text-[#57534E]">
           {lang === "ar" ? "اللي بتاخده" : "What you get"}
         </p>
         <ul className="mt-2.5 space-y-2.5 text-[13.5px]">
@@ -138,7 +138,7 @@ export function PlanCard({
               <span
                 aria-hidden="true"
                 className={`mt-0.5 w-4 shrink-0 text-center font-bold ${
-                  row.has ? "text-[#A8532A]" : "text-[#B7B1A9]"
+                  row.has ? "text-[#A8532A]" : "text-[#6B6560]"
                 }`}
               >
                 {row.has ? "✓" : "✕"}
@@ -147,7 +147,7 @@ export function PlanCard({
                 className={
                   row.has
                     ? "text-[#1C1917]"
-                    : "text-[#A8A29E] line-through decoration-[#D6D0C8]"
+                    : "text-[#6B6560] line-through decoration-[#A8A29E]"
                 }
               >
                 <span className="sr-only">
@@ -173,7 +173,7 @@ export function PlanCard({
           {cta}
         </Link>
         {plan.id === "trial" && (
-          <p className="mt-2 text-center text-[12px] text-[#8A817A]">{trialAfter}</p>
+          <p className="mt-2 text-center text-[12px] text-[#57534E]">{trialAfter}</p>
         )}
       </div>
     </div>

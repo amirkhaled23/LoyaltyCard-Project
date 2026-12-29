@@ -34,7 +34,7 @@ export interface PlanFeatureRow {
 
 export const PLAN_FEATURES: PlanFeatureRow[] = [
   { key: "members", labelEn: "Unlimited members", labelAr: "أعضاء غير محدودين" },
-  { key: "webcard", labelEn: "Digital card for every member", labelAr: "كارت رقمي لكل عميل" },
+  { key: "webcard", labelEn: "Apple Wallet, Google Wallet & web card", labelAr: "كارت Apple وGoogle Wallet والويب" },
   { key: "branding", labelEn: "Your shop's colours and logo", labelAr: "ألوان ولوجو محلك" },
   { key: "staff", labelEn: "Staff screen with a PIN", labelAr: "شاشة موظف بكود PIN" },
   { key: "qr", labelEn: "Printable A5 QR stand", labelAr: "ستاند QR للطباعة A5" },
@@ -59,13 +59,13 @@ export const PLANS: PlanSpec[] = [
     priceLabelEn: "0 EGP for 14 days, then 399 EGP / mo",
     featuresAr: [
       "أعضاء غير محدودين خلال التجربة",
-      "كارت ويب دلوقتي — Apple Wallet قريبًا",
+      "كارت Apple وGoogle Wallet والويب",
       "حساب موظف بـ PIN",
       "ستاند QR للطباعة A5",
     ],
     featuresEn: [
       "Unlimited members during trial",
-      "Web card now — Apple Wallet coming",
+      "Apple Wallet, Google Wallet & web card",
       "Staff PIN access",
       "Printable A5 QR stand",
     ],

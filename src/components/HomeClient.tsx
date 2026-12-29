@@ -56,35 +56,7 @@ const copy = {
     higherPlans: "Only on higher plans",
     pricingTitle: "Simple, transparent pricing",
     pricingSubtitle: "Start free and upgrade as your regular customers grow.",
-    plans: [
-      {
-        name: "Free",
-        price: "0 EGP",
-        period: "/month",
-        desc: "Perfect for trying out digital loyalty.",
-        features: ["Up to 50 members", "Web card now — Apple Wallet coming", "1 staff login", "Counter QR stand"],
-        cta: "Start free",
-        highlight: false,
-      },
-      {
-        name: "Starter",
-        price: "399 EGP",
-        period: "/month",
-        desc: "Everything you need for a busy shop.",
-        features: ["Unlimited members", "Custom shop colors & icon", "Up to 10 staff logins", "21-day lapsed alerts"],
-        cta: "Get Starter",
-        highlight: true,
-      },
-      {
-        name: "Pro",
-        price: "899 EGP",
-        period: "/month",
-        desc: "Automated marketing & lock-screen offers.",
-        features: ["Everything in Starter", "Location proximity alerts", "Google Review booster", "Priority support"],
-        cta: "Get Pro",
-        highlight: false,
-      },
-    ],
+    skipToContent: "Skip to main content",
   },
   ar: {
     brand: "سيل",
@@ -133,35 +105,7 @@ const copy = {
     higherPlans: "في الباقات الأعلى بس",
     pricingTitle: "باقات واضحة وبسيطة",
     pricingSubtitle: "ابدأ مجانًا وكبّر باقتك مع زيادة زباينك.",
-    plans: [
-      {
-        name: "المجانية",
-        price: "٠ ج.م",
-        period: "/شهريًا",
-        desc: "مناسبة لتجربة كارت الولاء الرقمي.",
-        features: ["حتى ٥٠ عضو", "كارت ويب دلوقتي — Apple Wallet قريبًا", "حساب موظف واحد", "كود QR للكاشير"],
-        cta: "ابدأ مجانًا",
-        highlight: false,
-      },
-      {
-        name: "الأساسية",
-        price: "٣٩٩ ج.م",
-        period: "/شهريًا",
-        desc: "كل اللي محتاجه لمحل شغال يوميًا.",
-        features: ["أعضاء غير محدودين", "ألوان وأيقونة محلك", "حتى ١٠ موظفين", "تنبيهات الغايبين ٢١ يوم"],
-        cta: "اشترك الآن",
-        highlight: true,
-      },
-      {
-        name: "الاحترافية",
-        price: "٨٩٩ ج.م",
-        period: "/شهريًا",
-        desc: "تسويق تلقائي وإشعارات على شاشة القفل.",
-        features: ["كل مميزات الأساسية", "إشعارات القرب من المحل", "رابط تقييم Google Maps", "دعم فني أولوية"],
-        cta: "اشترك الآن",
-        highlight: false,
-      },
-    ],
+    skipToContent: "تخطّي للمحتوى الرئيسي",
   },
 } as const;
 
@@ -199,6 +143,12 @@ export function HomeClient() {
 
   return (
     <div className="min-h-dvh flex flex-col bg-[#F1F3F5] text-[#1C1917]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-50 focus:px-4 focus:py-3 focus:rounded-[12px] focus:bg-[#1C1917] focus:text-white focus:text-[14px] focus:font-semibold"
+      >
+        {t.skipToContent}
+      </a>
       {/* Top Navigation */}
       {/* The header floats as a white card on the grey page, the way Revio's
           does: white surfaces on a pale cool grey read as deliberate, where the
@@ -206,24 +156,24 @@ export function HomeClient() {
       <div className="sticky top-0 z-20 px-3 pt-3 md:px-5 md:pt-4">
       <header className="max-w-5xl mx-auto rounded-[16px] bg-white border border-[#E4E7EB] shadow-[0_1px_2px_rgba(16,24,40,0.05),0_8px_24px_rgba(16,24,40,0.07)]">
         <div className="px-4 md:px-6 h-16 flex items-center justify-between">
-          <Link href="/" className="inline-flex items-center gap-2.5 group">
-            <SealMark className="w-9 h-9 rounded-[11px]" />
+          <Link href="/" className="inline-flex items-center gap-2.5 min-h-[44px] group">
+            <SealMark className="w-9 h-9 rounded-[11px]" priority />
             <span className="font-display text-[20px] font-bold tracking-[-0.01em] text-[#1C1917]">
               {t.brand}
             </span>
           </Link>
 
-          <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <LanguageToggle />
             <Link
               href="/login"
-              className="h-9 px-3.5 inline-flex items-center text-[14px] font-medium text-[#57534E] hover:text-[#1C1917] transition-colors"
+              className="h-11 px-3.5 inline-flex items-center text-[14px] font-medium text-[#57534E] hover:text-[#1C1917] transition-colors"
             >
               {t.signIn}
             </Link>
             <Link
               href="/login"
-              className="hidden sm:inline-flex h-9 px-4 items-center rounded-full bg-[#A8532A] text-white text-[14px] font-semibold shadow-[0_1px_2px_rgba(168,83,42,0.25)] hover:bg-[#934621] transition-colors"
+              className="hidden sm:inline-flex h-11 px-4 items-center rounded-full bg-[#A8532A] text-white text-[14px] font-semibold shadow-[0_1px_2px_rgba(168,83,42,0.25)] hover:bg-[#934621] transition-colors"
             >
               {t.getStarted}
             </Link>
@@ -232,7 +182,7 @@ export function HomeClient() {
       </header>
       </div>
 
-      <main className="flex-1">
+      <main id="main-content" className="flex-1">
         {/* Hero: the promise, and one phone holding the real pass */}
         <LandingHero />
 
@@ -295,7 +245,7 @@ export function HomeClient() {
             {/* What a plan does not have belongs in one place, not repeated as a
                 wall of crosses inside every card. */}
             <div className="mt-8 rounded-[16px] border border-[#E4E7EB] bg-white px-5 py-4">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-[#A8A29E] mb-2.5">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-[#57534E] mb-2.5">
                 {t.higherPlans}
               </p>
               <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[13.5px] text-[#57534E]">
@@ -339,27 +289,26 @@ export function HomeClient() {
         </section>
       </main>
 
-      {/* On a phone the call to action stays reachable: a pinned bar with the
-          secondary action beside the primary one. */}
-      <div
-        className={`md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E4E7EB] px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex items-center gap-2.5 transition-transform duration-300 ${
-          ctaOffscreen ? "translate-y-0" : "translate-y-full"
-        }`}
-        aria-hidden={!ctaOffscreen}
-      >
-        <a
-          href="#how-it-works"
-          className="inline-flex flex-1 items-center justify-center h-11 rounded-[12px] bg-white border border-[#E4E7EB] text-[#1C1917] text-[15px] font-medium"
+      {/* On a phone the call to action stays reachable once the hero scrolls away.
+          Mounting only when visible guarantees zero hidden focusable links. */}
+      {ctaOffscreen && (
+        <div
+          className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E4E7EB] px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex items-center gap-2.5"
         >
-          {t.ctaSecondary}
-        </a>
-        <Link
-          href="/login"
-          className="inline-flex flex-[1.2] items-center justify-center h-11 rounded-[12px] bg-[#A8532A] text-white text-[15px] font-semibold shadow-[0_4px_14px_rgba(168,83,42,0.24)]"
-        >
-          {t.ctaPrimary}
-        </Link>
-      </div>
+          <a
+            href="#how-it-works"
+            className="inline-flex flex-1 items-center justify-center h-11 rounded-[12px] bg-white border border-[#E4E7EB] text-[#1C1917] text-[15px] font-medium"
+          >
+            {t.ctaSecondary}
+          </a>
+          <Link
+            href="/login"
+            className="inline-flex flex-[1.2] items-center justify-center h-11 rounded-[12px] bg-[#A8532A] text-white text-[15px] font-semibold shadow-[0_4px_14px_rgba(168,83,42,0.24)]"
+          >
+            {t.ctaPrimary}
+          </Link>
+        </div>
+      )}
 
       <footer className="bg-white border-t border-[#E4E7EB] px-5 md:px-8 pt-12 md:pt-16 pb-28 md:pb-10">
         <div className="max-w-5xl mx-auto">
@@ -375,39 +324,39 @@ export function HomeClient() {
             </div>
 
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wide text-[#A8A29E] mb-3">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-[#57534E] mb-2">
                 {t.footerProduct}
               </p>
-              <ul className="space-y-2.5 text-[13.5px]">
-                <li><a href="#how-it-works" className="text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerHow}</a></li>
-                <li><a href="#pricing" className="text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerPricing}</a></li>
-                <li><Link href="/login" className="text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerSignIn}</Link></li>
+              <ul className="text-[13.5px]">
+                <li><a href="#how-it-works" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerHow}</a></li>
+                <li><a href="#pricing" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerPricing}</a></li>
+                <li><Link href="/login" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerSignIn}</Link></li>
               </ul>
             </div>
 
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wide text-[#A8A29E] mb-3">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-[#57534E] mb-2">
                 {t.footerStart}
               </p>
-              <ul className="space-y-2.5 text-[13.5px]">
-                <li><Link href="/login" className="text-[#57534E] hover:text-[#1C1917] transition-colors">{t.ctaPrimary}</Link></li>
-                <li><Link href="/pricing" className="text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerPricing}</Link></li>
+              <ul className="text-[13.5px]">
+                <li><Link href="/login" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.ctaPrimary}</Link></li>
+                <li><Link href="/pricing" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerPricing}</Link></li>
               </ul>
             </div>
 
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wide text-[#A8A29E] mb-3">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-[#57534E] mb-2">
                 {t.footerLegal}
               </p>
-              <ul className="space-y-2.5 text-[13.5px]">
-                <li><Link href="/privacy" className="text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerPrivacy}</Link></li>
-                <li><Link href="/terms" className="text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerTerms}</Link></li>
+              <ul className="text-[13.5px]">
+                <li><Link href="/privacy" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerPrivacy}</Link></li>
+                <li><Link href="/terms" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerTerms}</Link></li>
               </ul>
             </div>
           </div>
 
           <div className="mt-10 pt-6 border-t border-[#EAE4DC] flex items-center justify-between gap-4">
-            <span className="text-[13px] text-[#8A817A]">© {new Date().getFullYear()} {t.brand}</span>
+            <span className="text-[13px] text-[#57534E]">© {new Date().getFullYear()} {t.brand}</span>
             <LanguageToggle />
           </div>
         </div>

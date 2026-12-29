@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 /**
  * Draws a card at its true design size, then scales the whole thing as one unit.
@@ -31,7 +33,7 @@ export function CardScaler({
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0);
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
     const measure = () => setScale(el.clientWidth / widthPt);

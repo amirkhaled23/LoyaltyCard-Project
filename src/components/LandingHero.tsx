@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/lib/i18n";
 import { WalletPassPreview } from "@/components/WalletPassPreview";
+import { GooglePassPreview } from "@/components/GooglePassPreview";
 import { qrSvgFor } from "@/lib/qr-svg";
 import { walletDesign } from "@/lib/wallet-card";
 
@@ -95,6 +96,9 @@ const copy = {
     notifTitle: "Wallet",
     notifBody: (n: number, total: number) => `Stamp added · ${n} of ${total}`,
     notifTime: "now",
+    walletToggleLabel: "Wallet platform preview",
+    appleWallet: "Apple Wallet",
+    googleWallet: "Google Wallet",
   },
   ar: {
     headline: ["كارت ولاء لمحلك", "عميلك بيحتفظ بيه", "جوّه محفظته."],
@@ -114,6 +118,9 @@ const copy = {
     notifTitle: "المحفظة",
     notifBody: (n: number, total: number) => `أضاف ختم · ${n} من ${total}`,
     notifTime: "دلوقتي",
+    walletToggleLabel: "معاينة المحفظة",
+    appleWallet: "Apple Wallet",
+    googleWallet: "Google Wallet",
   },
 } as const;
 
@@ -121,12 +128,13 @@ export function LandingHero() {
   const { lang } = useLanguage();
   const t = copy[lang];
   const [active, setActive] = useState(0);
+  const [walletPlatform, setWalletPlatform] = useState<"apple" | "google">("apple");
   const shop = SHOPS[active];
 
-  // The QR is drawn by the same encoder the pass uses. The token is a sample, so
-  // the code is real but points at a demo card rather than a live member.
+  // The QR is drawn by the same encoder the pass uses, pointing to a real
+  // working page on the live site.
   const qrSvg = useMemo(
-    () => qrSvgFor("https://stamp-eg.vercel.app/c/demo-card-token", { margin: 1 }),
+    () => qrSvgFor("https://seal-eg.vercel.app/pricing", { margin: 1 }),
     []
   );
 
@@ -214,41 +222,87 @@ export function LandingHero() {
                       {t.notifBody(shop.count, shop.target)}
                     </p>
                   </div>
-                  <span className="ms-auto text-[10px] text-[#8A817A] shrink-0">
+                  <span className="ms-auto text-[10px] text-[#57534E] shrink-0">
                     {t.notifTime}
                   </span>
                 </div>
               </div>
 
-              <WalletPassPreview
-                key={shop.id}
-                shopName={shop.shopName}
-                logoUrl={null}
-                stripUrl={shop.strip}
-                rewardLabel={lang === "ar" ? shop.rewardLabelAr : shop.rewardLabel}
-                count={shop.count}
-                target={shop.target}
-                mode="stamps"
-                bg={design.bg}
-                fg={design.fg}
-                labelColor={design.label}
-                qrSvg={qrSvg}
-                lang={lang}
-                code={shop.id === "coffee" ? "4021 8837 1190" : "4021 8837 1190"}
-              />
+              {walletPlatform === "apple" ? (
+                <WalletPassPreview
+                  key={`apple-${shop.id}`}
+                  shopName={shop.shopName}
+                  logoUrl={null}
+                  stripUrl={shop.strip}
+                  memberName={lang === "ar" ? shop.memberNameAr : shop.memberName}
+                  rewardLabel={lang === "ar" ? shop.rewardLabelAr : shop.rewardLabel}
+                  count={shop.count}
+                  target={shop.target}
+                  mode="stamps"
+                  bg={design.bg}
+                  fg={design.fg}
+                  labelColor={design.label}
+                  qrSvg={qrSvg}
+                  lang={lang}
+                  code="4021 8837 1190"
+                />
+              ) : (
+                <div className="py-5">
+                  <GooglePassPreview
+                    key={`google-${shop.id}`}
+                    shopName={shop.shopName}
+                    logoUrl={null}
+                    stripUrl={shop.strip}
+                    memberName={lang === "ar" ? shop.memberNameAr : shop.memberName}
+                    rewardLabel={lang === "ar" ? shop.rewardLabelAr : shop.rewardLabel}
+                    count={shop.count}
+                    target={shop.target}
+                    mode="stamps"
+                    bg={design.bg}
+                    qrSvg={qrSvg}
+                    lang={lang}
+                  />
+                </div>
+              )}
             </div>
           </PhoneFrame>
 
-          {/* One tab per kind of shop: the same card, a different trade */}
-          <div className="mt-5 flex items-center justify-center">
-            <div className="inline-flex w-full max-w-[240px] items-center justify-center gap-1 p-1 rounded-full bg-white border border-[#E4E7EB] shadow-[0_1px_2px_rgba(16,24,40,0.05),0_6px_16px_rgba(16,24,40,0.06)]">
+          {/* Apple / Google wallet toggle + shop trade switcher */}
+          <div className="mt-4 flex flex-col items-center gap-2.5">
+            <div
+              role="group"
+              aria-label={t.walletToggleLabel}
+              className="inline-flex w-full max-w-[268px] items-center justify-center gap-1 p-1 rounded-full bg-white border border-[#E4E7EB] shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
+            >
+              {(["apple", "google"] as const).map((platform) => (
+                <button
+                  key={platform}
+                  type="button"
+                  onClick={() => setWalletPlatform(platform)}
+                  aria-pressed={walletPlatform === platform}
+                  className={`flex-1 h-11 px-3 rounded-full text-[12px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                    walletPlatform === platform
+                      ? "bg-[#1C1917] text-white"
+                      : "text-[#57534E] hover:text-[#1C1917]"
+                  }`}
+                >
+                  {platform === "apple" ? t.appleWallet : t.googleWallet}
+                </button>
+              ))}
+            </div>
+
+            <div
+              role="group"
+              aria-label={t.tabLabel}
+              className="inline-flex w-full max-w-[268px] items-center justify-center gap-1 p-1 rounded-full bg-white border border-[#E4E7EB] shadow-[0_1px_2px_rgba(16,24,40,0.05),0_6px_16px_rgba(16,24,40,0.06)]"
+            >
               {SHOPS.map((s, i) => (
                 <button
                   key={s.id}
                   type="button"
                   onClick={() => setActive(i)}
                   aria-pressed={i === active}
-                  className={`flex-1 h-8 px-3 rounded-full text-[12px] font-medium transition-colors ${
+                  className={`flex-1 h-11 px-2.5 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     i === active
                       ? "bg-[#A8532A] text-white"
                       : "text-[#57534E] hover:text-[#1C1917]"
