@@ -61,6 +61,8 @@ export function GooglePassPreview({
     const el = bandRef.current;
     if (el && el.complete && el.naturalWidth && el.naturalHeight) {
       setAspect(el.naturalWidth / el.naturalHeight);
+    } else {
+      setAspect(0);
     }
   }, [stripUrl]);
 
@@ -92,7 +94,7 @@ export function GooglePassPreview({
           flexDirection: "column",
           backgroundColor: bg,
           color: fg,
-          borderRadius: pt(16),
+          borderRadius: pt(G.radiusPt),
           overflow: "hidden",
         }}
       >
@@ -198,30 +200,21 @@ export function GooglePassPreview({
                 />
               ) : null}
             </div>
-            <div
-              style={{
-                fontSize: pt(9),
-                letterSpacing: pt(1.1),
-                marginTop: pt(6),
-                color: fg,
-                opacity: 0.8,
-                fontVariantNumeric: "tabular-nums",
-              }}
-            >
-              {memberName ? "" : ""}
-            </div>
           </div>
         </div>
 
-        {/* The picture closes the card as a thin band: the bottom sixth. */}
+        {/* The picture closes the card as a thin full-bleed band at the bottom. */}
         {stripUrl ? (
           <div
             style={{
+              position: "relative",
               width: "100%",
               height: pt(G.hero.heightPt),
+              marginTop: "auto",
               flexShrink: 0,
               overflow: "hidden",
               backgroundColor: bg,
+              lineHeight: 0,
             }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -233,7 +226,7 @@ export function GooglePassPreview({
                 const el = e.currentTarget;
                 if (el.naturalWidth && el.naturalHeight) setAspect(el.naturalWidth / el.naturalHeight);
               }}
-              style={{ width: "100%", height: "100%", display: "block", ...cropBandStyle(stripCrop, aspect, G.widthPt / G.hero.heightPt) }}
+              style={cropBandStyle(stripCrop, aspect, G.widthPt / G.hero.heightPt)}
             />
           </div>
         ) : null}

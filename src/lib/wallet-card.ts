@@ -18,7 +18,7 @@ export const WALLET_GEOMETRY = {
    * a square white panel near the bottom edge.
    */
   heightPt: 545,
-  radiusPt: 12,
+  radiusPt: 16,
   paddingPt: 16,
   /**
    * The header owns a band of its own at the top of the card: the label and the
@@ -28,9 +28,10 @@ export const WALLET_GEOMETRY = {
   header: { topPt: 14, labelPt: 11, countPt: 24, bandPt: 62 },
   /** The photo block: 285 x 170 pt, centred - 76% of the card's width, which
    *  is how wide the picture sits on a real store card. Its shape is the
-   *  crop window's shape. */
-  photo: { topPt: 62, widthPt: 285, heightPt: 170 },
-  fields: { labelPt: 240, valuePt: 258, labelSizePt: 11, valueSizePt: 17 },
+   *  crop window's shape, and it starts below the header band (62 pt) so the
+   *  count is never painted on it. */
+  photo: { topPt: 64, widthPt: 285, heightPt: 170 },
+  fields: { labelPt: 254, valuePt: 272, labelSizePt: 11, valueSizePt: 17 },
   qr: { topPt: 381, sizePt: 113, tilePt: 145, radiusPt: 14 },
   field: { labelPt: 11, valuePt: 17 },
 } as const;
@@ -221,25 +222,73 @@ export function cropBandStyle(crop: StripCrop, aspect: number, boxAspect: number
   const af = STRIP_ASPECT;
   const ai = Number.isFinite(aspect) && aspect > 0 ? aspect : af;
   const ab = Number.isFinite(boxAspect) && boxAspect > 0 ? boxAspect : af;
-  // Everything below is in units of the picture's own height, so the numbers do
-  // not depend on the picture's pixel size. The band cover-fits the picture, so
-  // what it already shows is min(ai, ab) of the picture's width.
-  const visibleW = Math.min(ai, ab);
-  const visibleH = visibleW / ab;
-  const windowW = (Math.max(1, crop.width) / 100) * af;
-  const zoom = Math.max(1, visibleW / windowW);
-  // The frame sits in the middle of the picture, so its left edge is not the
-  // picture's left edge when the picture is wider than the card's shape.
-  const frameOffsetX = Math.max(0, (ai - af) / 2);
-  const windowCentreX = frameOffsetX + ((crop.left + crop.width / 2) / 100) * af;
-  const windowCentreY = ((crop.top + crop.width / 2) / 100) * 1;
-  const centreX = ((windowCentreX - (ai - visibleW) / 2) / visibleW) * 100;
-  const centreY = ((windowCentreY - (1 - visibleH) / 2) / visibleH) * 100;
+
+  // Convert the saved frame-relative crop back to fractions of the image itself
+  // (exact inverse of cropToFrame in WalletDesignForm).
+  const coverW = ai >= af ? ai / af : 1;
+  const coverH = coverW / ai;
+  const offX = (1 - coverW) / 2;
+  const offY = (1 / af - coverH) / 2;
+
+  const imgX = (crop.left / 100 - offX) / coverW;
+  const imgY = (crop.top / 100 / af - offY) / coverH;
+  const imgW = Math.max(0.01, crop.width / 100 / coverW);
+  const imgH = (imgW * ai) / af;
+  const cx = imgX + imgW / 2;
+  const cy = imgY + imgH / 2;
+
+  // For a very wide band (like Google's 5:1 hero strip), if the image is
+  // portrait/square or the crop window is wider than the image itself, forcing
+  // full-width cover slices off ~70%+ of the subject vertically (cutting logos
+  // and text in half). Fit the cropped window's height cleanly inside the band
+  // instead so the whole framed subject reads clearly on the card background.
+  const isWideBand = ab > af * 1.5;
+  if (isWideBand && (imgW > 1.01 || ai < 1.25)) {
+    const heightPct = (1 / imgH) * 100;
+    const widthPct = heightPct * (ai / ab);
+    return {
+      position: "absolute" as const,
+      left: `${50 - cx * widthPct}%`,
+      top: `${50 - cy * heightPct}%`,
+      width: `${widthPct}%`,
+      height: `${heightPct}%`,
+      maxWidth: "none" as const,
+      maxHeight: "none" as const,
+      display: "block" as const,
+      objectFit: "fill" as const,
+    };
+  }
+
+  // Size the <img> directly in percentage of the container so NO pixels are ever
+  // pre-clipped by object-fit: cover + object-position: 50% 50%. Keeping
+  // heightPct = widthPct * (ab / ai) preserves the image's exact aspect ratio.
+  let widthPct = (1 / imgW) * 100;
+  let heightPct = widthPct * (ab / ai);
+
+  if (heightPct < 100) {
+    heightPct = 100;
+    widthPct = heightPct * (ai / ab);
+  }
+  if (widthPct < 100) {
+    widthPct = 100;
+    heightPct = widthPct * (ab / ai);
+  }
+
+  // Position so the crop centre lands at the box centre, clamped so every edge
+  // stays flush with the box (zero letterboxing, zero gap).
+  const leftPct = Math.min(0, Math.max(100 - widthPct, 50 - cx * widthPct));
+  const topPct = Math.min(0, Math.max(100 - heightPct, 50 - cy * heightPct));
+
   return {
-    objectFit: "cover" as const,
-    objectPosition: "50% 50%",
-    transform: `translate(${50 - zoom * centreX}%, ${50 - zoom * centreY}%) scale(${zoom})`,
-    transformOrigin: "0 0",
+    position: "absolute" as const,
+    left: `${leftPct}%`,
+    top: `${topPct}%`,
+    width: `${widthPct}%`,
+    height: `${heightPct}%`,
+    maxWidth: "none" as const,
+    maxHeight: "none" as const,
+    display: "block" as const,
+    objectFit: "fill" as const,
   };
 }
 

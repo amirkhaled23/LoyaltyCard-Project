@@ -8,7 +8,7 @@ import { GooglePassPreview } from "@/components/GooglePassPreview";
 import { CARD_ACCENT_PRESETS, CARD_BG_PRESETS } from "@/lib/brand-presets";
 import { contrastRatio } from "@/lib/color";
 import { cardColorFromFile, cardColorFromUrl } from "@/lib/strip-color";
-import { cropFillStyle, cropStyle, FULL_STRIP, STRIP_ASPECT, type StripCrop } from "@/lib/wallet-card";
+import { cropBandStyle, FULL_STRIP, GOOGLE_GEOMETRY, STRIP_ASPECT, type StripCrop } from "@/lib/wallet-card";
 import { useLanguage } from "@/lib/i18n";
 
 export interface WalletDesignFormProps {
@@ -107,7 +107,9 @@ function resizeCrop(
   const minW = Math.max(24, Math.min(dW, dH * af) * 0.12);
 
   if (mode === "move") {
-    return { l: rect.l + dx, t: rect.t + dy, w: rect.w };
+    const l = rect.w <= dW ? Math.min(dW - rect.w, Math.max(0, rect.l + dx)) : rect.l + dx;
+    const t = h0 <= dH ? Math.min(dH - h0, Math.max(0, rect.t + dy)) : rect.t + dy;
+    return { l, t, w: rect.w };
   }
 
   const west = mode.includes("w");
@@ -321,6 +323,7 @@ export function WalletDesignForm({
 
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -353,28 +356,45 @@ export function WalletDesignForm({
 
   async function uploadStrip(file: File) {
     setError(null);
+    setUploadError(null);
     setSaved(null);
+
+    const allowedTypes = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
+    if (!allowedTypes.includes(file.type) || file.size > 2 * 1024 * 1024) {
+      setUploadError(t.stripFailed);
+      return;
+    }
+
     setUploading(true);
     try {
-      // The colour comes off the picture the moment it is picked, so the card
-      // answers the file itself and not the upload.
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/owner/logo", { method: "POST", body: form });
+      let data: { url?: string; error?: string } = {};
+      try {
+        data = (await res.json()) as { url?: string; error?: string };
+      } catch {
+        data = {};
+      }
+      if (!res.ok || !data.url) {
+        setUploadError(data.error ? `${t.stripFailed} (${data.error})` : t.stripFailed);
+        return;
+      }
+
+      // Reset framing for the newly uploaded picture so it never inherits the
+      // previous picture's aspect ratio or zoom window.
+      setNat(null);
+      setCrop(null);
+      setStripUrl(data.url);
+
+      // Update the card background from the uploaded picture once the upload succeeds.
       const derived = await cardColorFromFile(file);
       if (derived) {
         setPhotoColor(derived);
         setBg(derived);
       }
-
-      const form = new FormData();
-      form.append("file", file);
-      const res = await fetch("/api/owner/logo", { method: "POST", body: form });
-      const data = (await res.json()) as { url?: string; error?: string };
-      if (!res.ok || !data.url) {
-        setError(t.stripFailed);
-        return;
-      }
-      setStripUrl(data.url);
     } catch {
-      setError(t.stripFailed);
+      setUploadError(t.stripFailed);
     } finally {
       setUploading(false);
     }
@@ -751,6 +771,34 @@ export function WalletDesignForm({
                   </div>
                 </div>
                 <p className="mt-2 text-[12px] leading-relaxed text-[#8A817A]">{t.cropHint}</p>
+                {crop && (
+                  <label className="mt-2 flex items-center gap-3 text-[12px] text-[#57534E]">
+                    <span className="shrink-0 font-medium">{t.frameZoom}</span>
+                    <input
+                      type="range"
+                      min={1}
+                      max={4}
+                      step={0.05}
+                      value={Math.min(4, Math.max(1, maxCropW / Math.max(0.05, crop.w)))}
+                      onChange={(e) => {
+                        const zoom = Number(e.target.value);
+                        const hNow = (crop.w * ai) / STRIP_ASPECT;
+                        const cx = crop.x + crop.w / 2;
+                        const cy = crop.y + hNow / 2;
+                        const nextW = maxCropW / zoom;
+                        const nextH = (nextW * ai) / STRIP_ASPECT;
+                        const nextX = nextW <= 1 ? Math.min(1 - nextW, Math.max(0, cx - nextW / 2)) : (1 - nextW) / 2;
+                        const nextY = nextH <= 1 ? Math.min(1 - nextH, Math.max(0, cy - nextH / 2)) : (1 - nextH) / 2;
+                        setCrop({ x: nextX, y: nextY, w: nextW });
+                        setSaved(null);
+                      }}
+                      className="h-2 flex-1 cursor-pointer accent-[#A8532A]"
+                    />
+                    <span className="w-[42px] shrink-0 text-end tabular-nums text-[#8A817A]">
+                      <bdi dir="ltr">{Math.round((maxCropW / Math.max(0.05, crop.w)) * 100)}%</bdi>
+                    </span>
+                  </label>
+                )}
                 <div className="mt-2 flex items-center gap-2">
                   <button
                     type="button"
@@ -772,8 +820,8 @@ export function WalletDesignForm({
                 </div>
               </div>
             ) : (
-              <div className="mt-3 flex aspect-[375/144] items-center justify-center rounded-[12px] border border-dashed border-[#D6D0C8] bg-[#F1F3F5] text-[12px] font-medium text-[#A8A29E]">
-                <bdi dir="ltr">288 × 172</bdi>
+              <div className="mt-3 flex aspect-[285/170] items-center justify-center rounded-[12px] border border-dashed border-[#D6D0C8] bg-[#F1F3F5] text-[12px] font-medium text-[#A8A29E]">
+                <bdi dir="ltr">285 × 170</bdi>
               </div>
             )}
 
@@ -783,25 +831,23 @@ export function WalletDesignForm({
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <div>
                   <div className="mb-1 text-[11px] font-medium text-[#8A817A]">Apple Wallet</div>
-                  <div className="aspect-[375/144] overflow-hidden rounded-[8px] border border-[#E4E7EB]">
+                  <div className="relative aspect-[285/170] overflow-hidden rounded-[8px] border border-[#E4E7EB]" style={{ backgroundColor: bg }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={stripUrl}
                       alt=""
-                      className="h-full w-full"
-                      style={cropFillStyle(cropNow)}
+                      style={cropBandStyle(cropNow, ai, STRIP_ASPECT)}
                     />
                   </div>
                 </div>
                 <div>
                   <div className="mb-1 text-[11px] font-medium text-[#8A817A]">{t.frameGoogle}</div>
-                  <div className="aspect-[375/170] overflow-hidden rounded-[8px] border border-dashed border-[#D6D0C8]">
+                  <div className="relative aspect-[375/75] overflow-hidden rounded-[8px] border border-dashed border-[#D6D0C8]" style={{ backgroundColor: bg }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={stripUrl}
                       alt=""
-                      className="h-full w-full"
-                      style={cropFillStyle(cropNow)}
+                      style={cropBandStyle(cropNow, ai, GOOGLE_GEOMETRY.widthPt / GOOGLE_GEOMETRY.hero.heightPt)}
                     />
                   </div>
                 </div>
@@ -833,6 +879,10 @@ export function WalletDesignForm({
                   type="button"
                   onClick={() => {
                     setStripUrl(null);
+                    setNat(null);
+                    setCrop(null);
+                    setPhotoColor(null);
+                    setUploadError(null);
                     setSaved(null);
                   }}
                   className="h-[44px] px-3 text-[13px] font-medium text-[#57534E] underline underline-offset-4"
@@ -841,6 +891,11 @@ export function WalletDesignForm({
                 </button>
               )}
             </div>
+            {uploadError && (
+              <p className="mt-2 text-[13px] font-medium text-[#C0362C]" role="alert">
+                {uploadError}
+              </p>
+            )}
             <p className="mt-2 text-[12.5px] text-[#8A817A]">
               {stripUrl ? t.stripUsing : t.stripGenerated}
             </p>

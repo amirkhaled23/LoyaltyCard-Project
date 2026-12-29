@@ -64,6 +64,8 @@ export function WalletPassPreview({
     const el = photoRef.current;
     if (el && el.complete && el.naturalWidth && el.naturalHeight) {
       setAspect(el.naturalWidth / el.naturalHeight);
+    } else {
+      setAspect(0);
     }
   }, [stripUrl]);
   const text = walletCardText({ mode, count, target, rewardLabel, lang });
@@ -146,7 +148,7 @@ export function WalletPassPreview({
                 const el = e.currentTarget;
                 if (el.naturalWidth && el.naturalHeight) setAspect(el.naturalWidth / el.naturalHeight);
               }}
-              style={{ width: "100%", height: "100%", display: "block", ...cropBandStyle(stripCrop, aspect, G.photo.widthPt / G.photo.heightPt) }}
+              style={cropBandStyle(stripCrop, aspect, G.photo.widthPt / G.photo.heightPt)}
             />
           ) : (
             <div
