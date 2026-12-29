@@ -49,6 +49,14 @@ export function LanguageProvider({
 
   useEffect(() => {
     if (!syncFromCookie) return;
+    if (
+      cookieName === LANG_COOKIE &&
+      typeof window !== "undefined" &&
+      (window.location.pathname.startsWith("/c/") ||
+        window.location.pathname.startsWith("/j/"))
+    ) {
+      return;
+    }
     const match = document.cookie.match(
       new RegExp(`(?:^|; )${cookieName}=(ar|en)`)
     );
@@ -60,6 +68,14 @@ export function LanguageProvider({
   }, []);
 
   useEffect(() => {
+    if (
+      cookieName === LANG_COOKIE &&
+      typeof window !== "undefined" &&
+      (window.location.pathname.startsWith("/c/") ||
+        window.location.pathname.startsWith("/j/"))
+    ) {
+      return;
+    }
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     try {
