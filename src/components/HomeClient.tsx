@@ -155,7 +155,7 @@ export function HomeClient() {
   }, []);
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#F1F3F5] text-[#1C1917]">
+    <div className="min-h-dvh flex flex-col bg-[#FBF8F4] text-[#1C1917]">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-50 focus:px-4 focus:py-3 focus:rounded-[12px] focus:bg-[#1C1917] focus:text-white focus:text-[14px] focus:font-semibold"
@@ -163,11 +163,8 @@ export function HomeClient() {
         {t.skipToContent}
       </a>
       {/* Top Navigation */}
-      {/* The header floats as a white card on the grey page, the way Revio's
-          does: white surfaces on a pale cool grey read as deliberate, where the
-          same page in pure white reads as blank. */}
       <div className="sticky top-0 z-20 px-3 pt-3 md:px-5 md:pt-4">
-      <header className="max-w-5xl mx-auto rounded-[16px] bg-white border border-[#E4E7EB] shadow-[0_1px_2px_rgba(16,24,40,0.05),0_8px_24px_rgba(16,24,40,0.07)]">
+      <header className="max-w-5xl mx-auto rounded-[16px] bg-white border border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,0.05),0_8px_24px_rgba(28,25,23,0.07)]">
         <div className="px-4 md:px-6 h-16 flex items-center justify-between">
           <Link href="/" className="inline-flex items-center gap-2.5 min-h-[44px] group">
             <SealMark className="w-9 h-9 rounded-[11px]" priority />
@@ -202,7 +199,7 @@ export function HomeClient() {
         {/* How it works */}
         <section
           id="how-it-works"
-          className="bg-white border-y border-[#E4E7EB] py-16 md:py-24"
+          className="bg-white border-y border-[#EAE4DC] py-16 md:py-24"
         >
           <div className="max-w-5xl mx-auto px-5 md:px-8">
             <div className="max-w-2xl mb-10 md:mb-12">
@@ -216,9 +213,9 @@ export function HomeClient() {
               {t.steps.map((step) => (
                 <div
                   key={step.num}
-                  className="bg-white rounded-[20px] p-6 border border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,0.04)]"
+                  className="bg-[#FBF8F4] rounded-[20px] p-6 border border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,0.04)]"
                 >
-                  <span className="inline-block font-display text-[13px] font-bold text-[#A8532A] bg-white border border-[#EAE4DC] px-2.5 py-1 rounded-lg mb-4 tabular-nums">
+                  <span className="inline-block font-display text-[13px] font-bold text-[#8B411F] bg-[#A8532A]/10 px-2.5 py-1 rounded-lg mb-4 tabular-nums">
                     {step.num}
                   </span>
                   <h3 className="font-display text-[18px] font-semibold text-[#1C1917] mb-2">
@@ -280,11 +277,11 @@ export function HomeClient() {
           Mounting only when visible guarantees zero hidden focusable links. */}
       {ctaOffscreen && (
         <div
-          className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E4E7EB] px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex items-center gap-2.5"
+          className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#EAE4DC] px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex items-center gap-2.5"
         >
           <a
             href="#how-it-works"
-            className="inline-flex flex-1 items-center justify-center h-11 rounded-[12px] bg-white border border-[#E4E7EB] text-[#1C1917] text-[15px] font-medium"
+            className="inline-flex flex-1 items-center justify-center h-11 rounded-[12px] bg-white border border-[#EAE4DC] text-[#1C1917] text-[15px] font-medium"
           >
             {t.ctaSecondary}
           </a>
@@ -297,7 +294,7 @@ export function HomeClient() {
         </div>
       )}
 
-      <footer className="bg-white border-t border-[#E4E7EB] px-5 md:px-8 pt-12 md:pt-16 pb-28 md:pb-10">
+      <footer className="bg-white border-t border-[#EAE4DC] px-5 md:px-8 pt-12 md:pt-16 pb-28 md:pb-10">
         <div className="max-w-5xl mx-auto">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-10">
             <div className="col-span-2 md:col-span-1">

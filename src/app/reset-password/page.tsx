@@ -232,7 +232,7 @@ export default function ResetPasswordPage() {
                       }
                     }}
                     placeholder="••••••••"
-                    className={`w-full h-[48px] ps-4 pe-12 rounded-[14px] border bg-[#FBF8F4] text-[15px] text-[#1C1917] placeholder:text-[#6B6560] focus:outline-2 focus:outline-[#A8532A] ${
+                    className={`w-full h-[48px] ps-4 pe-12 rounded-[14px] border bg-[#FBF8F4] text-[15px] text-[#1C1917] placeholder:text-[#57534E] focus:outline-2 focus:outline-[#A8532A] ${
                       fieldErrors.password ? "border-[#C0362C]" : "border-[#EAE4DC]"
                     }`}
                   />
@@ -289,7 +289,7 @@ export default function ResetPasswordPage() {
                       }
                     }}
                     placeholder="••••••••"
-                    className={`w-full h-[48px] ps-4 pe-12 rounded-[14px] border bg-[#FBF8F4] text-[15px] text-[#1C1917] placeholder:text-[#6B6560] focus:outline-2 focus:outline-[#A8532A] ${
+                    className={`w-full h-[48px] ps-4 pe-12 rounded-[14px] border bg-[#FBF8F4] text-[15px] text-[#1C1917] placeholder:text-[#57534E] focus:outline-2 focus:outline-[#A8532A] ${
                       fieldErrors.confirm ? "border-[#C0362C]" : "border-[#EAE4DC]"
                     }`}
                   />

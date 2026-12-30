@@ -711,7 +711,7 @@ export function WalletDesignForm({
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] lg:items-start">
         {/* ---- controls: everything that changes the card ---- */}
         <div className="order-2 space-y-4 lg:order-1">
-          <section className="rounded-[20px] border border-[#E4E7EB] bg-white p-5">
+          <section className="rounded-[20px] border border-[#EAE4DC] bg-white p-5">
             <h2 className="font-display text-[16px] font-bold text-[#1C1917]">{t.colorsTitle}</h2>
 
             <div className="mt-4">
@@ -871,7 +871,7 @@ export function WalletDesignForm({
             </div>
           </section>
 
-          <section className="rounded-[20px] border border-[#E4E7EB] bg-white p-5">
+          <section className="rounded-[20px] border border-[#EAE4DC] bg-white p-5">
             <h2 className="font-display text-[16px] font-bold text-[#1C1917]">{t.stripTitle}</h2>
             <p className="mt-1 text-[12.5px] leading-relaxed text-[#57534E]">{t.stripHint}</p>
 
@@ -881,7 +881,7 @@ export function WalletDesignForm({
                     What sits inside the window is what the card shows, and
                     everything outside it is dimmed so there is nothing to
                     interpret. */}
-                <div className="flex justify-center rounded-[12px] border border-[#E4E7EB] bg-[#F1F3F5] p-2">
+                <div className="flex justify-center rounded-[12px] border border-[#EAE4DC] bg-[#F4EFE8] p-2">
                   <div
                     ref={stageRef}
                     className="relative touch-none select-none overflow-hidden rounded-[8px]"
@@ -1017,7 +1017,7 @@ export function WalletDesignForm({
                 </div>
               </div>
             ) : (
-              <div className="mt-3 flex aspect-[375/144] items-center justify-center rounded-[12px] border border-dashed border-[#D6D0C8] bg-[#F1F3F5] text-[12px] font-medium text-[#57534E]">
+              <div className="mt-3 flex aspect-[375/144] items-center justify-center rounded-[12px] border border-dashed border-[#D6D0C8] bg-[#F4EFE8] text-[12px] font-medium text-[#57534E]">
                 <bdi dir="ltr">375 × 144</bdi>
               </div>
             )}
@@ -1028,7 +1028,7 @@ export function WalletDesignForm({
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <div>
                   <div className="mb-1 text-[11px] font-medium text-[#57534E]">Apple Wallet</div>
-                  <div className="relative aspect-[375/144] overflow-hidden rounded-[8px] border border-[#E4E7EB]" style={{ backgroundColor: bg }}>
+                  <div className="relative aspect-[375/144] overflow-hidden rounded-[8px] border border-[#EAE4DC]" style={{ backgroundColor: bg }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={stripUrl}
@@ -1098,7 +1098,7 @@ export function WalletDesignForm({
             </p>
           </section>
 
-          <section className="rounded-[20px] border border-[#E4E7EB] bg-white p-5">
+          <section className="rounded-[20px] border border-[#EAE4DC] bg-white p-5">
             <h2 className="font-display text-[16px] font-bold text-[#1C1917]">
               {t.walletLogoTitle}
             </h2>
@@ -1108,7 +1108,7 @@ export function WalletDesignForm({
 
             <div className="mt-4 flex items-center gap-4">
               <div
-                className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white shadow-[0_1px_4px_rgba(28,25,23,0.16)] ring-1 ring-[#E4E7EB]"
+                className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white shadow-[0_1px_4px_rgba(28,25,23,0.16)] ring-1 ring-[#EAE4DC]"
                 style={{ backgroundColor: logoCircleBg }}
                 aria-label={t.walletLogoPreview}
               >
@@ -1183,7 +1183,7 @@ export function WalletDesignForm({
             )}
           </section>
 
-          <div className="rounded-[20px] border border-[#E4E7EB] bg-white p-5">
+          <div className="rounded-[20px] border border-[#EAE4DC] bg-white p-5">
             <div className="space-y-2">
               {status}
               {blocked && <p className="text-[12.5px] font-medium text-[#C0362C]">{t.blockedSave}</p>}
@@ -1205,7 +1205,7 @@ export function WalletDesignForm({
 
         {/* ---- the card: pinned beside the controls ---- */}
         <aside className="order-1 lg:order-2 lg:sticky lg:top-[128px]">
-          <div className="rounded-[22px] border border-[#E4E7EB] bg-white p-4">
+          <div className="rounded-[22px] border border-[#EAE4DC] bg-white p-4">
             <div className="flex items-center gap-1 rounded-[12px] bg-[#F4F1EC] p-1">
               {(
                 [
@@ -1237,7 +1237,7 @@ export function WalletDesignForm({
               </div>
             )}
 
-            <div className="mt-4 rounded-[16px] bg-[#F1F3F5] p-4">
+            <div className="mt-4 rounded-[16px] bg-[#F4EFE8] p-4">
               <div className="mx-auto w-full max-w-[300px]">
                 {platform === "apple" ? (
                   <WalletPassPreview
@@ -1309,7 +1309,7 @@ export function WalletDesignForm({
                           href={walletTest.googleHref}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="min-h-[44px] w-full rounded-[12px] border border-[#E4E7EB] bg-white px-4 text-[13.5px] font-semibold text-[#1C1917] inline-flex items-center justify-center gap-2 hover:border-[#A8532A]/40 transition-colors"
+                          className="min-h-[44px] w-full rounded-[12px] border border-[#EAE4DC] bg-white px-4 text-[13.5px] font-semibold text-[#1C1917] inline-flex items-center justify-center gap-2 hover:border-[#A8532A]/40 transition-colors"
                         >
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                             <path d="M3.5 8.5A2.5 2.5 0 0 1 6 6h11a2 2 0 0 1 2 2v1.5" />

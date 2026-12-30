@@ -1623,7 +1623,7 @@ export function StaffClient({
                       <p className="text-[15px] font-semibold text-[#1C1917] truncate">
                         {rewardNameFor(selected)}
                       </p>
-                      <p className="text-[12px] text-[#78716C] tabular-nums">
+                      <p className="text-[12px] text-[#57534E] tabular-nums">
                         {t.giftTarget(targetOf(selected), giftUnit(selected))}
                       </p>
                     </div>
@@ -1649,12 +1649,12 @@ export function StaffClient({
                         <p className="text-[15px] font-semibold text-[#1C1917] truncate">
                           {tier.label || shop.rewardLabel}
                         </p>
-                        <p className="text-[12px] text-[#78716C] tabular-nums">
+                        <p className="text-[12px] text-[#57534E] tabular-nums">
                           {t.giftAt(tier.at, giftUnit(selected))}
                         </p>
                       </div>
                       {taken ? (
-                        <span className="shrink-0 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#78716C]">
+                        <span className="shrink-0 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#57534E]">
                           <svg
                             width="14"
                             height="14"

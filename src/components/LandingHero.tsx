@@ -305,7 +305,7 @@ export function LandingHero() {
             <div
               role="group"
               aria-label={t.walletToggleLabel}
-              className="inline-flex w-full max-w-[276px] items-center justify-center gap-1 p-1 rounded-full bg-white border border-[#E4E7EB] shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
+              className="inline-flex w-full max-w-[276px] items-center justify-center gap-1 p-1 rounded-full bg-white border border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,0.04)]"
             >
               {(["apple", "google"] as const).map((platform) => (
                 <button
@@ -327,7 +327,7 @@ export function LandingHero() {
             <div
               role="group"
               aria-label={t.tabLabel}
-              className="inline-flex w-full max-w-[276px] items-center justify-center gap-1 p-1 rounded-full bg-white border border-[#E4E7EB] shadow-[0_1px_2px_rgba(16,24,40,0.05),0_6px_16px_rgba(16,24,40,0.06)]"
+              className="inline-flex w-full max-w-[276px] items-center justify-center gap-1 p-1 rounded-full bg-white border border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,0.05),0_6px_16px_rgba(28,25,23,0.06)]"
             >
               {SHOPS.map((s, i) => (
                 <button

@@ -176,7 +176,7 @@ export default function ForgotPasswordPage() {
                     if (error) setError(null);
                   }}
                   placeholder="you@example.com"
-                  className={`w-full h-[48px] px-4 rounded-[14px] border bg-[#FBF8F4] text-[15px] text-[#1C1917] placeholder:text-[#6B6560] focus:outline-2 focus:outline-[#A8532A] ${
+                  className={`w-full h-[48px] px-4 rounded-[14px] border bg-[#FBF8F4] text-[15px] text-[#1C1917] placeholder:text-[#57534E] focus:outline-2 focus:outline-[#A8532A] ${
                     error ? "border-[#C0362C]" : "border-[#EAE4DC]"
                   }`}
                 />

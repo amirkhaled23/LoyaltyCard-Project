@@ -3,11 +3,15 @@
 @theme inline {
   --color-paper: #FBF8F4;
   --color-surface: #FFFFFF;
+  --color-surface-subtle: #F4EFE8;
   --color-ink: #1C1917;
   --color-ink-secondary: #57534E;
   --color-hairline: #EAE4DC;
   --color-accent: #A8532A;
+  --color-accent-hover: #934621;
+  --color-accent-tint: #FDF7F2;
   --color-gold: #B08A3E;
+  --color-success: #1F7A4D;
   --color-danger: #C0362C;
 
   --font-sans: var(--font-sans-ar), system-ui, sans-serif;
