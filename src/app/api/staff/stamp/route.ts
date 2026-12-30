@@ -16,6 +16,7 @@ import {
   parsePointsTarget,
   pointsForAmount,
 } from "@/lib/loyalty";
+import { isHappyHourActive, parseHappyHour } from "@/lib/shop-extras";
 
 const stampSchema = z.object({
   memberId: z.string().uuid(),
@@ -46,7 +47,7 @@ export async function POST(request: Request) {
   const { data: member } = await admin
     .from("members")
     .select(
-      "id, shop_id, name, phone, stamps, program, points, card_token, created_at, passlet_pass_id, passlet_revision, shops!inner(id, name, slug, brand_color, logo_url, reward_target, reward_label, reward_tiers, loyalty_mode, egp_per_point, points_target)"
+      "id, shop_id, name, phone, stamps, program, points, card_token, created_at, passlet_pass_id, passlet_revision, shops!inner(id, name, slug, brand_color, logo_url, reward_target, reward_label, reward_tiers, loyalty_mode, egp_per_point, points_target, latitude, longitude, card_messages)"
     )
     .eq("id", parsed.data.memberId)
     .eq("shop_id", session.shopId)
@@ -57,23 +58,31 @@ export async function POST(request: Request) {
   }
 
   const shopRow = Array.isArray(member.shops) ? member.shops[0] : member.shops;
+  const shopExtras = shopRow as {
+    loyalty_mode?: unknown;
+    egp_per_point?: unknown;
+    points_target?: unknown;
+    latitude?: number | string | null;
+    longitude?: number | string | null;
+    card_messages?: unknown;
+  };
+  const staffLabel = session.staffName?.trim() || "staff";
+  const happyHourOn = isHappyHourActive(parseHappyHour(shopExtras.card_messages));
+  const multiplier = happyHourOn ? 2 : 1;
   const rewardTarget = shopRow.reward_target;
   const memberExtras = member as { program?: unknown; points?: unknown };
-  const shopMode = parseMode((shopRow as { loyalty_mode?: unknown }).loyalty_mode);
+  const shopMode = parseMode(shopExtras.loyalty_mode);
   const earnsPoints =
     shopMode === "both"
       ? parseProgram(memberExtras?.program) === "points"
       : shopMode === "points";
 
   if (earnsPoints) {
-    const egpPerPoint = parseEgpPerPoint(
-      (shopRow as { egp_per_point?: unknown }).egp_per_point
-    );
-    const pointsTarget = parsePointsTarget(
-      (shopRow as { points_target?: unknown }).points_target
-    );
+    const egpPerPoint = parseEgpPerPoint(shopExtras.egp_per_point);
+    const pointsTarget = parsePointsTarget(shopExtras.points_target);
     const current = Math.max(0, Number(memberExtras?.points ?? 0) || 0);
-    const earned = pointsForAmount(Number(parsed.data.amount ?? 0), egpPerPoint);
+    const baseEarned = pointsForAmount(Number(parsed.data.amount ?? 0), egpPerPoint);
+    const earned = baseEarned * multiplier;
     // A card never banks past its target: this spend fills the card, pays the
     // reward in the same request and starts the member again at zero.
     // Points keep accumulating past the target: the reward becomes ready at the
@@ -102,7 +111,7 @@ export async function POST(request: Request) {
       kind: "stamp",
       delta: earned,
       idempotency_key: claimKey,
-      staff_label: "staff",
+      staff_label: staffLabel,
     });
 
     if (claimError && claimError.code !== "23505") {
@@ -179,7 +188,7 @@ export async function POST(request: Request) {
         shopId: session.shopId,
         memberId: member.id,
         kind: "stamp",
-        staffLabel: "staff",
+        staffLabel,
       }).catch(() => {})
     );
 
@@ -212,6 +221,9 @@ export async function POST(request: Request) {
           reward_tiers: shopRow.reward_tiers,
           loyalty_mode: shopMode,
           points_target: pointsTarget,
+          latitude: shopExtras.latitude ?? null,
+          longitude: shopExtras.longitude ?? null,
+          card_messages: shopExtras.card_messages,
         },
         { unlockedRewardLabel, notify: "stamp" }
       ).catch(() => {})
@@ -260,6 +272,7 @@ export async function POST(request: Request) {
       applied: true,
       needs_confirm: false,
       reward_issued: false,
+      happy_hour: happyHourOn,
     });
   }
 
@@ -276,24 +289,22 @@ export async function POST(request: Request) {
       needs_confirm: false,
       reward_issued: false,
       full: true,
+      happy_hour: happyHourOn,
     });
   }
 
-  // One tap is one stamp. apply_stamp's 60-second double-stamp guard is what
-  // used to swallow a second stamp and answer needs_confirm; the ":confirm"
-  // suffix is the function's own override, so stamping works whether or not the
-  // database has been migrated to the guard-free version.
+  // One tap is one stamp (or 2 during Happy Hour, always capped at rewardTarget).
   const { data, error } = await admin.rpc("apply_stamp", {
     p_member_id: parsed.data.memberId,
     p_key: `${parsed.data.idempotencyKey}:confirm`,
-    p_staff: "staff",
+    p_staff: staffLabel,
   });
 
   if (error || !data || data.length === 0) {
     return NextResponse.json({ error: "حصلت مشكلة، جرّب تاني" }, { status: 500 });
   }
 
-  const result = data[0] as {
+  let result = data[0] as {
     stamps: number;
     reward_target: number;
     reward_ready: boolean;
@@ -302,6 +313,22 @@ export async function POST(request: Request) {
     reward_issued?: boolean;
     reward_label?: string | null;
   };
+  let appliedCount = result.applied ? 1 : 0;
+
+  if (happyHourOn && result.applied && result.stamps < rewardTarget) {
+    const { data: bonusData } = await admin.rpc("apply_stamp", {
+      p_member_id: parsed.data.memberId,
+      p_key: `${parsed.data.idempotencyKey}:hh2:confirm`,
+      p_staff: staffLabel,
+    });
+    const bonusRow = Array.isArray(bonusData)
+      ? (bonusData[0] as typeof result | undefined)
+      : undefined;
+    if (bonusRow && bonusRow.applied) {
+      result = bonusRow;
+      appliedCount += 1;
+    }
+  }
 
   if (result.applied) {
     const shop = shopRow;
@@ -310,7 +337,7 @@ export async function POST(request: Request) {
         shopId: session.shopId,
         memberId: parsed.data.memberId,
         kind: "stamp",
-        staffLabel: "staff",
+        staffLabel,
       }).catch(() => {})
     );
     void patchLoyaltyObjectInBackground({
@@ -348,6 +375,9 @@ export async function POST(request: Request) {
           reward_label: shop.reward_label,
           reward_tiers: shop.reward_tiers,
           loyalty_mode: shopMode,
+          latitude: shopExtras.latitude ?? null,
+          longitude: shopExtras.longitude ?? null,
+          card_messages: shopExtras.card_messages,
         },
         { unlockedRewardLabel, notify: "stamp" }
       ).catch(() => {})
@@ -384,5 +414,9 @@ export async function POST(request: Request) {
     });
   }
 
-  return NextResponse.json(result);
+  return NextResponse.json({
+    ...result,
+    happy_hour: happyHourOn && appliedCount >= 2,
+    awarded: appliedCount,
+  });
 }

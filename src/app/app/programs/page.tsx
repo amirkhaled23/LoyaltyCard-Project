@@ -3,6 +3,9 @@ import { createClient, getViewer } from "@/lib/supabase/server";
 import { AppSubHeader } from "@/components/AppSubHeader";
 import { CardDesignForm } from "@/components/CardDesignForm";
 import { loadShopSettings } from "@/lib/shop-settings";
+import { parseHappyHour } from "@/lib/shop-extras";
+import { parseMode } from "@/lib/loyalty";
+import { HappyHourCard } from "./HappyHourCard";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +28,19 @@ export default async function ProgramsPage() {
         variant="edit"
         previewQrSvg={loaded.previewQrSvg}
         shop={loaded.shop}
+      />
+      <HappyHourCard
+        shop={{
+          id: loaded.shop.id,
+          name: loaded.shop.name,
+          slug: loaded.shop.slug,
+          brand_color: loaded.shop.brand_color,
+          logo_url: loaded.shop.logo_url,
+          reward_target: loaded.shop.reward_target,
+          reward_label: loaded.shop.reward_label,
+        }}
+        initialHappyHour={parseHappyHour(loaded.shop.card_messages)}
+        unit={parseMode(loaded.shop.loyalty_mode) === "points" ? "points" : "stamps"}
       />
     </main>
   );

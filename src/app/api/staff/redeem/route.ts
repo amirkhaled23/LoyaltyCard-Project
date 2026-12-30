@@ -35,7 +35,7 @@ export async function POST(request: Request) {
   const { data: member } = await admin
     .from("members")
     .select(
-      "id, shop_id, name, phone, stamps, program, points, card_token, created_at, passlet_pass_id, passlet_revision, shops!inner(id, name, slug, brand_color, logo_url, reward_target, reward_label, reward_tiers, loyalty_mode, points_target)"
+      "id, shop_id, name, phone, stamps, program, points, card_token, created_at, passlet_pass_id, passlet_revision, shops!inner(id, name, slug, brand_color, logo_url, reward_target, reward_label, reward_tiers, loyalty_mode, points_target, latitude, longitude, card_messages)"
     )
     .eq("id", parsed.data.memberId)
     .eq("shop_id", session.shopId)
@@ -48,8 +48,15 @@ export async function POST(request: Request) {
   // A card that ran past its target is pulled back first, so a redeem takes a
   // full card to zero instead of leaving the overshoot behind.
   const shopRow = Array.isArray(member.shops) ? member.shops[0] : member.shops;
+  const staffLabel = session.staffName?.trim() || "staff";
   const redeemExtras = member as { program?: unknown; points?: unknown };
-  const redeemMode = shopRow as { loyalty_mode?: unknown; points_target?: unknown };
+  const redeemMode = shopRow as {
+    loyalty_mode?: unknown;
+    points_target?: unknown;
+    latitude?: number | string | null;
+    longitude?: number | string | null;
+    card_messages?: unknown;
+  };
 
   if (resolveProgram(redeemMode?.loyalty_mode, redeemExtras?.program) === "points") {
     const pointsTarget = parsePointsTarget(redeemMode?.points_target);
@@ -82,7 +89,7 @@ export async function POST(request: Request) {
         shopId: session.shopId,
         memberId: member.id,
         kind: "redeem",
-        staffLabel: "staff",
+        staffLabel,
       }).catch(() => {})
     );
 
@@ -95,7 +102,7 @@ export async function POST(request: Request) {
       kind: "redeem",
       delta: -pointsTarget,
       idempotency_key: `points-redeem:${parsed.data.idempotencyKey}`,
-      staff_label: "staff",
+      staff_label: staffLabel,
     });
 
     after(() =>
@@ -120,6 +127,9 @@ export async function POST(request: Request) {
           reward_tiers: shopRow.reward_tiers,
           loyalty_mode: "points",
           points_target: pointsTarget,
+          latitude: redeemMode.latitude ?? null,
+          longitude: redeemMode.longitude ?? null,
+          card_messages: redeemMode.card_messages,
         },
         { notify: "redeem" }
       ).catch(() => {})
@@ -184,7 +194,7 @@ export async function POST(request: Request) {
         shopId: session.shopId,
         memberId: parsed.data.memberId,
         kind: "redeem",
-        staffLabel: "staff",
+        staffLabel,
       }).catch(() => {})
     );
 
@@ -216,6 +226,9 @@ export async function POST(request: Request) {
           reward_label: shop?.reward_label || "قهوة مجانية",
           reward_tiers: shop?.reward_tiers,
           loyalty_mode: String(redeemMode?.loyalty_mode ?? "stamps"),
+          latitude: redeemMode.latitude ?? null,
+          longitude: redeemMode.longitude ?? null,
+          card_messages: redeemMode.card_messages,
         },
         { notify: "redeem" }
       ).catch(() => {})

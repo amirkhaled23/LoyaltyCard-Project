@@ -174,7 +174,7 @@ export default async function AnalyticsPage({
   );
 
   return (
-    <main className="min-h-dvh bg-[#F7F6F4] px-4 py-6 sm:px-5 md:px-8 max-w-[1040px] mx-auto space-y-5">
+    <main className="min-h-dvh bg-[#FBF8F4] px-4 py-6 sm:px-5 md:px-8 max-w-[1040px] mx-auto space-y-5">
       <AppSubHeader titleEn="Analytics" titleAr="التحليلات" />
       <LaunchChecklist
         shopSlug={shop.slug}

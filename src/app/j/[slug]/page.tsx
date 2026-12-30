@@ -195,14 +195,6 @@ export default async function JoinPage({
                 </p>
               )}
 
-              {refToken && (
-                <p className="mb-4 rounded-[12px] bg-[#1F7A4D]/8 border border-[#1F7A4D]/25 px-3.5 py-2 text-[13px] font-semibold text-[#1F7A4D]">
-                  {lang === "ar"
-                    ? "تمت دعوتك عن طريق صاحبك — سجّل عشان ياخد هديته!"
-                    : "Invited by a friend — join to send them a bonus!"}
-                </p>
-              )}
-
               <JoinForm
                 slug={shop.slug}
                 brandColor={brandColor}

@@ -114,6 +114,22 @@ export interface ActivityItem {
   when: string;
 }
 
+export interface StaffBreakdownRow {
+  label: string;
+  stamps: number;
+  redeems: number;
+  total: number;
+}
+
+export interface FraudAlert {
+  kind: "rapid_stamps" | "rapid_redeems";
+  memberId: string;
+  memberName: string;
+  count: number;
+  windowLabel: string;
+  lastAt: string;
+}
+
 export interface Summary {
   from: string;
   to: string;
@@ -169,6 +185,8 @@ export interface Summary {
   rangeCustomers: RangeCustomer[];
   cameBackCount: number;
   recent: RecentVisit[];
+  staffBreakdown: StaffBreakdownRow[];
+  fraudAlerts: FraudAlert[];
   capped: boolean;
 }
 
@@ -565,6 +583,105 @@ export function summarise(input: {
     if (daysSet.has(yesterdayKeyValue)) yesterdayVisits += 1;
   }
 
+  // Per-staff activity breakdown & anti-fraud spike detection inside [from, to].
+  const staffMap = new Map<string, { stamps: number; redeems: number }>();
+  const stampsByMember = new Map<string, number[]>();
+  const redeemsByMember = new Map<string, number[]>();
+  for (const event of events) {
+    if (event.staff_label === "system") continue;
+    if (!inRange(dayKey(event.created_at))) continue;
+    const isPositiveStamp =
+      event.kind === "stamp" &&
+      (event.delta === undefined || event.delta === null || Number(event.delta) > 0);
+    const isRedeem = event.kind === "redeem";
+    if (!isPositiveStamp && !isRedeem) continue;
+
+    const label = (event.staff_label || "staff").trim() || "staff";
+    const row = staffMap.get(label) || { stamps: 0, redeems: 0 };
+    if (isPositiveStamp) row.stamps += 1;
+    if (isRedeem) row.redeems += 1;
+    staffMap.set(label, row);
+
+    const ts = new Date(event.created_at).getTime();
+    if (!Number.isFinite(ts)) continue;
+    if (isPositiveStamp && label !== "referral") {
+      const list = stampsByMember.get(event.member_id) || [];
+      list.push(ts);
+      stampsByMember.set(event.member_id, list);
+    }
+    if (isRedeem) {
+      const list = redeemsByMember.get(event.member_id) || [];
+      list.push(ts);
+      redeemsByMember.set(event.member_id, list);
+    }
+  }
+
+  const staffBreakdown: StaffBreakdownRow[] = Array.from(staffMap.entries())
+    .map(([label, counts]) => ({
+      label,
+      stamps: counts.stamps,
+      redeems: counts.redeems,
+      total: counts.stamps + counts.redeems,
+    }))
+    .sort((a, b) => b.total - a.total);
+
+  const fraudAlerts: FraudAlert[] = [];
+  const HOUR_MS = 60 * 60 * 1000;
+  const DAY_WINDOW_MS = 24 * HOUR_MS;
+  for (const [memberId, times] of stampsByMember.entries()) {
+    if (times.length < 3) continue;
+    times.sort((a, b) => a - b);
+    let maxInWindow = 0;
+    let peakEnd = times[0];
+    let left = 0;
+    for (let right = 0; right < times.length; right += 1) {
+      while (times[right] - times[left] > HOUR_MS) left += 1;
+      const winCount = right - left + 1;
+      if (winCount >= maxInWindow) {
+        maxInWindow = winCount;
+        peakEnd = times[right];
+      }
+    }
+    if (maxInWindow >= 3) {
+      fraudAlerts.push({
+        kind: "rapid_stamps",
+        memberId,
+        memberName: nameById.get(memberId)?.name || "—",
+        count: maxInWindow,
+        windowLabel: "60m",
+        lastAt: new Date(peakEnd).toISOString(),
+      });
+    }
+  }
+  for (const [memberId, times] of redeemsByMember.entries()) {
+    if (times.length < 2) continue;
+    times.sort((a, b) => a - b);
+    let maxInWindow = 0;
+    let peakEnd = times[0];
+    let left = 0;
+    for (let right = 0; right < times.length; right += 1) {
+      while (times[right] - times[left] > DAY_WINDOW_MS) left += 1;
+      const winCount = right - left + 1;
+      if (winCount >= maxInWindow) {
+        maxInWindow = winCount;
+        peakEnd = times[right];
+      }
+    }
+    if (maxInWindow >= 2) {
+      fraudAlerts.push({
+        kind: "rapid_redeems",
+        memberId,
+        memberName: nameById.get(memberId)?.name || "—",
+        count: maxInWindow,
+        windowLabel: "24h",
+        lastAt: new Date(peakEnd).toISOString(),
+      });
+    }
+  }
+  fraudAlerts.sort(
+    (a, b) => new Date(b.lastAt).getTime() - new Date(a.lastAt).getTime()
+  );
+
   return {
     from,
     to,
@@ -635,6 +752,8 @@ export function summarise(input: {
     rangeCustomers,
     cameBackCount: rangeCustomers.filter((c) => c.cameBack).length,
     recent,
+    staffBreakdown,
+    fraudAlerts: fraudAlerts.slice(0, 12),
     capped: Boolean(input.capped),
   };
 }

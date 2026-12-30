@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
+import type { ScheduledMessageItem } from "@/lib/shop-extras";
 
 const copy = {
   en: {
@@ -95,12 +96,33 @@ export function Composer({ shopName }: { shopName: string }) {
   const [matched, setMatched] = useState(0);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [sendMode, setSendMode] = useState<"now" | "schedule">("now");
+  const [scheduledAt, setScheduledAt] = useState("");
+  const [scheduledItems, setScheduledItems] = useState<ScheduledMessageItem[]>([]);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [result, setResult] = useState<{
     ok: boolean;
     sent?: number;
     failed?: number;
     message: string;
   } | null>(null);
+
+  async function loadScheduled() {
+    try {
+      const res = await fetch("/api/owner/messages");
+      if (!res.ok) return;
+      const data = (await res.json()) as { items?: ScheduledMessageItem[] };
+      if (Array.isArray(data.items)) {
+        setScheduledItems(data.items);
+      }
+    } catch {
+      // Ignore silently — composer still works without list.
+    }
+  }
+
+  useEffect(() => {
+    void loadScheduled();
+  }, []);
 
   // How many passes this would reach, before anything is sent.
   useEffect(() => {
@@ -158,6 +180,31 @@ export function Composer({ shopName }: { shopName: string }) {
       setResult({ ok: false, message: t.pickMember });
       return;
     }
+    let scheduledIso: string | undefined;
+    if (sendMode === "schedule") {
+      if (!scheduledAt) {
+        setResult({
+          ok: false,
+          message:
+            lang === "ar"
+              ? "اختار وقت وتاريخ الإرسال الأول"
+              : "Pick a date and time first",
+        });
+        return;
+      }
+      const parsedDate = new Date(scheduledAt);
+      if (Number.isNaN(parsedDate.getTime()) || parsedDate.getTime() < Date.now() + 60_000) {
+        setResult({
+          ok: false,
+          message:
+            lang === "ar"
+              ? "اختار وقت في المستقبل (بعد دقيقة على الأقل)"
+              : "Pick a time at least 1 minute in the future",
+        });
+        return;
+      }
+      scheduledIso = parsedDate.toISOString();
+    }
     setBusy(true);
     setResult(null);
     try {
@@ -169,10 +216,13 @@ export function Composer({ shopName }: { shopName: string }) {
           text: body,
           query: segment === "one" ? query.trim() : undefined,
           confirm: confirmed,
+          ...(scheduledIso ? { scheduled_for: scheduledIso } : {}),
         }),
       });
       const data = (await res.json()) as {
         needs_confirm?: boolean;
+        scheduled?: boolean;
+        item?: ScheduledMessageItem;
         count?: number;
         sent?: number;
         failed?: number;
@@ -180,6 +230,21 @@ export function Composer({ shopName }: { shopName: string }) {
         multiple?: unknown[];
         capped?: boolean;
       };
+
+      if (res.ok && data.scheduled && data.item) {
+        setConfirming(false);
+        setText("");
+        setScheduledAt("");
+        setScheduledItems((prev) => [...prev, data.item!]);
+        setResult({
+          ok: true,
+          message:
+            lang === "ar"
+              ? "تمت جدولة الرسالة بنجاح"
+              : "Message scheduled successfully",
+        });
+        return;
+      }
 
       if (res.status === 409 && data.needs_confirm) {
         setConfirming(true);
@@ -322,6 +387,58 @@ export function Composer({ shopName }: { shopName: string }) {
         </p>
       </div>
 
+      <div className="pt-2 border-t border-[#EAE4DC] space-y-3">
+        <div className="inline-flex rounded-[12px] bg-[#FBF8F4] border border-[#EAE4DC] p-1 gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              setSendMode("now");
+              setConfirming(false);
+            }}
+            className={`min-h-[38px] px-3.5 rounded-[9px] text-[13px] font-semibold cursor-pointer transition-colors ${
+              sendMode === "now"
+                ? "bg-white text-[#1C1917] shadow-[0_1px_2px_rgba(28,25,23,0.06)]"
+                : "text-[#57534E]"
+            }`}
+          >
+            {lang === "ar" ? "ابعت دلوقتي" : "Send now"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSendMode("schedule");
+              setConfirming(false);
+            }}
+            className={`min-h-[38px] px-3.5 rounded-[9px] text-[13px] font-semibold cursor-pointer transition-colors ${
+              sendMode === "schedule"
+                ? "bg-white text-[#1C1917] shadow-[0_1px_2px_rgba(28,25,23,0.06)]"
+                : "text-[#57534E]"
+            }`}
+          >
+            {lang === "ar" ? "جدولة لوقت تاني" : "Schedule for later"}
+          </button>
+        </div>
+
+        {sendMode === "schedule" && (
+          <div className="space-y-1">
+            <label
+              htmlFor="composer-schedule-time"
+              className="block text-[12.5px] font-medium text-[#1C1917]"
+            >
+              {lang === "ar" ? "التاريخ والوقت" : "Date & time"}
+            </label>
+            <input
+              id="composer-schedule-time"
+              type="datetime-local"
+              dir="ltr"
+              value={scheduledAt}
+              onChange={(e) => setScheduledAt(e.target.value)}
+              className="w-full sm:w-auto h-[46px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px]"
+            />
+          </div>
+        )}
+      </div>
+
       {confirming ? (
         <div role="alertdialog" aria-labelledby="composer-confirm-title" className="rounded-[12px] border border-[#E6D3C4] bg-[#FBF1EA] p-3.5 space-y-2.5">
           <p id="composer-confirm-title" className="text-[14px] font-semibold text-[#1C1917]">
@@ -351,9 +468,15 @@ export function Composer({ shopName }: { shopName: string }) {
           type="button"
           disabled={busy || !text.trim()}
           onClick={() => void submit(false)}
-          className="h-[46px] px-5 rounded-[12px] bg-[#A8532A] text-white text-[14px] font-semibold disabled:opacity-50"
+          className="h-[46px] px-5 rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[14px] font-semibold disabled:opacity-50 cursor-pointer"
         >
-          {busy ? t.sending : t.send}
+          {busy
+            ? t.sending
+            : sendMode === "schedule"
+              ? lang === "ar"
+                ? "جدولة الرسالة"
+                : "Schedule message"
+              : t.send}
         </button>
       )}
 
@@ -366,6 +489,61 @@ export function Composer({ shopName }: { shopName: string }) {
         >
           {result.message}
         </p>
+      )}
+
+      {scheduledItems.filter((i) => i.status === "pending").length > 0 && (
+        <div className="pt-4 border-t border-[#EAE4DC] space-y-2.5">
+          <p className="text-[12px] font-bold uppercase tracking-wide text-[#57534E]">
+            {lang === "ar" ? "الرسائل المجدولة القادمة" : "Upcoming scheduled messages"}
+          </p>
+          <div className="space-y-2">
+            {scheduledItems
+              .filter((i) => i.status === "pending")
+              .map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] px-3.5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-[13.5px] font-medium text-[#1C1917] break-words">
+                      {item.text}
+                    </p>
+                    <p className="text-[12px] text-[#57534E] tabular-nums" dir="ltr">
+                      {new Date(item.scheduledFor).toLocaleString(
+                        lang === "ar" ? "ar-EG-u-nu-latn" : "en-US"
+                      )}{" "}
+                      · {item.segment}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={cancellingId === item.id}
+                    onClick={async () => {
+                      setCancellingId(item.id);
+                      try {
+                        const res = await fetch(
+                          `/api/owner/messages?id=${encodeURIComponent(item.id)}`,
+                          { method: "DELETE" }
+                        );
+                        if (res.ok) {
+                          setScheduledItems((prev) =>
+                            prev.map((x) =>
+                              x.id === item.id ? { ...x, status: "cancelled" } : x
+                            )
+                          );
+                        }
+                      } finally {
+                        setCancellingId(null);
+                      }
+                    }}
+                    className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-semibold text-[#C0362C] shrink-0 cursor-pointer disabled:opacity-50"
+                  >
+                    {lang === "ar" ? "إلغاء" : "Cancel"}
+                  </button>
+                </div>
+              ))}
+          </div>
+        </div>
       )}
     </section>
   );

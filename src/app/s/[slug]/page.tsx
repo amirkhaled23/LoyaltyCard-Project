@@ -5,6 +5,7 @@ import { getStaffSession } from "@/lib/staff-session";
 import { getMissingEnvVars } from "@/lib/env";
 import { SetupScreen } from "@/components/SetupScreen";
 import { parseMode, parseEgpPerPoint, parsePointsTarget } from "@/lib/loyalty";
+import { parseHappyHour } from "@/lib/shop-extras";
 import { StaffClient } from "./StaffClient";
 
 export const dynamic = "force-dynamic";
@@ -74,6 +75,7 @@ export default async function StaffPage({
         stampShape: shop.stamp_shape ?? undefined,
         egpPerPoint: parseEgpPerPoint(shop.egp_per_point),
         pointsTarget: parsePointsTarget(shop.points_target),
+        happyHour: parseHappyHour(shop.card_messages),
       }}
       initialAuthenticated={authenticated}
     />

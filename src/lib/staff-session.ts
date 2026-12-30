@@ -37,11 +37,17 @@ async function hmacVerify(payload: string, signature: string): Promise<boolean> 
 
 export async function createStaffSessionToken(
   shopId: string,
-  staffId?: string
+  staffId?: string,
+  staffName?: string | null
 ): Promise<string> {
   const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SEC;
   const payload = Buffer.from(
-    JSON.stringify({ shopId, staffId: staffId || null, exp })
+    JSON.stringify({
+      shopId,
+      staffId: staffId || null,
+      staffName: staffName ? staffName.trim().slice(0, 60) : null,
+      exp,
+    })
   ).toString("base64url");
   const sig = await hmacSign(payload);
   return `${payload}.${sig}`;
@@ -49,7 +55,11 @@ export async function createStaffSessionToken(
 
 export async function verifyStaffSessionToken(
   token: string | undefined
-): Promise<{ shopId: string; staffId?: string | null } | null> {
+): Promise<{
+  shopId: string;
+  staffId?: string | null;
+  staffName?: string | null;
+} | null> {
   if (!token) return null;
   const parts = token.split(".");
   if (parts.length !== 2) return null;
@@ -60,10 +70,19 @@ export async function verifyStaffSessionToken(
   try {
     const parsed = JSON.parse(
       Buffer.from(payload, "base64url").toString("utf8")
-    ) as { shopId?: string; staffId?: string | null; exp?: number };
+    ) as {
+      shopId?: string;
+      staffId?: string | null;
+      staffName?: string | null;
+      exp?: number;
+    };
     if (!parsed.shopId || !parsed.exp) return null;
     if (parsed.exp < Math.floor(Date.now() / 1000)) return null;
-    return { shopId: parsed.shopId, staffId: parsed.staffId ?? null };
+    return {
+      shopId: parsed.shopId,
+      staffId: parsed.staffId ?? null,
+      staffName: parsed.staffName ?? null,
+    };
   } catch {
     return null;
   }
@@ -72,6 +91,7 @@ export async function verifyStaffSessionToken(
 export async function getStaffSession(): Promise<{
   shopId: string;
   staffId?: string | null;
+  staffName?: string | null;
 } | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(STAFF_COOKIE_NAME)?.value;
@@ -82,11 +102,15 @@ export async function getStaffSession(): Promise<{
         const admin = createAdminClient();
         const { data: st } = await admin
           .from("staff")
-          .select("active")
+          .select("active, name")
           .eq("id", staffSession.staffId)
           .eq("shop_id", staffSession.shopId)
           .maybeSingle();
         if (!st || !st.active) return null;
+        return {
+          ...staffSession,
+          staffName: st.name ? String(st.name) : staffSession.staffName ?? null,
+        };
       } catch {
         return null;
       }
@@ -109,7 +133,7 @@ export async function getStaffSession(): Promise<{
       .limit(1)
       .maybeSingle();
 
-    return shop ? { shopId: shop.id } : null;
+    return shop ? { shopId: shop.id, staffName: "owner" } : null;
   } catch {
     return null;
   }

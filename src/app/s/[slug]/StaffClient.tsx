@@ -13,6 +13,7 @@ import { Celebration } from "@/components/Celebration";
 import { clampStamps } from "@/lib/stamps";
 import { pointsForAmount } from "@/lib/loyalty";
 import { textOnBrand } from "@/lib/color";
+import { isHappyHourActive, type HappyHourConfig } from "@/lib/shop-extras";
 import {
   addToOutbox,
   getMembersCache,
@@ -270,6 +271,7 @@ interface ShopInfo {
   stampShape?: string;
   egpPerPoint: number;
   pointsTarget: number;
+  happyHour?: HappyHourConfig;
 }
 
 type LiveShopPatch = Partial<
@@ -698,6 +700,7 @@ export function StaffClient({
         stamps: number;
         reward_target: number;
         applied: boolean;
+        happy_hour?: boolean;
       };
       const data = (await res.json()) as StampResult;
 
@@ -723,7 +726,12 @@ export function StaffClient({
         setTimeout(() => setGoalBurst(false), 2000);
         showToast(t.goalToast);
       } else {
-        showToast(t.done(data.stamps, data.reward_target));
+        const hhNote = data.happy_hour
+          ? lang === "ar"
+            ? " (×2 ساعة السعادة)"
+            : " (2× Happy Hour)"
+          : "";
+        showToast(`${t.done(data.stamps, data.reward_target)}${hhNote}`);
       }
       searchInputRef.current?.focus();
     } catch {
@@ -820,6 +828,7 @@ export function StaffClient({
         points_target?: number;
         applied?: boolean;
         duplicate?: boolean;
+        happy_hour?: boolean;
         error?: string;
       };
       if (!res.ok || typeof data.points !== "number") {
@@ -853,7 +862,12 @@ export function StaffClient({
         setTimeout(() => setGoalBurst(false), 2000);
         showToast(t.goalToast);
       } else {
-        showToast(t.pointsSaved(next, goal));
+        const hhNote = data.happy_hour
+          ? lang === "ar"
+            ? " (×2 ساعة السعادة)"
+            : " (2× Happy Hour)"
+          : "";
+        showToast(`${t.pointsSaved(next, goal)}${hhNote}`);
       }
       searchInputRef.current?.focus();
     } catch {
@@ -1413,6 +1427,11 @@ export function StaffClient({
           >
             {shop.name}
           </h1>
+          {shop.happyHour && isHappyHourActive(shop.happyHour) && (
+            <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#A8532A] text-white text-[11px] font-bold whitespace-nowrap shrink-0">
+              {lang === "ar" ? "ساعة السعادة ×2" : "2× Happy Hour"}
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <LanguageToggle />
@@ -1434,6 +1453,11 @@ export function StaffClient({
       </header>
 
       <div className="max-w-lg mx-auto px-5 pt-4 space-y-4">
+        {shop.happyHour && isHappyHourActive(shop.happyHour) && (
+          <p className="sm:hidden inline-flex items-center px-3 py-1 rounded-full bg-[#A8532A] text-white text-[12px] font-bold">
+            {lang === "ar" ? "ساعة السعادة شغالة ×2" : "2× Happy Hour active"}
+          </p>
+        )}
         {!online && (
           <p className="text-[13px] text-amber-800 bg-amber-50 border border-amber-200 rounded-[12px] px-3 py-2">
             {t.offlineNote}

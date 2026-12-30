@@ -1,8 +1,14 @@
 import { NextResponse } from "next/server";
+import { randomUUID } from "crypto";
 import { z } from "zod";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { sendPassNotification, isPassletConfigured } from "@/lib/passlet";
 import { isNearReward, memberBalance, shopUnit } from "@/lib/loyalty";
+import {
+  mergeCardMessages,
+  parseScheduledMessages,
+  type ScheduledMessageItem,
+} from "@/lib/shop-extras";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,7 +26,119 @@ const bodySchema = z.object({
   /** A broadcast has to be asked for twice. */
   confirm: z.boolean().optional(),
   dry_run: z.boolean().optional(),
+  /** Optional ISO datetime to schedule instead of sending right away. */
+  scheduled_for: z.string().trim().max(64).optional(),
 });
+
+async function getOwnerShop() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: NextResponse.json({ error: "unauthorized" }, { status: 401 }) };
+
+  const admin = createAdminClient();
+  const { data: shop } = await admin
+    .from("shops")
+    .select("id, name, reward_target, reward_label, loyalty_mode, points_target, comeback_days, card_messages")
+    .eq("owner_id", user.id)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (!shop) return { error: NextResponse.json({ error: "no_shop" }, { status: 404 }) };
+  return { admin, shop };
+}
+
+export async function GET() {
+  const ctx = await getOwnerShop();
+  if ("error" in ctx) return ctx.error;
+  const { admin, shop } = ctx;
+
+  // Prefer dedicated scheduled_messages table when migrated; fall back to JSONB.
+  try {
+    const { data, error } = await admin
+      .from("scheduled_messages")
+      .select("id, segment, text, query, scheduled_for, status, created_at, sent_at, sent_count, failed_count, error")
+      .eq("shop_id", shop.id)
+      .order("scheduled_for", { ascending: true })
+      .limit(50);
+    if (!error && Array.isArray(data)) {
+      const items: ScheduledMessageItem[] = data.map((r) => ({
+        id: String(r.id),
+        segment: r.segment as ScheduledMessageItem["segment"],
+        text: String(r.text),
+        query: r.query ? String(r.query) : undefined,
+        scheduledFor: String(r.scheduled_for),
+        status: r.status as ScheduledMessageItem["status"],
+        createdAt: String(r.created_at),
+        sentAt: r.sent_at ? String(r.sent_at) : undefined,
+        sentCount: typeof r.sent_count === "number" ? r.sent_count : undefined,
+        failedCount: typeof r.failed_count === "number" ? r.failed_count : undefined,
+        error: r.error ? String(r.error) : undefined,
+      }));
+      return NextResponse.json({ items, storage: "table" });
+    }
+  } catch {
+    // Fallback below
+  }
+
+  return NextResponse.json({
+    items: parseScheduledMessages(shop.card_messages),
+    storage: "jsonb",
+  });
+}
+
+export async function DELETE(request: Request) {
+  const ctx = await getOwnerShop();
+  if ("error" in ctx) return ctx.error;
+  const { admin, shop } = ctx;
+
+  const url = new URL(request.url);
+  const id = (url.searchParams.get("id") || "").trim();
+  if (!id) return NextResponse.json({ error: "missing_id" }, { status: 400 });
+
+  // Try dedicated table first.
+  try {
+    const { data, error } = await admin
+      .from("scheduled_messages")
+      .update({ status: "cancelled" })
+      .eq("id", id)
+      .eq("shop_id", shop.id)
+      .eq("status", "pending")
+      .select("id");
+    if (!error && data && data.length > 0) {
+      return NextResponse.json({ ok: true, id });
+    }
+    if (!error) {
+      // Table exists — check JSONB fallback too just in case.
+    }
+  } catch {
+    // Fallback below
+  }
+
+  const existing = parseScheduledMessages(shop.card_messages);
+  let changed = false;
+  const next = existing.map((item) => {
+    if (item.id === id && item.status === "pending") {
+      changed = true;
+      return { ...item, status: "cancelled" as const };
+    }
+    return item;
+  });
+  if (!changed) {
+    return NextResponse.json({ error: "not_found" }, { status: 404 });
+  }
+  await admin
+    .from("shops")
+    .update({
+      card_messages: mergeCardMessages(shop.card_messages, {
+        scheduledMessages: next,
+      }),
+    })
+    .eq("id", shop.id);
+
+  return NextResponse.json({ ok: true, id });
+}
 
 interface Target {
   id: string;
@@ -71,12 +189,71 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   const { data: shop } = await admin
     .from("shops")
-    .select("id, name, reward_target, reward_label, loyalty_mode, points_target, comeback_days")
+    .select("id, name, reward_target, reward_label, loyalty_mode, points_target, comeback_days, card_messages")
     .eq("owner_id", user.id)
     .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
   if (!shop) return NextResponse.json({ error: "no_shop" }, { status: 404 });
+
+  // Schedule for later instead of sending immediately.
+  if (parsed.data.scheduled_for && !parsed.data.dry_run) {
+    const when = new Date(parsed.data.scheduled_for);
+    if (Number.isNaN(when.getTime()) || when.getTime() < Date.now() + 60_000) {
+      return NextResponse.json(
+        { error: "invalid_schedule_time" },
+        { status: 400 }
+      );
+    }
+    const iso = when.toISOString();
+    const nowIso = new Date().toISOString();
+    const item: ScheduledMessageItem = {
+      id: randomUUID(),
+      segment: parsed.data.segment,
+      text: parsed.data.text,
+      query: parsed.data.segment === "one" ? parsed.data.query?.trim() : undefined,
+      scheduledFor: iso,
+      status: "pending",
+      createdAt: nowIso,
+    };
+
+    // Prefer dedicated table if migrated; otherwise fall back to JSONB queue.
+    try {
+      const { data: inserted, error: insertErr } = await admin
+        .from("scheduled_messages")
+        .insert({
+          id: item.id,
+          shop_id: shop.id,
+          segment: item.segment,
+          text: item.text,
+          query: item.query || null,
+          scheduled_for: item.scheduledFor,
+          status: "pending",
+        })
+        .select("id")
+        .maybeSingle();
+      if (!insertErr && inserted) {
+        return NextResponse.json({ ok: true, scheduled: true, item, storage: "table" });
+      }
+    } catch {
+      // Fall back to JSONB queue below.
+    }
+
+    const existing = parseScheduledMessages(shop.card_messages);
+    const nextQueue = [...existing, item];
+    const { error: updateErr } = await admin
+      .from("shops")
+      .update({
+        card_messages: mergeCardMessages(shop.card_messages, {
+          scheduledMessages: nextQueue,
+        }),
+      })
+      .eq("id", shop.id);
+    if (updateErr) {
+      return NextResponse.json({ error: "schedule_save_failed" }, { status: 500 });
+    }
+    return NextResponse.json({ ok: true, scheduled: true, item, storage: "jsonb" });
+  }
 
   const fields =
     "id, name, phone_last4, passlet_pass_id, last_visit_at, created_at, stamps, points";

@@ -61,11 +61,46 @@ export async function POST(request: Request) {
   }
 
   if (shop) {
+    // 1. Check per-staff personal PINs first (gracefully skipped if staff table
+    //    is not yet granted to service_role).
+    try {
+      const { data: staffRows, error: staffErr } = await admin
+        .from("staff")
+        .select("id, name, pin_hash, active")
+        .eq("shop_id", shop.id)
+        .eq("active", true);
+      if (!staffErr && Array.isArray(staffRows)) {
+        for (const st of staffRows) {
+          if (st.pin_hash && (await bcrypt.compare(normalizedPin, String(st.pin_hash)))) {
+            const staffName = st.name ? String(st.name) : "staff";
+            const token = await createStaffSessionToken(shop.id, String(st.id), staffName);
+            const res = NextResponse.json({
+              ok: true,
+              slug: shop.slug,
+              staffName,
+            });
+            res.cookies.set(STAFF_COOKIE_NAME, token, {
+              httpOnly: true,
+              secure: process.env.NODE_ENV === "production",
+              sameSite: "lax",
+              maxAge: 12 * 60 * 60,
+              path: "/",
+            });
+            return res;
+          }
+        }
+      }
+    } catch {
+      // Ignore missing staff table/grants and fall back to shared shop PIN.
+    }
+
+    // 2. Shared shop PIN fallback.
     if (await bcrypt.compare(normalizedPin, shop.staff_pin_hash)) {
-      const token = await createStaffSessionToken(shop.id);
+      const token = await createStaffSessionToken(shop.id, undefined, "staff");
       const res = NextResponse.json({
         ok: true,
         slug: shop.slug,
+        staffName: "staff",
       });
       res.cookies.set(STAFF_COOKIE_NAME, token, {
         httpOnly: true,

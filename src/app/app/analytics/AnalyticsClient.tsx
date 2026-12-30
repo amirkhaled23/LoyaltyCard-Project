@@ -1155,6 +1155,115 @@ export function AnalyticsClient({
         )}
       </section>
 
+      {/* Staff activity & Anti-fraud watch */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <section className="bg-white rounded-[18px] border border-[#EAE4DC] p-5 space-y-3">
+          <div className="space-y-0.5">
+            <h2 className="text-[15px] font-bold text-[#1C1917]">
+              {lang === "ar" ? "نشاط الموظفين" : "Staff activity"}
+            </h2>
+            <p className="text-[12px]" style={{ color: MUTED }}>
+              {lang === "ar"
+                ? "عدد الأختام/النقاط والمكافآت لكل كاشير في الفترة المختارة."
+                : "Actions recorded per cashier PIN during this period."}
+            </p>
+          </div>
+          {summary.staffBreakdown.length === 0 ? (
+            <p className="text-[13px]" style={{ color: MUTED }}>
+              {lang === "ar"
+                ? "مفيش نشاط موظفين في الفترة دي."
+                : "No staff actions in this period yet."}
+            </p>
+          ) : (
+            <div className="divide-y divide-[#F4F1ED]">
+              {summary.staffBreakdown.map((row) => (
+                <div
+                  key={row.label}
+                  className="py-2.5 flex items-center justify-between gap-3 text-[13.5px]"
+                >
+                  <span className="font-semibold text-[#1C1917] truncate">
+                    {row.label === "staff"
+                      ? lang === "ar"
+                        ? "كود المحل المشترك"
+                        : "Shared shop PIN"
+                      : row.label === "owner"
+                        ? lang === "ar"
+                          ? "صاحب المحل"
+                          : "Owner"
+                        : row.label === "referral"
+                          ? lang === "ar"
+                            ? "دعوة صديق (واتساب)"
+                            : "WhatsApp referral"
+                          : row.label}
+                  </span>
+                  <div className="flex items-center gap-3 tabular-nums shrink-0 text-[12.5px]">
+                    <span className="text-[#57534E]">
+                      {row.stamps} {lang === "ar" ? "إضافة" : "earns"}
+                    </span>
+                    <span className="text-[#57534E]">
+                      {row.redeems} {lang === "ar" ? "مكافأة" : "redeems"}
+                    </span>
+                    <span className="font-bold text-[#1C1917]">
+                      {row.total}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="bg-white rounded-[18px] border border-[#EAE4DC] p-5 space-y-3">
+          <div className="space-y-0.5">
+            <h2 className="text-[15px] font-bold text-[#1C1917]">
+              {lang === "ar" ? "تنبيهات التلاعب" : "Fraud & abuse watch"}
+            </h2>
+            <p className="text-[12px]" style={{ color: MUTED }}>
+              {lang === "ar"
+                ? "رصد أي أختام متكررة بسرعة (٣+ في ساعة) أو استلام مكافآت غير معتاد."
+                : "Flags rapid repeats (3+ stamps in 60 min or 2+ redeems in 24h)."}
+            </p>
+          </div>
+          {summary.fraudAlerts.length === 0 ? (
+            <div className="rounded-[12px] bg-[#1F7A4D]/8 border border-[#1F7A4D]/25 px-3.5 py-3 text-[13px] font-semibold text-[#1F7A4D]">
+              {lang === "ar"
+                ? "الوضع تمام — مفيش أي نشاط غير طبيعي في الفترة دي."
+                : "All clear — no unusual stamping patterns detected."}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {summary.fraudAlerts.map((alert) => (
+                <div
+                  key={`${alert.kind}-${alert.memberId}`}
+                  className="rounded-[12px] bg-amber-50 border border-amber-200 px-3.5 py-2.5 flex items-center justify-between gap-3 text-[13px]"
+                >
+                  <div className="min-w-0">
+                    <Link
+                      href={`/app/members/${alert.memberId}`}
+                      className="font-semibold text-[#1C1917] hover:underline truncate block"
+                    >
+                      {alert.memberName}
+                    </Link>
+                    <p className="text-[12px] text-amber-900">
+                      {alert.kind === "rapid_stamps"
+                        ? lang === "ar"
+                          ? `${alert.count} إضافات في أقل من ساعة`
+                          : `${alert.count} stamps within ${alert.windowLabel}`
+                        : lang === "ar"
+                          ? `${alert.count} استلام مكافأة خلال ٢٤ ساعة`
+                          : `${alert.count} redeems within ${alert.windowLabel}`}
+                    </p>
+                  </div>
+                  <span className="shrink-0 px-2 py-0.5 rounded-full bg-amber-200/70 text-amber-950 text-[11px] font-bold tabular-nums">
+                    {alert.count}×
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
       <p className="text-[11.5px] leading-relaxed" style={{ color: MUTED }}>
         {t.footnote}
         {summary.capped ? ` ${t.capped}` : ""}

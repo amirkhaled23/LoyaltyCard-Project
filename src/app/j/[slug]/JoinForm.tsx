@@ -242,6 +242,13 @@ export function JoinForm({
       }}
       className="space-y-4"
     >
+      {referralToken && (
+        <p className="rounded-[12px] bg-[#1F7A4D]/8 border border-[#1F7A4D]/25 px-3.5 py-2 text-[13px] font-semibold text-[#1F7A4D]">
+          {lang === "ar"
+            ? "تمت دعوتك عن طريق صاحبك — سجّل عشان ياخد هديته!"
+            : "Invited by a friend — join to send them a bonus!"}
+        </p>
+      )}
       {mode === "both" && (
         <div className="space-y-2">
           <span className="block text-[14px] font-medium text-[#1C1917]">

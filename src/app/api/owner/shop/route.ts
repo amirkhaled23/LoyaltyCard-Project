@@ -234,11 +234,13 @@ export async function PATCH(request: Request) {
     logo_url: parsed.data.logo_url || null,
     reward_target: parsed.data.reward_target,
     reward_label: parsed.data.reward_label,
-    location_message: parsed.data.location_message?.trim() || null,
   };
 
   // Only when the caller sends it: the same form is used on Programs and
-  // Messages, and a save from there must not wipe the hours.
+  // Messages, and a save from there must not wipe the address or hours.
+  if (parsed.data.location_message !== undefined) {
+    updates.location_message = parsed.data.location_message.trim() || null;
+  }
   if (parsed.data.hours !== undefined) {
     updates.hours = parsed.data.hours.trim() || null;
   }
