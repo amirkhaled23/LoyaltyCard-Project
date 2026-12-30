@@ -10,28 +10,65 @@ import {
   resolveProgram,
 } from "@/lib/loyalty";
 
+const GIFT_PREFIX = "gift:";
+
 /**
- * Points and the card type live in columns the points migration adds. Read them
- * in their own query and merge: a database without that migration still lists
- * every member, on the stamp card.
+ * Points, card type, and gifts taken in the current cycle are read in parallel
+ * alongside the member list so the staff sheet shows "Hand over" / "Taken this
+ * cycle" at 0ms when opening a customer instead of waiting on a second request.
  */
 async function withProgram<T extends { id: string; stamps: number }>(
   admin: ReturnType<typeof createAdminClient>,
   members: T[] | null,
-  shopMode: unknown
+  shopMode: unknown,
+  shopId: string
 ) {
   const list = members || [];
-  if (list.length === 0) return [] as (T & { program: string; points: number })[];
-  const { data: rows } = await admin
-    .from("members")
-    .select("id, program, points")
-    .in("id", list.map((m) => m.id));
+  if (list.length === 0)
+    return [] as (T & { program: string; points: number; gifts_taken: number[] })[];
+
+  const ids = list.map((m) => m.id);
+  const [{ data: rows }, { data: giftEvents }] = await Promise.all([
+    admin.from("members").select("id, program, points").in("id", ids),
+    admin
+      .from("stamp_events")
+      .select("member_id, kind, staff_label")
+      .eq("shop_id", shopId)
+      .in("member_id", ids)
+      .in("kind", ["adjust", "redeem"])
+      .order("created_at", { ascending: false })
+      .limit(1000),
+  ]);
+
   const byId = new Map(
     (rows || []).map((row) => [
       String((row as { id: string }).id),
       row as { program?: string; points?: number },
     ])
   );
+
+  const giftsByMember = new Map<string, number[]>();
+  const closedMembers = new Set<string>();
+  for (const row of giftEvents || []) {
+    const mid = String((row as { member_id?: unknown }).member_id ?? "");
+    if (!mid || closedMembers.has(mid)) continue;
+    const kind = String((row as { kind?: unknown }).kind ?? "");
+    const label = String((row as { staff_label?: unknown }).staff_label ?? "");
+    const isGift = label.startsWith(GIFT_PREFIX);
+    if (kind === "redeem" && !isGift) {
+      closedMembers.add(mid);
+      continue;
+    }
+    if (kind === "adjust" && isGift) {
+      const at = Number(label.slice(GIFT_PREFIX.length));
+      if (Number.isFinite(at)) {
+        const prev = giftsByMember.get(mid) || [];
+        prev.push(Math.round(at));
+        giftsByMember.set(mid, prev);
+      }
+    }
+  }
+
   // The shop decides the card type; a member's own program only breaks the tie
   // for a shop that still offers both. A member who joined on the other card
   // must not keep showing it after the shop switches.
@@ -39,6 +76,7 @@ async function withProgram<T extends { id: string; stamps: number }>(
     ...m,
     program: resolveProgram(shopMode, byId.get(m.id)?.program),
     points: Number(byId.get(m.id)?.points ?? 0) || 0,
+    gifts_taken: Array.from(new Set(giftsByMember.get(m.id) || [])),
   }));
 }
 
@@ -90,7 +128,7 @@ export async function GET(request: Request) {
       .limit(1);
 
     return NextResponse.json({
-      members: await withProgram(admin, members, shop?.loyalty_mode),
+      members: await withProgram(admin, members, shop?.loyalty_mode, session.shopId),
       rewardTarget,
       rewardLabel,
       shop: shopMeta,
@@ -108,7 +146,7 @@ export async function GET(request: Request) {
       .limit(500);
 
     return NextResponse.json({
-      members: await withProgram(admin, members, shop?.loyalty_mode),
+      members: await withProgram(admin, members, shop?.loyalty_mode, session.shopId),
       rewardTarget,
       rewardLabel,
       shop: shopMeta,
@@ -140,7 +178,7 @@ export async function GET(request: Request) {
   const { data: members } = await query.limit(normalizedQ || nameQ ? 50 : 500);
 
   return NextResponse.json({
-    members: await withProgram(admin, members, shop?.loyalty_mode),
+    members: await withProgram(admin, members, shop?.loyalty_mode, session.shopId),
     rewardTarget,
     rewardLabel,
     shop: shopMeta,

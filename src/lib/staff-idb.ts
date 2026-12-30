@@ -14,6 +14,8 @@ export interface CachedMember {
    * carry it, and the link simply does not render for those.
    */
   card_token?: string;
+  /** Gifts already handed over in the current cycle (preloaded for 0ms sheet render). */
+  gifts_taken?: number[];
 }
 
 export interface OutboxItem {
