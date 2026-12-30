@@ -70,11 +70,23 @@ export async function middleware(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  let isAuthenticated = false;
+  try {
+    const { data } = await supabase.auth.getClaims();
+    if ((data?.claims as { sub?: string } | null)?.sub) {
+      isAuthenticated = true;
+    }
+  } catch {
+    // Fall back to the auth server check below.
+  }
+  if (!isAuthenticated) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    isAuthenticated = Boolean(user);
+  }
 
-  if (!user) {
+  if (!isAuthenticated) {
     const staleAuthCookies = request.cookies
       .getAll()
       .filter((c) => /^sb-[a-z0-9-]+-auth-token/i.test(c.name));

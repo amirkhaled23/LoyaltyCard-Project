@@ -46,7 +46,7 @@ export async function POST(request: Request) {
   const { data: member } = await admin
     .from("members")
     .select(
-      "id, shop_id, name, phone, stamps, card_token, created_at, passlet_pass_id, passlet_revision, shops!inner(id, name, slug, brand_color, logo_url, reward_target, reward_label, reward_tiers)"
+      "id, shop_id, name, phone, stamps, program, points, card_token, created_at, passlet_pass_id, passlet_revision, shops!inner(id, name, slug, brand_color, logo_url, reward_target, reward_label, reward_tiers, loyalty_mode, egp_per_point, points_target)"
     )
     .eq("id", parsed.data.memberId)
     .eq("shop_id", session.shopId)
@@ -58,36 +58,20 @@ export async function POST(request: Request) {
 
   const shopRow = Array.isArray(member.shops) ? member.shops[0] : member.shops;
   const rewardTarget = shopRow.reward_target;
-
-  // Which card this member holds, and the shop's rate. Read on their own: a
-  // database without the points migration stamps exactly as before.
-  const { data: memberExtras } = await admin
-    .from("members")
-    .select("program, points")
-    .eq("id", member.id)
-    .maybeSingle();
-
-  // What a tap earns follows the shop's mode, so a member who joined before a
-  // switch earns the same way everyone else does.
-  const { data: modeRow } = await admin
-    .from("shops")
-    .select("loyalty_mode")
-    .eq("id", session.shopId)
-    .maybeSingle();
-  const shopMode = parseMode(modeRow?.loyalty_mode);
+  const memberExtras = member as { program?: unknown; points?: unknown };
+  const shopMode = parseMode((shopRow as { loyalty_mode?: unknown }).loyalty_mode);
   const earnsPoints =
     shopMode === "both"
       ? parseProgram(memberExtras?.program) === "points"
       : shopMode === "points";
 
   if (earnsPoints) {
-    const { data: loyalty } = await admin
-      .from("shops")
-      .select("loyalty_mode, egp_per_point, points_target")
-      .eq("id", session.shopId)
-      .maybeSingle();
-    const egpPerPoint = parseEgpPerPoint(loyalty?.egp_per_point);
-    const pointsTarget = parsePointsTarget(loyalty?.points_target);
+    const egpPerPoint = parseEgpPerPoint(
+      (shopRow as { egp_per_point?: unknown }).egp_per_point
+    );
+    const pointsTarget = parsePointsTarget(
+      (shopRow as { points_target?: unknown }).points_target
+    );
     const current = Math.max(0, Number(memberExtras?.points ?? 0) || 0);
     const earned = pointsForAmount(Number(parsed.data.amount ?? 0), egpPerPoint);
     // A card never banks past its target: this spend fills the card, pays the

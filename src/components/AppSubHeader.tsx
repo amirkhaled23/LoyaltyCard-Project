@@ -26,7 +26,6 @@ export function AppSubHeader({
       <div className="flex items-center gap-3 min-w-0">
         {showBack && (
           <Link
-            prefetch={false}
             href={backHref}
             className="h-11 px-3.5 shrink-0 inline-flex items-center rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-medium text-[#57534E] hover:text-[#1C1917] transition-colors"
           >

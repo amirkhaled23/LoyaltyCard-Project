@@ -25,8 +25,13 @@ const SECTIONS = [
 export function AppNav() {
   const pathname = usePathname();
   const { lang } = useLanguage();
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const [more, setMore] = useState({ start: false, end: false });
+
+  useEffect(() => {
+    setPendingHref(null);
+  }, [pathname]);
 
   const syncMore = useCallback(() => {
     const el = scrollerRef.current;
@@ -78,15 +83,18 @@ export function AppNav() {
             className="flex flex-wrap items-center gap-1 md:flex-nowrap md:gap-0.5 md:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {SECTIONS.map((section) => {
+              const current = pendingHref ?? pathname;
               const active =
-                pathname === section.href ||
+                current === section.href ||
                 (section.href === "/app/members" &&
-                  pathname.startsWith("/app/members"));
+                  current.startsWith("/app/members"));
               return (
                 <Link
-                  prefetch={false}
                   key={section.href}
                   href={section.href}
+                  onClick={() => {
+                    if (pathname !== section.href) setPendingHref(section.href);
+                  }}
                   aria-current={active ? "page" : undefined}
                   className={`min-h-[44px] px-2.5 rounded-[10px] inline-flex items-center whitespace-nowrap text-[12.5px] font-medium transition-colors md:h-[46px] md:px-2.5 md:rounded-none md:bg-transparent md:text-[13px] md:border-b-2 md:-mb-px ${
                     active

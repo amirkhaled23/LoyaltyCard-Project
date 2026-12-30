@@ -35,7 +35,7 @@ export async function POST(request: Request) {
   const { data: member } = await admin
     .from("members")
     .select(
-      "id, shop_id, name, phone, stamps, card_token, created_at, passlet_pass_id, passlet_revision, shops!inner(id, name, slug, brand_color, logo_url, reward_target, reward_label, reward_tiers)"
+      "id, shop_id, name, phone, stamps, program, points, card_token, created_at, passlet_pass_id, passlet_revision, shops!inner(id, name, slug, brand_color, logo_url, reward_target, reward_label, reward_tiers, loyalty_mode, points_target)"
     )
     .eq("id", parsed.data.memberId)
     .eq("shop_id", session.shopId)
@@ -48,29 +48,11 @@ export async function POST(request: Request) {
   // A card that ran past its target is pulled back first, so a redeem takes a
   // full card to zero instead of leaving the overshoot behind.
   const shopRow = Array.isArray(member.shops) ? member.shops[0] : member.shops;
-
-  // A points card spends its points down by one reward instead of resetting a
-  // stamp grid. Read on its own: no points migration, stamp redeem as before.
-  const { data: redeemExtras } = await admin
-    .from("members")
-    .select("program, points")
-    .eq("id", member.id)
-    .maybeSingle();
-  // The shop's type wins, read fresh: a member row can still carry the card
-  // they joined on after the shop switched.
-  const { data: redeemMode } = await admin
-    .from("shops")
-    .select("loyalty_mode")
-    .eq("id", session.shopId)
-    .maybeSingle();
+  const redeemExtras = member as { program?: unknown; points?: unknown };
+  const redeemMode = shopRow as { loyalty_mode?: unknown; points_target?: unknown };
 
   if (resolveProgram(redeemMode?.loyalty_mode, redeemExtras?.program) === "points") {
-    const { data: loyalty } = await admin
-      .from("shops")
-      .select("points_target")
-      .eq("id", session.shopId)
-      .maybeSingle();
-    const pointsTarget = parsePointsTarget(loyalty?.points_target);
+    const pointsTarget = parsePointsTarget(redeemMode?.points_target);
     const current = Math.max(0, Number(redeemExtras?.points ?? 0) || 0);
 
     if (current < pointsTarget) {
@@ -95,12 +77,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "حصلت مشكلة، جرّب تاني" }, { status: 500 });
     }
 
-    await recordVisit({
-      shopId: session.shopId,
-      memberId: member.id,
-      kind: "redeem",
-      staffLabel: "staff",
-    });
+    after(() =>
+      recordVisit({
+        shopId: session.shopId,
+        memberId: member.id,
+        kind: "redeem",
+        staffLabel: "staff",
+      }).catch(() => {})
+    );
 
     // The event log is what the card reads to know the cycle restarted, and it
     // is also where the member's own history comes from; a points redemption
@@ -140,35 +124,37 @@ export async function POST(request: Request) {
       ).catch(() => {})
     );
 
-    try {
-      await syncPass(
-        {
-          id: member.id,
-          name: member.name,
-          stamps: member.stamps,
-          card_token: member.card_token,
-          created_at: member.created_at,
-          passlet_pass_id: member.passlet_pass_id,
-          passlet_revision: member.passlet_revision,
-          points: next,
-          program: "points",
-        },
-        {
-          id: shopRow.id,
-          name: shopRow.name,
-          slug: shopRow.slug,
-          brand_color: shopRow.brand_color,
-          logo_url: shopRow.logo_url,
-          reward_target: shopRow.reward_target,
-          reward_label: shopRow.reward_label,
-          mode: "points",
-          points_target: pointsTarget,
-        },
-        { notify: "redeem" }
-      );
-    } catch (err) {
-      console.error("[Passlet] Points redeem sync failed:", err);
-    }
+    after(async () => {
+      try {
+        await syncPass(
+          {
+            id: member.id,
+            name: member.name,
+            stamps: member.stamps,
+            card_token: member.card_token,
+            created_at: member.created_at,
+            passlet_pass_id: member.passlet_pass_id,
+            passlet_revision: member.passlet_revision,
+            points: next,
+            program: "points",
+          },
+          {
+            id: shopRow.id,
+            name: shopRow.name,
+            slug: shopRow.slug,
+            brand_color: shopRow.brand_color,
+            logo_url: shopRow.logo_url,
+            reward_target: shopRow.reward_target,
+            reward_label: shopRow.reward_label,
+            mode: "points",
+            points_target: pointsTarget,
+          },
+          { notify: "redeem" }
+        );
+      } catch (err) {
+        console.error("[Passlet] Points redeem sync failed:", err);
+      }
+    });
 
     return NextResponse.json({
       stamps: 0,
@@ -192,12 +178,14 @@ export async function POST(request: Request) {
   const shop = Array.isArray(member.shops) ? member.shops[0] : member.shops;
 
   if (result.applied) {
-    await recordVisit({
-      shopId: session.shopId,
-      memberId: parsed.data.memberId,
-      kind: "redeem",
-      staffLabel: "staff",
-    });
+    after(() =>
+      recordVisit({
+        shopId: session.shopId,
+        memberId: parsed.data.memberId,
+        kind: "redeem",
+        staffLabel: "staff",
+      }).catch(() => {})
+    );
 
     void patchLoyaltyObjectInBackground({
       memberId: parsed.data.memberId,
@@ -226,37 +214,39 @@ export async function POST(request: Request) {
           reward_target: shop?.reward_target || 8,
           reward_label: shop?.reward_label || "قهوة مجانية",
           reward_tiers: shop?.reward_tiers,
-          loyalty_mode: redeemMode?.loyalty_mode ?? "stamps",
+          loyalty_mode: String(redeemMode?.loyalty_mode ?? "stamps"),
         }
       ).catch(() => {})
     );
 
-    try {
-      await syncPass(
-        {
-          id: member.id,
-          name: member.name,
-          stamps: result.stamps,
-          card_token: member.card_token,
-          created_at: member.created_at,
-          passlet_pass_id: member.passlet_pass_id,
-          passlet_revision: member.passlet_revision,
-        },
-        {
-          id: shop.id,
-          name: shop.name,
-          slug: shop.slug,
-          brand_color: shop.brand_color,
-          logo_url: shop.logo_url,
-          reward_target: shop?.reward_target || 8,
-          reward_label: shop?.reward_label || "قهوة مجانية",
-        },
-        // Taking the reward is one of the few moments worth a wallet line.
-        { notify: "redeem" }
-      );
-    } catch (err) {
-      console.error("[Passlet] Redeem sync failed:", err);
-    }
+    after(async () => {
+      try {
+        await syncPass(
+          {
+            id: member.id,
+            name: member.name,
+            stamps: result.stamps,
+            card_token: member.card_token,
+            created_at: member.created_at,
+            passlet_pass_id: member.passlet_pass_id,
+            passlet_revision: member.passlet_revision,
+          },
+          {
+            id: shop.id,
+            name: shop.name,
+            slug: shop.slug,
+            brand_color: shop.brand_color,
+            logo_url: shop.logo_url,
+            reward_target: shop?.reward_target || 8,
+            reward_label: shop?.reward_label || "قهوة مجانية",
+          },
+          // Taking the reward is one of the few moments worth a wallet line.
+          { notify: "redeem" }
+        );
+      } catch (err) {
+        console.error("[Passlet] Redeem sync failed:", err);
+      }
+    });
   }
 
   return NextResponse.json({
