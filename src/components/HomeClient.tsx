@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { LanguageToggle, useLanguage } from "@/lib/i18n";
-import { PLANS, PLAN_FEATURES } from "@/lib/plans";
-import { PlanCard } from "@/components/PlanCard";
+import { PricingBillingSelector } from "@/components/PlanCard";
 import { SealMark } from "@/components/SealMark";
 import { LandingHero } from "@/components/LandingHero";
 
@@ -54,9 +53,9 @@ const copy = {
     footerSignIn: "Sign in",
     footerPrivacy: "Privacy",
     footerTerms: "Terms",
-    higherPlans: "Only on higher plans",
     pricingTitle: "Simple, transparent pricing",
-    pricingSubtitle: "Start free and upgrade as your regular customers grow.",
+    pricingSubtitle:
+      "Every plan includes the full product — just pick how you want to pay.",
     skipToContent: "Skip to main content",
   },
   ar: {
@@ -104,9 +103,9 @@ const copy = {
     footerSignIn: "دخول",
     footerPrivacy: "الخصوصية",
     footerTerms: "الشروط",
-    higherPlans: "في الباقات الأعلى بس",
     pricingTitle: "باقات واضحة وبسيطة",
-    pricingSubtitle: "ابدأ مجانًا وكبّر باقتك مع زيادة زباينك.",
+    pricingSubtitle:
+      "كل الاختيارات فيها المنتج بالكامل — اختار بس طريقة الدفع اللي تناسبك.",
     skipToContent: "تخطّي للمحتوى الرئيسي",
   },
 } as const;
@@ -244,37 +243,7 @@ export function HomeClient() {
               <p className="text-[16px] md:text-[18px] text-[#57534E]">{t.pricingSubtitle}</p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              {PLANS.map((plan) => (
-                <PlanCard
-                  key={plan.id}
-                  plan={plan}
-                  lang={lang}
-                  showExcluded={false}
-                  ctaHref={
-                    plan.id === "trial"
-                      ? "/login?mode=signup"
-                      : `/login?mode=signup&plan=${plan.id}`
-                  }
-                />
-              ))}
-            </div>
-
-            {/* What a plan does not have belongs in one place, not repeated as a
-                wall of crosses inside every card. */}
-            <div className="mt-8 rounded-[16px] border border-[#E4E7EB] bg-white px-5 py-4">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-[#57534E] mb-2.5">
-                {t.higherPlans}
-              </p>
-              <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[13.5px] text-[#57534E]">
-                {PLAN_FEATURES.filter((row) => !PLANS[0].includes.includes(row.key)).map((row) => (
-                  <li key={row.key} className="inline-flex items-center gap-1.5">
-                    <span aria-hidden="true" className="text-[#A8532A]">+</span>
-                    {lang === "ar" ? row.labelAr : row.labelEn}
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <PricingBillingSelector lang={lang} />
           </div>
         </section>
 
