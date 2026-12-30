@@ -49,16 +49,16 @@ export interface WalletDesignFormProps {
   };
 }
 
-/** The eight grips on the window: four corners, four edges. */
+/** The eight grips on the window: four corners, four edges, kept flush inside the box. */
 const CROP_HANDLES: { mode: string; cls: string; pos: React.CSSProperties }[] = [
-  { mode: "nw", cls: "cursor-nwse-resize", pos: { left: -7, top: -7 } },
-  { mode: "n", cls: "cursor-ns-resize", pos: { left: "calc(50% - 7px)", top: -7 } },
-  { mode: "ne", cls: "cursor-nesw-resize", pos: { right: -7, top: -7 } },
-  { mode: "e", cls: "cursor-ew-resize", pos: { right: -7, top: "calc(50% - 7px)" } },
-  { mode: "se", cls: "cursor-nwse-resize", pos: { right: -7, bottom: -7 } },
-  { mode: "s", cls: "cursor-ns-resize", pos: { left: "calc(50% - 7px)", bottom: -7 } },
-  { mode: "sw", cls: "cursor-nesw-resize", pos: { left: -7, bottom: -7 } },
-  { mode: "w", cls: "cursor-ew-resize", pos: { left: -7, top: "calc(50% - 7px)" } },
+  { mode: "nw", cls: "cursor-nwse-resize", pos: { left: -2, top: -2 } },
+  { mode: "n", cls: "cursor-ns-resize", pos: { left: "calc(50% - 6px)", top: -2 } },
+  { mode: "ne", cls: "cursor-nesw-resize", pos: { right: -2, top: -2 } },
+  { mode: "e", cls: "cursor-ew-resize", pos: { right: -2, top: "calc(50% - 6px)" } },
+  { mode: "se", cls: "cursor-nwse-resize", pos: { right: -2, bottom: -2 } },
+  { mode: "s", cls: "cursor-ns-resize", pos: { left: "calc(50% - 6px)", bottom: -2 } },
+  { mode: "sw", cls: "cursor-nesw-resize", pos: { left: -2, bottom: -2 } },
+  { mode: "w", cls: "cursor-ew-resize", pos: { left: -2, top: "calc(50% - 6px)" } },
 ];
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -98,10 +98,21 @@ function frameToCrop(p: StripCrop, ai: number) {
   };
 }
 
+/** Keep any crop window strictly inside the image ([0, 1] x [0, 1]). */
+function clampCrop(c: { x: number; y: number; w: number }, ai: number) {
+  const maxW = Math.min(1, STRIP_ASPECT / ai);
+  const minW = Math.min(maxW, Math.max(0.05, maxW * 0.12));
+  const w = Math.min(maxW, Math.max(minW, c.w));
+  const h = (w * ai) / STRIP_ASPECT;
+  const x = Math.min(Math.max(0, 1 - w), Math.max(0, c.x));
+  const y = Math.min(Math.max(0, 1 - h), Math.max(0, c.y));
+  return { x, y, w };
+}
+
 /**
  * One drag on the window. The window keeps the strip's shape whatever it is
  * dragged by, so a corner pulled sideways changes its height too, and it never
- * leaves the picture: the edges stop at the picture's own edge.
+ * leaves the picture: every edge stops strictly at the picture's own edge.
  */
 function resizeCrop(
   rect: { l: number; t: number; w: number },
@@ -112,13 +123,16 @@ function resizeCrop(
   dH: number
 ) {
   const af = STRIP_ASPECT;
+  const maxFitW = Math.min(dW, dH * af);
+  const minW = Math.min(maxFitW, Math.max(24, maxFitW * 0.12));
   const h0 = rect.w / af;
-  const minW = Math.max(24, Math.min(dW, dH * af) * 0.12);
 
   if (mode === "move") {
-    const l = rect.w <= dW ? Math.min(dW - rect.w, Math.max(0, rect.l + dx)) : rect.l + dx;
-    const t = h0 <= dH ? Math.min(dH - h0, Math.max(0, rect.t + dy)) : rect.t + dy;
-    return { l, t, w: rect.w };
+    const w = Math.min(maxFitW, Math.max(minW, rect.w));
+    const h = w / af;
+    const l = Math.min(Math.max(0, dW - w), Math.max(0, rect.l + dx));
+    const t = Math.min(Math.max(0, dH - h), Math.max(0, rect.t + dy));
+    return { l, t, w };
   }
 
   const west = mode.includes("w");
@@ -134,14 +148,20 @@ function resizeCrop(
   const ax = west ? rect.l + rect.w : east ? rect.l : rect.l + rect.w / 2;
   const ay = north ? rect.t + h0 : south ? rect.t : rect.t + h0 / 2;
 
-  // The window is allowed to be bigger than the picture, on purpose: that is
-  // how a shop shows a whole picture whose shape is not the card's, with the
-  // card colour filling the rest. Only the size is bounded, not the position.
-  w = Math.max(minW, Math.min(w, Math.max(dW, dH * af) * 3));
+  // Keep the opposite anchor fixed AND stop strictly at the image edges.
+  const maxWByX = west ? ax : east ? dW - ax : 2 * Math.min(ax, dW - ax);
+  const maxWByY = north
+    ? ay * af
+    : south
+      ? (dH - ay) * af
+      : 2 * Math.min(ay, dH - ay) * af;
+  w = Math.max(minW, Math.min(w, maxFitW, maxWByX, maxWByY));
   const h = w / af;
 
-  const l = west ? ax - w : east ? ax : ax - w / 2;
-  const t = north ? ay - h : south ? ay : ay - h / 2;
+  let l = west ? ax - w : east ? ax : ax - w / 2;
+  let t = north ? ay - h : south ? ay : ay - h / 2;
+  l = Math.min(Math.max(0, dW - w), Math.max(0, l));
+  t = Math.min(Math.max(0, dH - h), Math.max(0, t));
   return { l, t, w };
 }
 
@@ -601,7 +621,7 @@ export function WalletDesignForm({
     if (!el || !el.complete || !el.naturalWidth) return;
     const next = { w: el.naturalWidth, h: el.naturalHeight };
     setNat(next);
-    setCrop((c) => c ?? frameToCrop(cropNow, next.w / next.h));
+    setCrop((c) => c ?? clampCrop(frameToCrop(cropNow, next.w / next.h), next.w / next.h));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stripUrl]);
 
@@ -636,18 +656,17 @@ export function WalletDesignForm({
   }
 
   function resetCrop() {
-    setCrop(frameToCrop(FULL_STRIP, ai));
+    setCrop(clampCrop(frameToCrop(FULL_STRIP, ai), ai));
   }
 
   /**
-   * The window that holds the whole picture: as wide as the picture when the
-   * picture is wider than the card, otherwise as tall as it. The card colour
-   * fills whatever the picture does not cover.
+   * The largest centred window that fits completely inside the picture, so the
+   * selection box never extends outside the photo's edges.
    */
   function fitWholePicture() {
-    const w = ai >= STRIP_ASPECT ? 1 : STRIP_ASPECT / ai;
+    const w = Math.min(1, STRIP_ASPECT / ai);
     const h = (w * ai) / STRIP_ASPECT;
-    setCrop({ x: (1 - w) / 2, y: (1 - h) / 2, w });
+    setCrop(clampCrop({ x: (1 - w) / 2, y: (1 - h) / 2, w }, ai));
   }
 
   return (
@@ -882,7 +901,14 @@ export function WalletDesignForm({
                         if (!el.naturalWidth || !el.naturalHeight) return;
                         const next = { w: el.naturalWidth, h: el.naturalHeight };
                         setNat(next);
-                        setCrop((c) => c ?? frameToCrop(cropNow, next.w / next.h));
+                        setCrop(
+                          (c) =>
+                            c ??
+                            clampCrop(
+                              frameToCrop(cropNow, next.w / next.h),
+                              next.w / next.h
+                            )
+                        );
                       }}
                     />
                     {crop && (
@@ -906,7 +932,7 @@ export function WalletDesignForm({
                           );
                         })()}
                       <div
-                        className="absolute cursor-move border-2 border-white"
+                        className="absolute box-border cursor-move border-2 border-white"
                         style={{
                           left: `${crop.x * 100}%`,
                           top: `${crop.y * 100}%`,
@@ -921,7 +947,7 @@ export function WalletDesignForm({
                         }}
                         onPointerDown={(e) => beginDrag(e, "move")}
                       >
-                        <span className="pointer-events-none absolute -top-[26px] start-0 whitespace-nowrap rounded-[6px] bg-[#1C1917] px-2 py-[3px] text-[10.5px] font-medium text-white">
+                        <span className="pointer-events-none absolute top-1.5 start-1.5 whitespace-nowrap rounded-[6px] bg-[#1C1917]/80 px-2 py-[3px] text-[10.5px] font-medium text-white">
                           {t.cropBox}
                         </span>
                         {CROP_HANDLES.map((h) => (
@@ -955,9 +981,12 @@ export function WalletDesignForm({
                         const cy = crop.y + hNow / 2;
                         const nextW = maxCropW / zoom;
                         const nextH = (nextW * ai) / STRIP_ASPECT;
-                        const nextX = nextW <= 1 ? Math.min(1 - nextW, Math.max(0, cx - nextW / 2)) : (1 - nextW) / 2;
-                        const nextY = nextH <= 1 ? Math.min(1 - nextH, Math.max(0, cy - nextH / 2)) : (1 - nextH) / 2;
-                        setCrop({ x: nextX, y: nextY, w: nextW });
+                        setCrop(
+                          clampCrop(
+                            { x: cx - nextW / 2, y: cy - nextH / 2, w: nextW },
+                            ai
+                          )
+                        );
                         setSavedKind(null);
                       }}
                       className="h-2 flex-1 cursor-pointer accent-[#A8532A]"
