@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 import { revealField } from "@/lib/reveal";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/i18n";
 import { LogoutButton } from "@/components/LogoutButton";
 import { mapAuthError } from "@/lib/auth-errors";
@@ -49,6 +48,16 @@ interface ShopSettings {
 }
 
 import { copy } from "@/lib/shop-copy";
+
+/**
+ * The Supabase browser client, loaded when an account change is actually made.
+ * It is the biggest script on these pages and only these two actions need it, so
+ * it stays out of the first load and arrives with the click.
+ */
+async function browserClient() {
+  const { createClient } = await import("@/lib/supabase/client");
+  return createClient();
+}
 
 export function SettingsForm({
   shop,
@@ -461,7 +470,7 @@ export function SettingsForm({
     }
     setEmailBusy(true);
     try {
-      const supabase = createClient();
+      const supabase = await browserClient();
       const { error } = await supabase.auth.updateUser({ email: cleanEmail });
       if (error) {
         setEmailMsg({ ok: false, text: mapAuthError(error.message, lang) });
@@ -488,7 +497,7 @@ export function SettingsForm({
     }
     setPwBusy(true);
     try {
-      const supabase = createClient();
+      const supabase = await browserClient();
       const { error } = await supabase.auth.updateUser({ password: newPassword });
       if (error) {
         setPwMsg({ ok: false, text: mapAuthError(error.message, lang) });
