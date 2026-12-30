@@ -312,6 +312,8 @@ export function GooglePassPreview({
               ref={bandRef}
               src={stripUrl}
               alt=""
+              loading="lazy"
+              decoding="async"
               onLoad={(e) => {
                 const el = e.currentTarget;
                 if (el.naturalWidth && el.naturalHeight) {

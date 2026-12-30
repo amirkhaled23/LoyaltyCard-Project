@@ -188,6 +188,8 @@ export function WalletPassPreview({
               ref={photoRef}
               src={stripUrl}
               alt=""
+              loading="lazy"
+              decoding="async"
               onLoad={(e) => {
                 const el = e.currentTarget;
                 if (el.naturalWidth && el.naturalHeight) setAspect(el.naturalWidth / el.naturalHeight);
