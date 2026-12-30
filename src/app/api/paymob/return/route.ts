@@ -33,7 +33,8 @@ export async function GET(request: Request) {
   if (!cfg.configured) return back({ paid: "0", reason: "not_configured" });
 
   const query = new URL(request.url).searchParams;
-  const invoiceId = query.get("invoice") || "";
+  const invoiceId =
+    query.get("invoice") || query.get("merchant_order_id") || "";
   const signature = query.get("hmac") || "";
 
   if (!invoiceId) return back({ paid: "0", reason: "no_invoice" });
@@ -45,17 +46,23 @@ export async function GET(request: Request) {
   let paidCents = Number(query.get("amount_cents") || "0");
   let currency = (query.get("currency") || "").toUpperCase();
 
+  let verifiedByHmac = false;
   if (signature) {
     const computed = responseHmac(query, cfg.hmac);
-    if (!hmacMatches(signature, computed)) {
-      console.warn("[Paymob] Return with a bad HMAC rejected");
-      return back({ paid: "0", reason: "bad_hmac" });
+    if (hmacMatches(signature, computed)) {
+      verifiedByHmac = true;
+      succeeded = (query.get("success") || "").toLowerCase() === "true";
+    } else {
+      console.warn("[Paymob] Return HMAC mismatch — trying server inquiry");
     }
-    succeeded = (query.get("success") || "").toLowerCase() === "true";
-  } else {
+  }
+
+  if (!verifiedByHmac) {
     const transactionId = query.get("id") || "";
     const inquiry = await inquireTransaction(transactionId);
-    if (!inquiry) return back({ paid: "0", reason: "unverified" });
+    if (!inquiry) {
+      return back({ paid: "0", reason: signature ? "bad_hmac" : "unverified" });
+    }
     succeeded = inquiry.success === true;
     paidCents = inquiry.amountCents ?? 0;
     if (inquiry.currency) currency = inquiry.currency.toUpperCase();

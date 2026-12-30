@@ -15,10 +15,10 @@ import crypto from "node:crypto";
 export const PAYMOB_BASE = "https://accept.paymob.com";
 
 export function paymobConfig() {
-  const secret = process.env.PAYMOB_SECRET_KEY || "";
-  const publicKey = process.env.PAYMOB_PUBLIC_KEY || "";
-  const integrationId = process.env.PAYMOB_INTEGRATION_ID_CARD || "";
-  const hmac = process.env.PAYMOB_HMAC_SECRET || "";
+  const secret = (process.env.PAYMOB_SECRET_KEY || "").trim();
+  const publicKey = (process.env.PAYMOB_PUBLIC_KEY || "").trim();
+  const integrationId = (process.env.PAYMOB_INTEGRATION_ID_CARD || "").trim();
+  const hmac = (process.env.PAYMOB_HMAC_SECRET || "").trim();
   return {
     secret,
     publicKey,
@@ -136,16 +136,16 @@ export function transactionHmac(obj: Record<string, unknown>, hmacSecret: string
 }
 
 export function hmacMatches(provided: string, computed: string): boolean {
-  const a = Buffer.from(provided, "utf8");
-  const b = Buffer.from(computed, "utf8");
+  const a = Buffer.from(provided.trim().toLowerCase(), "utf8");
+  const b = Buffer.from(computed.trim().toLowerCase(), "utf8");
   if (a.length !== b.length) return false;
   return crypto.timingSafeEqual(a, b);
 }
 
 /**
- * The HMAC on the browser return. Paymob signs the same transaction, but in the
- * flat query form: `id` for the transaction and `order_id` for the order rather
- * than the nested objects the POST callback carries.
+ * The HMAC on the browser return. Paymob signs the same transaction in flat
+ * query form, and sends `order` (not `order_id`) on Accept / Unified Checkout
+ * redirects. Support both names so either format verifies cleanly.
  */
 export function responseHmac(
   params: URLSearchParams | Record<string, string>,
@@ -172,7 +172,7 @@ export function responseHmac(
     "is_refunded",
     "is_standalone_payment",
     "is_voided",
-    "order_id",
+    "order",
     "owner",
     "pending",
     "source_data.pan",
@@ -181,7 +181,9 @@ export function responseHmac(
     "success",
   ];
 
-  const concatenated = fields.map(get).join("");
+  const concatenated = fields
+    .map((key) => (key === "order" ? get("order") || get("order_id") : get(key)))
+    .join("");
   return crypto.createHmac("sha512", hmacSecret).update(concatenated).digest("hex");
 }
 
