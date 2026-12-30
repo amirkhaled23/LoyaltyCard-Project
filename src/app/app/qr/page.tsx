@@ -49,16 +49,6 @@ export default async function QrPrintPage() {
     },
   });
 
-  const qrPng = await QRCode.toDataURL(joinUrl, {
-    type: "image/png",
-    margin: 2,
-    width: 1024,
-    color: {
-      dark: "#000000",
-      light: "#FFFFFF",
-    },
-  });
-
   const initial = (shop.name || "?").trim().charAt(0);
 
   return (
@@ -123,7 +113,7 @@ export default async function QrPrintPage() {
         joinUrl={joinUrl}
         staffUrl={`${getSiteUrl()}/s/${shop.slug}`}
         shopName={shop.name}
-        pngDataUrl={qrPng}
+        pngUrl={`/api/qr/png/${shop.slug}`}
         fileName={`seal-qr-${shop.slug}.png`}
       />
     </main>

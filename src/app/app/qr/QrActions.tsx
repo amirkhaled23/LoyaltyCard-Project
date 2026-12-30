@@ -7,13 +7,13 @@ export function QrActions({
   joinUrl,
   staffUrl,
   shopName,
-  pngDataUrl,
+  pngUrl,
   fileName,
 }: {
   joinUrl: string;
   staffUrl: string;
   shopName: string;
-  pngDataUrl: string;
+  pngUrl: string;
   fileName: string;
 }) {
   const { lang } = useLanguage();
@@ -82,7 +82,7 @@ export function QrActions({
             : "Share join link"}
         </button>
         <a
-          href={pngDataUrl}
+          href={pngUrl}
           download={fileName}
           className="w-full sm:flex-1 min-h-[44px] px-4 rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[14px] font-semibold inline-flex items-center justify-center transition-colors"
         >

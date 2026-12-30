@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient, getViewer } from "@/lib/supabase/server";
+import { getViewerShop } from "@/lib/viewer-shop";
 import { AppSubHeader } from "@/components/AppSubHeader";
 import { MessagesClient } from "./MessagesClient";
 import { Composer } from "./Composer";
@@ -31,19 +32,26 @@ export default async function MessagesPage() {
 
   if (!viewer) redirect("/login");
 
-  const loaded = await loadShopSettings(supabase, viewer.id);
+  // The shop id is already in this request's cache from the layout, so the
+  // settings read and the roster read can go out together instead of one after
+  // the other.
+  const shopRow = await getViewerShop(viewer.id);
+  if (!shopRow) redirect("/onboarding");
+
+  const [loaded, { data: fullMembers, error: fullErr }] = await Promise.all([
+    loadShopSettings(supabase, viewer.id),
+    supabase
+      .from("members")
+      .select(
+        "id, name, phone, stamps, points, last_visit_at, created_at, passlet_pass_id, comeback_nudged_at"
+      )
+      .eq("shop_id", shopRow.id)
+      .order("last_visit_at", { ascending: false, nullsFirst: false }),
+  ]);
   if (!loaded) redirect("/onboarding");
   const shop = loaded.shop;
 
   const unit = shopUnit(shop);
-
-  const { data: fullMembers, error: fullErr } = await supabase
-    .from("members")
-    .select(
-      "id, name, phone, stamps, points, last_visit_at, created_at, passlet_pass_id, comeback_nudged_at"
-    )
-    .eq("shop_id", shop.id)
-    .order("last_visit_at", { ascending: false, nullsFirst: false });
 
   let members = (fullMembers as MessageMemberRow[] | null) || [];
   if (fullErr) {
