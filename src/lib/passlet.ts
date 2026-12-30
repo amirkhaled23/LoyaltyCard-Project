@@ -127,7 +127,7 @@ function getPassletConfig(): { token: string } {
 }
 
 /** The fallback template, for a shop that has not been given its own. */
-function sharedTemplateId(): string | null {
+export function sharedTemplateId(): string | null {
   const value = (process.env.PASSLET_TEMPLATE_ID || "").trim();
   return value || null;
 }

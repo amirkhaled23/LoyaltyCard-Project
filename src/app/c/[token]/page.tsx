@@ -6,9 +6,9 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { getSiteUrl, getMissingEnvVars } from "@/lib/env";
 import { assertCleanUrl } from "@/lib/links";
 import { parseMode, parseProgram, parsePointsTarget } from "@/lib/loyalty";
-import { readGiftsTaken } from "@/lib/gifts";
+import { readGiftsTakenForToken } from "@/lib/gifts";
 import { CARD_LANG_COOKIE, LanguageProvider, type Language } from "@/lib/i18n";
-import { walletReadyForShop } from "@/lib/passlet";
+import { isPassletConfigured, sharedTemplateId } from "@/lib/passlet";
 import { isGoogleWalletEnabled } from "@/lib/google-wallet";
 import { parseShopGrowth } from "@/lib/shop-extras";
 import { SetupScreen } from "@/components/SetupScreen";
@@ -92,14 +92,18 @@ export default async function CardPage({
 
   const { token } = await params;
   const admin = createAdminClient();
-  // Two reads in parallel: card_state RPC + one combined members/shops query.
-  const [{ data, error }, { data: memberRow }] = await Promise.all([
+  // Everything the card needs in one round trip: the card_state RPC, the
+  // member with its shop, and the gifts taken this cycle. The gift read is
+  // keyed by the token rather than the member id, so it no longer has to wait
+  // for the member row to come back first.
+  const [{ data, error }, { data: memberRow }, giftsTaken] = await Promise.all([
     admin.rpc("card_state", { p_token: token }),
     admin
       .from("members")
       .select("id, phone, program, points, shops(*)")
       .eq("card_token", token)
       .maybeSingle(),
+    readGiftsTakenForToken(token),
   ]);
 
   if (error || !data || data.length === 0) {
@@ -140,11 +144,11 @@ export default async function CardPage({
   const pointsTarget = parsePointsTarget(
     (shopRow as { points_target?: unknown }).points_target
   );
-  // Read taken mid-cycle gifts and per-shop wallet readiness in parallel.
-  const [giftsTaken, passletConfigured] = await Promise.all([
-    extraRow?.id ? readGiftsTaken(String(extraRow.id)) : Promise.resolve([]),
-    walletReadyForShop(shopRow.id || "", shopRow.passlet_template_id ?? null),
-  ]);
+  // The shop row is already in hand, so wallet readiness costs no query: the
+  // per-shop template, else the shared one.
+  const passletConfigured =
+    isPassletConfigured() &&
+    Boolean((shopRow.passlet_template_id || "").trim() || sharedTemplateId());
 
   const shopAddress = (shopRow.address || shopRow.location_message || "").trim();
   const growth = parseShopGrowth(shopRow.card_messages, program);

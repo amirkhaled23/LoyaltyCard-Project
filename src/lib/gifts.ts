@@ -51,6 +51,28 @@ export function giftLabel(at: number): string {
   return `${GIFT_PREFIX}${Math.round(at)}`;
 }
 
+/** Which gifts a member's event log says were already taken this cycle. */
+export function giftsTakenFrom(
+  rows: { kind?: unknown; staff_label?: unknown }[]
+): number[] {
+  const taken: number[] = [];
+  for (const row of rows) {
+    const kind = String(row.kind ?? "");
+    const label = String(row.staff_label ?? "");
+    const isGift = label.startsWith(GIFT_PREFIX);
+    if (kind === "adjust" && isGift) {
+      const at = Number(label.slice(GIFT_PREFIX.length));
+      if (Number.isFinite(at)) taken.push(Math.round(at));
+      continue;
+    }
+    // The first redemption that is not a gift is the cycle reset: nothing older
+    // than it counts for this cycle.
+    if (kind === "redeem" && !isGift) break;
+  }
+
+  return Array.from(new Set(taken));
+}
+
 /** Which gifts this member already took in the current cycle. */
 export async function readGiftsTaken(memberId: string): Promise<number[]> {
   const admin = createAdminClient();
@@ -68,22 +90,29 @@ export async function readGiftsTaken(memberId: string): Promise<number[]> {
     return [];
   }
 
-  const taken: number[] = [];
-  for (const row of data) {
-    const kind = String(row.kind ?? "");
-    const label = String(row.staff_label ?? "");
-    const isGift = label.startsWith(GIFT_PREFIX);
-    if (kind === "adjust" && isGift) {
-      const at = Number(label.slice(GIFT_PREFIX.length));
-      if (Number.isFinite(at)) taken.push(Math.round(at));
-      continue;
-    }
-    // The first redemption that is not a gift is the cycle reset: nothing older
-    // than it counts for this cycle.
-    if (kind === "redeem" && !isGift) break;
+  return giftsTakenFrom(data as { kind?: unknown; staff_label?: unknown }[]);
+}
+
+/**
+ * The same read, keyed by the card token so it can start at the same moment as
+ * the card's other reads instead of waiting for the member row to come back.
+ * One round trip fewer on the page a customer opens from a QR code.
+ */
+export async function readGiftsTakenForToken(token: string): Promise<number[]> {
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("stamp_events")
+    .select("kind, staff_label, members!inner(card_token)")
+    .eq("members.card_token", token)
+    .order("created_at", { ascending: false })
+    .limit(200);
+
+  if (error || !data) {
+    console.error("[gifts] token read failed:", error?.message);
+    return [];
   }
 
-  return Array.from(new Set(taken));
+  return giftsTakenFrom(data as { kind?: unknown; staff_label?: unknown }[]);
 }
 
 /** Write the gift down. Returns false when the log refused it. */
