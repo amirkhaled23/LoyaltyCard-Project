@@ -16,6 +16,7 @@ interface JoinFormProps {
   pointsTarget: number;
   stampsTarget: number;
   rewardLabel: string;
+  referralToken?: string;
 }
 
 const copy: Record<
@@ -105,6 +106,7 @@ export function JoinForm({
   pointsTarget,
   stampsTarget,
   rewardLabel,
+  referralToken,
 }: JoinFormProps) {
   const router = useRouter();
   const { lang } = useLanguage();
@@ -156,6 +158,7 @@ export function JoinForm({
           name: name.trim(),
           phone: phone.trim(),
           program: cardProgram,
+          ...(referralToken ? { ref: referralToken } : {}),
         }),
       });
       const data = (await res.json()) as {

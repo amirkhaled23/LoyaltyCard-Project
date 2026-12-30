@@ -128,9 +128,17 @@ export default function ComparePage() {
             {lang === "ar" ? "سيل مقابل Revio" : "Seal vs Revio"}
           </h1>
           <p className="text-[14px] text-[#57534E] leading-relaxed max-w-[60ch]">
-            {lang === "ar"
-              ? "آخر تحديث: ديسمبر 2026 — الأسعار من reviocard.com. في سيل كل المزايا في اختيار واحد من غير تقسيم باقات."
-              : "Last updated: Dec 2026 — Source: reviocard.com. Seal includes every feature in one flat plan with no feature gating."}
+            {lang === "ar" ? (
+              <>
+                آخر تحديث: ديسمبر 2026 — الأسعار من{" "}
+                <bdi dir="ltr" className="font-medium">
+                  reviocard.com
+                </bdi>
+                . في سيل كل المزايا في اختيار واحد من غير تقسيم باقات.
+              </>
+            ) : (
+              "Last updated: Dec 2026 — Source: reviocard.com. Seal includes every feature in one flat plan with no feature gating."
+            )}
           </p>
         </div>
 

@@ -8,6 +8,7 @@ import {
 } from "@/components/CustomerCard";
 import { Celebration } from "@/components/Celebration";
 import { useLanguage } from "@/lib/i18n";
+import { cleanWhatsappDigits, type ShopGrowthConfig } from "@/lib/shop-extras";
 import {
   cardMessageState,
   toastLine,
@@ -173,6 +174,8 @@ export function CardView({
   memberCode,
   shopAddress,
   shopHours,
+  shopSlug,
+  growth,
   rewardTiers,
   stampShape,
   logoShape,
@@ -196,6 +199,8 @@ export function CardView({
   memberCode: string;
   shopAddress: string;
   shopHours: string;
+  shopSlug?: string;
+  growth?: ShopGrowthConfig;
   rewardTiers: RewardTier[];
   stampShape?: string;
   logoShape?: string;
@@ -229,6 +234,7 @@ export function CardView({
     null
   );
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [inviteCopied, setInviteCopied] = useState(false);
   const sheetTriggerRef = useRef<HTMLButtonElement>(null);
   const sheetCloseRef = useRef<HTMLButtonElement>(null);
   const [qrPulse, setQrPulse] = useState(false);
@@ -647,6 +653,179 @@ export function CardView({
           <ShareGlyph />
           {t.homeScreen}
         </button>
+
+        {/* Back-of-card: Google Maps Review, WhatsApp Referral, Shop Info */}
+        {(() => {
+          const activeCount = liveProgram === "points" ? livePoints : state.stamps;
+          const activeTarget =
+            liveProgram === "points" ? livePointsTarget : state.reward_target;
+          const isRewardReady = activeCount >= activeTarget;
+          const reviewUrl = growth?.googleReviewUrl || "";
+          const waDigits = cleanWhatsappDigits(growth?.shopPhone || "");
+          const instaUrl = growth?.instagramUrl || "";
+          const referralOn = Boolean(growth?.referralEnabled && shopSlug);
+          const inviteUrl = referralOn
+            ? `${typeof window !== "undefined" ? window.location.origin : "https://seal-eg.vercel.app"}/j/${shopSlug}?ref=${encodeURIComponent(token)}`
+            : "";
+          const inviteText =
+            lang === "ar"
+              ? `سجّل في كارت ولاء ${state.shop_name} وخد مكافآت مع كل زيارة! ${inviteUrl}`
+              : `Join ${state.shop_name}'s loyalty card and earn rewards on every visit! ${inviteUrl}`;
+          const waShareUrl = referralOn
+            ? `https://wa.me/?text=${encodeURIComponent(inviteText)}`
+            : "";
+          const bonusUnit =
+            liveProgram === "points"
+              ? lang === "ar"
+                ? "نقطة"
+                : "pts"
+              : lang === "ar"
+                ? (growth?.referralBonus || 1) === 1
+                  ? "ختم"
+                  : "أختام"
+                : (growth?.referralBonus || 1) === 1
+                  ? "stamp"
+                  : "stamps";
+          const hasAnyInfo = Boolean(shopAddress || shopHours || waDigits || instaUrl);
+
+          if (!reviewUrl && !referralOn && !hasAnyInfo) return null;
+
+          return (
+            <div className="space-y-3" style={{ marginTop: 18 }}>
+              {reviewUrl && (
+                <a
+                  href={reviewUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block rounded-[16px] p-4 transition-colors"
+                  style={{
+                    background: isRewardReady ? "#FFF6EE" : "#FFFFFF",
+                    border: isRewardReady
+                      ? "1.5px solid #A8532A"
+                      : "1px solid #EAE4DC",
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="space-y-0.5 min-w-0">
+                      <p
+                        className="text-[14px] font-bold"
+                        style={{ color: isRewardReady ? "#934621" : "#1C1917" }}
+                      >
+                        {isRewardReady
+                          ? lang === "ar"
+                            ? "عجبتك هديتك؟ قيّمنا على خرائط جوجل ⭐"
+                            : "Loved your reward? Rate us on Google ⭐"
+                          : lang === "ar"
+                            ? "قيّمنا على خرائط جوجل ⭐"
+                            : "Review us on Google Maps ⭐"}
+                      </p>
+                      <p className="text-[12px] text-[#57534E]">
+                        {lang === "ar"
+                          ? "رأيك بيفرق معانا كتير في ثانية واحدة"
+                          : "Takes 10 seconds and helps our shop grow"}
+                      </p>
+                    </div>
+                    <span className="shrink-0 inline-flex items-center justify-center min-h-[36px] px-3 rounded-[10px] bg-[#A8532A] text-white text-[12.5px] font-semibold">
+                      {lang === "ar" ? "تقييم" : "Rate"}
+                    </span>
+                  </div>
+                </a>
+              )}
+
+              {referralOn && (
+                <div className="bg-white rounded-[16px] border border-[#EAE4DC] p-4 space-y-3">
+                  <div className="space-y-0.5">
+                    <p className="text-[14px] font-bold text-[#1C1917]">
+                      {lang === "ar"
+                        ? "ادعو صاحبك على واتساب"
+                        : "Invite a friend on WhatsApp"}
+                    </p>
+                    <p className="text-[12px] text-[#57534E]">
+                      {lang === "ar"
+                        ? `أول ما صاحبك يسجل من اللينك بتاعك، هتاخد +${growth?.referralBonus || 1} ${bonusUnit} هدية!`
+                        : `Get +${growth?.referralBonus || 1} ${bonusUnit} automatically when your friend joins!`}
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <a
+                      href={waShareUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 inline-flex items-center justify-center min-h-[44px] px-4 rounded-[12px] bg-[#1F7A4D] hover:bg-[#19653F] text-white text-[13.5px] font-semibold transition-colors"
+                    >
+                      {lang === "ar" ? "ابعت على واتساب" : "Share on WhatsApp"}
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (typeof navigator !== "undefined" && navigator.clipboard) {
+                          void navigator.clipboard.writeText(inviteUrl).then(() => {
+                            setInviteCopied(true);
+                            setTimeout(() => setInviteCopied(false), 2000);
+                          });
+                        }
+                      }}
+                      className="inline-flex items-center justify-center min-h-[44px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[#1C1917] text-[13px] font-semibold cursor-pointer shrink-0"
+                    >
+                      {inviteCopied
+                        ? lang === "ar"
+                          ? "اتنسخ"
+                          : "Copied"
+                        : lang === "ar"
+                          ? "نسخ"
+                          : "Copy"}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {hasAnyInfo && (
+                <div className="bg-white rounded-[16px] border border-[#EAE4DC] p-4 space-y-2.5 text-[13px]">
+                  {shopAddress && (
+                    <div className="flex items-start gap-2 text-[#1C1917]">
+                      <span className="text-[#57534E] font-medium shrink-0">
+                        {lang === "ar" ? "العنوان:" : "Address:"}
+                      </span>
+                      <span dir="auto">{shopAddress}</span>
+                    </div>
+                  )}
+                  {shopHours && (
+                    <div className="flex items-start gap-2 text-[#1C1917]">
+                      <span className="text-[#57534E] font-medium shrink-0">
+                        {lang === "ar" ? "المواعيد:" : "Hours:"}
+                      </span>
+                      <span dir="auto">{shopHours}</span>
+                    </div>
+                  )}
+                  {(waDigits || instaUrl) && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {waDigits && (
+                        <a
+                          href={`https://wa.me/${waDigits}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center min-h-[44px] px-3.5 rounded-[10px] border border-[#EAE4DC] bg-[#FBF8F4] text-[#1C1917] font-semibold text-[12.5px]"
+                        >
+                          {lang === "ar" ? "واتساب المحل" : "WhatsApp shop"}
+                        </a>
+                      )}
+                      {instaUrl && (
+                        <a
+                          href={instaUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center min-h-[44px] px-3.5 rounded-[10px] border border-[#EAE4DC] bg-[#FBF8F4] text-[#1C1917] font-semibold text-[12.5px]"
+                        >
+                          {lang === "ar" ? "إنستجرام / الموقع" : "Instagram / Web"}
+                        </a>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         <p
           style={{

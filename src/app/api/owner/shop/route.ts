@@ -1,11 +1,13 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { createLoyaltyClass } from "@/lib/wallet";
+import { ensureLoyaltyClass } from "@/lib/google-wallet";
 import { toWesternDigits } from "@/lib/phone";
 import { syncPass } from "@/lib/passlet";
 import { parseMode } from "@/lib/loyalty";
+import { mergeCardMessages } from "@/lib/shop-extras";
 
 const createShopSchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -160,6 +162,22 @@ const updateShopSchema = z.object({
   loyalty_mode: z.enum(["stamps", "points", "both"]).optional(),
   egp_per_point: z.coerce.number().min(1).max(10000).optional(),
   points_target: z.coerce.number().int().min(10).max(1000000).optional(),
+  growth: z
+    .object({
+      googleReviewUrl: z.string().trim().max(300).optional().or(z.literal("")),
+      shopPhone: z.string().trim().max(24).optional().or(z.literal("")),
+      instagramUrl: z.string().trim().max(300).optional().or(z.literal("")),
+      referralEnabled: z.boolean().optional(),
+      referralBonus: z.coerce.number().int().min(1).max(500).optional(),
+    })
+    .optional(),
+  happyHour: z
+    .object({
+      enabled: z.boolean().optional(),
+      startHour: z.coerce.number().int().min(0).max(23).optional(),
+      endHour: z.coerce.number().int().min(0).max(23).optional(),
+    })
+    .optional(),
 });
 
 export async function PATCH(request: Request) {
@@ -274,6 +292,24 @@ export async function PATCH(request: Request) {
   }
   if (parsed.data.points_target !== undefined) {
     updates.points_target = parsed.data.points_target;
+  }
+
+  let mergedCardMessages: Record<string, unknown> | undefined;
+  if (parsed.data.growth || parsed.data.happyHour) {
+    const { data: existingExtras } = await adminReader
+      .from("shops")
+      .select("card_messages")
+      .eq("id", parsed.data.id)
+      .maybeSingle();
+    mergedCardMessages = mergeCardMessages(
+      existingExtras?.card_messages,
+      {
+        growth: parsed.data.growth,
+        happyHour: parsed.data.happyHour,
+      },
+      nextMode
+    );
+    updates.card_messages = mergedCardMessages;
   }
 
   // A filter that matches no row still answers "ok" from PostgREST, so a save
@@ -437,6 +473,57 @@ export async function PATCH(request: Request) {
     );
     await Promise.all(workers);
   }
+
+  // Refresh the native Google Wallet class in the background when links,
+  // location, or branding may have changed.
+  after(async () => {
+    try {
+      const { data: freshShop } = await admin
+        .from("shops")
+        .select("*")
+        .eq("id", parsed.data.id)
+        .maybeSingle();
+      if (freshShop) {
+        await ensureLoyaltyClass({
+          id: String(freshShop.id),
+          name: String(freshShop.name),
+          slug: String(freshShop.slug),
+          brand_color: freshShop.brand_color ? String(freshShop.brand_color) : null,
+          logo_url: freshShop.logo_url ? String(freshShop.logo_url) : null,
+          wallet_logo_url: freshShop.wallet_logo_url
+            ? String(freshShop.wallet_logo_url)
+            : null,
+          wallet_bg_color: freshShop.wallet_bg_color
+            ? String(freshShop.wallet_bg_color)
+            : null,
+          wallet_strip_url: freshShop.wallet_strip_url
+            ? String(freshShop.wallet_strip_url)
+            : null,
+          strip_focus_x:
+            freshShop.strip_focus_x != null ? Number(freshShop.strip_focus_x) : null,
+          strip_focus_y:
+            freshShop.strip_focus_y != null ? Number(freshShop.strip_focus_y) : null,
+          strip_zoom:
+            freshShop.strip_zoom != null ? Number(freshShop.strip_zoom) : null,
+          reward_target: Number(freshShop.reward_target ?? 8) || 8,
+          reward_label: String(freshShop.reward_label ?? ""),
+          reward_tiers: freshShop.reward_tiers,
+          loyalty_mode: freshShop.loyalty_mode
+            ? String(freshShop.loyalty_mode)
+            : null,
+          points_target:
+            freshShop.points_target != null ? Number(freshShop.points_target) : null,
+          latitude:
+            freshShop.latitude != null ? Number(freshShop.latitude) : null,
+          longitude:
+            freshShop.longitude != null ? Number(freshShop.longitude) : null,
+          card_messages: freshShop.card_messages,
+        });
+      }
+    } catch (err) {
+      console.error("[Google Wallet] Class refresh after shop save failed:", err);
+    }
+  });
 
   return NextResponse.json({
     ok: true,

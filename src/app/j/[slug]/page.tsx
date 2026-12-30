@@ -62,8 +62,10 @@ const copy = {
 
 export default async function JoinPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ ref?: string }>;
 }) {
   const missing = getMissingEnvVars();
   if (missing.length > 0) {
@@ -71,6 +73,12 @@ export default async function JoinPage({
   }
 
   const { slug } = await params;
+  const resolvedSearch = await searchParams;
+  const refToken =
+    typeof resolvedSearch?.ref === "string" &&
+    /^[A-Za-z0-9_-]{6,64}$/.test(resolvedSearch.ref.trim())
+      ? resolvedSearch.ref.trim()
+      : undefined;
   const cookieStore = await cookies();
   const lang: Language =
     cookieStore.get(CARD_LANG_COOKIE)?.value === "ar" ? "ar" : "en";
@@ -187,6 +195,14 @@ export default async function JoinPage({
                 </p>
               )}
 
+              {refToken && (
+                <p className="mb-4 rounded-[12px] bg-[#1F7A4D]/8 border border-[#1F7A4D]/25 px-3.5 py-2 text-[13px] font-semibold text-[#1F7A4D]">
+                  {lang === "ar"
+                    ? "تمت دعوتك عن طريق صاحبك — سجّل عشان ياخد هديته!"
+                    : "Invited by a friend — join to send them a bonus!"}
+                </p>
+              )}
+
               <JoinForm
                 slug={shop.slug}
                 brandColor={brandColor}
@@ -196,6 +212,7 @@ export default async function JoinPage({
                 pointsTarget={pointsTarget}
                 stampsTarget={shop.reward_target}
                 rewardLabel={displayReward}
+                referralToken={refToken}
               />
             </div>
           </div>

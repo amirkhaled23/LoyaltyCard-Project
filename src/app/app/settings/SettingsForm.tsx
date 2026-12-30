@@ -8,6 +8,7 @@ import { useLanguage } from "@/lib/i18n";
 import { LogoutButton } from "@/components/LogoutButton";
 import { mapAuthError } from "@/lib/auth-errors";
 import { logoRadius, parseLogoShape, type LogoShape } from "@/lib/logo-shape";
+import { parseShopGrowth } from "@/lib/shop-extras";
 import {
   DEFAULT_REWARD_ICON,
   isRewardIcon,
@@ -44,6 +45,7 @@ interface ShopSettings {
   loyalty_mode?: string | null;
   egp_per_point?: number | string | null;
   points_target?: number | string | null;
+  card_messages?: unknown;
 }
 
 import { copy } from "@/lib/shop-copy";
@@ -82,6 +84,15 @@ export function SettingsForm({
   const [rewardLabel, setRewardLabel] = useState(text(shop.reward_label));
   const [shopAddress, setShopAddress] = useState(text(shop.location_message));
   const [shopHours, setShopHours] = useState(text(shop.hours));
+  const initialGrowth = parseShopGrowth(
+    shop.card_messages,
+    shop.loyalty_mode === "points" ? "points" : "stamps"
+  );
+  const [googleReviewUrl, setGoogleReviewUrl] = useState(initialGrowth.googleReviewUrl);
+  const [shopPhone, setShopPhone] = useState(initialGrowth.shopPhone);
+  const [instagramUrl, setInstagramUrl] = useState(initialGrowth.instagramUrl);
+  const [referralEnabled, setReferralEnabled] = useState(initialGrowth.referralEnabled);
+  const [referralBonus, setReferralBonus] = useState(String(initialGrowth.referralBonus));
   const [comebackEnabled, setComebackEnabled] = useState(
     Boolean(shop.comeback_enabled)
   );
@@ -388,6 +399,24 @@ export function SettingsForm({
           comeback_enabled: comebackEnabled,
           comeback_days: comebackDays.trim() === "" ? 21 : Number(comebackDays),
           comeback_message: comebackMessage.trim(),
+          ...(showSettings
+            ? {
+                growth: {
+                  googleReviewUrl: googleReviewUrl.trim(),
+                  shopPhone: shopPhone.trim(),
+                  instagramUrl: instagramUrl.trim(),
+                  referralEnabled,
+                  referralBonus:
+                    Math.max(
+                      1,
+                      Math.min(
+                        mode === "points" ? 500 : 5,
+                        Math.round(Number(referralBonus) || 1)
+                      )
+                    ),
+                },
+              }
+            : {}),
         }),
       });
       const data = (await res.json()) as {
@@ -578,6 +607,132 @@ export function SettingsForm({
             className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4]"
           />
           <p className="mt-1 text-[12px] text-[#57534E]">{t.shopHoursHint}</p>
+        </div>
+
+        {/* Growth & Back of Card */}
+        <div className="pt-3 border-t border-[#EAE4DC] space-y-4">
+          <div className="space-y-1">
+            <h3 className="font-display text-[16px] font-bold text-[#1C1917]">
+              {lang === "ar" ? "النمو وظهر الكارت" : "Growth & back of card"}
+            </h3>
+            <p className="text-[12.5px] text-[#57534E]">
+              {lang === "ar"
+                ? "الروابط دي بتظهر تحت كارت العميل وجوه Google Wallet عشان تزود التقييمات وتجيب عملاء جدد."
+                : "These links appear under the customer card and inside Google Wallet to boost reviews and referrals."}
+            </p>
+          </div>
+
+          <div>
+            <label
+              htmlFor="settings-google-review"
+              className="block text-[14px] font-medium mb-1"
+            >
+              {lang === "ar"
+                ? "رابط تقييم خرائط جوجل (اختياري)"
+                : "Google Maps review URL (optional)"}
+            </label>
+            <input
+              id="settings-google-review"
+              type="url"
+              dir="ltr"
+              value={googleReviewUrl}
+              onChange={(e) => setGoogleReviewUrl(e.target.value)}
+              placeholder="https://g.page/r/..."
+              className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px]"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label
+                htmlFor="settings-shop-phone"
+                className="block text-[14px] font-medium mb-1"
+              >
+                {lang === "ar"
+                  ? "واتساب / تليفون المحل (اختياري)"
+                  : "Shop WhatsApp / phone (optional)"}
+              </label>
+              <input
+                id="settings-shop-phone"
+                type="tel"
+                dir="ltr"
+                value={shopPhone}
+                onChange={(e) => setShopPhone(e.target.value)}
+                placeholder="01012345678"
+                className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px] tabular-nums"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="settings-instagram"
+                className="block text-[14px] font-medium mb-1"
+              >
+                {lang === "ar"
+                  ? "إنستجرام أو الموقع (اختياري)"
+                  : "Instagram or website (optional)"}
+              </label>
+              <input
+                id="settings-instagram"
+                type="url"
+                dir="ltr"
+                value={instagramUrl}
+                onChange={(e) => setInstagramUrl(e.target.value)}
+                placeholder="https://instagram.com/..."
+                className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px]"
+              />
+            </div>
+          </div>
+
+          <div className="rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] p-4 space-y-3">
+            <label className="flex min-h-[44px] items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={referralEnabled}
+                onChange={(e) => setReferralEnabled(e.target.checked)}
+                className="w-[18px] h-[18px] accent-[#A8532A] shrink-0"
+              />
+              <span className="space-y-0.5">
+                <span className="block text-[14px] font-semibold text-[#1C1917]">
+                  {lang === "ar"
+                    ? "تفعيل «ادعو صاحبك على واتساب»"
+                    : "Enable WhatsApp “Refer a friend”"}
+                </span>
+                <span className="block text-[12px] text-[#57534E]">
+                  {lang === "ar"
+                    ? "لما عميل يبعت لينك الدعوة وصاحبه يسجل، العميل بياخد مكافأة فورية تلقائي."
+                    : "When a friend joins through a member’s invite link, the member automatically gets a bonus."}
+                </span>
+              </span>
+            </label>
+
+            {referralEnabled && (
+              <div>
+                <label
+                  htmlFor="settings-referral-bonus"
+                  className="block text-[13px] font-medium text-[#1C1917] mb-1"
+                >
+                  {lang === "ar"
+                    ? mode === "points"
+                      ? "مكافأة الدعوة (نقاط لكل صديق)"
+                      : "مكافأة الدعوة (أختام لكل صديق)"
+                    : mode === "points"
+                      ? "Bonus per invited friend (points)"
+                      : "Bonus per invited friend (stamps)"}
+                </label>
+                <input
+                  id="settings-referral-bonus"
+                  type="number"
+                  min={1}
+                  max={mode === "points" ? 500 : 5}
+                  dir="ltr"
+                  value={referralBonus}
+                  onChange={(e) => setReferralBonus(e.target.value)}
+                  className="w-full sm:w-40 h-[44px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-white text-[14px] tabular-nums"
+                />
+              </div>
+            )}
+          </div>
         </div>
 
         <details className="rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4]/60 px-4 py-3">

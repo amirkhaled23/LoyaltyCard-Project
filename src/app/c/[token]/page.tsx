@@ -10,6 +10,7 @@ import { readGiftsTaken } from "@/lib/gifts";
 import { CARD_LANG_COOKIE, LanguageProvider, type Language } from "@/lib/i18n";
 import { walletReadyForShop } from "@/lib/passlet";
 import { isGoogleWalletEnabled } from "@/lib/google-wallet";
+import { parseShopGrowth } from "@/lib/shop-extras";
 import { SetupScreen } from "@/components/SetupScreen";
 import { CardView } from "./CardView";
 
@@ -31,6 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 type ShopRow = {
   id?: string;
+  slug?: string | null;
   passlet_template_id?: string | null;
   address?: string | null;
   hours?: string | null;
@@ -39,6 +41,7 @@ type ShopRow = {
   latitude?: number | string | null;
   longitude?: number | string | null;
   radius_meters?: number | string | null;
+  card_messages?: unknown;
 };
 
 /** Reward ladder rows a shop defined. Anything malformed is simply dropped. */
@@ -144,6 +147,7 @@ export default async function CardPage({
   ]);
 
   const shopAddress = (shopRow.address || shopRow.location_message || "").trim();
+  const growth = parseShopGrowth(shopRow.card_messages, program);
   const rewardTiers = parseTiers(shopRow.reward_tiers);
   const logoShape =
     typeof (shopRow as { logo_shape?: unknown }).logo_shape === "string"
@@ -185,6 +189,8 @@ export default async function CardPage({
       memberCode={memberCodeFrom(extraRow?.phone)}
       shopAddress={shopAddress}
       shopHours={(shopRow.hours || "").trim()}
+      shopSlug={(shopRow.slug || "").trim()}
+      growth={growth}
       rewardTiers={rewardTiers}
       stampShape={stampShape}
       logoShape={logoShape}

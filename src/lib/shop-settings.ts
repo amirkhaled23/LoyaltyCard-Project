@@ -109,6 +109,7 @@ export async function loadShopSettings(supabase: Client, ownerId: string) {
       strip_focus_x: (mergedShop.strip_focus_x as number | null) ?? null,
       strip_focus_y: (mergedShop.strip_focus_y as number | null) ?? null,
       strip_zoom: (mergedShop.strip_zoom as number | null) ?? null,
+      card_messages: (mergedShop.card_messages as unknown) ?? null,
     },
     previewQrSvg,
   };

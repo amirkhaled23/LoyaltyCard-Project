@@ -83,6 +83,24 @@ export async function GET(
         loyalty_mode: shopRow.loyalty_mode ? String(shopRow.loyalty_mode) : null,
         points_target:
           shopRow.points_target != null ? Number(shopRow.points_target) : null,
+        latitude:
+          (shopRow as { latitude?: number | string | null }).latitude != null
+            ? Number((shopRow as { latitude?: number | string | null }).latitude)
+            : null,
+        longitude:
+          (shopRow as { longitude?: number | string | null }).longitude != null
+            ? Number((shopRow as { longitude?: number | string | null }).longitude)
+            : null,
+        card_messages: (shopRow as { card_messages?: unknown }).card_messages,
+        hours: (shopRow as { hours?: string | null }).hours
+          ? String((shopRow as { hours?: string | null }).hours)
+          : null,
+        location_message: (shopRow as { location_message?: string | null })
+          .location_message
+          ? String(
+              (shopRow as { location_message?: string | null }).location_message
+            )
+          : null,
       }
     );
 

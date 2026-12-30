@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/server";
 import { normalizePhone } from "@/lib/phone";
@@ -6,9 +6,20 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { createSaveWalletUrl } from "@/lib/wallet";
 import { isWalletConfigured } from "@/lib/env";
 import { syncPass } from "@/lib/passlet";
+import {
+  detectUnlockedReward,
+  patchGoogleLoyaltyObject,
+} from "@/lib/google-wallet";
 import { getShopSubscription } from "@/lib/billing";
 import { recordVisit } from "@/lib/visits";
-import { parseMode, parseProgram, type Program } from "@/lib/loyalty";
+import {
+  parseMode,
+  parsePointsTarget,
+  parseProgram,
+  resolveProgram,
+  type Program,
+} from "@/lib/loyalty";
+import { parseShopGrowth } from "@/lib/shop-extras";
 
 /** One named cookie out of a Cookie header, or null. */
 function readCookie(header: string | null, name: string): string | null {
@@ -26,6 +37,8 @@ const joinSchema = z.object({
   phone: z.string().trim().min(8, "رقم الموبايل مش مظبوط").max(30),
   /** Only read when the shop offers both cards and the member picks one. */
   program: z.enum(["stamps", "points"]).optional(),
+  /** Optional referral token (?ref=<card_token>) from an existing member. */
+  ref: z.string().trim().max(64).optional(),
 });
 
 /** The card an existing member already holds. Missing column means stamps. */
@@ -182,6 +195,187 @@ export async function POST(request: Request) {
   }
 
   await recordVisit({ shopId: shop.id, memberId: created.id, kind: "join" });
+
+  // Award WhatsApp referral bonus when a brand-new member joins via a valid
+  // friend link from the same shop. Strictly honors stamps cap & points uncapped.
+  const refToken = parsed.data.ref?.trim() || "";
+  if (refToken && /^[A-Za-z0-9_-]{6,64}$/.test(refToken)) {
+    try {
+      const { data: shopExtras } = await admin
+        .from("shops")
+        .select("card_messages, reward_tiers, points_target, latitude, longitude")
+        .eq("id", shop.id)
+        .maybeSingle();
+      const growth = parseShopGrowth(
+        shopExtras?.card_messages,
+        mode === "points" ? "points" : "stamps"
+      );
+      if (growth.referralEnabled && growth.referralBonus > 0) {
+        const { data: referrer } = await admin
+          .from("members")
+          .select(
+            "id, name, phone, stamps, points, program, card_token, created_at, passlet_pass_id, passlet_revision"
+          )
+          .eq("shop_id", shop.id)
+          .eq("card_token", refToken)
+          .maybeSingle();
+        if (referrer && referrer.id !== created.id) {
+          const { count: priorRefs } = await admin
+            .from("stamp_events")
+            .select("id", { count: "exact", head: true })
+            .eq("shop_id", shop.id)
+            .eq("member_id", referrer.id)
+            .eq("staff_label", "referral");
+          if ((priorRefs ?? 0) < 20) {
+            const refProgram = resolveProgram(mode, referrer.program);
+            const pointsTarget = parsePointsTarget(shopExtras?.points_target);
+            if (refProgram === "points") {
+              const prevPts = Math.max(0, Number(referrer.points ?? 0) || 0);
+              const bonus = Math.min(500, Math.max(1, growth.referralBonus));
+              const refKey = `ref:${referrer.id}:${created.id}`;
+              const { error: evErr } = await admin.from("stamp_events").insert({
+                shop_id: shop.id,
+                member_id: referrer.id,
+                kind: "stamp",
+                delta: bonus,
+                idempotency_key: refKey,
+                staff_label: "referral",
+              });
+              if (!evErr) {
+                const nextPts = prevPts + bonus;
+                await admin
+                  .from("members")
+                  .update({ points: nextPts })
+                  .eq("id", referrer.id)
+                  .eq("shop_id", shop.id);
+                const unlockedRewardLabel = detectUnlockedReward({
+                  prevCount: prevPts,
+                  nextCount: nextPts,
+                  target: pointsTarget,
+                  rewardLabel: shop.reward_label,
+                  rewardTiers: shopExtras?.reward_tiers,
+                });
+                after(() =>
+                  patchGoogleLoyaltyObject(
+                    {
+                      id: referrer.id,
+                      name: referrer.name,
+                      phone: referrer.phone,
+                      stamps: referrer.stamps,
+                      points: nextPts,
+                      program: "points",
+                      card_token: referrer.card_token,
+                    },
+                    {
+                      id: shop.id,
+                      name: shop.name,
+                      slug: shop.slug,
+                      brand_color: shop.brand_color,
+                      logo_url: shop.logo_url,
+                      reward_target: shop.reward_target,
+                      reward_label: shop.reward_label,
+                      reward_tiers: shopExtras?.reward_tiers,
+                      loyalty_mode: mode,
+                      points_target: pointsTarget,
+                      latitude: shopExtras?.latitude ?? null,
+                      longitude: shopExtras?.longitude ?? null,
+                      card_messages: shopExtras?.card_messages,
+                    },
+                    { unlockedRewardLabel, notify: "stamp" }
+                  ).catch(() => {})
+                );
+                after(() =>
+                  syncPass(
+                    {
+                      ...referrer,
+                      points: nextPts,
+                      program: "points",
+                    },
+                    {
+                      ...shop,
+                      mode: "points",
+                      points_target: pointsTarget,
+                    },
+                    { notify: "stamp" }
+                  ).catch(() => {})
+                );
+              }
+            } else {
+              const prevStamps = Math.max(0, Math.round(Number(referrer.stamps) || 0));
+              const space = Math.max(0, shop.reward_target - prevStamps);
+              const award = Math.min(growth.referralBonus, space);
+              let latestStamps = prevStamps;
+              for (let i = 0; i < award; i += 1) {
+                const { data: rpcRes } = await admin.rpc("apply_stamp", {
+                  p_member_id: referrer.id,
+                  p_key: `ref:${referrer.id}:${created.id}:${i}:confirm`,
+                  p_staff: "referral",
+                });
+                const row = Array.isArray(rpcRes) ? rpcRes[0] : null;
+                if (row?.applied) {
+                  latestStamps = Number(row.stamps ?? latestStamps + 1);
+                }
+              }
+              if (latestStamps > prevStamps) {
+                const unlockedRewardLabel = detectUnlockedReward({
+                  prevCount: prevStamps,
+                  nextCount: latestStamps,
+                  target: shop.reward_target,
+                  rewardLabel: shop.reward_label,
+                  rewardTiers: shopExtras?.reward_tiers,
+                });
+                after(() =>
+                  patchGoogleLoyaltyObject(
+                    {
+                      id: referrer.id,
+                      name: referrer.name,
+                      phone: referrer.phone,
+                      stamps: latestStamps,
+                      points: Math.max(0, Number(referrer.points ?? 0) || 0),
+                      program: "stamps",
+                      card_token: referrer.card_token,
+                    },
+                    {
+                      id: shop.id,
+                      name: shop.name,
+                      slug: shop.slug,
+                      brand_color: shop.brand_color,
+                      logo_url: shop.logo_url,
+                      reward_target: shop.reward_target,
+                      reward_label: shop.reward_label,
+                      reward_tiers: shopExtras?.reward_tiers,
+                      loyalty_mode: mode,
+                      points_target: pointsTarget,
+                      latitude: shopExtras?.latitude ?? null,
+                      longitude: shopExtras?.longitude ?? null,
+                      card_messages: shopExtras?.card_messages,
+                    },
+                    { unlockedRewardLabel, notify: "stamp" }
+                  ).catch(() => {})
+                );
+                after(() =>
+                  syncPass(
+                    {
+                      ...referrer,
+                      stamps: latestStamps,
+                      program: "stamps",
+                    },
+                    {
+                      ...shop,
+                      mode: "stamps",
+                    },
+                    { notify: "stamp" }
+                  ).catch(() => {})
+                );
+              }
+            }
+          }
+        }
+      }
+    } catch (refErr) {
+      console.error("[Referral] Award failed:", refErr);
+    }
+  }
 
   // Every member gets a pass, whichever way they earn: a points card reads
   // POINTS 0 / 500 and a stamp card STAMPS 0 / 8, so the pass and the web card

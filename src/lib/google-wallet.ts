@@ -20,6 +20,7 @@ import {
 } from "./loyalty";
 import { cardMessageState, detectCardLang, toastLine } from "./card-messages";
 import { walletDesign } from "./wallet-card";
+import { cleanWhatsappDigits, parseShopGrowth } from "./shop-extras";
 
 const WALLET_API_BASE = "https://walletobjects.googleapis.com/walletobjects/v1";
 const OAUTH_TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -50,6 +51,11 @@ export interface GoogleWalletShop {
   reward_tiers?: unknown;
   loyalty_mode?: string | null;
   points_target?: number | null;
+  latitude?: number | string | null;
+  longitude?: number | string | null;
+  card_messages?: unknown;
+  hours?: string | null;
+  location_message?: string | null;
 }
 
 export interface GoogleWalletCustomer {
@@ -272,7 +278,61 @@ export async function ensureLoyaltyClass(
   const programName = lang === "ar" ? "كارت الولاء" : "Loyalty Card";
   const langTag = lang === "ar" ? "ar" : "en-US";
 
-  const cacheKey = `v2|${classId}|${issuerName}|${programName}|${color}|${logoUri}|${heroUri || ""}`;
+  // Valid geofence coordinates (Google Wallet triggers nearby notifications).
+  const rawLat =
+    shop.latitude !== null && shop.latitude !== undefined && shop.latitude !== ""
+      ? Number(shop.latitude)
+      : NaN;
+  const rawLng =
+    shop.longitude !== null && shop.longitude !== undefined && shop.longitude !== ""
+      ? Number(shop.longitude)
+      : NaN;
+  const hasLocation =
+    Number.isFinite(rawLat) &&
+    Number.isFinite(rawLng) &&
+    rawLat >= -90 &&
+    rawLat <= 90 &&
+    rawLng >= -180 &&
+    rawLng <= 180 &&
+    !(rawLat === 0 && rawLng === 0);
+  const locations = hasLocation ? [{ latitude: rawLat, longitude: rawLng }] : undefined;
+
+  const growth = parseShopGrowth(shop.card_messages);
+  const linkUris: Array<{ uri: string; description: string; id: string }> = [];
+  if (growth.googleReviewUrl) {
+    linkUris.push({
+      uri: growth.googleReviewUrl,
+      description:
+        lang === "ar" ? "قيّمنا على خرائط جوجل" : "Review us on Google Maps",
+      id: "google_review",
+    });
+  }
+  const waDigits = cleanWhatsappDigits(growth.shopPhone);
+  if (waDigits) {
+    linkUris.push({
+      uri: `https://wa.me/${waDigits}`,
+      description:
+        lang === "ar" ? "تواصل معنا على واتساب" : "Chat on WhatsApp",
+      id: "shop_whatsapp",
+    });
+  }
+  if (growth.instagramUrl) {
+    linkUris.push({
+      uri: growth.instagramUrl,
+      description:
+        lang === "ar" ? "صفحتنا / إنستجرام" : "Instagram / Website",
+      id: "shop_social",
+    });
+  }
+  linkUris.push({
+    uri: publicOrigin,
+    description: "Powered by Seal",
+    id: "seal_home",
+  });
+
+  const linksSig = linkUris.map((u) => `${u.id}:${u.uri}`).join(",");
+  const locSig = hasLocation ? `${rawLat.toFixed(5)},${rawLng.toFixed(5)}` : "";
+  const cacheKey = `v3|${classId}|${issuerName}|${programName}|${color}|${logoUri}|${heroUri || ""}|${locSig}|${linksSig}`;
   const cachedUntil = classCache.get(cacheKey);
   if (cachedUntil && cachedUntil > Date.now()) {
     return classId;
@@ -302,13 +362,7 @@ export async function ensureLoyaltyClass(
   };
 
   const linksModuleData = {
-    uris: [
-      {
-        uri: publicOrigin,
-        description: "Powered by Seal",
-        id: "seal_home",
-      },
-    ],
+    uris: linkUris,
   };
 
   const heroImage = heroUri
@@ -332,6 +386,10 @@ export async function ensureLoyaltyClass(
     },
     localizedProgramName: {
       defaultValue: { language: langTag, value: programName },
+      translatedValues: [
+        { language: "ar", value: "كارت الولاء" },
+        { language: "en-US", value: "Loyalty Card" },
+      ],
     },
     hexBackgroundColor: color,
     programLogo: {
@@ -341,6 +399,7 @@ export async function ensureLoyaltyClass(
       },
     },
     ...(heroImage ? { heroImage } : {}),
+    ...(locations ? { locations } : {}),
     linksModuleData,
     reviewStatus: "UNDER_REVIEW",
     countryCode: "EG",
@@ -373,9 +432,16 @@ export async function ensureLoyaltyClass(
           reviewStatus?: string;
           hexBackgroundColor?: string;
           localizedIssuerName?: { defaultValue?: { value?: string } };
-          localizedProgramName?: { defaultValue?: { value?: string } };
+          localizedProgramName?: {
+            defaultValue?: { value?: string };
+            translatedValues?: Array<{ language?: string; value?: string }>;
+          };
           programLogo?: { sourceUri?: { uri?: string } };
           heroImage?: { sourceUri?: { uri?: string } };
+          locations?: Array<{ latitude?: number; longitude?: number }>;
+          linksModuleData?: {
+            uris?: Array<{ id?: string; uri?: string }>;
+          };
           classTemplateInfo?: {
             cardTemplateOverride?: {
               cardRowTemplateInfos?: Array<{
@@ -400,9 +466,24 @@ export async function ensureLoyaltyClass(
           existing.localizedIssuerName?.defaultValue?.value === issuerName;
         const sameProgram =
           existing.localizedProgramName?.defaultValue?.value === programName;
+        const hasTranslations =
+          Array.isArray(existing.localizedProgramName?.translatedValues) &&
+          existing.localizedProgramName!.translatedValues!.length >= 2;
         const sameLogo = existing.programLogo?.sourceUri?.uri === logoUri;
         const sameHero =
           (existing.heroImage?.sourceUri?.uri || "") === (heroUri || "");
+        const existingLoc = existing.locations?.[0];
+        const sameLoc = hasLocation
+          ? Boolean(
+              existingLoc &&
+                Math.abs(Number(existingLoc.latitude) - rawLat) < 0.0001 &&
+                Math.abs(Number(existingLoc.longitude) - rawLng) < 0.0001
+            )
+          : !existingLoc;
+        const existingLinksSig = (existing.linksModuleData?.uris || [])
+          .map((u) => `${u.id || ""}:${u.uri || ""}`)
+          .join(",");
+        const sameLinks = existingLinksSig === linksSig;
         const rows =
           existing.classTemplateInfo?.cardTemplateOverride
             ?.cardRowTemplateInfos || [];
@@ -418,8 +499,11 @@ export async function ensureLoyaltyClass(
           sameColor &&
           sameIssuer &&
           sameProgram &&
+          hasTranslations &&
           sameLogo &&
           sameHero &&
+          sameLoc &&
+          sameLinks &&
           sameTemplate
         ) {
           needsPatch = false;
@@ -440,6 +524,7 @@ export async function ensureLoyaltyClass(
         classTemplateInfo: body.classTemplateInfo,
         linksModuleData: body.linksModuleData,
         ...(heroImage ? { heroImage } : {}),
+        ...(locations ? { locations } : {}),
         // Google Wallet rejects PATCH on an APPROVED class unless reviewStatus
         // is explicitly set to UNDER_REVIEW.
         reviewStatus: "UNDER_REVIEW",
@@ -527,6 +612,8 @@ export function buildLoyaltyObject(
       : program === "points"
         ? "POINTS"
         : "STAMPS";
+  const pointsLabelAr = program === "points" ? "النقاط" : "الأختام";
+  const pointsLabelEn = program === "points" ? "POINTS" : "STAMPS";
 
   return {
     id: objectId,
@@ -541,6 +628,16 @@ export function buildLoyaltyObject(
     },
     loyaltyPoints: {
       label: pointsLabel,
+      localizedLabel: {
+        defaultValue: {
+          language: lang === "ar" ? "ar" : "en-US",
+          value: pointsLabel,
+        },
+        translatedValues: [
+          { language: "ar", value: pointsLabelAr },
+          { language: "en-US", value: pointsLabelEn },
+        ],
+      },
       balance: {
         // Unicode LRI/PDI isolates prevent Arabic RTL reversal of "3 / 6"
         string: `\u2066${activeCount} / ${activeTarget}\u2069`,
@@ -550,6 +647,16 @@ export function buildLoyaltyObject(
       {
         id: "next_reward",
         header: lang === "ar" ? "المكافأة" : "REWARD",
+        localizedHeader: {
+          defaultValue: {
+            language: lang === "ar" ? "ar" : "en-US",
+            value: lang === "ar" ? "المكافأة" : "REWARD",
+          },
+          translatedValues: [
+            { language: "ar", value: "المكافأة" },
+            { language: "en-US", value: "REWARD" },
+          ],
+        },
         body: nextRewardBody,
       },
     ],
@@ -569,7 +676,7 @@ export async function createGoogleWalletSaveUrl(
   const design = walletDesign(shop);
   const heroUri = heroImageUrlForShop(shop, getPublicSiteUrl()) || "";
   const rewardText = loyaltyObject.textModulesData[0]?.body || "";
-  const cacheKey = `v2|${loyaltyObject.id}|${loyaltyObject.loyaltyPoints.label}|${loyaltyObject.loyaltyPoints.balance.string}|${rewardText}|${design.bg}|${heroUri}`;
+  const cacheKey = `v3|${loyaltyObject.id}|${loyaltyObject.loyaltyPoints.label}|${loyaltyObject.loyaltyPoints.balance.string}|${rewardText}|${design.bg}|${heroUri}`;
   const cached = saveUrlCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.url;
