@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
-import { sendPassNotification, isPassletConfigured } from "@/lib/passlet";
+import { isPassletConfigured } from "@/lib/passlet";
+import { isGoogleWalletEnabled } from "@/lib/google-wallet";
+import { deliverWalletMessage } from "@/lib/wallet-notify";
 import { detectCardLang } from "@/lib/card-messages";
 
 export const runtime = "nodejs";
@@ -57,7 +59,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  if (!isPassletConfigured()) {
+  if (!isPassletConfigured() && !isGoogleWalletEnabled()) {
     return NextResponse.json({
       ok: false,
       reason: "passlet_not_configured",
@@ -123,11 +125,13 @@ export async function GET(request: Request) {
         shop: shop.name || "",
         days,
       });
-      const result = await sendPassNotification(
-        String(member.passlet_pass_id),
+      const result = await deliverWalletMessage({
+        memberId: member.id,
+        passletPassId: member.passlet_pass_id,
+        shopName: shop.name || "",
         message,
-        `comeback-${member.id}-${new Date(now).toISOString().slice(0, 10)}`
-      );
+        idempotencyKey: `comeback-${member.id}-${new Date(now).toISOString().slice(0, 10)}`,
+      });
       if (result.ok) {
         nudged += 1;
         await admin
@@ -138,7 +142,7 @@ export async function GET(request: Request) {
         failed += 1;
         // A missing scope or a refused pass is worth seeing once, not sixty times.
         if (failed === 1) {
-          console.error("[comeback] first failure:", result.status, result.errorCode);
+          console.error("[comeback] first failure:", result.status, result.error);
         }
       }
     }

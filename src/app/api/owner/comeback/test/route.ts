@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import {
-  sendPassNotification,
   getPassNotification,
   isPassletConfigured,
 } from "@/lib/passlet";
+import { isGoogleWalletEnabled } from "@/lib/google-wallet";
+import { deliverWalletMessage } from "@/lib/wallet-notify";
 import { detectCardLang } from "@/lib/card-messages";
 
 export const runtime = "nodejs";
@@ -195,13 +196,13 @@ export async function POST(request: Request) {
   }
 
   const member = candidates[0];
-  if (!member.passlet_pass_id) {
+  if (!member.passlet_pass_id && !isGoogleWalletEnabled()) {
     return NextResponse.json(
       { error: "no_pass", member: { name: member.name } },
       { status: 409 }
     );
   }
-  if (!isPassletConfigured()) {
+  if (!isPassletConfigured() && !isGoogleWalletEnabled()) {
     return NextResponse.json({ error: "passlet_not_configured" }, { status: 503 });
   }
 
@@ -225,23 +226,24 @@ export async function POST(request: Request) {
     days,
   });
 
-  const result = await sendPassNotification(
-    String(member.passlet_pass_id),
+  const result = await deliverWalletMessage({
+    memberId: member.id,
+    passletPassId: member.passlet_pass_id,
+    shopName: shop.name || "",
     message,
-    `comeback-test-${member.id}-${Date.now()}`
-  );
+    idempotencyKey: `comeback-test-${member.id}-${Date.now()}`,
+  });
 
   // A test is a test: it never touches the cooldown, so the owner can press it
   // as often as he likes and the daily run still reaches this member normally.
 
-  // Ask Passlet what actually happened to it. Apple's deviceCount is the
-  // difference between "we sent it" and "a phone heard about it".
+  // Ask Passlet what happened to the Apple/legacy pass without stalling when
+  // native Google Wallet already delivered immediately.
   let delivery = result.notification || null;
-  if (result.ok && delivery?.id) {
-    // Delivery is asynchronous: poll a few times rather than report PENDING.
-    for (let attempt = 0; attempt < 5; attempt += 1) {
+  if (result.ok && member.passlet_pass_id && delivery?.id && !result.googleNative) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
       if (delivery && delivery.status !== "PENDING") break;
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      await new Promise((resolve) => setTimeout(resolve, 1500));
       const next = await getPassNotification(
         String(member.passlet_pass_id),
         delivery.id
@@ -258,17 +260,23 @@ export async function POST(request: Request) {
   return NextResponse.json({
     ok: result.ok,
     status: result.status,
-    error: result.errorCode || null,
-    platforms: result.platforms || null,
+    error: result.error || null,
+    google_native: result.googleNative,
     notification_id: delivery?.id || null,
-    notification_status: delivery?.status || null,
+    notification_status: result.googleNative
+      ? "SENT"
+      : delivery?.status || null,
     apple: delivery?.apple || null,
-    google: delivery?.google || null,
-    passlet_message: result.message || null,
+    google: result.googleNative
+      ? { status: "SENT", error: null }
+      : delivery?.google || null,
+    passlet_message: result.error || null,
     member: { name: member.name, phone_last4: member.phone_last4 },
     member_id: member.id,
     days_away: daysAway,
     message,
-    pass_id_tail: String(member.passlet_pass_id).slice(-6),
+    pass_id_tail: member.passlet_pass_id
+      ? String(member.passlet_pass_id).slice(-6)
+      : "google",
   });
 }

@@ -996,3 +996,74 @@ export async function patchGoogleLoyaltyObject(
     return { ok: false, status: 0, notified: false };
   }
 }
+
+/**
+ * Directly pushes a TEXT_AND_NOTIFY message to a member's native Google Wallet
+ * LoyaltyObject (~1-3s delivery on Android vs waiting in Passlet's async queue).
+ * Strictly respects Google's 3 notifications / 24h cap per pass.
+ * Returns { ok: false, status: 404 } quietly when the member has no native pass.
+ */
+export async function sendGoogleWalletMessage(params: {
+  memberId: string;
+  shopName: string;
+  body: string;
+}): Promise<{ ok: boolean; status: number; skippedCap?: boolean }> {
+  if (!isGoogleWalletEnabled()) {
+    return { ok: false, status: 0 };
+  }
+  const cfg = getConfig()!;
+  const objectId = `${cfg.issuerId}.cust_${sanitizeWalletIdPart(params.memberId)}`;
+
+  const used = await nativeGoogleNotifyCount24h(objectId);
+  if (used >= GOOGLE_NOTIFY_MAX_PER_WINDOW) {
+    return { ok: false, status: 429, skippedCap: true };
+  }
+
+  try {
+    const token = await getAccessToken(cfg);
+    const res = await fetch(
+      `${WALLET_API_BASE}/loyaltyObject/${encodeURIComponent(objectId)}/addMessage`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          message: {
+            id: `seal_msg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+            header: params.shopName,
+            body: params.body.slice(0, 1000),
+            messageType: "TEXT_AND_NOTIFY",
+          },
+        }),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      }
+    );
+
+    if (res.status === 404) {
+      return { ok: false, status: 404 };
+    }
+    if (!res.ok) {
+      const msg = await readGoogleErrorMessage(res);
+      console.error(
+        `[Seal Google Wallet] sendGoogleWalletMessage failed (${res.status}) for ${objectId}${
+          msg ? `: ${msg}` : ""
+        }`
+      );
+      return { ok: false, status: res.status };
+    }
+
+    await recordNativeGoogleNotify(objectId);
+    console.info(
+      `[Seal Google Wallet] Direct message sent for ${objectId} (${used + 1}/${GOOGLE_NOTIFY_MAX_PER_WINDOW} in 24h)`
+    );
+    return { ok: true, status: res.status };
+  } catch (err) {
+    console.error(
+      "[Seal Google Wallet] sendGoogleWalletMessage error:",
+      err instanceof Error ? err.message : String(err)
+    );
+    return { ok: false, status: 0 };
+  }
+}

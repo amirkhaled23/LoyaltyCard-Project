@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
-import { sendPassNotification, isPassletConfigured } from "@/lib/passlet";
+import { isPassletConfigured } from "@/lib/passlet";
+import { isGoogleWalletEnabled } from "@/lib/google-wallet";
+import { deliverWalletMessage } from "@/lib/wallet-notify";
 import { isNearReward, memberBalance, shopUnit } from "@/lib/loyalty";
 import {
   mergeCardMessages,
@@ -48,7 +50,7 @@ async function deliverScheduled(
   shop: ShopRow,
   item: { id: string; segment: string; text: string; query?: string | null }
 ): Promise<{ sent: number; failed: number; error?: string }> {
-  if (!isPassletConfigured()) {
+  if (!isPassletConfigured() && !isGoogleWalletEnabled()) {
     return { sent: 0, failed: 0, error: "passlet_not_configured" };
   }
 
@@ -74,22 +76,34 @@ async function deliverScheduled(
     matched = all.filter((m) => (m.name || "").toLowerCase().includes(q));
   }
 
-  const targets = matched.filter((m) => Boolean(m.passlet_pass_id)).slice(0, MAX_RECIPIENTS);
+  const targets = matched
+    .filter((m) => Boolean(m.passlet_pass_id) || isGoogleWalletEnabled())
+    .slice(0, MAX_RECIPIENTS);
   let sent = 0;
   let failed = 0;
-  for (const member of targets) {
-    const msg = render(item.text, {
-      name: member.name || "",
-      shop: shop.name || "",
-    });
-    const res = await sendPassNotification(
-      String(member.passlet_pass_id),
-      msg,
-      `sched-${shop.id}-${item.id}-${member.id}`
-    );
-    if (res.ok) sent += 1;
-    else failed += 1;
-  }
+  let cursor = 0;
+  const workerCount = Math.min(8, targets.length);
+  const workers = Array.from({ length: workerCount }, async () => {
+    for (;;) {
+      const idx = cursor++;
+      if (idx >= targets.length) return;
+      const member = targets[idx];
+      const msg = render(item.text, {
+        name: member.name || "",
+        shop: shop.name || "",
+      });
+      const res = await deliverWalletMessage({
+        memberId: member.id,
+        passletPassId: member.passlet_pass_id,
+        shopName: shop.name || "",
+        message: msg,
+        idempotencyKey: `sched-${shop.id}-${item.id}-${member.id}`,
+      });
+      if (res.ok) sent += 1;
+      else failed += 1;
+    }
+  });
+  await Promise.all(workers);
 
   return { sent, failed };
 }

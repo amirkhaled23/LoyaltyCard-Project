@@ -138,7 +138,7 @@ export function Composer({ shopName }: { shopName: string }) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             segment,
-            text: text.trim() || "…",
+            text: "…",
             dry_run: true,
           }),
         });
@@ -168,7 +168,7 @@ export function Composer({ shopName }: { shopName: string }) {
     return () => {
       cancelled = true;
     };
-  }, [segment, text]);
+  }, [segment]);
 
   async function submit(confirmed: boolean) {
     const body = text.trim();
@@ -226,6 +226,7 @@ export function Composer({ shopName }: { shopName: string }) {
         count?: number;
         sent?: number;
         failed?: number;
+        google_native?: number;
         error?: string;
         multiple?: unknown[];
         capped?: boolean;
@@ -271,15 +272,22 @@ export function Composer({ shopName }: { shopName: string }) {
       }
       const sentCount = data.sent ?? 0;
       const failedCount = data.failed ?? 0;
+      const instantCount = data.google_native ?? 0;
       setConfirming(false);
+      const instantSuffix =
+        instantCount > 0
+          ? lang === "ar"
+            ? " · فوري عبر Google Wallet"
+            : " · instant via Google Wallet"
+          : "";
       setResult({
         ok: failedCount === 0,
         sent: sentCount,
         failed: failedCount,
         message:
           failedCount > 0
-            ? `${t.sent(sentCount)} · ${t.failedLine(failedCount)}`
-            : t.sent(sentCount),
+            ? `${t.sent(sentCount)}${instantSuffix} · ${t.failedLine(failedCount)}`
+            : `${t.sent(sentCount)}${instantSuffix}`,
       });
     } catch {
       setResult({ ok: false, message: t.emptyText });

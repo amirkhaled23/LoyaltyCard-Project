@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
-import { sendPassNotification, isPassletConfigured } from "@/lib/passlet";
+import { isPassletConfigured } from "@/lib/passlet";
+import { isGoogleWalletEnabled } from "@/lib/google-wallet";
+import { deliverWalletMessage } from "@/lib/wallet-notify";
 import { isNearReward, memberBalance, shopUnit } from "@/lib/loyalty";
 import {
   mergeCardMessages,
@@ -319,16 +321,14 @@ export async function POST(request: Request) {
     if (targets.length === 0) {
       return NextResponse.json({ error: "not_found" }, { status: 404 });
     }
-    // A member without a wallet pass (a points card, or someone who never added
-    // one) cannot receive a lock-screen message. Say that instead of asking
-    // Passlet about a pass that does not exist.
-    if (!targets[0].passlet_pass_id) {
+    // Allow sending if either a Passlet pass exists OR native Google Wallet is enabled.
+    if (!targets[0].passlet_pass_id && !isGoogleWalletEnabled()) {
       return NextResponse.json(
         { error: "no_pass", member: { name: targets[0].name } },
         { status: 409 }
       );
     }
-    return send(shop, targets, parsed.data, 0, 1, 1);
+    return send(shop, targets, parsed.data, 0, targets[0].passlet_pass_id ? 1 : 0, 1);
   }
 
   // Everyone on the roster, so the UI knows both how many customers match the
@@ -359,7 +359,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const targets = matched.filter((m) => Boolean(m.passlet_pass_id));
+  const targets = matched.filter(
+    (m) => Boolean(m.passlet_pass_id) || isGoogleWalletEnabled()
+  );
 
   return send(shop, targets, parsed.data, total, withPass, matched.length);
 }
@@ -397,52 +399,84 @@ async function send(
   if (input.segment === "all" && !input.confirm) {
     return NextResponse.json({ needs_confirm: true, count }, { status: 409 });
   }
-  if (count === 0) return NextResponse.json({ count: 0, sent: 0, failed: 0, results: [] });
-  if (!isPassletConfigured()) {
+  if (count === 0) return NextResponse.json({ count: 0, sent: 0, failed: 0, google_native: 0, results: [] });
+  if (!isPassletConfigured() && !isGoogleWalletEnabled()) {
     return NextResponse.json({ error: "passlet_not_configured" }, { status: 503 });
   }
 
   const runId = Date.now();
+  const batch = targets.slice(0, MAX_RECIPIENTS);
   const results: {
     id: string;
     name: string | null;
     status: string;
+    google_native?: boolean;
     error: string | null;
-  }[] = [];
+  }[] = new Array(batch.length);
   let sent = 0;
   let failed = 0;
+  let googleNative = 0;
+  let firstNotificationId: string | null = null;
 
-  for (const member of targets.slice(0, MAX_RECIPIENTS)) {
-    const message = render(input.text, {
-      name: member.name || "",
-      shop: shop.name || "",
-    });
-    const result = await sendPassNotification(
-      String(member.passlet_pass_id),
-      message,
-      `msg-${shop.id}-${member.id}-${runId}`
-    );
-    if (result.ok) {
-      sent += 1;
-      results.push({ id: member.id, name: member.name, status: "sent", error: null });
-    } else {
-      failed += 1;
-      results.push({
-        id: member.id,
-        name: member.name,
-        status: "failed",
-        error:
-          result.errorCode ||
-          result.message ||
-          (result.status ? `HTTP_${result.status}` : null),
+  // Send up to 8 recipients concurrently instead of waiting one by one.
+  let cursor = 0;
+  const workerCount = Math.min(8, batch.length);
+  const workers = Array.from({ length: workerCount }, async () => {
+    for (;;) {
+      const idx = cursor++;
+      if (idx >= batch.length) return;
+      const member = batch[idx];
+      const message = render(input.text, {
+        name: member.name || "",
+        shop: shop.name || "",
       });
+      const result = await deliverWalletMessage({
+        memberId: member.id,
+        passletPassId: member.passlet_pass_id,
+        shopName: shop.name || "",
+        message,
+        idempotencyKey: `msg-${shop.id}-${member.id}-${runId}`,
+      });
+      if (result.ok) {
+        sent += 1;
+        if (result.googleNative) googleNative += 1;
+        if (idx === 0 && result.notification?.id) {
+          firstNotificationId = result.notification.id;
+        }
+        results[idx] = {
+          id: member.id,
+          name: member.name,
+          status: "sent",
+          google_native: result.googleNative,
+          error: null,
+        };
+      } else {
+        failed += 1;
+        results[idx] = {
+          id: member.id,
+          name: member.name,
+          status: "failed",
+          google_native: false,
+          error: result.error || (result.status ? `HTTP_${result.status}` : null),
+        };
+      }
     }
+  });
+  await Promise.all(workers);
+
+  if (input.segment === "one" && sent === 0 && results[0]?.error === "no_pass") {
+    return NextResponse.json(
+      { error: "no_pass", member: { name: targets[0]?.name } },
+      { status: 409 }
+    );
   }
 
   return NextResponse.json({
     count,
     sent,
     failed,
+    google_native: googleNative,
+    ...(firstNotificationId ? { notification_id: firstNotificationId } : {}),
     capped: count > MAX_RECIPIENTS,
     results: results.slice(0, 60),
   });
