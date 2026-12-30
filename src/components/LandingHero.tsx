@@ -157,8 +157,8 @@ export function LandingHero() {
   const design = walletDesign({ brand_color: shop.bg });
 
   return (
-    <section className="max-w-5xl mx-auto px-5 md:px-8 pt-8 pb-14 md:pt-20 md:pb-24 grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-14 items-center">
-      <div className="md:col-span-7">
+    <section className="max-w-5xl mx-auto px-5 md:px-8 pt-6 pb-12 md:pt-10 md:pb-16 grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-10 items-center md:items-start">
+      <div className="md:col-span-7 md:pt-6">
         {lang === "ar" ? (
           // Arabic sets its own line breaks: the English three-line structure
           // leaves a short orphan line at a different measure.
@@ -214,12 +214,12 @@ export function LandingHero() {
       </div>
 
       <div className="md:col-span-5">
-        <div className="mx-auto w-full max-w-[232px] sm:max-w-[280px] md:max-w-[340px]">
+        <div className="mx-auto w-full max-w-[232px] sm:max-w-[260px] md:max-w-[276px]">
           <PhoneFrame lang={lang} platform={walletPlatform}>
-            <div className="relative px-2.5 pb-3 pt-1">
+            <div className="relative px-2 pb-2.5 pt-0.5">
               {/* A wallet notification: adapts title to the active platform. */}
-              <div key={notifKey} className="seal-notif z-10 mb-2">
-                <div className="flex items-start gap-2.5 rounded-[16px] bg-white/95 backdrop-blur px-3 py-2.5 shadow-[0_6px_18px_rgba(0,0,0,0.35)]">
+              <div key={notifKey} className="seal-notif z-10 mb-1.5">
+                <div className="flex items-start gap-2 rounded-[14px] bg-white/95 backdrop-blur px-2.5 py-2 shadow-[0_6px_18px_rgba(0,0,0,0.35)]">
                   <span className="mt-0.5 w-6 h-6 rounded-[7px] bg-[#A8532A] text-white inline-flex items-center justify-center shrink-0">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <polyline points="20 6 9 17 4 12" />
@@ -260,7 +260,7 @@ export function LandingHero() {
                   code="4021 8837 1190"
                 />
               ) : (
-                <div className="py-5">
+                <div className="py-2.5">
                   <GooglePassPreview
                     key={`google-${shop.id}`}
                     shopName={lang === "ar" ? shop.shopNameAr : shop.shopName}
@@ -282,7 +282,7 @@ export function LandingHero() {
           </PhoneFrame>
 
           {/* Interactive stamp demo + Apple/Google toggle + shop trade switcher */}
-          <div className="mt-4 flex flex-col items-center gap-2.5">
+          <div className="mt-3 flex flex-col items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -293,7 +293,7 @@ export function LandingHero() {
                 }
                 setNotifKey((k) => k + 1);
               }}
-              className={`w-full max-w-[268px] h-11 px-4 rounded-full text-[13px] font-semibold transition-colors cursor-pointer ${
+              className={`w-full max-w-[276px] h-11 px-4 rounded-full text-[13px] font-semibold transition-colors cursor-pointer ${
                 isReady
                   ? "bg-[#1F7A4D] text-white hover:bg-[#19653F]"
                   : "bg-[#A8532A] text-white hover:bg-[#934621]"
@@ -305,7 +305,7 @@ export function LandingHero() {
             <div
               role="group"
               aria-label={t.walletToggleLabel}
-              className="inline-flex w-full max-w-[268px] items-center justify-center gap-1 p-1 rounded-full bg-white border border-[#E4E7EB] shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
+              className="inline-flex w-full max-w-[276px] items-center justify-center gap-1 p-1 rounded-full bg-white border border-[#E4E7EB] shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
             >
               {(["apple", "google"] as const).map((platform) => (
                 <button
@@ -327,7 +327,7 @@ export function LandingHero() {
             <div
               role="group"
               aria-label={t.tabLabel}
-              className="inline-flex w-full max-w-[268px] items-center justify-center gap-1 p-1 rounded-full bg-white border border-[#E4E7EB] shadow-[0_1px_2px_rgba(16,24,40,0.05),0_6px_16px_rgba(16,24,40,0.06)]"
+              className="inline-flex w-full max-w-[276px] items-center justify-center gap-1 p-1 rounded-full bg-white border border-[#E4E7EB] shadow-[0_1px_2px_rgba(16,24,40,0.05),0_6px_16px_rgba(16,24,40,0.06)]"
             >
               {SHOPS.map((s, i) => (
                 <button
@@ -405,9 +405,9 @@ function PhoneFrame({
   children: React.ReactNode;
 }) {
   return (
-    <div className="relative rounded-[42px] bg-[#1C1917] p-[9px] shadow-[0_20px_50px_rgba(28,25,23,0.22)]">
+    <div className="relative rounded-[38px] bg-[#1C1917] p-[8px] shadow-[0_20px_50px_rgba(28,25,23,0.22)]">
       <div
-        className={`relative rounded-[34px] overflow-hidden ${
+        className={`relative rounded-[30px] overflow-hidden ${
           platform === "google" ? "bg-[#3C4043]" : "bg-[#111111]"
         }`}
       >
@@ -416,9 +416,9 @@ function PhoneFrame({
             signal and battery stay right, in Arabic as in English. */}
         <div
           dir="ltr"
-          className="relative h-10 px-5 flex items-center justify-between text-white"
+          className="relative h-9 px-4 flex items-center justify-between text-white"
         >
-          <span className="absolute left-1/2 -translate-x-1/2 top-1.5 w-[84px] h-[22px] rounded-full bg-black" />
+          <span className="absolute left-1/2 -translate-x-1/2 top-1.5 w-[72px] h-[20px] rounded-full bg-black" />
           <span className="text-[11px] font-semibold tabular-nums">9:41</span>
           <span className="inline-flex items-center gap-1.5">
             <svg width="13" height="9" viewBox="0 0 18 12" fill="currentColor" aria-hidden="true">
@@ -445,7 +445,7 @@ function PhoneFrame({
         {platform === "google" ? (
           <div
             dir="ltr"
-            className={`h-9 px-4 flex items-center justify-between text-white/90 ${
+            className={`h-8 px-3.5 flex items-center justify-between text-white/90 ${
               lang === "ar" ? "flex-row-reverse" : ""
             }`}
           >
@@ -466,7 +466,7 @@ function PhoneFrame({
         ) : (
           <div
             dir="ltr"
-            className={`h-9 px-4 flex items-center justify-between text-white/90 ${
+            className={`h-8 px-3.5 flex items-center justify-between text-white/90 ${
               lang === "ar" ? "flex-row-reverse" : ""
             }`}
           >
