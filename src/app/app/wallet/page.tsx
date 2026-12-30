@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createAdminClient, createClient, getViewer } from "@/lib/supabase/server";
 import { AppSubHeader } from "@/components/AppSubHeader";
 import { loadShopSettings } from "@/lib/shop-settings";
+import { getViewerShop } from "@/lib/viewer-shop";
 import { qrSvgFor } from "@/lib/qr-svg";
 import { getSiteUrl } from "@/lib/env";
 import {
@@ -11,7 +12,7 @@ import {
   parsePointsTarget,
 } from "@/lib/loyalty";
 import { previewCount, walletDesign } from "@/lib/wallet-card";
-import { walletReadyForShop } from "@/lib/passlet";
+import { isPassletConfigured, sharedTemplateId } from "@/lib/passlet";
 import { isGoogleWalletEnabled } from "@/lib/google-wallet";
 import { WalletDesignForm } from "./WalletDesignForm";
 
@@ -29,7 +30,22 @@ export default async function WalletCardPage() {
   const viewer = await getViewer();
   if (!viewer) redirect("/login");
 
-  const loaded = await loadShopSettings(supabase, viewer.id);
+  // The shop id is already in this request's cache from the layout, so the
+  // settings read and the sample-member read can go out together.
+  const shopRow = await getViewerShop(viewer.id);
+  if (!shopRow) redirect("/onboarding");
+
+  const admin = createAdminClient();
+  const [loaded, { data: sample }] = await Promise.all([
+    loadShopSettings(supabase, viewer.id),
+    admin
+      .from("members")
+      .select("card_token, name, stamps, points")
+      .eq("shop_id", shopRow.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
   if (!loaded) redirect("/onboarding");
   const shop = loaded.shop;
 
@@ -53,15 +69,6 @@ export default async function WalletCardPage() {
 
   // A real member's card token and balance, so the preview matches their live
   // card. A shop with no members yet shows a clearly labelled example instead.
-  const admin = createAdminClient();
-  const { data: sample } = await admin
-    .from("members")
-    .select("card_token, name, stamps, points")
-    .eq("shop_id", shop.id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
   const sampleRow = sample as {
     card_token?: string;
     name?: string;
@@ -87,10 +94,16 @@ export default async function WalletCardPage() {
     ? `${getSiteUrl()}/c/${token}`
     : `${getSiteUrl()}/j/${shop.slug}`;
 
-  const [passletReady, googleReady] = await Promise.all([
-    walletReadyForShop(shop.id, shop.passlet_template_id ?? null),
-    Promise.resolve(isGoogleWalletEnabled()),
-  ]);
+  // The shop row is already loaded, so readiness costs no query: the shop's own
+  // Passlet template, else the shared one.
+  const passletReady =
+    isPassletConfigured() &&
+    Boolean(
+      String(
+        (shop as { passlet_template_id?: string | null }).passlet_template_id ?? ""
+      ).trim() || sharedTemplateId()
+    );
+  const googleReady = isGoogleWalletEnabled();
 
   let qrSvg: string | null = null;
   try {
