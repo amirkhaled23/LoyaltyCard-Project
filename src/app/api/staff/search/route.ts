@@ -3,7 +3,12 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { getStaffSession } from "@/lib/staff-session";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { toWesternDigits } from "@/lib/phone";
-import { resolveProgram } from "@/lib/loyalty";
+import {
+  parseEgpPerPoint,
+  parseMode,
+  parsePointsTarget,
+  resolveProgram,
+} from "@/lib/loyalty";
 
 /**
  * Points and the card type live in columns the points migration adds. Read them
@@ -57,12 +62,24 @@ export async function GET(request: Request) {
   const admin = createAdminClient();
   const { data: shop } = await admin
     .from("shops")
-    .select("reward_target, reward_label, loyalty_mode")
+    .select(
+      "reward_target, reward_label, reward_tiers, loyalty_mode, points_target, egp_per_point"
+    )
     .eq("id", session.shopId)
     .single();
 
   const rewardTarget = shop?.reward_target ?? 8;
   const rewardLabel = shop?.reward_label ?? "قهوة مجانية";
+  const shopMeta = {
+    rewardTarget,
+    rewardLabel,
+    rewardTiers: Array.isArray(shop?.reward_tiers)
+      ? (shop.reward_tiers as { at: number; label: string }[])
+      : [],
+    loyaltyMode: parseMode(shop?.loyalty_mode),
+    pointsTarget: parsePointsTarget(shop?.points_target),
+    egpPerPoint: parseEgpPerPoint(shop?.egp_per_point),
+  };
 
   if (token) {
     const { data: members } = await admin
@@ -76,6 +93,7 @@ export async function GET(request: Request) {
       members: await withProgram(admin, members, shop?.loyalty_mode),
       rewardTarget,
       rewardLabel,
+      shop: shopMeta,
     });
   }
 
@@ -93,6 +111,7 @@ export async function GET(request: Request) {
       members: await withProgram(admin, members, shop?.loyalty_mode),
       rewardTarget,
       rewardLabel,
+      shop: shopMeta,
     });
   }
 
@@ -124,5 +143,6 @@ export async function GET(request: Request) {
     members: await withProgram(admin, members, shop?.loyalty_mode),
     rewardTarget,
     rewardLabel,
+    shop: shopMeta,
   });
 }

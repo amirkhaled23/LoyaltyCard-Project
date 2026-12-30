@@ -269,13 +269,26 @@ interface ShopInfo {
   pointsTarget: number;
 }
 
+type LiveShopPatch = Partial<
+  Pick<
+    ShopInfo,
+    | "rewardTarget"
+    | "rewardLabel"
+    | "rewardTiers"
+    | "loyaltyMode"
+    | "pointsTarget"
+    | "egpPerPoint"
+  >
+>;
+
 export function StaffClient({
-  shop,
+  shop: initialShop,
   initialAuthenticated,
 }: {
   shop: ShopInfo;
   initialAuthenticated: boolean;
 }) {
+  const [shop, setShop] = useState<ShopInfo>(initialShop);
   const [authenticated, setAuthenticated] = useState(initialAuthenticated);
   const [pin, setPin] = useState("");
   const [pinError, setPinError] = useState<string | null>(null);
@@ -401,11 +414,42 @@ export function StaffClient({
     }
   }, []);
 
+  const applyLiveShop = useCallback((patch?: LiveShopPatch) => {
+    if (!patch) return;
+    setShop((prev) => ({
+      ...prev,
+      ...(typeof patch.rewardTarget === "number"
+        ? { rewardTarget: patch.rewardTarget }
+        : {}),
+      ...(typeof patch.rewardLabel === "string"
+        ? { rewardLabel: patch.rewardLabel }
+        : {}),
+      ...(Array.isArray(patch.rewardTiers)
+        ? { rewardTiers: patch.rewardTiers }
+        : {}),
+      ...(patch.loyaltyMode === "stamps" ||
+      patch.loyaltyMode === "points" ||
+      patch.loyaltyMode === "both"
+        ? { loyaltyMode: patch.loyaltyMode }
+        : {}),
+      ...(typeof patch.pointsTarget === "number"
+        ? { pointsTarget: patch.pointsTarget }
+        : {}),
+      ...(typeof patch.egpPerPoint === "number"
+        ? { egpPerPoint: patch.egpPerPoint }
+        : {}),
+    }));
+  }, []);
+
   const syncMembers = useCallback(async () => {
     try {
       const res = await fetch("/api/staff/search?sync=1");
       if (res.ok) {
-        const data = (await res.json()) as { members: CachedMember[] };
+        const data = (await res.json()) as {
+          members: CachedMember[];
+          shop?: LiveShopPatch;
+        };
+        applyLiveShop(data.shop);
         await saveMembersCache(data.members);
         if (!query) {
           setMembers(data.members);
@@ -418,7 +462,7 @@ export function StaffClient({
         setMembers(cached);
       }
     }
-  }, [query]);
+  }, [query, applyLiveShop]);
 
   const replayOutbox = useCallback(async () => {
     if (!navigator.onLine) return;
@@ -505,7 +549,11 @@ export function StaffClient({
             `/api/staff/search?q=${encodeURIComponent(clean)}`
           );
           if (res.ok && active) {
-            const data = (await res.json()) as { members: CachedMember[] };
+            const data = (await res.json()) as {
+              members: CachedMember[];
+              shop?: LiveShopPatch;
+            };
+            applyLiveShop(data.shop);
             setMembers(data.members);
           }
         } catch {
@@ -519,7 +567,7 @@ export function StaffClient({
     return () => {
       active = false;
     };
-  }, [query, authenticated]);
+  }, [query, authenticated, applyLiveShop]);
 
   function showToast(msg: string, tone: "ok" | "error" = "ok") {
     setToast(msg);
@@ -1635,48 +1683,46 @@ export function StaffClient({
             )}
 
             {onPointsCard(selected) ? (
-              countOf(selected) >= targetOf(selected) ? null : (
-                <div className="space-y-3">
-                  <div className="rounded-[16px] bg-[#FBF8F4] border border-[#EAE4DC] p-4 space-y-2">
-                    <label
-                      htmlFor="staff-amount"
-                      className="block text-[14px] font-medium text-[#1C1917]"
-                    >
-                      {t.amountLabel}
-                    </label>
-                    <input
-                      id="staff-amount"
-                      type="number"
-                      inputMode="decimal"
-                      min={0}
-                      dir="ltr"
-                      value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
-                      placeholder={t.amountPlaceholder}
-                      className="w-full h-[52px] px-4 rounded-[14px] border border-[#EAE4DC] bg-white text-[18px] tabular-nums focus:outline-2 focus:outline-[#A8532A]"
-                    />
-                    <div className="flex flex-wrap gap-2 pt-1" role="group" aria-label={lang === "ar" ? "مبالغ سريعة" : "Quick amounts"}>
-                      {[50, 100, 150, 250].map((preset) => (
-                        <button
-                          key={preset}
-                          type="button"
-                          onClick={() => setAmount(String(preset))}
-                          className={`flex-1 min-w-[60px] h-[44px] rounded-[12px] border text-[13px] font-semibold tabular-nums transition-colors cursor-pointer ${
-                            amount === String(preset)
-                              ? "border-[#1C1917] bg-[#1C1917] text-white"
-                              : "border-[#EAE4DC] bg-white text-[#1C1917] hover:bg-[#F3EFEA]"
-                          }`}
-                        >
-                          {preset}
-                        </button>
-                      ))}
-                    </div>
-                    <p className="text-[13px] text-[#57534E]" role="status">
-                      {t.willEarn(pointsForAmount(Number(amount) || 0, shop.egpPerPoint))}
-                    </p>
+              <div className="space-y-3">
+                <div className="rounded-[16px] bg-[#FBF8F4] border border-[#EAE4DC] p-4 space-y-2">
+                  <label
+                    htmlFor="staff-amount"
+                    className="block text-[14px] font-medium text-[#1C1917]"
+                  >
+                    {t.amountLabel}
+                  </label>
+                  <input
+                    id="staff-amount"
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    dir="ltr"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    placeholder={t.amountPlaceholder}
+                    className="w-full h-[52px] px-4 rounded-[14px] border border-[#EAE4DC] bg-white text-[18px] tabular-nums focus:outline-2 focus:outline-[#A8532A]"
+                  />
+                  <div className="flex flex-wrap gap-2 pt-1" role="group" aria-label={lang === "ar" ? "مبالغ سريعة" : "Quick amounts"}>
+                    {[50, 100, 150, 250].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setAmount(String(preset))}
+                        className={`flex-1 min-w-[60px] h-[44px] rounded-[12px] border text-[13px] font-semibold tabular-nums transition-colors cursor-pointer ${
+                          amount === String(preset)
+                            ? "border-[#1C1917] bg-[#1C1917] text-white"
+                            : "border-[#EAE4DC] bg-white text-[#1C1917] hover:bg-[#F3EFEA]"
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    ))}
                   </div>
+                  <p className="text-[13px] text-[#57534E]" role="status">
+                    {t.willEarn(pointsForAmount(Number(amount) || 0, shop.egpPerPoint))}
+                  </p>
                 </div>
-              )
+              </div>
             ) : (
               <StampGrid
                 stamps={clampStamps(selected.stamps, shop.rewardTarget)}
@@ -1755,41 +1801,39 @@ export function StaffClient({
                   </button>
                 </div>
               </div>
-            ) : (
-              readyOf(selected) ? null : onPointsCard(selected) ? (
-                <div className="space-y-2.5 pt-2">
-                  <button
-                    type="button"
-                    disabled={
-                      busy ||
-                      pointsForAmount(Number(amount) || 0, shop.egpPerPoint) < 1
-                    }
-                    onClick={() => void handleAddPoints()}
-                    className="w-full h-[56px] rounded-[16px] text-[17px] font-semibold disabled:opacity-60 inline-flex items-center justify-center gap-2 cursor-pointer"
-                    style={{ backgroundColor: shop.brandColor, color: onBrand }}
-                  >
-                    {busy && (
-                      <span
-                        aria-hidden="true"
-                        className="w-4 h-4 rounded-full border-2 border-current/40 border-t-current animate-spin"
-                      />
-                    )}
-                    {busy ? t.adding : t.addPoints}
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-2.5 pt-2">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handleStamp()}
-                    className="w-full h-[56px] rounded-[16px] text-[17px] font-semibold disabled:opacity-60 cursor-pointer"
-                    style={{ backgroundColor: shop.brandColor, color: onBrand }}
-                  >
-                    {t.addStamp}
-                  </button>
-                </div>
-              )
+            ) : onPointsCard(selected) ? (
+              <div className="space-y-2.5 pt-2">
+                <button
+                  type="button"
+                  disabled={
+                    busy ||
+                    pointsForAmount(Number(amount) || 0, shop.egpPerPoint) < 1
+                  }
+                  onClick={() => void handleAddPoints()}
+                  className="w-full h-[56px] rounded-[16px] text-[17px] font-semibold disabled:opacity-60 inline-flex items-center justify-center gap-2 cursor-pointer"
+                  style={{ backgroundColor: shop.brandColor, color: onBrand }}
+                >
+                  {busy && (
+                    <span
+                      aria-hidden="true"
+                      className="w-4 h-4 rounded-full border-2 border-current/40 border-t-current animate-spin"
+                    />
+                  )}
+                  {busy ? t.adding : t.addPoints}
+                </button>
+              </div>
+            ) : readyOf(selected) ? null : (
+              <div className="space-y-2.5 pt-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleStamp()}
+                  className="w-full h-[56px] rounded-[16px] text-[17px] font-semibold disabled:opacity-60 cursor-pointer"
+                  style={{ backgroundColor: shop.brandColor, color: onBrand }}
+                >
+                  {t.addStamp}
+                </button>
+              </div>
             )}
           </div>
         </div>
