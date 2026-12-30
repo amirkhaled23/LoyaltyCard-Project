@@ -213,7 +213,7 @@ export async function POST(request: Request) {
           loyalty_mode: shopMode,
           points_target: pointsTarget,
         },
-        { unlockedRewardLabel }
+        { unlockedRewardLabel, notify: "stamp" }
       ).catch(() => {})
     );
 
@@ -349,7 +349,7 @@ export async function POST(request: Request) {
           reward_tiers: shop.reward_tiers,
           loyalty_mode: shopMode,
         },
-        { unlockedRewardLabel }
+        { unlockedRewardLabel, notify: "stamp" }
       ).catch(() => {})
     );
 

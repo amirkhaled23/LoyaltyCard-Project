@@ -120,7 +120,8 @@ export async function POST(request: Request) {
           reward_tiers: shopRow.reward_tiers,
           loyalty_mode: "points",
           points_target: pointsTarget,
-        }
+        },
+        { notify: "redeem" }
       ).catch(() => {})
     );
 
@@ -215,7 +216,8 @@ export async function POST(request: Request) {
           reward_label: shop?.reward_label || "قهوة مجانية",
           reward_tiers: shop?.reward_tiers,
           loyalty_mode: String(redeemMode?.loyalty_mode ?? "stamps"),
-        }
+        },
+        { notify: "redeem" }
       ).catch(() => {})
     );
 

@@ -892,17 +892,13 @@ export async function syncPass(
     // A stamp that changed the pass is worth a lock-screen line. Not awaited:
     // the wallet's answer never delays the stamp.
     if (options.notify) {
-      const lang = detectCardLang({
-        rewardLabel: nextVars.rewardLine,
-        shopName: shop.name,
-      });
       void notifyPassChange({
         passId: updated.id,
         revision: updated.revision,
         count: counter.count,
         target: counter.target,
         mode: counter.program,
-        lang,
+        lang: "ar",
         reason: options.notify,
       });
     }

@@ -18,7 +18,7 @@ import {
   parseRungs,
   resolveProgram,
 } from "./loyalty";
-import { detectCardLang } from "./card-messages";
+import { cardMessageState, detectCardLang, toastLine } from "./card-messages";
 import { walletDesign } from "./wallet-card";
 
 const WALLET_API_BASE = "https://walletobjects.googleapis.com/walletobjects/v1";
@@ -724,40 +724,34 @@ async function recordNativeGoogleNotify(objectId: string): Promise<void> {
   }
 }
 
-async function sendRewardUnlockedNotification(
-  cfg: GoogleWalletConfig,
-  token: string,
-  objectId: string,
-  shopName: string,
-  rewardLabel: string
-): Promise<boolean> {
-  const used = await nativeGoogleNotifyCount24h(objectId);
+async function sendPlayfulEgyptianNotification(params: {
+  cfg: GoogleWalletConfig;
+  token: string;
+  objectId: string;
+  shopName: string;
+  body: string;
+}): Promise<boolean> {
+  const used = await nativeGoogleNotifyCount24h(params.objectId);
   if (used >= GOOGLE_NOTIFY_MAX_PER_WINDOW) {
     console.info(
-      `[Seal Google Wallet] Skipping notify for ${objectId}: 24h cap (${GOOGLE_NOTIFY_MAX_PER_WINDOW}) reached`
+      `[Seal Google Wallet] Skipping notify for ${params.objectId}: 24h cap (${GOOGLE_NOTIFY_MAX_PER_WINDOW}) reached`
     );
     return false;
   }
 
-  const lang = detectCardLang({ rewardLabel, shopName });
-  const body =
-    lang === "ar"
-      ? `مبروك! مكافأتك جاهزة في ${shopName}: ${rewardLabel}`
-      : `Congrats! Your reward is unlocked at ${shopName}: ${rewardLabel}`;
-
   const res = await fetch(
-    `${WALLET_API_BASE}/loyaltyObject/${encodeURIComponent(objectId)}/addMessage`,
+    `${WALLET_API_BASE}/loyaltyObject/${encodeURIComponent(params.objectId)}/addMessage`,
     {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${token}`,
+        Authorization: `Bearer ${params.token}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
         message: {
-          id: `reward_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-          header: `${shopName} · Seal`,
-          body,
+          id: `seal_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          header: params.shopName,
+          body: params.body,
           messageType: "TEXT_AND_NOTIFY",
         },
       }),
@@ -768,29 +762,29 @@ async function sendRewardUnlockedNotification(
   if (!res.ok) {
     const msg = await readGoogleErrorMessage(res);
     console.error(
-      `[Seal Google Wallet] addMessage failed (${res.status}) for ${objectId}${
+      `[Seal Google Wallet] addMessage failed (${res.status}) for ${params.objectId}${
         msg ? `: ${msg}` : ""
       }`
     );
     return false;
   }
 
-  await recordNativeGoogleNotify(objectId);
+  await recordNativeGoogleNotify(params.objectId);
   console.info(
-    `[Seal Google Wallet] Reward notification sent for ${objectId} (${used + 1}/${GOOGLE_NOTIFY_MAX_PER_WINDOW} in 24h)`
+    `[Seal Google Wallet] Notification sent for ${params.objectId} (${used + 1}/${GOOGLE_NOTIFY_MAX_PER_WINDOW} in 24h): "${params.body}"`
   );
   return true;
 }
 
 /**
  * Patches the customer's Google Wallet LoyaltyObject with current stamps, points,
- * and next reward. Sends a TEXT_AND_NOTIFY message ONLY when unlockedRewardLabel
- * is provided (and strictly within Google's 3 notifications / 24h limit).
+ * and next reward. Sends a playful Egyptian Arabic TEXT_AND_NOTIFY message on
+ * stamp/point/reward/redeem strictly within Google's 3 notifications / 24h limit.
  */
 export async function patchGoogleLoyaltyObject(
   customer: GoogleWalletCustomer,
   shop: GoogleWalletShop,
-  options?: { unlockedRewardLabel?: string | null }
+  options?: { unlockedRewardLabel?: string | null; notify?: "stamp" | "redeem" }
 ): Promise<{ ok: boolean; status: number; notified: boolean }> {
   if (!isGoogleWalletEnabled()) {
     return { ok: false, status: 0, notified: false };
@@ -843,16 +837,41 @@ export async function patchGoogleLoyaltyObject(
 
     let notified = false;
     const unlocked = (options?.unlockedRewardLabel || "").trim();
-    if (unlocked) {
+    const notifyKind = options?.notify;
+
+    if (unlocked || notifyKind) {
       try {
+        const program = resolveProgram(shop.loyalty_mode, customer.program);
+        const activeCount =
+          program === "points"
+            ? Math.max(0, Math.round(Number(customer.points) || 0))
+            : Math.max(0, Math.round(Number(customer.stamps) || 0));
+        const activeTarget =
+          program === "points"
+            ? parsePointsTarget(shop.points_target)
+            : Math.max(1, Math.round(Number(shop.reward_target) || 8));
+        const left = Math.max(0, activeTarget - activeCount);
+        const seed = Date.now() + activeCount * 31;
+
+        let body = "";
+        if (notifyKind === "redeem") {
+          body = toastLine("used", 0, seed, null, program, "ar");
+        } else if (unlocked) {
+          const readyLine = toastLine("ready", 0, seed, null, program, "ar");
+          body = `${readyLine} — ${unlocked}`;
+        } else {
+          const state = cardMessageState(activeCount, activeTarget);
+          body = toastLine(state, left, seed, null, program, "ar");
+        }
+
         const token = await getAccessToken(cfg);
-        notified = await sendRewardUnlockedNotification(
+        notified = await sendPlayfulEgyptianNotification({
           cfg,
           token,
           objectId,
-          shop.name,
-          unlocked
-        );
+          shopName: shop.name,
+          body,
+        });
       } catch (notifyErr) {
         console.error(
           "[Seal Google Wallet] Notify error:",
