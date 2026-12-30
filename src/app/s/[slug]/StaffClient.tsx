@@ -86,6 +86,7 @@ const copy: Record<
     willEarn: (n: number) => string;
     addPoints: string;
     adding: string;
+    redeeming: string;
     pointsSaved: (n: number, target: number) => string;
     pointsOffline: string;
     amountTooSmall: string;
@@ -160,6 +161,7 @@ const copy: Record<
     willEarn: (n) => (n === 1 ? "Adds 1 point" : `Adds ${n} points`),
     addPoints: "+ Add points",
     adding: "Adding…",
+    redeeming: "Redeeming…",
     pointsSaved: (n, target) => `Saved — ${n} of ${target} points`,
     pointsOffline: "Points need a connection — reconnect and try again",
     amountTooSmall: "That amount is less than one point",
@@ -235,6 +237,7 @@ const copy: Record<
     willEarn: (n) => (n === 1 ? "هيتحسب نقطة واحدة" : `هيتحسب ${n} نقطة`),
     addPoints: "+ ضيف نقاط",
     adding: "بيتحسب…",
+    redeeming: "بيتصرف…",
     pointsSaved: (n, target) => `اتحفظ — ${n} من ${target} نقطة`,
     pointsOffline: "النقاط محتاجة نت — ارجع للنت وجرّب تاني",
     amountTooSmall: "المبلغ ده أقل من نقطة واحدة",
@@ -306,6 +309,7 @@ export function StaffClient({
   // The amount the staff typed for a points card. Cleared for every new member.
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
+  const [busyKind, setBusyKind] = useState<"stamp" | "points" | "gift" | "redeem" | null>(null);
   const [redeemConfirm, setRedeemConfirm] = useState(false);
   // The gifts along the way this member already took this cycle, and the one
   // waiting for a yes on the confirm sheet.
@@ -645,6 +649,7 @@ export function StaffClient({
     const uuid = crypto.randomUUID();
 
     setBusy(true);
+    setBusyKind("stamp");
     setRedeemConfirm(false);
     // Optimistic: the list shows the new count straight away.
     setMembers((prev) =>
@@ -784,6 +789,7 @@ export function StaffClient({
     const target = selected;
     const uuid = crypto.randomUUID();
     setBusy(true);
+    setBusyKind("points");
     try {
       const res = await fetch("/api/staff/stamp", {
         method: "POST",
@@ -889,6 +895,7 @@ export function StaffClient({
     const target = selected;
     const uuid = crypto.randomUUID();
     setBusy(true);
+    setBusyKind("redeem");
     setRedeemConfirm(false);
 
     try {
@@ -1819,7 +1826,11 @@ export function StaffClient({
                       className="w-4 h-4 rounded-full border-2 border-current/40 border-t-current animate-spin"
                     />
                   )}
-                  {busy ? t.adding : t.addPoints}
+                  {busy && busyKind === "redeem"
+                    ? t.redeeming
+                    : busy
+                      ? t.adding
+                      : t.addPoints}
                 </button>
               </div>
             ) : readyOf(selected) ? null : (

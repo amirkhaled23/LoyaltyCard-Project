@@ -96,12 +96,13 @@ export default async function JoinPage({
   const pointsTarget = parsePointsTarget(shop.points_target);
   const brandColor = shop.brand_color || "#A8532A";
   const onBrand = textOnBrand(brandColor);
+  const target = mode === "points" ? pointsTarget : shop.reward_target;
   const displayReward =
     cardRewardLabel({
       rewardLabel: shop.reward_label,
       rewardTiers: shop.reward_tiers,
-      count: 0,
-      target: mode === "points" ? pointsTarget : shop.reward_target,
+      count: target,
+      target,
     }) || shop.reward_label;
 
   const rewardPromise =
