@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/i18n";
 
 export function LogoutButton({ compact = false }: { compact?: boolean }) {
@@ -12,6 +11,10 @@ export function LogoutButton({ compact = false }: { compact?: boolean }) {
 
   async function handleLogout() {
     setLoading(true);
+    // Loaded on the click, not with the page: the Supabase browser client is the
+    // biggest script on the dashboard, and signing out is the only thing the
+    // navigation bar needs it for.
+    const { createClient } = await import("@/lib/supabase/client");
     const supabase = createClient();
     await Promise.all([
       supabase.auth.signOut(),
