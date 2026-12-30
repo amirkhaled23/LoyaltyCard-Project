@@ -750,51 +750,23 @@ export function StaffClient({
     }
   }
 
-  // Use preloaded gifts_taken from /api/staff/search so the Hand over row
-  // appears at 0ms, then silently refresh from /api/staff/gifts for accuracy
-  // across multiple cashier devices.
-  useEffect(() => {
+  /**
+   * Open a customer's sheet with everything it shows already in hand. The member
+   * row from /api/staff/search carries the card type, the count, and the gifts
+   * already taken this cycle, so the sheet paints complete on its first frame:
+   * no request on open, and nothing appears or moves after it opens.
+   */
+  const openMember = useCallback((m: CachedMember) => {
     setAmount("");
     setGiftConfirm(null);
-    const memberId = selected?.id;
-    if (!memberId) {
-      setGiftsTaken([]);
-      setGiftsLoaded(false);
-      return;
-    }
-    if (Array.isArray(selected.gifts_taken)) {
-      setGiftsTaken(selected.gifts_taken);
-      setGiftsLoaded(true);
-    } else {
-      setGiftsTaken([]);
-      setGiftsLoaded(false);
-    }
-    let active = true;
-    void (async () => {
-      try {
-        const res = await fetch(
-          `/api/staff/gifts?memberId=${encodeURIComponent(memberId)}`,
-          { cache: "no-store" }
-        );
-        if (!res.ok || !active) return;
-        const data = (await res.json()) as { gifts_taken?: number[] };
-        if (active && Array.isArray(data.gifts_taken)) {
-          const fresh = data.gifts_taken;
-          setGiftsTaken(fresh);
-          setGiftsLoaded(true);
-          setMembers((prev) =>
-            prev.map((m) => (m.id === memberId ? { ...m, gifts_taken: fresh } : m))
-          );
-        }
-      } catch {
-        // Keep preloaded state if available; never offer a wrong gift.
-      }
-    })();
-    return () => {
-      active = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected?.id]);
+    setRedeemConfirm(false);
+    // The gift state ships with the member, so it is known at open time. A row
+    // cached before this field existed reads as "none taken", and the gift
+    // endpoint still refuses a second hand-over, so nothing is double-gifted.
+    setGiftsTaken(Array.isArray(m.gifts_taken) ? m.gifts_taken : []);
+    setGiftsLoaded(true);
+    setSelected(m);
+  }, []);
 
   async function handleAddPoints() {
     if (!selected || busy) return;
@@ -1051,7 +1023,7 @@ export function StaffClient({
         const data = (await res.json()) as { members: CachedMember[] };
         if (data.members.length > 0) {
           setScannerOpen(false);
-          setSelected(data.members[0]);
+          openMember(data.members[0]);
           return true;
         }
       }
@@ -1237,7 +1209,7 @@ export function StaffClient({
         data.member!,
         ...prev.filter((m) => m.id !== data.member!.id),
       ]);
-      setSelected(data.member);
+      openMember(data.member);
       void syncMembers();
     } catch {
       setAddErrors({ form: t.network });
@@ -1395,16 +1367,13 @@ export function StaffClient({
   // within reach. Both wait for the taken state, so a gift already handed over
   // this cycle is never offered a second time.
   const atTarget = selected ? readyOf(selected) : false;
-  const eligibleGifts = selected
-    ? milestonesOf(selected).filter((tier) => countOf(selected) >= tier.at)
+  // Every gift row comes from the member the staff list already loaded, so the
+  // sheet never waits on a request and nothing here can appear after it opens.
+  const openGifts = selected
+    ? milestonesOf(selected).filter(
+        (tier) => countOf(selected) >= tier.at || giftsTaken.includes(tier.at)
+      )
     : [];
-  const openGifts =
-    selected && giftsLoaded
-      ? milestonesOf(selected).filter(
-          (tier) => countOf(selected) >= tier.at || giftsTaken.includes(tier.at)
-        )
-      : [];
-  const loadingGiftRows = selected && !giftsLoaded ? eligibleGifts : [];
   const giftPending =
     giftConfirm && giftsLoaded && !giftsTaken.includes(giftConfirm.at)
       ? giftConfirm
@@ -1559,18 +1528,7 @@ export function StaffClient({
                 <button
                   key={m.id}
                   type="button"
-                  onClick={() => {
-                    setRedeemConfirm(false);
-                    setGiftConfirm(null);
-                    if (Array.isArray(m.gifts_taken)) {
-                      setGiftsTaken(m.gifts_taken);
-                      setGiftsLoaded(true);
-                    } else {
-                      setGiftsTaken([]);
-                      setGiftsLoaded(false);
-                    }
-                    setSelected(m);
-                  }}
+                  onClick={() => openMember(m)}
                   className="w-full min-h-[64px] px-4 py-3 flex items-center justify-between text-right hover:bg-[#FBF8F4] transition-colors"
                 >
                   <div>
@@ -1677,7 +1635,7 @@ export function StaffClient({
                 is handed over once a cycle and costs nothing; the rung on the
                 target ends the cycle and starts the card again from zero, so it
                 carries its own hand-over beside the gifts still available. */}
-            {(atTarget || openGifts.length > 0 || loadingGiftRows.length > 0) && (
+            {(atTarget || openGifts.length > 0) && (
               <div className="space-y-2">
                 {atTarget && (
                   <div className="flex items-center justify-between gap-3 rounded-[14px] border border-[#EAE4DC] bg-white px-4 py-2.5">
@@ -1700,23 +1658,6 @@ export function StaffClient({
                     </button>
                   </div>
                 )}
-                {loadingGiftRows.map((tier) => (
-                  <div
-                    key={`loading-${tier.at}`}
-                    className="flex items-center justify-between gap-3 rounded-[14px] border border-[#EAE4DC] bg-white px-4 py-2.5"
-                    aria-busy="true"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-[15px] font-semibold text-[#1C1917] truncate">
-                        {tier.label || shop.rewardLabel}
-                      </p>
-                      <p className="text-[12px] text-[#57534E] tabular-nums">
-                        {t.giftAt(tier.at, giftUnit(selected))}
-                      </p>
-                    </div>
-                    <span className="shrink-0 w-24 h-[44px] rounded-[12px] bg-[#F4EFE8] animate-pulse" />
-                  </div>
-                ))}
                 {openGifts.map((tier) => {
                   const taken = giftsTaken.includes(tier.at);
                   return (
