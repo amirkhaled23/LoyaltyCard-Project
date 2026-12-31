@@ -69,13 +69,19 @@ function readImageDimensions(
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await context.params;
   if (!slug || slug.length > 80) {
     return new NextResponse("Not found", { status: 404 });
   }
+
+  const sp = new URL(request.url).searchParams;
+  const reqW = Number(sp.get("w"));
+  const reqH = Number(sp.get("h"));
+  const targetW = Number.isFinite(reqW) ? Math.max(300, Math.min(HERO_W, Math.round(reqW))) : HERO_W;
+  const targetH = Number.isFinite(reqH) ? Math.max(100, Math.min(400, Math.round(reqH))) : HERO_H;
 
   const admin = createAdminClient();
   const { data: shop } = await admin
@@ -111,17 +117,17 @@ export async function GET(
     const style = cropBandStyle(
       design.stripCrop,
       dims.width / dims.height,
-      HERO_W / HERO_H
+      targetW / targetH
     );
-    const pxLeft = Math.round((parseFloat(String(style.left)) / 100) * HERO_W);
-    const pxTop = Math.round((parseFloat(String(style.top)) / 100) * HERO_H);
+    const pxLeft = Math.round((parseFloat(String(style.left)) / 100) * targetW);
+    const pxTop = Math.round((parseFloat(String(style.top)) / 100) * targetH);
     const pxWidth = Math.max(
       1,
-      Math.round((parseFloat(String(style.width)) / 100) * HERO_W)
+      Math.round((parseFloat(String(style.width)) / 100) * targetW)
     );
     const pxHeight = Math.max(
       1,
-      Math.round((parseFloat(String(style.height)) / 100) * HERO_H)
+      Math.round((parseFloat(String(style.height)) / 100) * targetH)
     );
 
     const dataUrl = `data:${dims.mime};base64,${buf.toString("base64")}`;
@@ -132,8 +138,8 @@ export async function GET(
           style={{
             display: "flex",
             position: "relative",
-            width: HERO_W,
-            height: HERO_H,
+            width: targetW,
+            height: targetH,
             backgroundColor: design.bg,
             overflow: "hidden",
           }}
@@ -154,7 +160,7 @@ export async function GET(
           />
         </div>
       ),
-      { width: HERO_W, height: HERO_H }
+      { width: targetW, height: targetH }
     );
 
     imageRes.headers.set(

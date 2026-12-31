@@ -604,7 +604,7 @@ export async function generateApplePass(params: {
     .digest("hex")
     .slice(0, 8);
   const stripSourceUrl = params.shop.wallet_strip_url
-    ? `${publicOrigin}/api/wallet/hero/${encodeURIComponent(params.shop.slug)}?v=${designVer}`
+    ? `${publicOrigin}/api/wallet/hero/${encodeURIComponent(params.shop.slug)}?w=750&h=288&v=${designVer}`
     : "";
 
   const logoBundlePromise: Promise<AppleWalletLogoBundle | null> = customLogoUrl
@@ -649,7 +649,8 @@ export async function generateApplePass(params: {
   }
 
   if (fetchedStrip) {
-    files.set("strip.png", fetchedStrip);
+    // Store only strip@2x.png (750x288) instead of duplicating a giant 1x copy:
+    // cuts .pkpass download size dramatically so iPhone pass updates land faster.
     files.set("strip@2x.png", fetchedStrip);
   }
 

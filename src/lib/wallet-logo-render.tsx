@@ -311,15 +311,16 @@ export async function renderAppleWalletLogos(params: {
     const ratio = natW / natH;
     const dataUrl = `data:${mime};base64,${buf.toString("base64")}`;
 
-    // Render only 2 crisp retina sizes (58px and 87px) and reuse them for all
-    // 5 Apple pass slots — cuts cold-lambda Satori CPU time by ~60%.
-    const [icon2x, icon3x] = await Promise.all([
+    // Render exact Apple Wallet notification icon dimensions (29 / 58 / 87)
+    // and reuse icon3x (87px) for pass header logos.
+    const [icon1x, icon2x, icon3x] = await Promise.all([
+      renderSquarePng(29, dataUrl, ratio, bg),
       renderSquarePng(58, dataUrl, ratio, bg),
       renderSquarePng(87, dataUrl, ratio, bg),
     ]);
 
     return {
-      icon1x: icon2x,
+      icon1x,
       icon2x,
       icon3x,
       logo1x: icon3x,
