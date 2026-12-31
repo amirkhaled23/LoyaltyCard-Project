@@ -56,6 +56,7 @@ export default async function QrPrintPage() {
       <AppSubHeader
         titleEn="Print QR"
         titleAr="اطبع الكود"
+        backHref="/app/settings?tab=links"
         rightSlot={<PrintButton />}
       />
 

@@ -5,6 +5,7 @@ import { AppSubHeader } from "@/components/AppSubHeader";
 import { MessagesClient } from "./MessagesClient";
 import { Composer } from "./Composer";
 import { ComebackDueCard, type DueMemberItem } from "./ComebackDueCard";
+import { MessagesHub } from "./MessagesHub";
 import { SettingsForm } from "../settings/SettingsForm";
 import { loadShopSettings } from "@/lib/shop-settings";
 import { shopUnit } from "@/lib/loyalty";
@@ -35,9 +36,6 @@ export default async function MessagesPage() {
 
   if (!viewer) redirect("/login");
 
-  // The shop id is already in this request's cache from the layout, so the
-  // settings read and the roster read can go out together instead of one after
-  // the other.
   const shopRow = await getViewerShop(viewer.id);
   if (!shopRow) redirect("/onboarding");
 
@@ -95,34 +93,37 @@ export default async function MessagesPage() {
     .sort((a, b) => b.daysAway - a.daysAway);
 
   return (
-    <main className="min-h-dvh px-5 py-6 md:px-8 max-w-[980px] mx-auto space-y-6">
-      <AppSubHeader titleEn="Messages" titleAr="الرسائل" />
+    <main className="min-h-dvh px-5 py-6 md:px-8 max-w-[980px] mx-auto space-y-5">
+      <AppSubHeader titleEn="Marketing & Messages" titleAr="التسويق والرسائل" />
 
-      {/* Write and send first: the page that sends leads with the act of
-          sending, then keeps the roster below as the record. */}
-      <Composer shopName={shop.name} />
-
-      {/* The come-back message lives here now: this is the page that sends. */}
-      <SettingsForm
-        section="messages"
-        shop={shop}
-        ownerEmail={viewer.email || ""}
-      />
-
-      <ComebackDueCard
-        shopName={shop.name}
-        daysThreshold={daysThreshold}
-        template={shop.comeback_message ? String(shop.comeback_message) : null}
-        dueMembers={dueMembers}
-      />
-
-      <MessagesClient
-        members={members}
-        shopName={shop.name}
-        rewardTarget={unit.target}
-        rewardLabel={shop.reward_label}
-        unit={unit.unit}
-        siteUrl={getSiteUrl()}
+      <MessagesHub
+        dueCount={dueMembers.length}
+        pushNode={<Composer shopName={shop.name} />}
+        autoNode={
+          <>
+            <SettingsForm
+              section="messages"
+              shop={shop}
+              ownerEmail={viewer.email || ""}
+            />
+            <ComebackDueCard
+              shopName={shop.name}
+              daysThreshold={daysThreshold}
+              template={shop.comeback_message ? String(shop.comeback_message) : null}
+              dueMembers={dueMembers}
+            />
+          </>
+        }
+        whatsappNode={
+          <MessagesClient
+            members={members}
+            shopName={shop.name}
+            rewardTarget={unit.target}
+            rewardLabel={shop.reward_label}
+            unit={unit.unit}
+            siteUrl={getSiteUrl()}
+          />
+        }
       />
     </main>
   );

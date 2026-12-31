@@ -15,6 +15,7 @@ import { previewCount, walletDesign } from "@/lib/wallet-card";
 import { isAppleWalletEnabled } from "@/lib/apple-wallet";
 import { isGoogleWalletEnabled } from "@/lib/google-wallet";
 import { WalletDesignForm } from "./WalletDesignForm";
+import { CardStudioTabs } from "../programs/CardStudioTabs";
 
 export const dynamic = "force-dynamic";
 
@@ -106,8 +107,9 @@ export default async function WalletCardPage() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#F4EFE8] px-5 py-6 md:px-8 md:py-10 max-w-[1040px] mx-auto space-y-6">
-      <AppSubHeader titleEn="Wallet card" titleAr="كارت المحفظة" />
+    <main className="min-h-dvh bg-[#F4EFE8] px-5 py-6 md:px-8 md:py-10 max-w-[1040px] mx-auto space-y-5">
+      <AppSubHeader titleEn="Card & Rewards" titleAr="الكارت والمكافآت" />
+      <CardStudioTabs active="wallet" />
 
       <WalletDesignForm
         shop={{

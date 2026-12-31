@@ -17,9 +17,17 @@ export function AppSubHeader({
 }) {
   const { lang } = useLanguage();
   const pathname = usePathname();
-  // /app redirects to /app/analytics, so showing a Back button there reloads
-  // the same screen. Hide it on the home view.
-  const showBack = pathname !== "/app/analytics" && pathname !== "/app";
+  // Primary top-nav destinations don't need a redundant Back button.
+  const PRIMARY_PATHS = new Set([
+    "/app",
+    "/app/analytics",
+    "/app/members",
+    "/app/messages",
+    "/app/programs",
+    "/app/wallet",
+    "/app/settings",
+  ]);
+  const showBack = !PRIMARY_PATHS.has(pathname);
 
   return (
     <header className="no-print flex items-center justify-between gap-3 pb-4 border-b border-[#EAE4DC]">

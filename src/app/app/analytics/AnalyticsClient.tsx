@@ -262,6 +262,7 @@ export function AnalyticsClient({
   const { lang } = useLanguage();
   const t = copy[lang];
   const [busy, setBusy] = useState(false);
+  const [viewTab, setViewTab] = useState<"overview" | "team" | "customers">("overview");
   const [metric, setMetric] = useState<AnalyticsMetric>(initialMetric);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [avgCheckInput, setAvgCheckInput] = useState(String(initialAvgCheckEgp));
@@ -601,9 +602,8 @@ export function AnalyticsClient({
           </div>
         </div>
 
-        <div className="pt-3 border-t border-[#F0ECE6] grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Card selector */}
-          <div className="space-y-1.5">
+        {summary.cardCounts.stamps > 0 && summary.cardCounts.points > 0 && (
+          <div className="pt-3 border-t border-[#F0ECE6] space-y-1.5">
             <span
               className="block text-[11px] font-bold uppercase tracking-[0.08em]"
               style={{ color: MUTED }}
@@ -626,7 +626,7 @@ export function AnalyticsClient({
                     disabled={busy}
                     aria-pressed={active}
                     onClick={() => navigate(summary.from, summary.to, key)}
-                    className={`min-h-[44px] px-3 rounded-[11px] text-[12.5px] font-semibold border transition-colors cursor-pointer disabled:opacity-60 ${
+                    className={`min-h-[40px] px-3 rounded-[10px] text-[12.5px] font-semibold border transition-colors cursor-pointer disabled:opacity-60 ${
                       active
                         ? "bg-[#1C1917] text-white border-[#1C1917]"
                         : "bg-white text-[#57534E] border-[#EAE4DC] hover:text-[#1C1917]"
@@ -638,46 +638,56 @@ export function AnalyticsClient({
               })}
             </div>
           </div>
-
-          {/* Metric selector */}
-          <div className="space-y-1.5">
-            <span
-              className="block text-[11px] font-bold uppercase tracking-[0.08em]"
-              style={{ color: MUTED }}
-            >
-              {t.metricLabel}
-            </span>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.metricLabel}>
-              {(
-                [
-                  ["visits", t.metricVisits],
-                  ["newMembers", t.metricNew],
-                  ["earned", earnedLabel],
-                  ["rewards", t.metricRewards],
-                ] as const
-              ).map(([key, label]) => {
-                const active = metric === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => selectMetric(key)}
-                    className={`min-h-[44px] px-3 rounded-[11px] text-[12.5px] font-semibold border transition-colors cursor-pointer ${
-                      active
-                        ? "bg-[#A8532A] text-white border-[#A8532A]"
-                        : "bg-white text-[#57534E] border-[#EAE4DC] hover:text-[#1C1917]"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+        )}
       </section>
 
+      {/* Clean 3-tab analytics switcher */}
+      <div
+        role="tablist"
+        aria-label={lang === "ar" ? "أقسام التحليلات" : "Analytics views"}
+        className="inline-flex flex-wrap gap-1.5 p-1 rounded-[14px] bg-[#EFEAE2] border border-[#E5DDD2]"
+      >
+        {(
+          [
+            { key: "overview" as const, label: lang === "ar" ? "نظرة عامة" : "Overview" },
+            {
+              key: "team" as const,
+              label: lang === "ar" ? "الفروع والفريق" : "Branches & team",
+              badge: summary.fraudAlerts.length > 0 ? summary.fraudAlerts.length : undefined,
+            },
+            {
+              key: "customers" as const,
+              label: lang === "ar" ? "العملاء والتقييمات" : "Customers & reviews",
+              badge: unresolvedFeedbackCount > 0 ? unresolvedFeedbackCount : undefined,
+            },
+          ]
+        ).map((item) => {
+          const active = viewTab === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setViewTab(item.key)}
+              className={`min-h-[40px] px-4 rounded-[10px] text-[13.5px] font-semibold inline-flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer ${
+                active
+                  ? "bg-white text-[#1C1917] shadow-sm"
+                  : "text-[#57534E] hover:text-[#1C1917]"
+              }`}
+            >
+              <span>{item.label}</span>
+              {item.badge !== undefined && (
+                <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold tabular-nums">
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {viewTab === "overview" && (<>
       {/* EGP ROI Hero Card */}
       <section
         className="rounded-[20px] p-5 sm:p-6 text-white space-y-4 shadow-sm"
@@ -1216,6 +1226,9 @@ export function AnalyticsClient({
         </div>
       </div>
 
+      </>)}
+
+      {viewTab === "customers" && (<>
       {/* Active Customers Table */}
       <section
         className="bg-white rounded-[18px] border overflow-hidden"
@@ -1324,6 +1337,9 @@ export function AnalyticsClient({
         )}
       </section>
 
+      </>)}
+
+      {viewTab === "team" && (<>
       {/* Staff activity & Anti-fraud watch */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <section className="bg-white rounded-[18px] border border-[#EAE4DC] p-5 space-y-3">
@@ -1474,6 +1490,9 @@ export function AnalyticsClient({
         </section>
       )}
 
+      </>)}
+
+      {viewTab === "customers" && (<>
       {/* Smart Review Shield Private Feedback Inbox */}
       <section className="bg-white rounded-[18px] border border-[#EAE4DC] p-5 space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1576,6 +1595,7 @@ export function AnalyticsClient({
           </div>
         )}
       </section>
+      </>)}
 
       <p className="text-[11.5px] leading-relaxed" style={{ color: MUTED }}>
         {t.footnote}

@@ -1,7 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { revealField } from "@/lib/reveal";
+import { ShopSettingsTabs, type SettingsTabKey } from "./ShopSettingsTabs";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/lib/i18n";
 import { LogoutButton } from "@/components/LogoutButton";
@@ -74,6 +76,7 @@ export function SettingsForm({
   shop,
   ownerEmail,
   section = "settings",
+  initialTab = "general",
 }: {
   shop: ShopSettings;
   ownerEmail: string;
@@ -83,6 +86,7 @@ export function SettingsForm({
    * Settings. One form, so the save is identical wherever it is shown.
    */
   section?: "programs" | "settings" | "messages";
+  initialTab?: SettingsTabKey;
 }) {
   const router = useRouter();
   const { lang } = useLanguage();
@@ -90,6 +94,23 @@ export function SettingsForm({
   const showPrograms = section === "programs";
   const showSettings = section === "settings";
   const showMessages = section === "messages";
+  const [settingsTab, setSettingsTab] = useState<SettingsTabKey>(initialTab);
+  const [slugCopied, setSlugCopied] = useState(false);
+
+  const isGeneral = showSettings && settingsTab === "general";
+  const isBranches = showSettings && settingsTab === "branches";
+  const isLinks = showSettings && settingsTab === "links";
+  const isSecurity = showSettings && settingsTab === "security";
+
+  function switchSettingsTab(next: SettingsTabKey) {
+    setSettingsTab(next);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (next === "general") url.searchParams.delete("tab");
+      else url.searchParams.set("tab", next);
+      window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+    }
+  }
 
   // Shop fields
   const [name, setName] = useState(text(shop.name));
@@ -996,7 +1017,10 @@ export function SettingsForm({
   }
 
   return (
-    <div className="space-y-6 pb-6">
+    <div className="space-y-5 pb-6">
+      {showSettings && (
+        <ShopSettingsTabs active={settingsTab} onSelect={switchSettingsTab} />
+      )}
       <div className="min-w-0">
       {/* Shop Details */}
       <form
@@ -1007,7 +1031,21 @@ export function SettingsForm({
       >
         {!showMessages && (
           <h2 className="font-display text-[17px] font-bold text-[#1C1917]">
-            {showPrograms ? t.programsHeading : t.shopSection}
+            {showPrograms
+              ? t.programsHeading
+              : isBranches
+                ? lang === "ar"
+                  ? "الفروع ومواقع الخريطة"
+                  : "Branches & map locations"
+                : isLinks
+                  ? lang === "ar"
+                    ? "الروابط و Bio Link و QR"
+                    : "Links, Bio Link & QR"
+                  : isSecurity
+                    ? lang === "ar"
+                      ? "الأمان وحماية الكاشير"
+                      : "Security & anti-fraud"
+                    : t.shopSection}
           </h2>
         )}
 
@@ -1024,25 +1062,44 @@ export function SettingsForm({
         </p>
       )}
 
-      {showSettings && (<>
+      {isGeneral && (<>
 
         <div>
           <label className="block text-[14px] font-medium mb-1">
             {t.shopSlug}
           </label>
-          <input
-            ref={slugRef}
-            type="text"
-            dir="ltr"
-            value={slug}
-            onChange={(e) => setSlug(e.target.value.toLowerCase())}
-            className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] font-mono text-[14px]"
-          />
+          <div className="flex items-center gap-2">
+            <input
+              ref={slugRef}
+              type="text"
+              dir="ltr"
+              value={slug}
+              onChange={(e) => setSlug(e.target.value.toLowerCase())}
+              className="flex-1 min-w-0 h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] font-mono text-[14px]"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard?.writeText(slug);
+                setSlugCopied(true);
+                setTimeout(() => setSlugCopied(false), 1800);
+              }}
+              className="shrink-0 h-[50px] px-4 rounded-[14px] bg-[#FBF8F4] border border-[#EAE4DC] text-[13px] font-semibold text-[#1C1917] cursor-pointer hover:bg-[#EFEAE2]"
+            >
+              {slugCopied
+                ? lang === "ar"
+                  ? "اتنسخ ✓"
+                  : "Copied ✓"
+                : lang === "ar"
+                  ? "نسخ الكود"
+                  : "Copy"}
+            </button>
+          </div>
           <p className="mt-1 text-[12px] text-[#57534E]">{t.shopSlugHint}</p>
         </div>
 
         </>)}
-        {showSettings && (<>
+        {isGeneral && (<>
         <div>
           <label className="block text-[14px] font-medium mb-1">
             {t.shopAddress}
@@ -1178,8 +1235,10 @@ export function SettingsForm({
           </div>
         </div>
 
+        </>)}
+        {isBranches && (<>
         {/* Multi-Branch Locations & Nearby Wallet Alerts (up to 10 branches) */}
-        <div className="pt-3 border-t border-[#EAE4DC]">
+        <div className="space-y-3">
           <div className="rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] p-4 space-y-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="space-y-1">
@@ -1393,8 +1452,10 @@ export function SettingsForm({
           </div>
         </div>
 
+        </>)}
+        {isSecurity && (<>
         {/* Anti-Fraud Protection */}
-        <div className="pt-3 border-t border-[#EAE4DC]">
+        <div className="space-y-3">
           <div className="rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] p-4 space-y-3">
             <div className="space-y-0.5">
               <h3 className="font-display text-[16px] font-bold text-[#1C1917]">
@@ -1465,8 +1526,44 @@ export function SettingsForm({
           </div>
         </div>
 
+        <div>
+          <label className="block text-[14px] font-medium mb-1">
+            {t.backupPin}
+          </label>
+          <input
+            type="tel"
+            inputMode="numeric"
+            dir="ltr"
+            value={staffPin}
+            onChange={(e) => setStaffPin(e.target.value)}
+            className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
+            placeholder={t.backupPinPlaceholder}
+          />
+        </div>
+        </>)}
+
+        {isLinks && (<>
         {/* Growth & Back of Card */}
-        <div className="pt-3 border-t border-[#EAE4DC] space-y-4">
+        <div className="space-y-4">
+          {/* Quick QR Print Link */}
+          <div className="rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="text-[14px] font-bold text-[#1C1917]">
+                {lang === "ar" ? "كود QR الكاشير للطباعة" : "Printable Counter QR"}
+              </p>
+              <p className="text-[12px] text-[#57534E]">
+                {lang === "ar"
+                  ? "اطبع ورقة الكود وحطها على الكاشير عشان العملاء يمسحوها ويسجلوا في ثواني."
+                  : "Print your counter sheet so customers scan and join in seconds."}
+              </p>
+            </div>
+            <Link
+              href="/app/qr"
+              className="shrink-0 min-h-[42px] px-4 rounded-[12px] bg-[#1C1917] text-white text-[13px] font-semibold inline-flex items-center justify-center"
+            >
+              {lang === "ar" ? "افتح واطبع الكود" : "Open & Print QR"}
+            </Link>
+          </div>
           <div className="space-y-1">
             <h3 className="font-display text-[16px] font-bold text-[#1C1917]">
               {lang === "ar" ? "النمو وظهر الكارت" : "Growth & back of card"}
@@ -1857,23 +1954,6 @@ export function SettingsForm({
         </div>
 
         </>)}
-        {showSettings && (<>
-        <div>
-          <label className="block text-[14px] font-medium mb-1">
-            {t.backupPin}
-          </label>
-          <input
-            type="tel"
-            inputMode="numeric"
-            dir="ltr"
-            value={staffPin}
-            onChange={(e) => setStaffPin(e.target.value)}
-            className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
-            placeholder={t.backupPinPlaceholder}
-          />
-        </div>
-
-        </>)}
         {shopMsg && (
           <p
             className={`text-[13px] font-medium ${
@@ -1885,24 +1965,46 @@ export function SettingsForm({
           </p>
         )}
 
-        <button
-          type="submit"
-          disabled={saving}
-          className="w-full h-[52px] rounded-[14px] bg-[#A8532A] hover:bg-[#934621] text-white text-[16px] font-semibold transition-colors cursor-pointer disabled:opacity-60"
-        >
-          {saving
-            ? t.saving
-            : showPrograms
-            ? t.savePrograms
-            : showMessages
-            ? t.saveMessages
-            : t.saveShop}
-        </button>
+        <div className="sticky bottom-3 z-10 pt-2">
+          <button
+            type="submit"
+            disabled={saving}
+            className="w-full h-[52px] rounded-[14px] bg-[#A8532A] hover:bg-[#934621] text-white text-[16px] font-semibold transition-colors cursor-pointer disabled:opacity-60 shadow-[0_8px_24px_rgba(168,83,42,0.28)]"
+          >
+            {saving
+              ? t.saving
+              : showPrograms
+              ? t.savePrograms
+              : showMessages
+              ? t.saveMessages
+              : t.saveShop}
+          </button>
+        </div>
       </form>
 
       </div>
 
-      {showSettings && (<>
+      {isSecurity && (<>
+      {/* Plan & Billing Card */}
+      <section className="bg-white rounded-[22px] p-5 border border-[#EAE4DC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-0.5">
+          <h2 className="font-display text-[17px] font-bold text-[#1C1917]">
+            {lang === "ar" ? "الباقة والاشتراك والفواتير" : "Plan, billing & invoices"}
+          </h2>
+          <p className="text-[12.5px] text-[#57534E]">
+            {lang === "ar"
+              ? "شوف حالة اشتراكك أو جدّد الباقة أو نزّل الفواتير."
+              : "Check your subscription status, renew your plan, or view invoices."}
+          </p>
+        </div>
+        <Link
+          href="/app/billing"
+          className="shrink-0 min-h-[44px] px-5 rounded-[12px] bg-[#1C1917] text-white text-[13.5px] font-semibold inline-flex items-center justify-center"
+        >
+          {lang === "ar" ? "إدارة الباقة" : "Manage plan"}
+        </Link>
+      </section>
+
       {/* Owner Account */}
       <section className="bg-white rounded-[22px] p-6 border border-[#EAE4DC] space-y-6">
         <div className="flex items-center justify-between gap-3">
