@@ -4,7 +4,8 @@ import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { isGoogleWalletEnabled } from "@/lib/google-wallet";
 import { isAppleWalletEnabled } from "@/lib/apple-wallet";
 import { deliverWalletMessage } from "@/lib/wallet-notify";
-import { detectCardLang } from "@/lib/card-messages";
+import { comebackDefaultMessage } from "@/lib/card-messages";
+import { parseBusinessCategory, parseNotificationLang } from "@/lib/shop-extras";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,16 +20,6 @@ const bodySchema = z.object({
   message: z.string().trim().max(300).optional(),
   days: z.coerce.number().int().min(1).max(365).optional(),
 });
-
-const DEFAULT_LINE = (
-  name: string,
-  shop: string,
-  days: number,
-  lang: "en" | "ar"
-) =>
-  lang === "en"
-    ? `Hey ${name}, it's been ${days} days since your last visit at ${shop} — we miss you!`
-    : `${name}، بقالك ${days} يوم مجيتش ${shop}. وحشتنا، عدّي علينا قريب!`;
 
 function render(
   template: string,
@@ -79,7 +70,7 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   const { data: shop } = await admin
     .from("shops")
-    .select("id, name, reward_label, comeback_message, comeback_days")
+    .select("id, name, reward_label, comeback_message, comeback_days, card_messages")
     .eq("owner_id", user.id)
     .order("created_at", { ascending: true })
     .limit(1)
@@ -169,14 +160,18 @@ export async function POST(request: Request) {
       : Number(shop.comeback_days) > 0
       ? Number(shop.comeback_days)
       : 21;
-  const cardLang = detectCardLang({
-    rewardLabel: shop.reward_label,
-    shopName: shop.name,
-  });
+  const notifLang = parseNotificationLang(shop.card_messages);
+  const category = parseBusinessCategory(shop.card_messages);
   const template =
     (parsed.data.message || "").trim() ||
     (shop.comeback_message || "").trim() ||
-    DEFAULT_LINE(member.name || "", shop.name || "", days, cardLang);
+    comebackDefaultMessage({
+      name: member.name || "",
+      shopName: shop.name || "",
+      days,
+      lang: notifLang,
+      category,
+    });
   const message = render(template, {
     name: member.name || "",
     shop: shop.name || "",

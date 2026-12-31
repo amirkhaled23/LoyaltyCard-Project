@@ -5,6 +5,7 @@ import { birthdayDefaultMessage, stampsAr } from "@/lib/card-messages";
 import { parseMode, parsePointsTarget, resolveProgram } from "@/lib/loyalty";
 import {
   parseBirthdayConfig,
+  parseBusinessCategory,
   parseNotificationLang,
 } from "@/lib/shop-extras";
 
@@ -90,6 +91,7 @@ export async function runBirthdayCron(budgetMs = 20_000): Promise<{
     const defaultUnit = mode === "points" ? "points" : "stamps";
     const cfg = parseBirthdayConfig(shop.card_messages, defaultUnit);
     const notifLang = parseNotificationLang(shop.card_messages);
+    const category = parseBusinessCategory(shop.card_messages);
     const rewardTarget = Math.max(1, Number(shop.reward_target ?? 8) || 8);
     const pointsTarget = parsePointsTarget(shop.points_target);
 
@@ -192,6 +194,7 @@ export async function runBirthdayCron(budgetMs = 20_000): Promise<{
                 shopName: shop.name || "",
                 bonusText,
                 lang: notifLang,
+                category,
               });
 
           if (awarded) {

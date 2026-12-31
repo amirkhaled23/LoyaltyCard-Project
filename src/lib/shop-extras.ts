@@ -8,6 +8,38 @@
 
 export type NotificationLang = "ar" | "en";
 
+export type BusinessCategory =
+  | "general"
+  | "cafe"
+  | "restaurant"
+  | "barber"
+  | "salon"
+  | "car_wash"
+  | "bakery"
+  | "gym";
+
+export interface BusinessCategoryOption {
+  id: BusinessCategory;
+  icon: string;
+  labelAr: string;
+  labelEn: string;
+}
+
+export const BUSINESS_CATEGORIES: readonly BusinessCategoryOption[] = [
+  { id: "cafe", icon: "☕", labelAr: "كافيه / قهوة", labelEn: "Café / Coffee" },
+  { id: "restaurant", icon: "🍔", labelAr: "مطعم / أكل", labelEn: "Restaurant / Food" },
+  { id: "barber", icon: "💈", labelAr: "حلاق / صالون رجالي", labelEn: "Barbershop" },
+  { id: "salon", icon: "💅", labelAr: "بيوتي سنتر / صالون", labelEn: "Beauty Salon / Spa" },
+  { id: "car_wash", icon: "🚗", labelAr: "مغسلة سيارات", labelEn: "Car Wash / Detailing" },
+  { id: "bakery", icon: "🥐", labelAr: "حلويات / مخبوزات", labelEn: "Bakery / Desserts" },
+  { id: "gym", icon: "💪", labelAr: "جيم / رياضة", labelEn: "Gym / Fitness" },
+  { id: "general", icon: "🛍️", labelAr: "نشاط عام / متجر", labelEn: "General / Retail" },
+];
+
+const VALID_BUSINESS_CATEGORIES = new Set<string>(
+  BUSINESS_CATEGORIES.map((c) => c.id)
+);
+
 export interface ShopBranch {
   id: string;
   name: string;
@@ -433,6 +465,15 @@ export function parseNotificationLang(cardMessages: unknown): NotificationLang {
   return root.notificationLang === "en" ? "en" : "ar";
 }
 
+export function parseBusinessCategory(cardMessages: unknown): BusinessCategory {
+  const root = asRecord(cardMessages);
+  const raw = typeof root.businessCategory === "string" ? root.businessCategory.trim() : "";
+  if (VALID_BUSINESS_CATEGORIES.has(raw)) {
+    return raw as BusinessCategory;
+  }
+  return "general";
+}
+
 function isValidLatLng(lat: number, lng: number): boolean {
   return (
     Number.isFinite(lat) &&
@@ -634,6 +675,7 @@ export function mergeCardMessages(
     happyHour?: Partial<HappyHourConfig>;
     scheduledMessages?: ScheduledMessageItem[];
     notificationLang?: NotificationLang;
+    businessCategory?: BusinessCategory;
     branches?: ShopBranch[];
     antiFraud?: Partial<AntiFraudConfig>;
     birthday?: Partial<BirthdayConfig>;
@@ -649,6 +691,13 @@ export function mergeCardMessages(
 
   if (patch.notificationLang === "ar" || patch.notificationLang === "en") {
     root.notificationLang = patch.notificationLang;
+  }
+
+  if (
+    typeof patch.businessCategory === "string" &&
+    VALID_BUSINESS_CATEGORIES.has(patch.businessCategory)
+  ) {
+    root.businessCategory = patch.businessCategory;
   }
 
   if (patch.branches !== undefined) {

@@ -183,6 +183,18 @@ const updateShopSchema = z.object({
     })
     .optional(),
   notificationLang: z.enum(["ar", "en"]).optional(),
+  businessCategory: z
+    .enum([
+      "general",
+      "cafe",
+      "restaurant",
+      "barber",
+      "salon",
+      "car_wash",
+      "bakery",
+      "gym",
+    ])
+    .optional(),
   branches: z
     .array(
       z.object({
@@ -399,6 +411,7 @@ export async function PATCH(request: Request) {
     parsed.data.growth ||
     parsed.data.happyHour ||
     parsed.data.notificationLang ||
+    parsed.data.businessCategory ||
     normalizedBranches !== undefined ||
     parsed.data.antiFraud ||
     parsed.data.birthday ||
@@ -418,6 +431,7 @@ export async function PATCH(request: Request) {
         growth: parsed.data.growth,
         happyHour: parsed.data.happyHour,
         notificationLang: parsed.data.notificationLang,
+        businessCategory: parsed.data.businessCategory,
         branches: normalizedBranches,
         antiFraud: parsed.data.antiFraud,
         birthday: parsed.data.birthday,

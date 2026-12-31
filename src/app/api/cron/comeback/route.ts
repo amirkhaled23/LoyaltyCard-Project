@@ -4,7 +4,7 @@ import { isGoogleWalletEnabled } from "@/lib/google-wallet";
 import { isAppleWalletEnabled } from "@/lib/apple-wallet";
 import { deliverWalletMessage } from "@/lib/wallet-notify";
 import { comebackDefaultMessage } from "@/lib/card-messages";
-import { parseNotificationLang } from "@/lib/shop-extras";
+import { parseBusinessCategory, parseNotificationLang } from "@/lib/shop-extras";
 import { runBirthdayCron } from "@/lib/birthday-cron";
 
 export const runtime = "nodejs";
@@ -128,6 +128,7 @@ export async function GET(request: Request) {
         if (Date.now() - started > BUDGET_MS) return;
         const member = due[idx];
         const notifLang = parseNotificationLang(shop.card_messages);
+        const category = parseBusinessCategory(shop.card_messages);
         const template =
           (shop.comeback_message || "").trim() ||
           comebackDefaultMessage({
@@ -135,6 +136,7 @@ export async function GET(request: Request) {
             shopName: shop.name || "",
             days,
             lang: notifLang,
+            category,
           });
         const message = render(template, {
           name: member.name || "",

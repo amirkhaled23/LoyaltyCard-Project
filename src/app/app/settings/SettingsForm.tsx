@@ -8,14 +8,18 @@ import { LogoutButton } from "@/components/LogoutButton";
 import { mapAuthError } from "@/lib/auth-errors";
 import { logoRadius, parseLogoShape, type LogoShape } from "@/lib/logo-shape";
 import {
+  BUSINESS_CATEGORIES,
   parseAntiFraud,
   parseBirthdayConfig,
+  parseBusinessCategory,
   parseNotificationLang,
   parseReviewShield,
   parseShopBranches,
   parseShopGrowth,
+  type BusinessCategory,
   type NotificationLang,
 } from "@/lib/shop-extras";
+import { nearbyDefaultMessage } from "@/lib/card-messages";
 import {
   DEFAULT_REWARD_ICON,
   isRewardIcon,
@@ -118,6 +122,9 @@ export function SettingsForm({
 
   const [notificationLang, setNotificationLang] = useState<NotificationLang>(() =>
     parseNotificationLang(shop.card_messages)
+  );
+  const [businessCategory, setBusinessCategory] = useState<BusinessCategory>(() =>
+    parseBusinessCategory(shop.card_messages)
   );
   const [antiFraudEnabled, setAntiFraudEnabled] = useState(initialAntiFraud.enabled);
   const [antiFraudMaxPerDay, setAntiFraudMaxPerDay] = useState(
@@ -804,6 +811,7 @@ export function SettingsForm({
           ...(showSettings
             ? {
                 notificationLang,
+                businessCategory,
                 antiFraud: {
                   enabled: antiFraudEnabled,
                   maxPerDay: Math.max(
@@ -1114,6 +1122,58 @@ export function SettingsForm({
                   </button>
                 );
               })}
+            </div>
+
+            <div className="pt-2 space-y-2 border-t border-[#EAE4DC]/80">
+              <div className="space-y-0.5">
+                <p className="text-[13.5px] font-bold text-[#1C1917]">
+                  {lang === "ar" ? "نوع نشاط المحل" : "Business category"}
+                </p>
+                <p className="text-[12px] text-[#57534E]">
+                  {lang === "ar"
+                    ? "عشان إشعارات اللوكيشن و«وحشتنا» وعيد الميلاد تطلع مناسبة لشغلك (مش رسالة قهوة لحلاق أو مغسلة عربيات!)."
+                    : "Tailors automatic nearby, comeback, and birthday Wallet messages to match your business."}
+                </p>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {BUSINESS_CATEGORIES.map((cat) => {
+                  const active = businessCategory === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setBusinessCategory(cat.id)}
+                      className={`text-start rounded-[12px] border px-3 py-2.5 transition-colors cursor-pointer ${
+                        active
+                          ? "border-[#A8532A] bg-white shadow-[inset_0_0_0_1px_#A8532A]"
+                          : "border-[#EAE4DC] bg-white/70 hover:bg-white"
+                      }`}
+                    >
+                      <span className="block text-[18px] leading-none mb-1" aria-hidden="true">
+                        {cat.icon}
+                      </span>
+                      <span className="block text-[12.5px] font-semibold text-[#1C1917] leading-snug">
+                        {lang === "ar" ? cat.labelAr : cat.labelEn}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="rounded-[12px] bg-white border border-[#EAE4DC] px-3.5 py-2.5 space-y-0.5">
+                <span className="block text-[11px] font-semibold text-[#57534E]">
+                  {lang === "ar" ? "معاينة إشعار القرب:" : "Nearby alert preview:"}
+                </span>
+                <p className="text-[12.5px] font-medium text-[#1C1917] leading-snug" dir="auto">
+                  {nearbyDefaultMessage({
+                    shopName: name.trim() || shop.name,
+                    rewardLabel: rewardLabel.trim() || shop.reward_label,
+                    ready: false,
+                    lang: notificationLang,
+                    category: businessCategory,
+                  })}
+                </p>
+              </div>
             </div>
           </div>
         </div>

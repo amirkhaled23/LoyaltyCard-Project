@@ -8,6 +8,8 @@
  * place with Egyptian Arabic: playful, nine lines per state, picked by a seed so
  * it never changes while it is on screen. Errors and a refused stamp stay plain.
  */
+import type { BusinessCategory } from "./shop-extras";
+
 export type CardMessageState = "collecting" | "oneLeft" | "ready" | "used";
 
 /** How Egyptians count stamps out loud. */
@@ -310,9 +312,123 @@ export function toastLine(
   return pool[(index + 1) % pool.length](count);
 }
 
+const NEARBY_COPY: Record<
+  BusinessCategory,
+  {
+    arEarn: (shop: string, branch: string) => string;
+    arReady: (shop: string, branch: string, reward: string) => string;
+    enEarn: (shop: string, branch: string) => string;
+    enReady: (shop: string, branch: string, reward: string) => string;
+    emoji: string;
+  }
+> = {
+  cafe: {
+    emoji: "☕",
+    arEarn: (s, b) => `يا باشا إنت عدّيت جنب ${s}${b} — خش اظبط مزاجك بقهوة وجمّع ختمك! ☕🔥`,
+    arReady: (s, b, r) => `يا معلم إنت جنب ${s}${b} ومكافأتك (${r}) مستنياك — تعالى استلم! 🎉☕`,
+    enEarn: (s, b) => `You're near ${s}${b} — pop in for a coffee and scan your card! ☕`,
+    enReady: (s, b, r) => `You're near ${s}${b} — your reward (${r}) is ready! 🎉☕`,
+  },
+  restaurant: {
+    emoji: "🍔",
+    arEarn: (s, b) => `جعت ولا إيه؟ 😋 إنت قريب من ${s}${b} — خش اطلب وجمّع ختمك! 🍔🔥`,
+    arReady: (s, b, r) => `جعت؟ إنت جنب ${s}${b} ومكافأتك (${r}) جاهزة — تعالى استلمها! 🎉🍔`,
+    enEarn: (s, b) => `Hungry? You're near ${s}${b} — drop in and scan your card! 🍔`,
+    enReady: (s, b, r) => `You're near ${s}${b} — your reward (${r}) is ready to claim! 🎉🍔`,
+  },
+  barber: {
+    emoji: "💈",
+    arEarn: (s, b) => `عدّيت جنب ${s}${b} — وقت التظبيطة والحلاقة الرايقة، خش وجمّع ختمك! 💈✂️`,
+    arReady: (s, b, r) => `إنت جنب ${s}${b} ومكافأتك (${r}) جاهزة — تعالى اظبط طلتك واستلمها! 💈🎉`,
+    enEarn: (s, b) => `Near ${s}${b}? Time for a fresh cut — drop in and scan your card! 💈`,
+    enReady: (s, b, r) => `You're near ${s}${b} — your reward (${r}) is ready! 💈🎉`,
+  },
+  salon: {
+    emoji: "💅",
+    arEarn: (s, b) => `نورتي المنطقة! ✨ إنتِ قريبة من ${s}${b} — عدّي دلّعي نفسك وجمّعي ختمك! 💅🌸`,
+    arReady: (s, b, r) => `إنتِ جنب ${s}${b} ومكافأتك (${r}) مستنياكي — تعالى استلميها! 🎉💅`,
+    enEarn: (s, b) => `You're near ${s}${b} — treat yourself and scan your card! 💅✨`,
+    enReady: (s, b, r) => `You're near ${s}${b} — your reward (${r}) is ready! 🎉💅`,
+  },
+  car_wash: {
+    emoji: "🚗",
+    arEarn: (s, b) => `عربيتك محتاجة تلميعة؟ ✨ إنت قريب من ${s}${b} — خش اغسلها وجمّع ختمك! 🚗🫧`,
+    arReady: (s, b, r) => `عربيتك هتلمع! إنت جنب ${s}${b} ومكافأتك (${r}) جاهزة — تعالى استلمها! 🚗🎉`,
+    enEarn: (s, b) => `Car needs a shine? You're near ${s}${b} — stop by and scan your card! 🚗✨`,
+    enReady: (s, b, r) => `You're near ${s}${b} — your reward (${r}) is ready! 🚗🎉`,
+  },
+  bakery: {
+    emoji: "🥐",
+    arEarn: (s, b) => `الريحة الحلوة قريبة منك! 😋 عدّي على ${s}${b} وخد حاجة حلوة وجمّع ختمك! 🥐🍰`,
+    arReady: (s, b, r) => `الحلو مستنيك في ${s}${b}! مكافأتك (${r}) جاهزة — تعالى استلمها! 🍰🎉`,
+    enEarn: (s, b) => `Fresh treats nearby! Pop into ${s}${b} and scan your card! 🥐`,
+    enReady: (s, b, r) => `You're near ${s}${b} — your reward (${r}) is ready! 🍰🎉`,
+  },
+  gym: {
+    emoji: "💪",
+    arEarn: (s, b) => `بلاش كسل يا بطل! 💪 إنت قريب من ${s}${b} — خش اتمرّن وجمّع ختمك! 🏋️🔥`,
+    arReady: (s, b, r) => `عاش يا بطل! إنت جنب ${s}${b} ومكافأتك (${r}) جاهزة — تعالى استلمها! 💪🎉`,
+    enEarn: (s, b) => `No excuses! You're near ${s}${b} — crush your workout & scan your card! 💪`,
+    enReady: (s, b, r) => `You're near ${s}${b} — your reward (${r}) is ready! 💪🎉`,
+  },
+  general: {
+    emoji: "🎁",
+    arEarn: (s, b) => `يا باشا إنت عدّيت جنب ${s}${b} — نورنا وجمّع ختمك على الكارت! 🎁✨`,
+    arReady: (s, b, r) => `يا معلم إنت جنب ${s}${b} ومكافأتك (${r}) مستنياك — تعالى استلم! 🎉🎁`,
+    enEarn: (s, b) => `You're near ${s}${b} — drop in and scan your card! 🎁`,
+    enReady: (s, b, r) => `You're near ${s}${b} — your reward (${r}) is ready! 🎉`,
+  },
+};
+
+const COMEBACK_COPY: Record<
+  BusinessCategory,
+  {
+    ar: (name: string, shop: string, days: number) => string;
+    en: (name: string, shop: string, days: number) => string;
+  }
+> = {
+  cafe: {
+    ar: (n, s, d) => `قهوتك وحشتها إيدك يا ${n} ☕ بقالك ${d} يوم مختفي عن ${s} — عدّي علينا النهارده!`,
+    en: (n, s, d) => `Hey ${n}, it's been ${d} days since your last coffee at ${s} — we miss you! ☕`,
+  },
+  restaurant: {
+    ar: (n, s, d) => `وحشتنا يا ${n}! 😋 بقالك ${d} يوم ماجيتش ${s} — الأكلة الحلوة مستنياك!`,
+    en: (n, s, d) => `Hey ${n}, it's been ${d} days since your last visit at ${s} — come grab a bite! 🍔`,
+  },
+  barber: {
+    ar: (n, s, d) => `إيه يا ${n}، مش وقت التظبيطة؟ 💈 بقالك ${d} يوم ماجيتش ${s} — مستنيينك!`,
+    en: (n, s, d) => `Hey ${n}, it's been ${d} days since your last cut at ${s} — time for a refresh! 💈`,
+  },
+  salon: {
+    ar: (n, s, d) => `وحشتينا يا ${n} ✨ بقالك ${d} يوم منورتيش ${s} — مستنيينك تدلّعي نفسك!`,
+    en: (n, s, d) => `Hi ${n}, we miss you at ${s}! It's been ${d} days — come treat yourself ✨`,
+  },
+  car_wash: {
+    ar: (n, s, d) => `عربيتك وحشتها التلميعة يا ${n} 🚗 بقالك ${d} يوم ماجيتش ${s} — عدّي علينا!`,
+    en: (n, s, d) => `Hey ${n}, your car misses a shine! It's been ${d} days since your last wash at ${s} 🚗`,
+  },
+  bakery: {
+    ar: (n, s, d) => `الحلو مستنيك يا ${n} 🍰 بقالك ${d} يوم ماجيتش ${s} — عدّي وحلّي يومك!`,
+    en: (n, s, d) => `Hey ${n}, sweet treats are waiting at ${s}! It's been ${d} days — drop by 🥐`,
+  },
+  gym: {
+    ar: (n, s, d) => `يلا يا وحش بلاش كسل 💪 بقالك ${d} يوم مجيتش ${s} — ارجع التمرين!`,
+    en: (n, s, d) => `Hey ${n}, we miss you on the gym floor at ${s}! It's been ${d} days — let's go 💪`,
+  },
+  general: {
+    ar: (n, s, d) => `وحشتنا يا ${n}! بقالك ${d} يوم مختفي عن ${s} 👀 عدّي علينا وكارتك مستنيك! 🎁`,
+    en: (n, s, d) => `Hey ${n}, it's been ${d} days since your last visit at ${s} — we miss you! 🎁`,
+  },
+};
+
+function resolveCategory(cat?: BusinessCategory): BusinessCategory {
+  return cat && cat in NEARBY_COPY ? cat : "general";
+}
+
 /**
  * Playful Egyptian Arabic (+ emoji) automatic Wallet notification helpers,
- * with clean English counterparts when a shop switches notificationLang to "en".
+ * tailored to the shop's business category, with clean English counterparts
+ * when a shop switches notificationLang to "en".
  */
 export function nearbyDefaultMessage(opts: {
   shopName: string;
@@ -320,17 +436,19 @@ export function nearbyDefaultMessage(opts: {
   ready: boolean;
   branchName?: string;
   lang?: "ar" | "en";
+  category?: BusinessCategory;
 }): string {
   const lang = opts.lang === "en" ? "en" : "ar";
   const branchPart = opts.branchName ? ` (${opts.branchName})` : "";
+  const copy = NEARBY_COPY[resolveCategory(opts.category)];
   if (lang === "en") {
     return opts.ready
-      ? `You're near ${opts.shopName}${branchPart} — your reward (${opts.rewardLabel}) is ready! 🎉`
-      : `You're near ${opts.shopName}${branchPart} — pop in and scan your card! ☕`;
+      ? copy.enReady(opts.shopName, branchPart, opts.rewardLabel)
+      : copy.enEarn(opts.shopName, branchPart);
   }
   return opts.ready
-    ? `يا معلم إنت جنب ${opts.shopName}${branchPart} ومكافأتك (${opts.rewardLabel}) مستنياك — تعالى استلم! 🎉☕`
-    : `يا باشا إنت عدّيت جنب ${opts.shopName}${branchPart} — خش خد طلبك وجمّع ختمك! ☕🔥`;
+    ? copy.arReady(opts.shopName, branchPart, opts.rewardLabel)
+    : copy.arEarn(opts.shopName, branchPart);
 }
 
 export function welcomeWalletMessage(opts: {
@@ -361,13 +479,14 @@ export function comebackDefaultMessage(opts: {
   shopName: string;
   days: number;
   lang?: "ar" | "en";
+  category?: BusinessCategory;
 }): string {
   const lang = opts.lang === "en" ? "en" : "ar";
-  const name = (opts.name || "").trim();
-  if (lang === "en") {
-    return `Hey ${name || "there"}, it's been ${opts.days} days since your last visit at ${opts.shopName} — we miss you! ☕`;
-  }
-  return `يا ${name || "جميل"} بقالك ${opts.days} يوم مختفي عن ${opts.shopName} 👀 وحشتنا والله، عدّي علينا وكارتك مستنيك! ☕💛`;
+  const name = (opts.name || "").trim() || (lang === "en" ? "there" : "جميل");
+  const copy = COMEBACK_COPY[resolveCategory(opts.category)];
+  return lang === "en"
+    ? copy.en(name, opts.shopName, opts.days)
+    : copy.ar(name, opts.shopName, opts.days);
 }
 
 export function birthdayDefaultMessage(opts: {
@@ -375,13 +494,15 @@ export function birthdayDefaultMessage(opts: {
   shopName: string;
   bonusText?: string;
   lang?: "ar" | "en";
+  category?: BusinessCategory;
 }): string {
   const lang = opts.lang === "en" ? "en" : "ar";
   const name = (opts.name || "").trim();
+  const accent = NEARBY_COPY[resolveCategory(opts.category)].emoji;
   if (lang === "en") {
-    return `Happy Birthday ${name || "there"}! 🎂🎉 Celebrate with us at ${opts.shopName}${opts.bonusText ? ` — ${opts.bonusText}` : ""} 🎁`;
+    return `Happy Birthday ${name || "there"}! 🎂🎉 Celebrate with us at ${opts.shopName}${opts.bonusText ? ` — ${opts.bonusText}` : ""} ${accent}`;
   }
-  return `كل سنة وإنت طيب يا ${name || "جميل"}! 🎂🎉 عيد ميلادك علينا في ${opts.shopName}${opts.bonusText ? ` — ${opts.bonusText}` : ""} تعالى احتفل معانا! 🎁`;
+  return `كل سنة وإنت طيب يا ${name || "جميل"}! 🎂🎉 عيد ميلادك علينا في ${opts.shopName}${opts.bonusText ? ` — ${opts.bonusText}` : ""} تعالى احتفل معانا! ${accent}`;
 }
 
 export function vipUpgradeMessage(opts: {

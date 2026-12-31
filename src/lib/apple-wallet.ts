@@ -33,6 +33,7 @@ import {
 import { walletDesign } from "./wallet-card";
 import {
   cleanWhatsappDigits,
+  parseBusinessCategory,
   parseNotificationLang,
   parseShopBranches,
   parseShopGrowth,
@@ -568,6 +569,7 @@ export function buildApplePassJson(params: {
   };
 
   const branches = parseShopBranches(shop);
+  const category = parseBusinessCategory(shop.card_messages);
   if (branches.length > 0) {
     passJson.maxDistance = Math.max(50, Math.min(1000, branches[0].radiusMeters));
     passJson.locations = branches.slice(0, 10).map((b) => ({
@@ -582,6 +584,7 @@ export function buildApplePassJson(params: {
           ready: count >= target,
           branchName: branches.length > 1 ? b.name : undefined,
           lang: notifLang,
+          category,
         }),
     }));
   }

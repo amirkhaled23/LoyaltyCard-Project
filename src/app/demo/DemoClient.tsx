@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { CustomerCard } from "@/components/CustomerCard";
 import { qrSvgFor } from "@/lib/qr-svg";
+import { BUSINESS_CATEGORIES, type BusinessCategory } from "@/lib/shop-extras";
+import { nearbyDefaultMessage } from "@/lib/card-messages";
 
 const COLOR_SWATCHES = [
   "#A8532A",
@@ -96,6 +98,7 @@ export function DemoClient({
   const [rewardLabel, setRewardLabel] = useState(initial.reward);
   const [target, setTarget] = useState(initial.target);
   const [mode, setMode] = useState<"stamps" | "points">(initial.mode);
+  const [category, setCategory] = useState<BusinessCategory>("cafe");
   const [lat, setLat] = useState(initial.lat);
   const [lng, setLng] = useState(initial.lng);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
@@ -290,6 +293,24 @@ export function DemoClient({
                 onChange={(e) => setShopName(e.target.value)}
                 className="w-full h-[46px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px]"
               />
+            </div>
+
+            {/* Business Category */}
+            <div>
+              <label className="block text-[13px] font-semibold text-[#1C1917] mb-1">
+                {ar ? "نوع النشاط (لإشعارات اللوكيشن)" : "Business category"}
+              </label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value as BusinessCategory)}
+                className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13.5px]"
+              >
+                {BUSINESS_CATEGORIES.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.icon} {ar ? cat.labelAr : cat.labelEn}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {/* Logo Upload */}
@@ -538,9 +559,13 @@ export function DemoClient({
                       </span>
                     </div>
                     <p className="text-[12.5px] text-white/90 leading-snug">
-                      {ar
-                        ? `يا باشا إنت عدّيت جنب ${displayName} — خش خد طلبك وجمّع ختمك! ☕🔥`
-                        : `You're near ${displayName} — drop in and scan your card! ☕`}
+                      {nearbyDefaultMessage({
+                        shopName: displayName,
+                        rewardLabel,
+                        ready: demoCount >= target,
+                        lang,
+                        category,
+                      })}
                     </p>
                   </div>
                 </div>
