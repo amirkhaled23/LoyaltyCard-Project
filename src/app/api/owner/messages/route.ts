@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { isPassletConfigured } from "@/lib/passlet";
 import { isGoogleWalletEnabled } from "@/lib/google-wallet";
+import { isAppleWalletEnabled } from "@/lib/apple-wallet";
 import { deliverWalletMessage } from "@/lib/wallet-notify";
 import { isNearReward, memberBalance, shopUnit } from "@/lib/loyalty";
 import {
@@ -321,8 +322,12 @@ export async function POST(request: Request) {
     if (targets.length === 0) {
       return NextResponse.json({ error: "not_found" }, { status: 404 });
     }
-    // Allow sending if either a Passlet pass exists OR native Google Wallet is enabled.
-    if (!targets[0].passlet_pass_id && !isGoogleWalletEnabled()) {
+    // Allow sending if a Passlet pass exists OR either native wallet is enabled.
+    if (
+      !targets[0].passlet_pass_id &&
+      !isGoogleWalletEnabled() &&
+      !isAppleWalletEnabled()
+    ) {
       return NextResponse.json(
         { error: "no_pass", member: { name: targets[0].name } },
         { status: 409 }
@@ -360,7 +365,10 @@ export async function POST(request: Request) {
   }
 
   const targets = matched.filter(
-    (m) => Boolean(m.passlet_pass_id) || isGoogleWalletEnabled()
+    (m) =>
+      Boolean(m.passlet_pass_id) ||
+      isGoogleWalletEnabled() ||
+      isAppleWalletEnabled()
   );
 
   return send(shop, targets, parsed.data, total, withPass, matched.length);
@@ -400,7 +408,7 @@ async function send(
     return NextResponse.json({ needs_confirm: true, count }, { status: 409 });
   }
   if (count === 0) return NextResponse.json({ count: 0, sent: 0, failed: 0, google_native: 0, results: [] });
-  if (!isPassletConfigured() && !isGoogleWalletEnabled()) {
+  if (!isPassletConfigured() && !isGoogleWalletEnabled() && !isAppleWalletEnabled()) {
     return NextResponse.json({ error: "passlet_not_configured" }, { status: 503 });
   }
 
@@ -432,6 +440,7 @@ async function send(
       });
       const result = await deliverWalletMessage({
         memberId: member.id,
+        shopId: shop.id,
         passletPassId: member.passlet_pass_id,
         shopName: shop.name || "",
         message,

@@ -10,6 +10,7 @@ import { readGiftsTakenForToken } from "@/lib/gifts";
 import { CARD_LANG_COOKIE, LanguageProvider, type Language } from "@/lib/i18n";
 import { isPassletConfigured, sharedTemplateId } from "@/lib/passlet";
 import { isGoogleWalletEnabled } from "@/lib/google-wallet";
+import { isAppleWalletEnabled } from "@/lib/apple-wallet";
 import { parseShopGrowth } from "@/lib/shop-extras";
 import { SetupScreen } from "@/components/SetupScreen";
 import { CardView } from "./CardView";
@@ -183,6 +184,9 @@ export default async function CardPage({
           ? "error"
           : null;
 
+  const appleNativeEnabled = isAppleWalletEnabled();
+  const googleNativeEnabled = isGoogleWalletEnabled();
+
   return (
     <LanguageProvider initialLang={cardLang} cookieName={CARD_LANG_COOKIE}>
     <CardView
@@ -199,10 +203,11 @@ export default async function CardPage({
       stampShape={stampShape}
       logoShape={logoShape}
       wallet={{
-        configured: passletConfigured,
+        configured: passletConfigured || appleNativeEnabled || googleNativeEnabled,
         appleUrl: null,
         googleUrl: null,
-        googleNativeEnabled: isGoogleWalletEnabled(),
+        appleNativeEnabled,
+        googleNativeEnabled,
       }}
       build={process.env.VERCEL_GIT_COMMIT_SHA ?? null}
       program={program}

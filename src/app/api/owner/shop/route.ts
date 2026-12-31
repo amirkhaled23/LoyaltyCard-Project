@@ -4,6 +4,10 @@ import bcrypt from "bcryptjs";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { createLoyaltyClass } from "@/lib/wallet";
 import { ensureLoyaltyClass } from "@/lib/google-wallet";
+import {
+  isAppleWalletEnabled,
+  notifyAppleWalletShop,
+} from "@/lib/apple-wallet";
 import { toWesternDigits } from "@/lib/phone";
 import { syncPass } from "@/lib/passlet";
 import { parseMode } from "@/lib/loyalty";
@@ -526,6 +530,10 @@ export async function PATCH(request: Request) {
       console.error("[Google Wallet] Class refresh after shop save failed:", err);
     }
   });
+
+  if (isAppleWalletEnabled()) {
+    after(() => notifyAppleWalletShop(parsed.data.id).catch(() => {}));
+  }
 
   return NextResponse.json({
     ok: true,

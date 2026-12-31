@@ -6,6 +6,7 @@ import {
   type PassletMember,
   type PassletShop,
 } from "@/lib/passlet";
+import { isAppleWalletEnabled } from "@/lib/apple-wallet";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -66,6 +67,13 @@ export async function GET(
   const platform = new URL(request.url).searchParams.get("platform") === "google"
     ? "google"
     : "apple";
+
+  if (platform === "apple" && isAppleWalletEnabled()) {
+    return redirectNoStore(
+      `${origin}/api/wallet/apple/${encodeURIComponent(token)}`,
+      307
+    );
+  }
 
   try {
     let pass = await syncPass(member, shop);

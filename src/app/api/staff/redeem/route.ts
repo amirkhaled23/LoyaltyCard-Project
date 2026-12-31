@@ -3,7 +3,15 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getStaffSession } from "@/lib/staff-session";
 import { patchLoyaltyObjectInBackground } from "@/lib/wallet";
-import { patchGoogleLoyaltyObject } from "@/lib/google-wallet";
+import {
+  isGoogleWalletEnabled,
+  patchGoogleLoyaltyObject,
+} from "@/lib/google-wallet";
+import {
+  isAppleWalletEnabled,
+  notifyAppleWalletMember,
+} from "@/lib/apple-wallet";
+import { toastLine } from "@/lib/card-messages";
 import { syncPass } from "@/lib/passlet";
 import { recordVisit } from "@/lib/visits";
 import { resolveProgram, parseProgram, parsePointsTarget } from "@/lib/loyalty";
@@ -135,37 +143,50 @@ export async function POST(request: Request) {
       ).catch(() => {})
     );
 
-    after(async () => {
-      try {
-        await syncPass(
-          {
-            id: member.id,
-            name: member.name,
-            stamps: member.stamps,
-            card_token: member.card_token,
-            created_at: member.created_at,
-            passlet_pass_id: member.passlet_pass_id,
-            passlet_revision: member.passlet_revision,
-            points: next,
-            program: "points",
-          },
-          {
-            id: shopRow.id,
-            name: shopRow.name,
-            slug: shopRow.slug,
-            brand_color: shopRow.brand_color,
-            logo_url: shopRow.logo_url,
-            reward_target: shopRow.reward_target,
-            reward_label: shopRow.reward_label,
-            mode: "points",
-            points_target: pointsTarget,
-          },
-          { notify: "redeem" }
-        );
-      } catch (err) {
-        console.error("[Passlet] Points redeem sync failed:", err);
-      }
-    });
+    // Native Apple Wallet push (points redeem).
+    if (isAppleWalletEnabled()) {
+      const appleMsg = toastLine("used", 0, Date.now(), null, "points", "ar");
+      after(() =>
+        notifyAppleWalletMember(member.id, {
+          shopId: shopRow.id,
+          message: appleMsg,
+        }).catch(() => {})
+      );
+    }
+
+    if (member.passlet_pass_id || !isAppleWalletEnabled() || !isGoogleWalletEnabled()) {
+      after(async () => {
+        try {
+          await syncPass(
+            {
+              id: member.id,
+              name: member.name,
+              stamps: member.stamps,
+              card_token: member.card_token,
+              created_at: member.created_at,
+              passlet_pass_id: member.passlet_pass_id,
+              passlet_revision: member.passlet_revision,
+              points: next,
+              program: "points",
+            },
+            {
+              id: shopRow.id,
+              name: shopRow.name,
+              slug: shopRow.slug,
+              brand_color: shopRow.brand_color,
+              logo_url: shopRow.logo_url,
+              reward_target: shopRow.reward_target,
+              reward_label: shopRow.reward_label,
+              mode: "points",
+              points_target: pointsTarget,
+            },
+            { notify: "redeem" }
+          );
+        } catch (err) {
+          console.error("[Passlet] Points redeem sync failed:", err);
+        }
+      });
+    }
 
     return NextResponse.json({
       stamps: 0,
@@ -234,34 +255,47 @@ export async function POST(request: Request) {
       ).catch(() => {})
     );
 
-    after(async () => {
-      try {
-        await syncPass(
-          {
-            id: member.id,
-            name: member.name,
-            stamps: result.stamps,
-            card_token: member.card_token,
-            created_at: member.created_at,
-            passlet_pass_id: member.passlet_pass_id,
-            passlet_revision: member.passlet_revision,
-          },
-          {
-            id: shop.id,
-            name: shop.name,
-            slug: shop.slug,
-            brand_color: shop.brand_color,
-            logo_url: shop.logo_url,
-            reward_target: shop?.reward_target || 8,
-            reward_label: shop?.reward_label || "قهوة مجانية",
-          },
-          // Taking the reward is one of the few moments worth a wallet line.
-          { notify: "redeem" }
-        );
-      } catch (err) {
-        console.error("[Passlet] Redeem sync failed:", err);
-      }
-    });
+    // Native Apple Wallet push (stamp redeem).
+    if (isAppleWalletEnabled()) {
+      const appleMsg = toastLine("used", 0, Date.now(), null, "stamps", "ar");
+      after(() =>
+        notifyAppleWalletMember(member.id, {
+          shopId: shop.id,
+          message: appleMsg,
+        }).catch(() => {})
+      );
+    }
+
+    if (member.passlet_pass_id || !isAppleWalletEnabled() || !isGoogleWalletEnabled()) {
+      after(async () => {
+        try {
+          await syncPass(
+            {
+              id: member.id,
+              name: member.name,
+              stamps: result.stamps,
+              card_token: member.card_token,
+              created_at: member.created_at,
+              passlet_pass_id: member.passlet_pass_id,
+              passlet_revision: member.passlet_revision,
+            },
+            {
+              id: shop.id,
+              name: shop.name,
+              slug: shop.slug,
+              brand_color: shop.brand_color,
+              logo_url: shop.logo_url,
+              reward_target: shop?.reward_target || 8,
+              reward_label: shop?.reward_label || "قهوة مجانية",
+            },
+            // Taking the reward is one of the few moments worth a wallet line.
+            { notify: "redeem" }
+          );
+        } catch (err) {
+          console.error("[Passlet] Redeem sync failed:", err);
+        }
+      });
+    }
   }
 
   return NextResponse.json({

@@ -5,6 +5,10 @@ import {
   ensureLoyaltyClass,
   isGoogleWalletEnabled,
 } from "@/lib/google-wallet";
+import {
+  isAppleWalletEnabled,
+  notifyAppleWalletShop,
+} from "@/lib/apple-wallet";
 
 /**
  * The wallet card's own colours and strip, saved per shop.
@@ -166,6 +170,11 @@ export async function POST(request: Request) {
         );
       }
     });
+  }
+
+  if (isAppleWalletEnabled()) {
+    const shopId = shop.id;
+    after(() => notifyAppleWalletShop(shopId).catch(() => {}));
   }
 
   return NextResponse.json({

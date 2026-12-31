@@ -208,6 +208,7 @@ export function CardView({
     configured: boolean;
     appleUrl: string | null;
     googleUrl: string | null;
+    appleNativeEnabled?: boolean;
     googleNativeEnabled?: boolean;
   };
   /** Which wallet the pass could not be added to, when the last try failed. */
@@ -500,11 +501,26 @@ export function CardView({
   // with a line of text rather than a pass, which is what the notice is for.
   const walletHref = (platform: "apple" | "google") =>
     `/api/wallet/${encodeURIComponent(token)}?platform=${platform}`;
+  const appleNativeHref = `/api/wallet/apple/${encodeURIComponent(token)}`;
   const googleNativeHref = `/api/wallet/google/${encodeURIComponent(token)}`;
-  const walletActions: { key: "apple" | "google"; href: string; label: string }[] = [];
+  const walletActions: {
+    key: "apple" | "google";
+    href: string;
+    label: string;
+    sameTab?: boolean;
+  }[] = [];
   if (deviceWallet === "apple") {
-    const href = wallet.appleUrl || (wallet.configured ? walletHref("apple") : null);
-    if (href) walletActions.push({ key: "apple", href, label: "Apple Wallet" });
+    if (wallet.appleNativeEnabled) {
+      walletActions.push({
+        key: "apple",
+        href: appleNativeHref,
+        label: "Apple Wallet",
+        sameTab: true,
+      });
+    } else {
+      const href = wallet.appleUrl || (wallet.configured ? walletHref("apple") : null);
+      if (href) walletActions.push({ key: "apple", href, label: "Apple Wallet" });
+    }
   } else if (deviceWallet === "google") {
     if (wallet.googleNativeEnabled) {
       walletActions.push({
@@ -532,8 +548,13 @@ export function CardView({
         ? t.appleMissing
         : walletNotice === "error"
           ? t.walletError
-          : wallet.configured || (wallet.googleNativeEnabled && walletActions.length > 0)
-            ? deviceChecked && deviceWallet === null && !wallet.googleNativeEnabled
+          : wallet.configured ||
+              ((wallet.googleNativeEnabled || wallet.appleNativeEnabled) &&
+                walletActions.length > 0)
+            ? deviceChecked &&
+              deviceWallet === null &&
+              !wallet.googleNativeEnabled &&
+              !wallet.appleNativeEnabled
               ? t.walletPhoneHint
               : t.browserCard
             : t.walletOff;
@@ -605,8 +626,7 @@ export function CardView({
           <a
             key={action.key}
             href={action.href}
-            target="_blank"
-            rel="noopener noreferrer"
+            {...(action.sameTab ? {} : { target: "_blank", rel: "noopener noreferrer" })}
             style={{
               marginTop: 16,
               height: 52,
