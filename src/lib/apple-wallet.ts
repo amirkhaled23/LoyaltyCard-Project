@@ -640,12 +640,14 @@ export async function generateApplePass(params: {
     files.set("icon@3x.png", logoBundle.icon3x);
     files.set("logo.png", logoBundle.logo1x);
     files.set("logo@2x.png", logoBundle.logo2x);
+    files.set("logo@3x.png", logoBundle.logo3x);
   } else {
     files.set("icon.png", renderIconPng(29, design.bg));
     files.set("icon@2x.png", renderIconPng(58, design.bg));
     files.set("icon@3x.png", renderIconPng(87, design.bg));
-    files.set("logo.png", renderIconPng(60, design.bg));
-    files.set("logo@2x.png", renderIconPng(120, design.bg));
+    files.set("logo.png", renderIconPng(50, design.bg));
+    files.set("logo@2x.png", renderIconPng(100, design.bg));
+    files.set("logo@3x.png", renderIconPng(150, design.bg));
   }
 
   if (fetchedStrip) {

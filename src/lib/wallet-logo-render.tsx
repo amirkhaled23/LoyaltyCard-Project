@@ -1,5 +1,6 @@
 import { inflateSync } from "node:zlib";
 import { ImageResponse } from "next/og";
+import { encodeRgbPng } from "./icon-png";
 
 export interface AppleWalletLogoBundle {
   icon1x: Buffer;
@@ -7,6 +8,139 @@ export interface AppleWalletLogoBundle {
   icon3x: Buffer;
   logo1x: Buffer;
   logo2x: Buffer;
+  logo3x: Buffer;
+}
+
+function parseHexRgb(hex: string): [number, number, number] {
+  const clean = (hex || "").replace("#", "").trim();
+  const value = /^[0-9a-fA-F]{6}$/.test(clean) ? clean : "A8532A";
+  return [
+    parseInt(value.slice(0, 2), 16),
+    parseInt(value.slice(2, 4), 16),
+    parseInt(value.slice(4, 6), 16),
+  ];
+}
+
+/**
+ * Converts an 8-bit PNG (RGBA or RGB) into a strict 24-bit opaque RGB PNG
+ * (`colorType = 2`) with an explicit `sRGB` chunk so iOS 18/26 SpringBoard and
+ * IconServices decode and mask Apple Wallet notification icons cleanly.
+ * Returns the original buffer unchanged if decoding fails.
+ */
+export function convertRgbaPngToOpaqueSrgb(
+  pngBuf: Buffer,
+  bgHex: string
+): Buffer {
+  if (
+    pngBuf.length < 33 ||
+    pngBuf[0] !== 0x89 ||
+    pngBuf[1] !== 0x50 ||
+    pngBuf[2] !== 0x4e ||
+    pngBuf[3] !== 0x47
+  ) {
+    return pngBuf;
+  }
+
+  let offset = 8;
+  let width = 0;
+  let height = 0;
+  let bitDepth = 0;
+  let colorType = 0;
+  let interlace = 0;
+  const idats: Buffer[] = [];
+
+  while (offset + 8 <= pngBuf.length) {
+    const length = pngBuf.readUInt32BE(offset);
+    const type = pngBuf.toString("ascii", offset + 4, offset + 8);
+    const dataStart = offset + 8;
+    const dataEnd = dataStart + length;
+    if (dataEnd + 4 > pngBuf.length) break;
+    const data = pngBuf.subarray(dataStart, dataEnd);
+
+    if (type === "IHDR" && data.length >= 13) {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      bitDepth = data[8];
+      colorType = data[9];
+      interlace = data[12];
+    } else if (type === "IDAT") {
+      idats.push(data);
+    } else if (type === "IEND") {
+      break;
+    }
+    offset = dataEnd + 4;
+  }
+
+  if (
+    width <= 0 ||
+    height <= 0 ||
+    bitDepth !== 8 ||
+    interlace !== 0 ||
+    (colorType !== 6 && colorType !== 2) ||
+    idats.length === 0
+  ) {
+    return pngBuf;
+  }
+
+  const bpp = colorType === 6 ? 4 : 3;
+  try {
+    const inflated = inflateSync(Buffer.concat(idats));
+    const stride = width * bpp;
+    const rowBytes = stride + 1;
+    if (inflated.length < height * rowBytes) {
+      return pngBuf;
+    }
+
+    const [bgR, bgG, bgB] = parseHexRgb(bgHex);
+    const rgb = new Uint8Array(width * height * 3);
+    let prev = Buffer.alloc(stride);
+    let curr = Buffer.alloc(stride);
+
+    for (let y = 0; y < height; y++) {
+      const filter = inflated[y * rowBytes];
+      const srcStart = y * rowBytes + 1;
+      for (let i = 0; i < stride; i++) {
+        const raw = inflated[srcStart + i];
+        const left = i >= bpp ? curr[i - bpp] : 0;
+        const up = y > 0 ? prev[i] : 0;
+        const upLeft = y > 0 && i >= bpp ? prev[i - bpp] : 0;
+        let val = raw;
+        if (filter === 1) val = (raw + left) & 0xff;
+        else if (filter === 2) val = (raw + up) & 0xff;
+        else if (filter === 3) val = (raw + ((left + up) >> 1)) & 0xff;
+        else if (filter === 4) val = (raw + paeth(left, up, upLeft)) & 0xff;
+        curr[i] = val;
+      }
+
+      const rowDstBase = y * width * 3;
+      if (colorType === 6) {
+        for (let x = 0; x < width; x++) {
+          const si = x * 4;
+          const di = rowDstBase + x * 3;
+          const a = curr[si + 3] / 255;
+          rgb[di] = Math.round(curr[si] * a + bgR * (1 - a));
+          rgb[di + 1] = Math.round(curr[si + 1] * a + bgG * (1 - a));
+          rgb[di + 2] = Math.round(curr[si + 2] * a + bgB * (1 - a));
+        }
+      } else {
+        for (let x = 0; x < width; x++) {
+          const si = x * 3;
+          const di = rowDstBase + x * 3;
+          rgb[di] = curr[si];
+          rgb[di + 1] = curr[si + 1];
+          rgb[di + 2] = curr[si + 2];
+        }
+      }
+
+      const tmp = prev;
+      prev = curr;
+      curr = tmp;
+    }
+
+    return encodeRgbPng(width, height, rgb);
+  } catch {
+    return pngBuf;
+  }
 }
 
 const DEFAULT_TIMEOUT_MS = 3_500;
@@ -256,7 +390,8 @@ async function renderSquarePng(
     { width: size, height: size }
   );
 
-  return Buffer.from(await res.arrayBuffer());
+  const rawPng = Buffer.from(await res.arrayBuffer());
+  return convertRgbaPngToOpaqueSrgb(rawPng, bg);
 }
 
 /**
@@ -312,19 +447,23 @@ export async function renderAppleWalletLogos(params: {
     const dataUrl = `data:${mime};base64,${buf.toString("base64")}`;
 
     // Render exact Apple Wallet notification icon dimensions (29 / 58 / 87)
-    // and reuse icon3x (87px) for pass header logos.
-    const [icon1x, icon2x, icon3x] = await Promise.all([
+    // and exact pass header logo dimensions (50 / 100 / 150).
+    const [icon1x, icon2x, icon3x, logo1x, logo2x, logo3x] = await Promise.all([
       renderSquarePng(29, dataUrl, ratio, bg),
       renderSquarePng(58, dataUrl, ratio, bg),
       renderSquarePng(87, dataUrl, ratio, bg),
+      renderSquarePng(50, dataUrl, ratio, bg),
+      renderSquarePng(100, dataUrl, ratio, bg),
+      renderSquarePng(150, dataUrl, ratio, bg),
     ]);
 
     return {
       icon1x,
       icon2x,
       icon3x,
-      logo1x: icon3x,
-      logo2x: icon3x,
+      logo1x,
+      logo2x,
+      logo3x,
     };
   } catch (err) {
     console.warn(

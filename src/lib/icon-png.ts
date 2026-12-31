@@ -39,6 +39,38 @@ function parseHex(hex: string): [number, number, number] {
   ];
 }
 
+export function encodeRgbPng(
+  width: number,
+  height: number,
+  rgbPixels: Uint8Array
+): Buffer {
+  const rowWidth = width * 3;
+  const raw = Buffer.alloc(height * (rowWidth + 1));
+  for (let y = 0; y < height; y++) {
+    const dstStart = y * (rowWidth + 1);
+    raw[dstStart] = 0;
+    const srcStart = y * rowWidth;
+    raw.set(rgbPixels.subarray(srcStart, srcStart + rowWidth), dstStart + 1);
+  }
+
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 2; // truecolour RGB (opaque, no alpha)
+  ihdr[10] = 0;
+  ihdr[11] = 0;
+  ihdr[12] = 0;
+
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("sRGB", Buffer.from([0])),
+    chunk("IDAT", deflateSync(raw)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
 /**
  * Draws the shop icon: brand-coloured square with a white stamp ring and dot.
  * Written by hand so the app does not depend on an image service or binary
@@ -59,10 +91,8 @@ export function renderIconPng(
   const dot = big * (maskable ? 0.085 : 0.105);
   const perPixel = samples * samples;
 
-  const raw = Buffer.alloc(size * (size * 4 + 1));
+  const rgb = new Uint8Array(size * size * 3);
   for (let y = 0; y < size; y++) {
-    const rowStart = y * (size * 4 + 1);
-    raw[rowStart] = 0;
     for (let x = 0; x < size; x++) {
       let white = 0;
       for (let sy = 0; sy < samples; sy++) {
@@ -74,27 +104,12 @@ export function renderIconPng(
         }
       }
       const a = white / perPixel;
-      const i = rowStart + 1 + x * 4;
-      raw[i] = Math.round(255 * a + r * (1 - a));
-      raw[i + 1] = Math.round(255 * a + g * (1 - a));
-      raw[i + 2] = Math.round(255 * a + b * (1 - a));
-      raw[i + 3] = 255;
+      const i = (y * size + x) * 3;
+      rgb[i] = Math.round(255 * a + r * (1 - a));
+      rgb[i + 1] = Math.round(255 * a + g * (1 - a));
+      rgb[i + 2] = Math.round(255 * a + b * (1 - a));
     }
   }
 
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0);
-  ihdr.writeUInt32BE(size, 4);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 6; // truecolour with alpha
-  ihdr[10] = 0;
-  ihdr[11] = 0;
-  ihdr[12] = 0;
-
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk("IHDR", ihdr),
-    chunk("IDAT", deflateSync(raw)),
-    chunk("IEND", Buffer.alloc(0)),
-  ]);
+  return encodeRgbPng(size, size, rgb);
 }
