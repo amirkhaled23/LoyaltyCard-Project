@@ -5,7 +5,6 @@ import { getStaffSession } from "@/lib/staff-session";
 import { patchLoyaltyObjectInBackground } from "@/lib/wallet";
 import {
   detectUnlockedReward,
-  isGoogleWalletEnabled,
   patchGoogleLoyaltyObject,
 } from "@/lib/google-wallet";
 import {
@@ -186,17 +185,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "حصلت مشكلة، جرّب تاني" }, { status: 500 });
     }
 
-    // The visit log is bookkeeping for the owner's numbers, not part of the
-    // answer: it lands after the reply so the counter does not wait for it.
-    after(() =>
-      recordVisit({
-        shopId: session.shopId,
-        memberId: member.id,
-        kind: "stamp",
-        staffLabel,
-      }).catch(() => {})
-    );
-
     const unlockedRewardLabel = detectUnlockedReward({
       prevCount: base,
       nextCount: next,
@@ -204,7 +192,15 @@ export async function POST(request: Request) {
       rewardLabel: shopRow.reward_label,
       rewardTiers: shopRow.reward_tiers,
     });
-    after(() =>
+    // Start visit logging & wallet pushes immediately so they run in flight
+    // while the response flushes; after() keeps Vercel alive until settled.
+    const bgTasks: Promise<unknown>[] = [
+      recordVisit({
+        shopId: session.shopId,
+        memberId: member.id,
+        kind: "stamp",
+        staffLabel,
+      }).catch(() => {}),
       patchGoogleLoyaltyObject(
         {
           id: member.id,
@@ -231,10 +227,8 @@ export async function POST(request: Request) {
           card_messages: shopExtras.card_messages,
         },
         { unlockedRewardLabel, notify: "stamp" }
-      ).catch(() => {})
-    );
-
-    // Native Apple Wallet push (points earn).
+      ).catch(() => {}),
+    ];
     if (isAppleWalletEnabled()) {
       const appleMsg = unlockedRewardLabel
         ? `مبروك! مكافأتك جاهزة في ${shopRow.name}: ${unlockedRewardLabel}`
@@ -246,13 +240,14 @@ export async function POST(request: Request) {
             "points",
             "ar"
           );
-      after(() =>
+      bgTasks.push(
         notifyAppleWalletMember(member.id, {
           shopId: shopRow.id,
           message: appleMsg,
         }).catch(() => {})
       );
     }
+    after(() => Promise.allSettled(bgTasks));
 
     return NextResponse.json({
       points: next,
@@ -322,14 +317,6 @@ export async function POST(request: Request) {
 
   if (result.applied) {
     const shop = shopRow;
-    after(() =>
-      recordVisit({
-        shopId: session.shopId,
-        memberId: parsed.data.memberId,
-        kind: "stamp",
-        staffLabel,
-      }).catch(() => {})
-    );
     void patchLoyaltyObjectInBackground({
       memberId: parsed.data.memberId,
       stamps: result.stamps,
@@ -344,7 +331,13 @@ export async function POST(request: Request) {
       rewardLabel: shop.reward_label,
       rewardTiers: shop.reward_tiers,
     });
-    after(() =>
+    const bgTasks: Promise<unknown>[] = [
+      recordVisit({
+        shopId: session.shopId,
+        memberId: parsed.data.memberId,
+        kind: "stamp",
+        staffLabel,
+      }).catch(() => {}),
       patchGoogleLoyaltyObject(
         {
           id: member.id,
@@ -370,10 +363,8 @@ export async function POST(request: Request) {
           card_messages: shopExtras.card_messages,
         },
         { unlockedRewardLabel, notify: "stamp" }
-      ).catch(() => {})
-    );
-
-    // Native Apple Wallet push (stamp earn).
+      ).catch(() => {}),
+    ];
     if (isAppleWalletEnabled()) {
       const appleMsg = unlockedRewardLabel
         ? `مبروك! مكافأتك جاهزة في ${shop.name}: ${unlockedRewardLabel}`
@@ -385,13 +376,14 @@ export async function POST(request: Request) {
             "stamps",
             "ar"
           );
-      after(() =>
+      bgTasks.push(
         notifyAppleWalletMember(member.id, {
           shopId: shop.id,
           message: appleMsg,
         }).catch(() => {})
       );
     }
+    after(() => Promise.allSettled(bgTasks));
   }
 
   return NextResponse.json({

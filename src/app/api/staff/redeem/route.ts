@@ -3,10 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getStaffSession } from "@/lib/staff-session";
 import { patchLoyaltyObjectInBackground } from "@/lib/wallet";
-import {
-  isGoogleWalletEnabled,
-  patchGoogleLoyaltyObject,
-} from "@/lib/google-wallet";
+import { patchGoogleLoyaltyObject } from "@/lib/google-wallet";
 import {
   isAppleWalletEnabled,
   notifyAppleWalletMember,
@@ -91,28 +88,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "حصلت مشكلة، جرّب تاني" }, { status: 500 });
     }
 
-    after(() =>
+    const bgTasks: Promise<unknown>[] = [
       recordVisit({
         shopId: session.shopId,
         memberId: member.id,
         kind: "redeem",
         staffLabel,
-      }).catch(() => {})
-    );
-
-    // The event log is what the card reads to know the cycle restarted, and it
-    // is also where the member's own history comes from; a points redemption
-    // belongs in it exactly like a stamp one.
-    await admin.from("stamp_events").insert({
-      shop_id: session.shopId,
-      member_id: member.id,
-      kind: "redeem",
-      delta: -pointsTarget,
-      idempotency_key: `points-redeem:${parsed.data.idempotencyKey}`,
-      staff_label: staffLabel,
-    });
-
-    after(() =>
+      }).catch(() => {}),
       patchGoogleLoyaltyObject(
         {
           id: member.id,
@@ -139,19 +121,31 @@ export async function POST(request: Request) {
           card_messages: redeemMode.card_messages,
         },
         { notify: "redeem" }
-      ).catch(() => {})
-    );
-
-    // Native Apple Wallet push (points redeem).
+      ).catch(() => {}),
+    ];
     if (isAppleWalletEnabled()) {
       const appleMsg = toastLine("used", 0, Date.now(), null, "points", "ar");
-      after(() =>
+      bgTasks.push(
         notifyAppleWalletMember(member.id, {
           shopId: shopRow.id,
           message: appleMsg,
         }).catch(() => {})
       );
     }
+
+    // The event log is what the card reads to know the cycle restarted, and it
+    // is also where the member's own history comes from; a points redemption
+    // belongs in it exactly like a stamp one.
+    await admin.from("stamp_events").insert({
+      shop_id: session.shopId,
+      member_id: member.id,
+      kind: "redeem",
+      delta: -pointsTarget,
+      idempotency_key: `points-redeem:${parsed.data.idempotencyKey}`,
+      staff_label: staffLabel,
+    });
+
+    after(() => Promise.allSettled(bgTasks));
 
     return NextResponse.json({
       stamps: 0,
@@ -175,15 +169,6 @@ export async function POST(request: Request) {
   const shop = Array.isArray(member.shops) ? member.shops[0] : member.shops;
 
   if (result.applied) {
-    after(() =>
-      recordVisit({
-        shopId: session.shopId,
-        memberId: parsed.data.memberId,
-        kind: "redeem",
-        staffLabel,
-      }).catch(() => {})
-    );
-
     void patchLoyaltyObjectInBackground({
       memberId: parsed.data.memberId,
       stamps: result.stamps,
@@ -191,7 +176,13 @@ export async function POST(request: Request) {
       rewardLabel: shop?.reward_label || "قهوة مجانية",
     });
 
-    after(() =>
+    const bgTasks: Promise<unknown>[] = [
+      recordVisit({
+        shopId: session.shopId,
+        memberId: parsed.data.memberId,
+        kind: "redeem",
+        staffLabel,
+      }).catch(() => {}),
       patchGoogleLoyaltyObject(
         {
           id: member.id,
@@ -217,19 +208,18 @@ export async function POST(request: Request) {
           card_messages: redeemMode.card_messages,
         },
         { notify: "redeem" }
-      ).catch(() => {})
-    );
-
-    // Native Apple Wallet push (stamp redeem).
+      ).catch(() => {}),
+    ];
     if (isAppleWalletEnabled()) {
       const appleMsg = toastLine("used", 0, Date.now(), null, "stamps", "ar");
-      after(() =>
+      bgTasks.push(
         notifyAppleWalletMember(member.id, {
           shopId: shop.id,
           message: appleMsg,
         }).catch(() => {})
       );
     }
+    after(() => Promise.allSettled(bgTasks));
   }
 
   return NextResponse.json({

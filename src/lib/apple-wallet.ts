@@ -332,7 +332,6 @@ async function fetchPngWithTimeout(
   try {
     const res = await fetch(url, {
       signal: AbortSignal.timeout(timeoutMs),
-      cache: "no-store",
     });
     if (!res.ok) return null;
     const buf = Buffer.from(await res.arrayBuffer());
@@ -600,8 +599,12 @@ export async function generateApplePass(params: {
     params.shop.brand_color || "",
   ].join("|");
   const logoCacheKey = customLogoUrl ? `${customLogoUrl}|${design.bg}` : "";
+  const designVer = createHash("sha1")
+    .update(designFingerprint)
+    .digest("hex")
+    .slice(0, 8);
   const stripSourceUrl = params.shop.wallet_strip_url
-    ? `${publicOrigin}/api/wallet/hero/${encodeURIComponent(params.shop.slug)}`
+    ? `${publicOrigin}/api/wallet/hero/${encodeURIComponent(params.shop.slug)}?v=${designVer}`
     : "";
 
   const logoBundlePromise: Promise<AppleWalletLogoBundle | null> = customLogoUrl
@@ -771,10 +774,57 @@ async function sendSingleApnsPush(
   return fastRes;
 }
 
+let cachedApnsClient: http2.ClientHttp2Session | null = null;
+let cachedApnsKey = "";
+
+function resetApnsClient(): void {
+  const old = cachedApnsClient;
+  cachedApnsClient = null;
+  cachedApnsKey = "";
+  if (old) {
+    try {
+      old.close();
+    } catch {
+      // Ignore close errors.
+    }
+  }
+}
+
+function getApnsClient(cfg: AppleWalletConfig): http2.ClientHttp2Session {
+  const sessionKey = `${cfg.passTypeId}:${cfg.teamId}`;
+  if (
+    cachedApnsClient &&
+    cachedApnsKey === sessionKey &&
+    !cachedApnsClient.closed &&
+    !cachedApnsClient.destroyed
+  ) {
+    return cachedApnsClient;
+  }
+
+  resetApnsClient();
+  const client = http2.connect(APNS_HOST, {
+    cert: cfg.certPem,
+    key: cfg.keyPem,
+  });
+  const clear = () => {
+    if (cachedApnsClient === client) {
+      cachedApnsClient = null;
+      cachedApnsKey = "";
+    }
+  };
+  client.on("error", clear);
+  client.on("close", clear);
+  client.on("goaway", clear);
+  cachedApnsClient = client;
+  cachedApnsKey = sessionKey;
+  return client;
+}
+
 /**
- * Sends silent Apple Wallet update pushes over HTTP/2 APNs using the Pass Type ID
- * certificate and key. Returns tokens Apple reports as expired/invalid so callers
- * can prune them automatically.
+ * Sends silent Apple Wallet update pushes over a persistent HTTP/2 APNs session
+ * using the Pass Type ID certificate and key. Reuses the TLS connection across
+ * warm serverless invocations so pushes fire in milliseconds instead of waiting
+ * on a new mutual-TLS handshake every stamp.
  */
 export async function sendApplePassPush(
   pushTokens: string[]
@@ -791,21 +841,22 @@ export async function sendApplePassPush(
   let failed = 0;
   const removedTokens: string[] = [];
 
-  let client: http2.ClientHttp2Session | null = null;
   try {
-    client = http2.connect(APNS_HOST, {
-      cert: cfg.certPem,
-      key: cfg.keyPem,
-    });
-    client.on("error", () => {
-      // Errors surface per-request below; avoid unhandled EventEmitter crashes.
-    });
-
+    const client = getApnsClient(cfg);
     const results = await Promise.all(
-      uniqueTokens.map(async (token) => ({
-        token,
-        res: await sendSingleApnsPush(client!, token, cfg.passTypeId),
-      }))
+      uniqueTokens.map(async (token) => {
+        const res = await sendSingleApnsPush(client, token, cfg.passTypeId);
+        // Retry once on a fresh HTTP/2 session if a cached connection dropped.
+        if (res.status === 0) {
+          resetApnsClient();
+          const freshClient = getApnsClient(cfg);
+          return {
+            token,
+            res: await sendSingleApnsPush(freshClient, token, cfg.passTypeId),
+          };
+        }
+        return { token, res };
+      })
     );
 
     for (const { token, res } of results) {
@@ -826,17 +877,12 @@ export async function sendApplePassPush(
       }
     }
   } catch (err) {
+    resetApnsClient();
     failed += uniqueTokens.length - sent - removedTokens.length;
     console.error(
       "[Apple Wallet APNs] Connection error:",
       err instanceof Error ? err.message : String(err)
     );
-  } finally {
-    try {
-      client?.close();
-    } catch {
-      // Ignore close errors.
-    }
   }
 
   return { sent, removedTokens, failed };
@@ -896,7 +942,25 @@ export async function loadMemberAndShopForApplePass(query: {
     req = req.eq("id", query.memberId);
   }
 
-  const { data: row, error } = await req.maybeSingle();
+  const stateQuery = query.memberId
+    ? (async () => {
+        try {
+          const res = await admin
+            .from("apple_wallet_pass_state")
+            .select("last_message, last_message_at, pass_updated_at")
+            .eq("member_id", query.memberId!)
+            .maybeSingle();
+          return res.error ? null : res.data;
+        } catch {
+          return null;
+        }
+      })()
+    : null;
+
+  const [{ data: row, error }, prefetchedState] = await Promise.all([
+    req.maybeSingle(),
+    stateQuery ?? Promise.resolve(null),
+  ]);
   if (error || !row) return null;
 
   const shopRaw = (Array.isArray(row.shops) ? row.shops[0] : row.shops) as Record<
@@ -912,25 +976,30 @@ export async function loadMemberAndShopForApplePass(query: {
       ? String(row.created_at)
       : null;
 
-  try {
-    const { data: stateRow, error: stateErr } = await admin
-      .from("apple_wallet_pass_state")
-      .select("last_message, last_message_at, pass_updated_at")
-      .eq("member_id", row.id)
-      .maybeSingle();
-    if (!stateErr && stateRow) {
-      if (typeof stateRow.last_message === "string" && stateRow.last_message.trim()) {
-        lastMessage = stateRow.last_message.trim();
-      }
-      if (stateRow.last_message_at) {
-        lastMessageAt = String(stateRow.last_message_at);
-      }
-      if (stateRow.pass_updated_at) {
-        passUpdatedAt = String(stateRow.pass_updated_at);
-      }
+  let stateRow = prefetchedState;
+  if (!query.memberId) {
+    try {
+      const { data, error: stateErr } = await admin
+        .from("apple_wallet_pass_state")
+        .select("last_message, last_message_at, pass_updated_at")
+        .eq("member_id", row.id)
+        .maybeSingle();
+      if (!stateErr) stateRow = data;
+    } catch {
+      // Table may not be migrated yet; fail open.
     }
-  } catch {
-    // Table may not be migrated yet; fail open.
+  }
+
+  if (stateRow) {
+    if (typeof stateRow.last_message === "string" && stateRow.last_message.trim()) {
+      lastMessage = stateRow.last_message.trim();
+    }
+    if (stateRow.last_message_at) {
+      lastMessageAt = String(stateRow.last_message_at);
+    }
+    if (stateRow.pass_updated_at) {
+      passUpdatedAt = String(stateRow.pass_updated_at);
+    }
   }
 
   return {
