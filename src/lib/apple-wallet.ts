@@ -26,6 +26,10 @@ import {
   resolveProgram,
 } from "./loyalty";
 import { renderIconPng } from "./icon-png";
+import {
+  renderAppleWalletLogos,
+  type AppleWalletLogoBundle,
+} from "./wallet-logo-render";
 import { walletDesign } from "./wallet-card";
 import { cleanWhatsappDigits, parseShopGrowth } from "./shop-extras";
 import { detectCardLang } from "./card-messages";
@@ -268,6 +272,34 @@ function signManifestDetachedDer(
 const ASSET_CACHE_TTL_MS = 10 * 60 * 1000;
 const ASSET_CACHE_MAX_ENTRIES = 100;
 const assetCache = new Map<string, { buf: Buffer; expiresAt: number }>();
+const logoBundleCache = new Map<
+  string,
+  { bundle: AppleWalletLogoBundle; expiresAt: number }
+>();
+
+function getCachedLogoBundle(cacheKey: string): AppleWalletLogoBundle | null {
+  const entry = logoBundleCache.get(cacheKey);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    logoBundleCache.delete(cacheKey);
+    return null;
+  }
+  return entry.bundle;
+}
+
+function setCachedLogoBundle(
+  cacheKey: string,
+  bundle: AppleWalletLogoBundle
+): void {
+  if (logoBundleCache.size >= ASSET_CACHE_MAX_ENTRIES) {
+    const oldestKey = logoBundleCache.keys().next().value;
+    if (oldestKey) logoBundleCache.delete(oldestKey);
+  }
+  logoBundleCache.set(cacheKey, {
+    bundle,
+    expiresAt: Date.now() + ASSET_CACHE_TTL_MS,
+  });
+}
 
 function getCachedAsset(cacheKey: string): Buffer | null {
   const entry = assetCache.get(cacheKey);
@@ -556,11 +588,6 @@ export async function generateApplePass(params: {
   const files = new Map<string, Buffer>();
   files.set("pass.json", passJsonBuf);
 
-  // Guaranteed icon assets rendered locally (zero network failure risk).
-  files.set("icon.png", renderIconPng(29, design.bg));
-  files.set("icon@2x.png", renderIconPng(58, design.bg));
-  files.set("icon@3x.png", renderIconPng(87, design.bg));
-
   const customLogoUrl = (params.shop.wallet_logo_url || params.shop.logo_url || "").trim();
   const designFingerprint = [
     params.shop.wallet_logo_url || "",
@@ -572,38 +599,28 @@ export async function generateApplePass(params: {
     params.shop.wallet_bg_color || "",
     params.shop.brand_color || "",
   ].join("|");
-  const renderedLogoUrl =
-    customLogoUrl && params.shop.slug
-      ? `${publicOrigin}/api/wallet/logo/${encodeURIComponent(params.shop.slug)}`
-      : "";
+  const logoCacheKey = customLogoUrl ? `${customLogoUrl}|${design.bg}` : "";
   const stripSourceUrl = params.shop.wallet_strip_url
     ? `${publicOrigin}/api/wallet/hero/${encodeURIComponent(params.shop.slug)}`
     : "";
 
-  const [fetchedLogo, fetchedStrip] = await Promise.all([
-    renderedLogoUrl
-      ? fetchPngWithTimeout(
-          renderedLogoUrl,
-          ASSET_TIMEOUT_MS,
-          `logo:${renderedLogoUrl}:${designFingerprint}`
-        ).then(
-          (buf) =>
-            buf ||
-            (customLogoUrl
-              ? fetchPngWithTimeout(
-                  customLogoUrl,
-                  ASSET_TIMEOUT_MS,
-                  `logo-raw:${customLogoUrl}:${designFingerprint}`
-                )
-              : null)
-        )
-      : customLogoUrl
-        ? fetchPngWithTimeout(
-            customLogoUrl,
-            ASSET_TIMEOUT_MS,
-            `logo-raw:${customLogoUrl}:${designFingerprint}`
-          )
-        : Promise.resolve(null),
+  const logoBundlePromise: Promise<AppleWalletLogoBundle | null> = customLogoUrl
+    ? (() => {
+        const cached = getCachedLogoBundle(logoCacheKey);
+        if (cached) return Promise.resolve(cached);
+        return renderAppleWalletLogos({
+          sourceUrl: customLogoUrl,
+          cardBg: design.bg,
+          timeoutMs: ASSET_TIMEOUT_MS,
+        }).then((bundle) => {
+          if (bundle) setCachedLogoBundle(logoCacheKey, bundle);
+          return bundle;
+        });
+      })()
+    : Promise.resolve(null);
+
+  const [logoBundle, fetchedStrip] = await Promise.all([
+    logoBundlePromise,
     stripSourceUrl
       ? fetchPngWithTimeout(
           stripSourceUrl,
@@ -613,10 +630,17 @@ export async function generateApplePass(params: {
       : Promise.resolve(null),
   ]);
 
-  if (fetchedLogo) {
-    files.set("logo.png", fetchedLogo);
-    files.set("logo@2x.png", fetchedLogo);
+  if (logoBundle) {
+    // Use the shop's real logo inside Apple Wallet notification banners and pass header.
+    files.set("icon.png", logoBundle.icon1x);
+    files.set("icon@2x.png", logoBundle.icon2x);
+    files.set("icon@3x.png", logoBundle.icon3x);
+    files.set("logo.png", logoBundle.logo1x);
+    files.set("logo@2x.png", logoBundle.logo2x);
   } else {
+    files.set("icon.png", renderIconPng(29, design.bg));
+    files.set("icon@2x.png", renderIconPng(58, design.bg));
+    files.set("icon@3x.png", renderIconPng(87, design.bg));
     files.set("logo.png", renderIconPng(60, design.bg));
     files.set("logo@2x.png", renderIconPng(120, design.bg));
   }
