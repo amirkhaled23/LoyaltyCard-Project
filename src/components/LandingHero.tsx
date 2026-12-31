@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useLanguage } from "@/lib/i18n";
 import { WalletPassPreview } from "@/components/WalletPassPreview";
 import { GooglePassPreview } from "@/components/GooglePassPreview";
+import { BidiText } from "@/components/BidiText";
 import { qrSvgFor } from "@/lib/qr-svg";
 import { walletDesign } from "@/lib/wallet-card";
 
@@ -176,10 +177,10 @@ export function LandingHero() {
           </h1>
         )}
 
-        <div className="mt-5 space-y-1.5 max-w-[30rem]">
+        <div className="mt-5 space-y-1.5 max-w-[34rem]">
           {t.sub.map((line) => (
             <p key={line} className="text-[15px] sm:text-[17px] text-[#57534E] leading-[1.6]">
-              {line}
+              <BidiText text={line} lang={lang} />
             </p>
           ))}
         </div>
@@ -227,7 +228,9 @@ export function LandingHero() {
                   </span>
                   <div className="min-w-0">
                     <p className="text-[11px] font-semibold text-[#1C1917] leading-tight">
-                      {walletPlatform === "apple" ? "Apple Wallet" : "Google Wallet"}
+                      <bdi dir="ltr">
+                        {walletPlatform === "apple" ? "Apple Wallet" : "Google Wallet"}
+                      </bdi>
                     </p>
                     <p className="text-[11px] text-[#57534E] leading-tight tabular-nums">
                       {isReady
@@ -295,7 +298,7 @@ export function LandingHero() {
               }}
               className={`w-full max-w-[276px] h-11 px-4 rounded-full text-[13px] font-semibold transition-colors cursor-pointer ${
                 isReady
-                  ? "bg-[#1F7A4D] text-white hover:bg-[#19653F]"
+                  ? "bg-[#1C1917] text-white hover:bg-[#322C28]"
                   : "bg-[#A8532A] text-white hover:bg-[#934621]"
               }`}
             >
@@ -319,7 +322,9 @@ export function LandingHero() {
                       : "text-[#57534E] hover:text-[#1C1917]"
                   }`}
                 >
-                  {platform === "apple" ? t.appleWallet : t.googleWallet}
+                  <bdi dir="ltr">
+                    {platform === "apple" ? t.appleWallet : t.googleWallet}
+                  </bdi>
                 </button>
               ))}
             </div>
@@ -405,7 +410,7 @@ function PhoneFrame({
   children: React.ReactNode;
 }) {
   return (
-    <div className="relative rounded-[38px] bg-[#1C1917] p-[8px] shadow-[0_20px_50px_rgba(28,25,23,0.22)]">
+    <div className="relative rounded-[38px] bg-white border border-[#E5DFD6] p-[8px] shadow-[0_20px_48px_rgba(28,25,23,0.12),0_2px_10px_rgba(28,25,23,0.06)] ring-1 ring-black/[0.03]">
       <div
         className={`relative rounded-[30px] overflow-hidden ${
           platform === "google" ? "bg-[#3C4043]" : "bg-[#111111]"

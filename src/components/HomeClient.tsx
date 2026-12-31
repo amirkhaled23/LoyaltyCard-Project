@@ -1,37 +1,32 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { LanguageToggle, useLanguage } from "@/lib/i18n";
-import { PricingBillingSelector } from "@/components/PlanCard";
 import { SealMark } from "@/components/SealMark";
 import { LandingHero } from "@/components/LandingHero";
+import { BidiText } from "@/components/BidiText";
 import { qrSvgFor } from "@/lib/qr-svg";
 
 const DEMO_CARD_PATH = "/c/R_KIsgX9t-8QFsxC";
 const DEMO_CARD_URL = "https://seal-eg.vercel.app/c/R_KIsgX9t-8QFsxC";
 const DEMO_JOIN_PATH = "/j/seal-wallet-test";
 
-const SUPPORT_WA_DIGITS = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || "").replace(
-  /\D/g,
-  ""
-);
+const SUPPORT_WA_DIGITS = (
+  process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || "201005400594"
+).replace(/\D/g, "");
+const SUPPORT_EMAIL =
+  process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@seal-eg.com";
 
 const copy = {
   en: {
     brand: "Seal",
+    navPricing: "Pricing",
+    navFaq: "FAQ",
     signIn: "Sign in",
     getStarted: "Get started",
-    badge: "No app required · Ready in 2 minutes",
-    heroTitle: "Digital loyalty cards for your shop, right in your customer’s pocket.",
-    heroDesc:
-      "Ditch the paper punch cards. Customers scan your counter QR, enter their name and phone, and collect stamps effortlessly.",
-    ctaPrimary: "Start for free",
+    ctaPrimary: "Start the free trial",
     ctaSecondary: "See how it works",
-    previewShop: "Roast & Co.",
-    previewTag: "Coffee Loyalty",
-    previewProgress: "6 of 8 stamps",
-    previewReward: "2 more stamps for a free coffee",
     howTitle: "How it works",
     howSubtitle: "Three simple steps from setup to your first loyal regular.",
     steps: [
@@ -64,8 +59,11 @@ const copy = {
       "Updates automatically when stamped",
       "Safe sandbox — Seal Test Cafe",
     ],
+    pricingLine: "14-day free trial, then 399 EGP / month — every feature included.",
+    pricingLink: "See pricing",
     faqTitle: "Frequently asked questions",
-    faqSubtitle: "Everything a shop owner usually asks before launching.",
+    faqSubtitle: "Quick answers to what shop owners ask first.",
+    faqMore: "See all frequently asked questions",
     faqs: [
       {
         q: "Do I need special hardware or a POS integration?",
@@ -80,16 +78,8 @@ const copy = {
         a: "The staff screen works offline using your device storage. Cashiers can keep searching members and adding stamps, and everything syncs automatically once you're back online.",
       },
       {
-        q: "Stamps vs points — can I add rewards along the way?",
-        a: "Yes. Choose stamps or points (or let customers pick), and add a multi-tier reward ladder. Mid-ladder gifts can be handed over once per cycle without resetting the card.",
-      },
-      {
         q: "What happens after the 14-day free trial ends?",
         a: "You get a 3-day grace period and zero customer data is ever deleted. Renew anytime via Paymob card, InstaPay, or Vodafone Cash — all features stay included.",
-      },
-      {
-        q: "Can I send messages to customers' lock screens?",
-        a: "Yes. Send broadcasts to all members, lapsed visitors (21+ days away), or customers close to a reward — plus automated comeback nudges through their wallet pass.",
       },
     ],
     footer: "Seal — Built for cafés, bakeries & local shops.",
@@ -98,15 +88,16 @@ const copy = {
     diyTitle: "Set it up yourself in 5 minutes",
     diyDesc:
       "Design your card, pick stamps or points, print your counter QR, and start welcoming members right away.",
-    diyCta: "Start for free",
+    diyCta: "Start the free trial",
     assistedTitle: "We set it up with you",
     assistedDesc:
       "Send us your logo, menu rewards, and colors — we configure your card and wallet passes with you so you launch today.",
     assistedCta: "Request setup help",
-    assistedCtaWa: "Message us on WhatsApp",
-    assistedWaText: "Hi Seal team, I'd like help setting up a digital loyalty card for my shop.",
+    assistedWaText:
+      "Hi Seal team, I'd like help setting up a digital loyalty card for my shop.",
     footerProduct: "Product",
     footerStart: "Get started",
+    footerContact: "Contact",
     footerLegal: "Legal",
     footerHow: "How it works",
     footerDemo: "Live demo",
@@ -116,25 +107,17 @@ const copy = {
     footerSignIn: "Sign in",
     footerPrivacy: "Privacy",
     footerTerms: "Terms",
-    pricingTitle: "Simple, transparent pricing",
-    pricingSubtitle:
-      "Every plan includes the full product — just pick how you want to pay.",
+    footerWhatsapp: "WhatsApp",
     skipToContent: "Skip to main content",
   },
   ar: {
     brand: "سيل",
+    navPricing: "الأسعار",
+    navFaq: "الأسئلة",
     signIn: "دخول",
     getStarted: "ابدأ مجانًا",
-    badge: "بدون تطبيق · جاهز في دقيقتين",
-    heroTitle: "كارت ولاء لمحلك، في محفظة الزبون.",
-    heroDesc:
-      "بدون تطبيق، وبدون ورق. الزبون بيمسح كود، بيكتب اسمه ورقمه، والكارت بيبقى معاه على طول.",
-    ctaPrimary: "ابدأ مجانًا",
+    ctaPrimary: "ابدأ التجربة المجانية",
     ctaSecondary: "شوف بيشتغل إزاي",
-    previewShop: "روست آند كو",
-    previewTag: "كارت القهوة",
-    previewProgress: "٦ من ٨ أختام",
-    previewReward: "فاضل ختمان وتاخد قهوتك مجانًا",
     howTitle: "بيشتغل إزاي؟",
     howSubtitle: "٣ خطوات بسيطة من التجهيز لأول عميل دايم.",
     steps: [
@@ -154,21 +137,25 @@ const copy = {
         desc: "الموظف بيمسح كارت الزبون أو يبحث برقمه ويضيف الختم في ثانية.",
       },
     ],
-    demoBadge: "تجربة حية · Seal Test Cafe",
+    demoBadge: "تجربة حية · كافيه سيل التجريبي",
     demoTitle: "جرّب كارت حي على موبايلك دلوقتي",
     demoSubtitle:
       "امسح الكود بكاميرا الموبايل أو دوس تحت عشان تفتح كارت حقيقي وتضيفه على Apple Wallet أو Google Wallet.",
     demoOpen: "افتح الكارت التجريبي",
     demoJoin: "جرّب التسجيل كعميل",
-    demoQrAlt: "كود QR لفتح الكارت التجريبي لكافيه Seal Test Cafe",
-    demoQrCaption: "امسح بـ iPhone أو Android",
+    demoQrAlt: "كود QR لفتح الكارت التجريبي لكافيه سيل التجريبي",
+    demoQrCaption: "امسح بكاميرا آيفون أو أندرويد",
     demoNotes: [
       "كارت حقيقي على Apple Wallet و Google Wallet",
       "بيتحدّث تلقائي مع كل ختم",
-      "بيئة تجربة آمنة — Seal Test Cafe",
+      "بيئة تجربة آمنة — كافيه سيل التجريبي",
     ],
+    pricingLine:
+      "تجربة ١٤ يوم مجانًا، وبعدها ٣٩٩ ج.م شهريًا — بكل المميزات بدون استثناء.",
+    pricingLink: "شوف الأسعار",
     faqTitle: "الأسئلة الشائعة",
     faqSubtitle: "إجابات سريعة على أكتر أسئلة أصحاب الكافيهات والمحلات.",
+    faqMore: "شوف كل الأسئلة الشائعة",
     faqs: [
       {
         q: "هل أحتاج أجهزة مخصوصة أو ربط مع السيستم (POS)؟",
@@ -183,66 +170,58 @@ const copy = {
         a: "شاشة الموظفين شغالة أوفلاين من ذاكرة الجهاز. الكاشير يكمّل بحث وإضافة أختام عادي، وأول ما النت يرجع كله بيتزامن لوحده.",
       },
       {
-        q: "أختام ولا نقاط — وهل أقدر أحط هدايا في النص؟",
-        a: "أيوه. اختار أختام أو نقاط (أو سيب العميل يختار)، وضيف سلم مكافآت متعدد المراحل. هدايا نص السلم بتتسلّم مرة واحدة في الدورة من غير ما الكارت يصفر.",
-      },
-      {
         q: "إيه اللي بيحصل بعد ما الـ ١٤ يوم المجانيين يخلصوا؟",
-        a: "ليك فترة سماح ٣ أيام ومفيش أي بيانات عملاء بتتمسح أبداً. تقدر تجدد في أي وقت بالكارت (Paymob) أو إنستاباي أو فودافون كاش — وكل المزايا موجودة.",
-      },
-      {
-        q: "هل أقدر أبعت رسائل على شاشة قفل العملاء؟",
-        a: "أيوه. ابعت رسالة لكل العملاء، أو اللي غايبين ٢١ يوم أو أكتر، أو القريبين من المكافأة — مع رسائل رجوع تلقائية من خلال المحفظة.",
+        a: "ليك فترة سماح ٣ أيام ومفيش أي بيانات عملاء بتتمسح أبداً. تقدر تجدد في أي وقت بالكارت (Paymob) أو InstaPay أو Vodafone Cash — وكل المزايا موجودة.",
       },
     ],
-    footer: "سيل — للكافيهات والمحلات",
+    footer: "سيل — للكافيهات والمخابز والمحلات.",
     closeTitle: "طريقتين عشان تبدأ لايف",
     closeSub: "١٤ يوم مجانًا، من غير كارت. اختار الطريقة الأريح ليك.",
-    diyTitle: "ابدأ لوحدك في 5 دقايق",
+    diyTitle: "ابدأ لوحدك في ٥ دقايق",
     diyDesc:
       "صمّم كارتك، اختار أختام أو نقاط، اطبع كود الكاشير، وابدأ استقبل عملاءك على طول.",
-    diyCta: "ابدأ مجانًا",
+    diyCta: "ابدأ التجربة المجانية",
     assistedTitle: "نجهّزهولك وإحنا معاك",
     assistedDesc:
       "ابعتلنا اللوجو والمكافآت وألوان محلك — وهنجهّزلك الكارت ومحفظة Apple و Google معاك عشان تبدأ النهاردة.",
     assistedCta: "اطلب مساعدة في التجهيز",
-    assistedCtaWa: "كلّمنا على واتساب",
     assistedWaText: "أهلاً فريق سيل، عايز مساعدة في تجهيز كارت ولاء رقمي لمحلي.",
     footerProduct: "الموقع",
     footerStart: "ابدأ",
+    footerContact: "تواصل معنا",
     footerLegal: "قانوني",
     footerHow: "بيشتغل إزاي؟",
     footerDemo: "جرّب كارت حي",
-    footerPricing: "الباقات",
+    footerPricing: "الأسعار",
     footerFaq: "الأسئلة الشائعة",
     footerCompare: "مقارنة مع Revio",
     footerSignIn: "دخول",
     footerPrivacy: "الخصوصية",
     footerTerms: "الشروط",
-    pricingTitle: "باقات واضحة وبسيطة",
-    pricingSubtitle:
-      "كل الاختيارات فيها المنتج بالكامل — اختار بس طريقة الدفع اللي تناسبك.",
+    footerWhatsapp: "واتساب",
     skipToContent: "تخطّي للمحتوى الرئيسي",
   },
 } as const;
+
+function revealStyle(index: number): CSSProperties {
+  return { ["--reveal-i" as string]: index } as CSSProperties;
+}
 
 export function HomeClient() {
   const { lang } = useLanguage();
   const t = copy[lang];
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const landingRef = useRef<HTMLDivElement | null>(null);
 
   const demoQrSvg = useMemo(
     () => qrSvgFor(DEMO_CARD_URL, { margin: 1 }),
     []
   );
 
-  const assistedHref = SUPPORT_WA_DIGITS
-    ? `https://wa.me/${SUPPORT_WA_DIGITS}?text=${encodeURIComponent(t.assistedWaText)}`
-    : "/login?mode=signup&setup=assisted";
+  const assistedHref = `https://wa.me/${SUPPORT_WA_DIGITS}?text=${encodeURIComponent(
+    t.assistedWaText
+  )}`;
 
-  // The pinned bar is a stand-in for the hero's own buttons, so it only appears
-  // once they have scrolled away. Showing it earlier just says "Start for free"
-  // twice in one screen and covers the card.
   const [ctaOffscreen, setCtaOffscreen] = useState(false);
 
   useEffect(() => {
@@ -251,6 +230,81 @@ export function HomeClient() {
         ? "سيل — بطاقات ولاء رقمية لمحلك"
         : "Seal — Digital Loyalty Cards for Your Shop";
   }, [lang]);
+
+  // Landing-page-only scroll reveal: IntersectionObserver + CSS transitions.
+  // Never hides anything without JS; respects prefers-reduced-motion; anything
+  // already in view on load appears immediately without animating.
+  useEffect(() => {
+    const root = landingRef.current;
+    if (!root) return;
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+
+    const targets = Array.from(root.querySelectorAll<HTMLElement>("[data-reveal]"));
+    if (targets.length === 0) return;
+
+    const vh = window.innerHeight || 800;
+    const toObserve: HTMLElement[] = [];
+    for (const el of targets) {
+      const rect = el.getBoundingClientRect();
+      if (rect.top < vh * 0.95 && rect.bottom > 0) {
+        el.classList.add("is-revealed", "is-revealed-instant");
+      } else {
+        toObserve.push(el);
+      }
+    }
+
+    // Only apply hidden state once initial-viewport elements are marked instant.
+    root.classList.add("reveal-ready");
+
+    if (toObserve.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting || entry.boundingClientRect.top < window.innerHeight * 0.95) {
+            entry.target.classList.add("is-revealed");
+            observer.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: 0.15 }
+    );
+
+    for (const el of toObserve) {
+      observer.observe(el);
+    }
+
+    // Safety net: if a user jumps past a section via an anchor link or fast
+    // scrollbar drag, reveal anything at or above the current viewport too.
+    let scrollRaf = 0;
+    const revealPassed = () => {
+      scrollRaf = 0;
+      const limit = (window.innerHeight || 800) * 0.95;
+      for (const el of toObserve) {
+        if (el.classList.contains("is-revealed")) continue;
+        if (el.getBoundingClientRect().top < limit) {
+          el.classList.add("is-revealed");
+          observer.unobserve(el);
+        }
+      }
+    };
+    const onScrollReveal = () => {
+      if (scrollRaf) return;
+      scrollRaf = window.requestAnimationFrame(revealPassed);
+    };
+    window.addEventListener("scroll", onScrollReveal, { passive: true });
+
+    return () => {
+      if (scrollRaf) window.cancelAnimationFrame(scrollRaf);
+      window.removeEventListener("scroll", onScrollReveal);
+      observer.disconnect();
+    };
+  }, []);
 
   useEffect(() => {
     let frame = 0;
@@ -281,74 +335,92 @@ export function HomeClient() {
   }, []);
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#FBF8F4] text-[#1C1917]">
+    <div
+      ref={landingRef}
+      className="landing-reveal-root min-h-dvh flex flex-col bg-[#FBF8F4] text-[#1C1917]"
+    >
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-50 focus:px-4 focus:py-3 focus:rounded-[12px] focus:bg-[#1C1917] focus:text-white focus:text-[14px] focus:font-semibold"
       >
         {t.skipToContent}
       </a>
+
       {/* Top Navigation */}
       <div className="sticky top-0 z-20 px-3 pt-3 md:px-5 md:pt-4">
-      <header className="max-w-5xl mx-auto rounded-[16px] bg-white border border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,0.05),0_8px_24px_rgba(28,25,23,0.07)]">
-        <div className="px-4 md:px-6 h-16 flex items-center justify-between">
-          <Link href="/" className="inline-flex items-center gap-2.5 min-h-[44px] group">
-            <SealMark className="w-9 h-9 rounded-[11px]" priority />
-            <span className="font-display text-[20px] font-bold tracking-[-0.01em] text-[#1C1917]">
-              {t.brand}
-            </span>
-          </Link>
+        <header className="max-w-5xl mx-auto rounded-[16px] bg-white border border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,0.05),0_8px_24px_rgba(28,25,23,0.07)]">
+          <div className="px-4 md:px-6 h-16 flex items-center justify-between gap-2">
+            <Link href="/" className="inline-flex items-center gap-2.5 min-h-[44px] group shrink-0">
+              <SealMark className="w-9 h-9 rounded-[11px]" priority />
+              <span className="font-display text-[20px] font-bold tracking-[-0.01em] text-[#1C1917]">
+                {t.brand}
+              </span>
+            </Link>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            <LanguageToggle />
-            <Link
-              href="/login"
-              className="h-11 px-3.5 inline-flex items-center text-[14px] font-medium text-[#57534E] hover:text-[#1C1917] transition-colors"
-            >
-              {t.signIn}
-            </Link>
-            <Link
-              href="/login?mode=signup"
-              className="hidden sm:inline-flex h-11 px-4 items-center rounded-full bg-[#A8532A] text-white text-[14px] font-semibold shadow-[0_1px_2px_rgba(168,83,42,0.25)] hover:bg-[#934621] transition-colors"
-            >
-              {t.getStarted}
-            </Link>
+            <nav aria-label={lang === "ar" ? "روابط سريعة" : "Main navigation"} className="flex items-center gap-1.5 sm:gap-2.5">
+              <Link
+                href="/pricing"
+                className="hidden sm:inline-flex h-11 px-3 items-center text-[14px] font-medium text-[#57534E] hover:text-[#1C1917] transition-colors"
+              >
+                {t.navPricing}
+              </Link>
+              <Link
+                href="/faq"
+                className="hidden md:inline-flex h-11 px-3 items-center text-[14px] font-medium text-[#57534E] hover:text-[#1C1917] transition-colors"
+              >
+                {t.navFaq}
+              </Link>
+              <LanguageToggle />
+              <Link
+                href="/login"
+                className="h-11 px-3 inline-flex items-center text-[14px] font-medium text-[#57534E] hover:text-[#1C1917] transition-colors whitespace-nowrap"
+              >
+                {t.signIn}
+              </Link>
+              <Link
+                href="/login?mode=signup"
+                className="hidden sm:inline-flex h-11 px-4 items-center rounded-full bg-[#A8532A] text-white text-[14px] font-semibold shadow-[0_1px_2px_rgba(168,83,42,0.25)] hover:bg-[#934621] transition-colors whitespace-nowrap"
+              >
+                {t.getStarted}
+              </Link>
+            </nav>
           </div>
-        </div>
-      </header>
+        </header>
       </div>
 
       <main id="main-content" className="flex-1">
-        {/* Hero: the promise, and one phone holding the real pass */}
+        {/* Hero: never animated with scroll-reveal */}
         <LandingHero />
 
         {/* How it works */}
         <section
           id="how-it-works"
-          className="bg-white border-y border-[#EAE4DC] py-16 md:py-24"
+          className="bg-white border-y border-[#EAE4DC] py-14 md:py-20"
         >
           <div className="max-w-5xl mx-auto px-5 md:px-8">
-            <div className="max-w-2xl mb-10 md:mb-12">
-              <h2 className="font-display text-[28px] md:text-[38px] font-bold tracking-[-0.02em] text-[#1C1917] mb-3">
+            <div data-reveal style={revealStyle(0)} className="max-w-2xl mb-10 md:mb-12">
+              <h2 className="font-display text-[28px] md:text-[36px] font-bold tracking-[-0.02em] text-[#1C1917] mb-3">
                 {t.howTitle}
               </h2>
-              <p className="text-[16px] md:text-[18px] text-[#57534E]">{t.howSubtitle}</p>
+              <p className="text-[16px] md:text-[17px] text-[#57534E]">{t.howSubtitle}</p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              {t.steps.map((step) => (
+              {t.steps.map((step, idx) => (
                 <div
                   key={step.num}
+                  data-reveal
+                  style={revealStyle(idx + 1)}
                   className="bg-[#FBF8F4] rounded-[20px] p-6 border border-[#EAE4DC] shadow-[0_1px_2px_rgba(28,25,23,0.04)]"
                 >
-                  <span className="inline-block font-display text-[13px] font-bold text-[#8B411F] bg-[#A8532A]/10 px-2.5 py-1 rounded-lg mb-4 tabular-nums">
+                  <span className="inline-block font-display text-[13px] font-bold text-[#A8532A] bg-[#A8532A]/10 px-2.5 py-1 rounded-lg mb-4 tabular-nums">
                     {step.num}
                   </span>
                   <h3 className="font-display text-[18px] font-semibold text-[#1C1917] mb-2">
                     {step.title}
                   </h3>
-                  <p className="text-[14px] text-[#57534E] leading-[1.65]">
-                    {step.desc}
+                  <p className="text-[14.5px] text-[#57534E] leading-[1.65]">
+                    <BidiText text={step.desc} lang={lang} />
                   </p>
                 </div>
               ))}
@@ -357,26 +429,32 @@ export function HomeClient() {
         </section>
 
         {/* Live demo card */}
-        <section id="live-demo" className="py-16 md:py-20">
+        <section id="live-demo" className="py-14 md:py-20">
           <div className="max-w-5xl mx-auto px-5 md:px-8">
-            <div className="bg-white rounded-[24px] border border-[#EAE4DC] p-6 sm:p-8 md:p-10 shadow-[0_1px_2px_rgba(28,25,23,0.04)] grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+            <div
+              data-reveal
+              style={revealStyle(0)}
+              className="bg-white rounded-[24px] border border-[#EAE4DC] p-6 sm:p-8 md:p-10 shadow-[0_1px_2px_rgba(28,25,23,0.04)] grid grid-cols-1 md:grid-cols-12 gap-8 items-center"
+            >
               <div className="md:col-span-7 space-y-4">
-                <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#F4EFE8] border border-[#EAE4DC] text-[12px] font-semibold text-[#8B411F]">
+                <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#F4EFE8] border border-[#EAE4DC] text-[12px] font-semibold text-[#A8532A]">
                   {t.demoBadge}
                 </span>
                 <h2 className="font-display text-[26px] md:text-[34px] font-bold tracking-[-0.02em] text-[#1C1917] leading-[1.15]">
                   {t.demoTitle}
                 </h2>
                 <p className="text-[15px] md:text-[16px] text-[#57534E] leading-[1.65] max-w-[46ch]">
-                  {t.demoSubtitle}
+                  <BidiText text={t.demoSubtitle} lang={lang} />
                 </p>
                 <ul className="space-y-2 pt-1">
-                  {t.demoNotes.map((note) => (
+                  {t.demoNotes.map((note, idx) => (
                     <li
                       key={note}
-                      className="flex items-center gap-2 text-[13.5px] text-[#57534E]"
+                      data-reveal
+                      style={revealStyle(idx + 1)}
+                      className="flex items-center gap-2 text-[14px] text-[#57534E]"
                     >
-                      <span className="w-4 h-4 rounded-full bg-[#1F7A4D]/10 text-[#1F7A4D] inline-flex items-center justify-center shrink-0">
+                      <span className="w-4 h-4 rounded-full bg-[#A8532A]/10 text-[#A8532A] inline-flex items-center justify-center shrink-0">
                         <svg
                           width="9"
                           height="9"
@@ -391,7 +469,9 @@ export function HomeClient() {
                           <polyline points="20 6 9 17 4 12" />
                         </svg>
                       </span>
-                      {note}
+                      <span>
+                        <BidiText text={note} lang={lang} />
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -412,7 +492,11 @@ export function HomeClient() {
               </div>
 
               <div className="md:col-span-5 flex flex-col items-center">
-                <div className="bg-[#FBF8F4] border border-[#EAE4DC] rounded-[20px] p-5 flex flex-col items-center gap-3">
+                <div
+                  data-reveal
+                  style={revealStyle(2)}
+                  className="bg-[#FBF8F4] border border-[#EAE4DC] rounded-[20px] p-5 flex flex-col items-center gap-3"
+                >
                   <div
                     role="img"
                     aria-label={t.demoQrAlt}
@@ -428,24 +512,32 @@ export function HomeClient() {
           </div>
         </section>
 
-        {/* Pricing */}
-        <section id="pricing" className="bg-white border-y border-[#EAE4DC] py-16 md:py-24">
-          <div className="max-w-5xl mx-auto px-5 md:px-8">
-            <div className="max-w-2xl mb-10 md:mb-12">
-              <h2 className="font-display text-[28px] md:text-[38px] font-bold tracking-[-0.02em] text-[#1C1917] mb-3">
-                {t.pricingTitle}
-              </h2>
-              <p className="text-[16px] md:text-[18px] text-[#57534E]">{t.pricingSubtitle}</p>
-            </div>
-
-            <PricingBillingSelector lang={lang} />
+        {/* Compact single-line pricing strip */}
+        <section
+          id="pricing"
+          className="bg-white border-y border-[#EAE4DC] py-10 md:py-12"
+        >
+          <div
+            data-reveal
+            style={revealStyle(0)}
+            className="max-w-5xl mx-auto px-5 md:px-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+            <p className="text-[16px] md:text-[18px] font-semibold text-[#1C1917]">
+              <BidiText text={t.pricingLine} lang={lang} />
+            </p>
+            <Link
+              href="/pricing"
+              className="inline-flex items-center justify-center shrink-0 min-h-[44px] px-5 rounded-full border border-[#A8532A]/40 bg-[#FDF7F2] hover:bg-[#A8532A] text-[#A8532A] hover:text-white text-[14px] font-semibold transition-colors whitespace-nowrap"
+            >
+              {lang === "ar" ? `${t.pricingLink} ←` : `${t.pricingLink} →`}
+            </Link>
           </div>
         </section>
 
-        {/* FAQ */}
-        <section id="faq" className="py-16 md:py-24">
+        {/* FAQ (4 questions + link to full /faq) */}
+        <section id="faq" className="py-14 md:py-20">
           <div className="max-w-3xl mx-auto px-5 md:px-8">
-            <div className="mb-10 text-start">
+            <div data-reveal style={revealStyle(0)} className="mb-8 text-start">
               <h2 className="font-display text-[28px] md:text-[36px] font-bold tracking-[-0.02em] text-[#1C1917] mb-2.5">
                 {t.faqTitle}
               </h2>
@@ -460,7 +552,7 @@ export function HomeClient() {
                 const panelId = `faq-panel-${idx}`;
                 const btnId = `faq-btn-${idx}`;
                 return (
-                  <div key={item.q}>
+                  <div key={item.q} data-reveal style={revealStyle(idx + 1)}>
                     <button
                       id={btnId}
                       type="button"
@@ -469,7 +561,9 @@ export function HomeClient() {
                       onClick={() => setOpenFaq(isOpen ? null : idx)}
                       className="w-full min-h-[56px] px-5 py-4 flex items-center justify-between gap-4 text-start text-[15px] font-semibold text-[#1C1917] hover:bg-[#FBF8F4]/70 transition-colors cursor-pointer"
                     >
-                      <span>{item.q}</span>
+                      <span>
+                        <BidiText text={item.q} lang={lang} />
+                      </span>
                       <span
                         aria-hidden="true"
                         className={`w-7 h-7 rounded-full border border-[#EAE4DC] bg-[#FBF8F4] text-[#57534E] inline-flex items-center justify-center shrink-0 transition-transform ${
@@ -497,30 +591,43 @@ export function HomeClient() {
                         aria-labelledby={btnId}
                         className="px-5 pb-5 text-[14.5px] leading-[1.7] text-[#57534E]"
                       >
-                        {item.a}
+                        <BidiText text={item.a} lang={lang} />
                       </div>
                     )}
                   </div>
                 );
               })}
             </div>
+
+            <div data-reveal style={revealStyle(2)} className="mt-6 text-start">
+              <Link
+                href="/faq"
+                className="inline-flex items-center gap-1.5 min-h-[44px] text-[14.5px] font-semibold text-[#A8532A] hover:underline underline-offset-4"
+              >
+                {lang === "ar" ? `${t.faqMore} ←` : `${t.faqMore} →`}
+              </Link>
+            </div>
           </div>
         </section>
 
         {/* Two ways to go live */}
-        <section id="close-cta" className="bg-[#1C1917] text-white py-16 md:py-24">
+        <section id="close-cta" className="bg-[#1C1917] text-white py-14 md:py-20">
           <div className="max-w-5xl mx-auto px-5 md:px-8 space-y-8">
-            <div className="max-w-xl">
-              <h2 className="font-display text-[28px] md:text-[38px] font-bold tracking-[-0.02em] leading-[1.12]">
+            <div data-reveal style={revealStyle(0)} className="max-w-xl">
+              <h2 className="font-display text-[28px] md:text-[36px] font-bold tracking-[-0.02em] leading-[1.15]">
                 {t.closeTitle}
               </h2>
-              <p className="mt-3 text-[16px] md:text-[18px] text-white/75 leading-[1.6]">
+              <p className="mt-3 text-[16px] md:text-[17px] text-white/75 leading-[1.6]">
                 {t.closeSub}
               </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div className="rounded-[22px] border border-white/15 bg-white/5 p-6 sm:p-7 flex flex-col justify-between gap-6">
+              <div
+                data-reveal
+                style={revealStyle(1)}
+                className="rounded-[22px] border border-white/15 bg-white/5 p-6 sm:p-7 flex flex-col justify-between gap-6"
+              >
                 <div className="space-y-2">
                   <span className="inline-block text-[12px] font-semibold tracking-wide text-[#F4C4A8]">
                     {lang === "ar" ? "الطريقة الأولى" : "OPTION 01"}
@@ -542,7 +649,11 @@ export function HomeClient() {
                 </div>
               </div>
 
-              <div className="rounded-[22px] border border-white/15 bg-white/5 p-6 sm:p-7 flex flex-col justify-between gap-6">
+              <div
+                data-reveal
+                style={revealStyle(2)}
+                className="rounded-[22px] border border-white/15 bg-white/5 p-6 sm:p-7 flex flex-col justify-between gap-6"
+              >
                 <div className="space-y-2">
                   <span className="inline-block text-[12px] font-semibold tracking-wide text-[#F4C4A8]">
                     {lang === "ar" ? "الطريقة التانية" : "OPTION 02"}
@@ -551,27 +662,18 @@ export function HomeClient() {
                     {t.assistedTitle}
                   </h3>
                   <p className="text-[14.5px] text-white/75 leading-[1.65]">
-                    {t.assistedDesc}
+                    <BidiText text={t.assistedDesc} lang={lang} />
                   </p>
                 </div>
                 <div>
-                  {SUPPORT_WA_DIGITS ? (
-                    <a
-                      href={assistedHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center min-h-[48px] px-7 rounded-[14px] border border-white/30 bg-white/10 hover:bg-white/15 text-white text-[15px] font-semibold transition-colors w-full sm:w-auto"
-                    >
-                      {t.assistedCtaWa}
-                    </a>
-                  ) : (
-                    <Link
-                      href={assistedHref}
-                      className="inline-flex items-center justify-center min-h-[48px] px-7 rounded-[14px] border border-white/30 bg-white/10 hover:bg-white/15 text-white text-[15px] font-semibold transition-colors w-full sm:w-auto"
-                    >
-                      {t.assistedCta}
-                    </Link>
-                  )}
+                  <a
+                    href={assistedHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center min-h-[48px] px-7 rounded-[14px] border border-white/30 bg-white/10 hover:bg-white/15 text-white text-[15px] font-semibold transition-colors w-full sm:w-auto"
+                  >
+                    {t.assistedCta}
+                  </a>
                 </div>
               </div>
             </div>
@@ -579,35 +681,38 @@ export function HomeClient() {
         </section>
       </main>
 
-      {/* On a phone the call to action stays reachable once the hero scrolls away.
-          Mounting only when visible guarantees zero hidden focusable links. */}
+      {/* Sticky mobile bottom CTA (appears only once hero CTAs scroll away) */}
       {ctaOffscreen && (
-        <div
-          className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#EAE4DC] px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex items-center gap-2.5"
-        >
+        <div className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#EAE4DC] px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex items-center gap-2.5">
           <a
             href="#how-it-works"
-            className="inline-flex flex-1 items-center justify-center h-11 rounded-[12px] bg-white border border-[#EAE4DC] text-[#1C1917] text-[15px] font-medium"
+            className="inline-flex flex-1 items-center justify-center h-11 rounded-[12px] bg-white border border-[#EAE4DC] text-[#1C1917] text-[14px] font-medium"
           >
             {t.ctaSecondary}
           </a>
           <Link
             href="/login?mode=signup"
-            className="inline-flex flex-[1.2] items-center justify-center h-11 rounded-[12px] bg-[#A8532A] text-white text-[15px] font-semibold shadow-[0_4px_14px_rgba(168,83,42,0.24)]"
+            className="inline-flex flex-[1.2] items-center justify-center h-11 rounded-[12px] bg-[#A8532A] text-white text-[14px] font-semibold shadow-[0_4px_14px_rgba(168,83,42,0.24)]"
           >
             {t.ctaPrimary}
           </Link>
         </div>
       )}
 
-      <footer className="bg-white border-t border-[#EAE4DC] px-5 md:px-8 pt-12 md:pt-16 pb-28 md:pb-10">
+      <footer className="bg-white border-t border-[#EAE4DC] px-5 md:px-8 pt-12 md:pt-14 pb-28 md:pb-10">
         <div className="max-w-5xl mx-auto">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-10">
+          <div
+            data-reveal
+            style={revealStyle(0)}
+            className="grid grid-cols-2 md:grid-cols-5 gap-8 md:gap-8"
+          >
             <div className="col-span-2 md:col-span-1">
-              <div className="inline-flex items-center gap-2.5">
-                <SealMark className="w-8 h-8 rounded-[10px]" />
-                <span className="font-display text-[18px] font-bold text-[#1C1917]">{t.brand}</span>
-              </div>
+              <Link href="/" className="inline-flex items-center gap-2.5">
+                <SealMark className="w-8 h-8 rounded-[10px]" priority />
+                <span className="font-display text-[18px] font-bold text-[#1C1917]">
+                  {t.brand}
+                </span>
+              </Link>
               <p className="mt-3 text-[13.5px] text-[#57534E] leading-[1.6] max-w-[22ch]">
                 {t.footer}
               </p>
@@ -618,11 +723,31 @@ export function HomeClient() {
                 {t.footerProduct}
               </p>
               <ul className="text-[13.5px]">
-                <li><a href="#how-it-works" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerHow}</a></li>
-                <li><a href="#live-demo" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerDemo}</a></li>
-                <li><Link href="/pricing" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerPricing}</Link></li>
-                <li><a href="#faq" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerFaq}</a></li>
-                <li><Link href="/compare" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerCompare}</Link></li>
+                <li>
+                  <a href="#how-it-works" className="inline-flex items-center min-h-[40px] text-[#57534E] hover:text-[#1C1917] transition-colors">
+                    {t.footerHow}
+                  </a>
+                </li>
+                <li>
+                  <a href="#live-demo" className="inline-flex items-center min-h-[40px] text-[#57534E] hover:text-[#1C1917] transition-colors">
+                    {t.footerDemo}
+                  </a>
+                </li>
+                <li>
+                  <Link href="/pricing" className="inline-flex items-center min-h-[40px] text-[#57534E] hover:text-[#1C1917] transition-colors">
+                    {t.footerPricing}
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/faq" className="inline-flex items-center min-h-[40px] text-[#57534E] hover:text-[#1C1917] transition-colors">
+                    {t.footerFaq}
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/compare" className="inline-flex items-center min-h-[40px] text-[#57534E] hover:text-[#1C1917] transition-colors">
+                    <BidiText text={t.footerCompare} lang={lang} />
+                  </Link>
+                </li>
               </ul>
             </div>
 
@@ -631,8 +756,42 @@ export function HomeClient() {
                 {t.footerStart}
               </p>
               <ul className="text-[13.5px]">
-                <li><Link href="/login?mode=signup" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.ctaPrimary}</Link></li>
-                <li><Link href="/login" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerSignIn}</Link></li>
+                <li>
+                  <Link href="/login?mode=signup" className="inline-flex items-center min-h-[40px] text-[#57534E] hover:text-[#1C1917] transition-colors">
+                    {t.ctaPrimary}
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/login" className="inline-flex items-center min-h-[40px] text-[#57534E] hover:text-[#1C1917] transition-colors">
+                    {t.footerSignIn}
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wide text-[#57534E] mb-2">
+                {t.footerContact}
+              </p>
+              <ul className="text-[13.5px]">
+                <li>
+                  <a
+                    href={`mailto:${SUPPORT_EMAIL}`}
+                    className="inline-flex items-center min-h-[40px] text-[#57534E] hover:text-[#1C1917] transition-colors break-all"
+                  >
+                    <bdi dir="ltr">{SUPPORT_EMAIL}</bdi>
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={assistedHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center min-h-[40px] text-[#57534E] hover:text-[#1C1917] transition-colors"
+                  >
+                    {t.footerWhatsapp}
+                  </a>
+                </li>
               </ul>
             </div>
 
@@ -641,14 +800,24 @@ export function HomeClient() {
                 {t.footerLegal}
               </p>
               <ul className="text-[13.5px]">
-                <li><Link href="/privacy" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerPrivacy}</Link></li>
-                <li><Link href="/terms" className="inline-flex items-center min-h-[44px] text-[#57534E] hover:text-[#1C1917] transition-colors">{t.footerTerms}</Link></li>
+                <li>
+                  <Link href="/privacy" className="inline-flex items-center min-h-[40px] text-[#57534E] hover:text-[#1C1917] transition-colors">
+                    {t.footerPrivacy}
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/terms" className="inline-flex items-center min-h-[40px] text-[#57534E] hover:text-[#1C1917] transition-colors">
+                    {t.footerTerms}
+                  </Link>
+                </li>
               </ul>
             </div>
           </div>
 
           <div className="mt-10 pt-6 border-t border-[#EAE4DC] flex items-center justify-between gap-4">
-            <span className="text-[13px] text-[#57534E]">© {new Date().getFullYear()} {t.brand}</span>
+            <span className="text-[13px] text-[#57534E]">
+              © {new Date().getFullYear()} {t.brand}
+            </span>
             <LanguageToggle />
           </div>
         </div>

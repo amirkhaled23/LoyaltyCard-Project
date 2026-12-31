@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useLanguage, type Language } from "@/lib/i18n";
 import { normalizePhone } from "@/lib/phone";
 import { textOnBrand } from "@/lib/color";
+import { BidiText } from "@/components/BidiText";
 
 interface JoinFormProps {
   slug: string;
@@ -83,13 +84,13 @@ const copy: Record<
     submitWallet: "اعمل كارتك",
     submitBrowser: "افتح الكارت",
     tryAnotherNumber: "جرّب رقم تاني",
-    walletHint: "شغال مع Apple Wallet وGoogle Wallet — من غير تطبيق",
+    walletHint: "شغال مع Apple Wallet و Google Wallet — من غير تطبيق",
     alreadyTitle: "انت مسجل عندنا بالفعل",
     alreadyBody:
       "كارتك زي ما هو. افتحه من محفظة Apple أو Google، أو قول رقم موبايلك للموظف عند الكاشير يفتحهولك.",
     consent: "بالتسجيل، المحل ده بيحتفظ باسمك ورقمك وزياراتك. التفاصيل في",
     cardTypeLabel: "عايز أنهي كارت؟",
-    stampsCard: "كارت الستامبس",
+    stampsCard: "كارت الأختام",
     pointsCard: "كارت النقاط",
     stampsCardHint: (n, label) => `${n} زيارة و${label} يبقى ليك.`,
     pointsCardHint: (rate, target, label) =>
@@ -221,7 +222,7 @@ export function JoinForm({
           {t.alreadyTitle}
         </h2>
         <p className="text-[15px] leading-relaxed text-[#57534E]">
-          {t.alreadyBody}
+          <BidiText text={t.alreadyBody} lang={lang} />
         </p>
         <button
           type="button"
@@ -441,7 +442,7 @@ export function JoinForm({
       </button>
 
       <p className="text-[12.5px] leading-snug text-[#57534E] text-center">
-        {t.walletHint}
+        <BidiText text={t.walletHint} lang={lang} />
       </p>
 
       <p className="text-[12px] leading-relaxed text-[#57534E] text-center">

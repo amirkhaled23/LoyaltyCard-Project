@@ -468,7 +468,7 @@ export function DemoClient({
                       : "Copy demo link"}
                 </button>
                 <Link
-                  href="/signup"
+                  href="/login?mode=signup"
                   className="flex-1 min-h-[42px] px-3 rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[13px] font-semibold inline-flex items-center justify-center"
                 >
                   {ar ? "ابدأ مجانًا →" : "Start free →"}
