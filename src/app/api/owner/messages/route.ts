@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
-import { isPassletConfigured } from "@/lib/passlet";
 import { isGoogleWalletEnabled } from "@/lib/google-wallet";
 import { isAppleWalletEnabled } from "@/lib/apple-wallet";
 import { deliverWalletMessage } from "@/lib/wallet-notify";
@@ -147,7 +146,6 @@ interface Target {
   id: string;
   name: string | null;
   phone_last4: string | null;
-  passlet_pass_id: string | null;
   last_visit_at: string | null;
   created_at: string | null;
   stamps: number | null;
@@ -259,7 +257,7 @@ export async function POST(request: Request) {
   }
 
   const fields =
-    "id, name, phone_last4, passlet_pass_id, last_visit_at, created_at, stamps, points";
+    "id, name, phone_last4, last_visit_at, created_at, stamps, points";
 
   // One named member, by id or by what the owner typed.
   if (parsed.data.segment === "one") {
@@ -322,30 +320,27 @@ export async function POST(request: Request) {
     if (targets.length === 0) {
       return NextResponse.json({ error: "not_found" }, { status: 404 });
     }
-    // Allow sending if a Passlet pass exists OR either native wallet is enabled.
-    if (
-      !targets[0].passlet_pass_id &&
-      !isGoogleWalletEnabled() &&
-      !isAppleWalletEnabled()
-    ) {
+    const walletsReady = isGoogleWalletEnabled() || isAppleWalletEnabled();
+    if (!walletsReady) {
       return NextResponse.json(
-        { error: "no_pass", member: { name: targets[0].name } },
-        { status: 409 }
+        { error: "wallet_not_configured" },
+        { status: 503 }
       );
     }
-    return send(shop, targets, parsed.data, 0, targets[0].passlet_pass_id ? 1 : 0, 1);
+    return send(shop, targets, parsed.data, 0, 1, 1);
   }
 
   // Everyone on the roster, so the UI knows both how many customers match the
-  // segment and how many of the shop's customers actually hold a wallet pass.
+  // segment and how many can be reached by Seal's native wallets.
   const { data: allRows } = await admin
     .from("members")
     .select(fields)
     .eq("shop_id", shop.id);
 
+  const walletsReady = isGoogleWalletEnabled() || isAppleWalletEnabled();
   const allMembers = (allRows as Target[]) || [];
   const total = allMembers.length;
-  const withPass = allMembers.filter((m) => Boolean(m.passlet_pass_id)).length;
+  const withPass = walletsReady ? total : 0;
 
   let matched = allMembers;
   if (parsed.data.segment === "lapsed") {
@@ -364,12 +359,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const targets = matched.filter(
-    (m) =>
-      Boolean(m.passlet_pass_id) ||
-      isGoogleWalletEnabled() ||
-      isAppleWalletEnabled()
-  );
+  const targets = walletsReady ? matched : [];
 
   return send(shop, targets, parsed.data, total, withPass, matched.length);
 }
@@ -408,8 +398,8 @@ async function send(
     return NextResponse.json({ needs_confirm: true, count }, { status: 409 });
   }
   if (count === 0) return NextResponse.json({ count: 0, sent: 0, failed: 0, google_native: 0, results: [] });
-  if (!isPassletConfigured() && !isGoogleWalletEnabled() && !isAppleWalletEnabled()) {
-    return NextResponse.json({ error: "passlet_not_configured" }, { status: 503 });
+  if (!isGoogleWalletEnabled() && !isAppleWalletEnabled()) {
+    return NextResponse.json({ error: "wallet_not_configured" }, { status: 503 });
   }
 
   const runId = Date.now();
@@ -419,12 +409,12 @@ async function send(
     name: string | null;
     status: string;
     google_native?: boolean;
+    apple_native?: boolean;
     error: string | null;
   }[] = new Array(batch.length);
   let sent = 0;
   let failed = 0;
   let googleNative = 0;
-  let firstNotificationId: string | null = null;
 
   // Send up to 8 recipients concurrently instead of waiting one by one.
   let cursor = 0;
@@ -441,7 +431,6 @@ async function send(
       const result = await deliverWalletMessage({
         memberId: member.id,
         shopId: shop.id,
-        passletPassId: member.passlet_pass_id,
         shopName: shop.name || "",
         message,
         idempotencyKey: `msg-${shop.id}-${member.id}-${runId}`,
@@ -449,14 +438,12 @@ async function send(
       if (result.ok) {
         sent += 1;
         if (result.googleNative) googleNative += 1;
-        if (idx === 0 && result.notification?.id) {
-          firstNotificationId = result.notification.id;
-        }
         results[idx] = {
           id: member.id,
           name: member.name,
           status: "sent",
           google_native: result.googleNative,
+          apple_native: result.appleNative,
           error: null,
         };
       } else {
@@ -466,6 +453,7 @@ async function send(
           name: member.name,
           status: "failed",
           google_native: false,
+          apple_native: false,
           error: result.error || (result.status ? `HTTP_${result.status}` : null),
         };
       }
@@ -485,7 +473,6 @@ async function send(
     sent,
     failed,
     google_native: googleNative,
-    ...(firstNotificationId ? { notification_id: firstNotificationId } : {}),
     capped: count > MAX_RECIPIENTS,
     results: results.slice(0, 60),
   });

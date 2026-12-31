@@ -5,11 +5,15 @@ import { normalizePhone } from "@/lib/phone";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { createSaveWalletUrl } from "@/lib/wallet";
 import { isWalletConfigured } from "@/lib/env";
-import { syncPass } from "@/lib/passlet";
 import {
   detectUnlockedReward,
   patchGoogleLoyaltyObject,
 } from "@/lib/google-wallet";
+import {
+  isAppleWalletEnabled,
+  notifyAppleWalletMember,
+} from "@/lib/apple-wallet";
+import { cardMessageState, toastLine } from "@/lib/card-messages";
 import { getShopSubscription } from "@/lib/billing";
 import { recordVisit } from "@/lib/visits";
 import {
@@ -172,7 +176,7 @@ export async function POST(request: Request) {
       name: parsed.data.name,
       phone: normalizedPhone,
     })
-    .select("id, name, stamps, card_token, created_at, passlet_pass_id, passlet_revision")
+    .select("id, name, stamps, card_token, created_at")
     .single();
 
   if (createError || !created) {
@@ -213,9 +217,7 @@ export async function POST(request: Request) {
       if (growth.referralEnabled && growth.referralBonus > 0) {
         const { data: referrer } = await admin
           .from("members")
-          .select(
-            "id, name, phone, stamps, points, program, card_token, created_at, passlet_pass_id, passlet_revision"
-          )
+          .select("id, name, phone, stamps, points, program, card_token, created_at")
           .eq("shop_id", shop.id)
           .eq("card_token", refToken)
           .maybeSingle();
@@ -284,21 +286,24 @@ export async function POST(request: Request) {
                     { unlockedRewardLabel, notify: "stamp" }
                   ).catch(() => {})
                 );
-                after(() =>
-                  syncPass(
-                    {
-                      ...referrer,
-                      points: nextPts,
-                      program: "points",
-                    },
-                    {
-                      ...shop,
-                      mode: "points",
-                      points_target: pointsTarget,
-                    },
-                    { notify: "stamp" }
-                  ).catch(() => {})
-                );
+                if (isAppleWalletEnabled()) {
+                  const appleMsg = unlockedRewardLabel
+                    ? `مبروك! مكافأتك جاهزة في ${shop.name}: ${unlockedRewardLabel}`
+                    : toastLine(
+                        cardMessageState(nextPts, pointsTarget),
+                        Math.max(0, pointsTarget - nextPts),
+                        Date.now(),
+                        null,
+                        "points",
+                        "ar"
+                      );
+                  after(() =>
+                    notifyAppleWalletMember(referrer.id, {
+                      shopId: shop.id,
+                      message: appleMsg,
+                    }).catch(() => {})
+                  );
+                }
               }
             } else {
               const prevStamps = Math.max(0, Math.round(Number(referrer.stamps) || 0));
@@ -353,20 +358,24 @@ export async function POST(request: Request) {
                     { unlockedRewardLabel, notify: "stamp" }
                   ).catch(() => {})
                 );
-                after(() =>
-                  syncPass(
-                    {
-                      ...referrer,
-                      stamps: latestStamps,
-                      program: "stamps",
-                    },
-                    {
-                      ...shop,
-                      mode: "stamps",
-                    },
-                    { notify: "stamp" }
-                  ).catch(() => {})
-                );
+                if (isAppleWalletEnabled()) {
+                  const appleMsg = unlockedRewardLabel
+                    ? `مبروك! مكافأتك جاهزة في ${shop.name}: ${unlockedRewardLabel}`
+                    : toastLine(
+                        cardMessageState(latestStamps, shop.reward_target),
+                        Math.max(0, shop.reward_target - latestStamps),
+                        Date.now(),
+                        null,
+                        "stamps",
+                        "ar"
+                      );
+                  after(() =>
+                    notifyAppleWalletMember(referrer.id, {
+                      shopId: shop.id,
+                      message: appleMsg,
+                    }).catch(() => {})
+                  );
+                }
               }
             }
           }
@@ -377,14 +386,8 @@ export async function POST(request: Request) {
     }
   }
 
-  // Every member gets a pass, whichever way they earn: a points card reads
-  // POINTS 0 / 500 and a stamp card STAMPS 0 / 8, so the pass and the web card
-  // always say the same thing. The shop's points target is read inside syncPass.
-  try {
-    await syncPass({ ...created, points: 0, program }, { ...shop, mode });
-  } catch (err) {
-    console.error("[Passlet] Join sync failed:", err);
-  }
+  // Native Apple Wallet (.pkpass) and Google Wallet passes are generated on
+  // demand from the member's live row when the customer taps Add to Wallet.
 
   let saveUrl: string | null = null;
   if (program !== "points" && isWalletConfigured()) {

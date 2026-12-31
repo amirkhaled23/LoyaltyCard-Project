@@ -12,7 +12,6 @@ import {
   notifyAppleWalletMember,
 } from "@/lib/apple-wallet";
 import { toastLine } from "@/lib/card-messages";
-import { syncPass } from "@/lib/passlet";
 import { recordVisit } from "@/lib/visits";
 import { resolveProgram, parseProgram, parsePointsTarget } from "@/lib/loyalty";
 
@@ -43,7 +42,7 @@ export async function POST(request: Request) {
   const { data: member } = await admin
     .from("members")
     .select(
-      "id, shop_id, name, phone, stamps, program, points, card_token, created_at, passlet_pass_id, passlet_revision, shops!inner(id, name, slug, brand_color, logo_url, reward_target, reward_label, reward_tiers, loyalty_mode, points_target, latitude, longitude, card_messages)"
+      "id, shop_id, name, phone, stamps, program, points, card_token, created_at, shops!inner(id, name, slug, brand_color, logo_url, reward_target, reward_label, reward_tiers, loyalty_mode, points_target, latitude, longitude, card_messages)"
     )
     .eq("id", parsed.data.memberId)
     .eq("shop_id", session.shopId)
@@ -154,40 +153,6 @@ export async function POST(request: Request) {
       );
     }
 
-    if (member.passlet_pass_id || !isAppleWalletEnabled() || !isGoogleWalletEnabled()) {
-      after(async () => {
-        try {
-          await syncPass(
-            {
-              id: member.id,
-              name: member.name,
-              stamps: member.stamps,
-              card_token: member.card_token,
-              created_at: member.created_at,
-              passlet_pass_id: member.passlet_pass_id,
-              passlet_revision: member.passlet_revision,
-              points: next,
-              program: "points",
-            },
-            {
-              id: shopRow.id,
-              name: shopRow.name,
-              slug: shopRow.slug,
-              brand_color: shopRow.brand_color,
-              logo_url: shopRow.logo_url,
-              reward_target: shopRow.reward_target,
-              reward_label: shopRow.reward_label,
-              mode: "points",
-              points_target: pointsTarget,
-            },
-            { notify: "redeem" }
-          );
-        } catch (err) {
-          console.error("[Passlet] Points redeem sync failed:", err);
-        }
-      });
-    }
-
     return NextResponse.json({
       stamps: 0,
       points: next,
@@ -264,37 +229,6 @@ export async function POST(request: Request) {
           message: appleMsg,
         }).catch(() => {})
       );
-    }
-
-    if (member.passlet_pass_id || !isAppleWalletEnabled() || !isGoogleWalletEnabled()) {
-      after(async () => {
-        try {
-          await syncPass(
-            {
-              id: member.id,
-              name: member.name,
-              stamps: result.stamps,
-              card_token: member.card_token,
-              created_at: member.created_at,
-              passlet_pass_id: member.passlet_pass_id,
-              passlet_revision: member.passlet_revision,
-            },
-            {
-              id: shop.id,
-              name: shop.name,
-              slug: shop.slug,
-              brand_color: shop.brand_color,
-              logo_url: shop.logo_url,
-              reward_target: shop?.reward_target || 8,
-              reward_label: shop?.reward_label || "قهوة مجانية",
-            },
-            // Taking the reward is one of the few moments worth a wallet line.
-            { notify: "redeem" }
-          );
-        } catch (err) {
-          console.error("[Passlet] Redeem sync failed:", err);
-        }
-      });
     }
   }
 

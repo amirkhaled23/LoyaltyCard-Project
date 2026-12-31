@@ -70,11 +70,7 @@ export const copy = {
     comebackPick: "Which one?",
     comebackNotFound: "No member matched that.",
     comebackNoPass: "That member has no wallet pass yet.",
-    comebackScope: "Passlet refused the send. The token is missing the notifications permission.",
-    templateSection: "Wallet template for this shop",
-    templateHint:
-      "Each shop issues its wallet card from its own Passlet template. Paste this shop's template id. Leave it blank to fall back to the shared template.",
-    templateLabel: "Passlet template id",
+    comebackScope: "The wallet service refused the send. Check the wallet credentials in Vercel.",
     migrationPending:
       "Saved, except these settings need a one-time database update before they can show on cards:",
     shopAddress: "Shop address",
@@ -190,11 +186,7 @@ export const copy = {
     comebackPick: "أنهي واحد؟",
     comebackNotFound: "مفيش عضو بالبيانات دي.",
     comebackNoPass: "العضو ده معندوش كارت محفظة لسه.",
-    comebackScope: "باسلت رفضت الإرسال. التوكن ناقصه صلاحية الإشعارات.",
-    templateSection: "قالب المحفظة بتاع المحل",
-    templateHint:
-      "كل محل بيصدر كارت المحفظة من القالب بتاعه في باسلت. الزق رقم قالب المحل ده. سيبه فاضي لاستخدام القالب المشترك.",
-    templateLabel: "رقم القالب في باسلت",
+    comebackScope: "المحفظة رفضت الإرسال. راجع إعدادات المحفظة على Vercel.",
     migrationPending:
       "اتحفظ، ما عدا الإعدادات دي محتاجة تحديث قاعدة البيانات مرة واحدة قبل ما تظهر على الكروت:",
     shopAddress: "عنوان المحل",

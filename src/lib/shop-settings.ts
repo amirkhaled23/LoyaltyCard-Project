@@ -38,7 +38,6 @@ export async function loadShopSettings(supabase: Client, ownerId: string) {
       { data: shapeExtras },
       { data: logoShapeExtras },
       { data: hoursExtras },
-      { data: templateExtras },
       { data: loyaltyExtras },
     ] = await Promise.all([
       supabase.from("shops").select("reward_tiers").eq("id", shop.id).maybeSingle(),
@@ -47,7 +46,6 @@ export async function loadShopSettings(supabase: Client, ownerId: string) {
       supabase.from("shops").select("stamp_shape").eq("id", shop.id).maybeSingle(),
       supabase.from("shops").select("logo_shape").eq("id", shop.id).maybeSingle(),
       supabase.from("shops").select("hours").eq("id", shop.id).maybeSingle(),
-      supabase.from("shops").select("passlet_template_id").eq("id", shop.id).maybeSingle(),
       supabase.from("shops").select("loyalty_mode, egp_per_point, points_target").eq("id", shop.id).maybeSingle(),
     ]);
     mergedShop = {
@@ -62,7 +60,6 @@ export async function loadShopSettings(supabase: Client, ownerId: string) {
       stamp_shape: shapeExtras?.stamp_shape ?? null,
       hours: hoursExtras?.hours ?? null,
       logo_shape: logoShapeExtras?.logo_shape ?? null,
-      passlet_template_id: templateExtras?.passlet_template_id ?? null,
       loyalty_mode: loyaltyExtras?.loyalty_mode ?? null,
       egp_per_point: loyaltyExtras?.egp_per_point ?? null,
       points_target: loyaltyExtras?.points_target ?? null,
@@ -91,7 +88,6 @@ export async function loadShopSettings(supabase: Client, ownerId: string) {
       stamp_shape: (mergedShop.stamp_shape as string | null) ?? null,
       hours: (mergedShop.hours as string | null) ?? null,
       logo_shape: (mergedShop.logo_shape as string | null) ?? null,
-      passlet_template_id: (mergedShop.passlet_template_id as string | null) ?? null,
       loyalty_mode: (mergedShop.loyalty_mode as string | null) ?? null,
       egp_per_point:
         mergedShop.egp_per_point !== null && mergedShop.egp_per_point !== undefined

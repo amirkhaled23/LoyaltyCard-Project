@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
-import { isPassletConfigured } from "@/lib/passlet";
 import { isGoogleWalletEnabled } from "@/lib/google-wallet";
+import { isAppleWalletEnabled } from "@/lib/apple-wallet";
 import { deliverWalletMessage } from "@/lib/wallet-notify";
 import { detectCardLang } from "@/lib/card-messages";
 
@@ -61,10 +61,10 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  if (!isPassletConfigured() && !isGoogleWalletEnabled()) {
+  if (!isGoogleWalletEnabled() && !isAppleWalletEnabled()) {
     return NextResponse.json({
       ok: false,
-      reason: "passlet_not_configured",
+      reason: "wallet_not_configured",
       nudged: 0,
     });
   }
@@ -95,9 +95,8 @@ export async function GET(request: Request) {
 
     const { data: members } = await admin
       .from("members")
-      .select("id, name, passlet_pass_id, last_visit_at, created_at, comeback_nudged_at")
+      .select("id, name, last_visit_at, created_at, comeback_nudged_at")
       .eq("shop_id", shop.id)
-      .not("passlet_pass_id", "is", null)
       .or(
         `last_visit_at.lte.${cutoff},and(last_visit_at.is.null,created_at.lte.${cutoff})`
       )
@@ -138,7 +137,7 @@ export async function GET(request: Request) {
         });
         const result = await deliverWalletMessage({
           memberId: member.id,
-          passletPassId: member.passlet_pass_id,
+          shopId: shop.id,
           shopName: shop.name || "",
           message,
           idempotencyKey: `comeback-${member.id}-${new Date(now).toISOString().slice(0, 10)}`,

@@ -40,7 +40,6 @@ interface ShopSettings {
   comeback_enabled?: boolean | null;
   comeback_days?: number | string | null;
   comeback_message?: string | null;
-  passlet_template_id?: string | null;
   loyalty_mode?: string | null;
   egp_per_point?: number | string | null;
   points_target?: number | string | null;
@@ -113,9 +112,6 @@ export function SettingsForm({
   const [comebackMessage, setComebackMessage] = useState(
     shop.comeback_message ? String(shop.comeback_message) : ""
   );
-  const [templateId, setTemplateId] = useState(
-    shop.passlet_template_id ? String(shop.passlet_template_id) : ""
-  );
   const [testQuery, setTestQuery] = useState("");
   const [testBusy, setTestBusy] = useState(false);
   const [testResult, setTestResult] = useState<{
@@ -159,7 +155,7 @@ export function SettingsForm({
         multiple?: { id: string; name: string | null; phone_last4: string | null }[];
         token_source?: string;
         token_tail?: string;
-        passlet_message?: string | null;
+        wallet_message?: string | null;
         notification_id?: string | null;
         notification_status?: string | null;
         member_id?: string;
@@ -231,13 +227,10 @@ export function SettingsForm({
         return;
       }
       const code = data.error || "";
-      // Say exactly what the server did: which token it used, and what Passlet
-      // said back. Without this a missing variable and a missing scope look
-      // identical from here.
       const detail = [
         data.status ? `HTTP ${data.status}` : null,
         code || null,
-        data.passlet_message || null,
+        data.wallet_message || null,
       ]
         .filter(Boolean)
         .join(" · ");
@@ -404,7 +397,6 @@ export function SettingsForm({
             egpPerPoint.trim() === "" ? 10 : Number(egpPerPoint),
           points_target:
             pointsTarget.trim() === "" ? 500 : Number(pointsTarget),
-          passlet_template_id: templateId.trim(),
           comeback_enabled: comebackEnabled,
           comeback_days: comebackDays.trim() === "" ? 21 : Number(comebackDays),
           comeback_message: comebackMessage.trim(),
@@ -743,34 +735,6 @@ export function SettingsForm({
             )}
           </div>
         </div>
-
-        <details className="rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4]/60 px-4 py-3">
-          <summary className="cursor-pointer min-h-[32px] text-[13px] font-semibold text-[#57534E] select-none">
-            {lang === "ar"
-              ? "إعدادات متقدمة: قالب كارت المحفظة"
-              : "Advanced: Wallet pass template"}
-          </summary>
-          <div className="pt-3 space-y-2">
-            <p className="text-[12px] text-[#57534E]">{t.templateHint}</p>
-            <div>
-              <label
-                htmlFor="wallet-template-id"
-                className="block text-[12px] text-[#57534E] mb-1"
-              >
-                {t.templateLabel}
-              </label>
-              <input
-                id="wallet-template-id"
-                type="text"
-                dir="ltr"
-                value={templateId}
-                onChange={(e) => setTemplateId(e.target.value)}
-                placeholder="tpl_..."
-                className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-white text-[13px]"
-              />
-            </div>
-          </div>
-        </details>
 
         </>)}
         {showMessages && (<>

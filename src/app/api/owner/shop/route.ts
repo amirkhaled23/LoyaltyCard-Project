@@ -9,7 +9,6 @@ import {
   notifyAppleWalletShop,
 } from "@/lib/apple-wallet";
 import { toWesternDigits } from "@/lib/phone";
-import { syncPass } from "@/lib/passlet";
 import { parseMode } from "@/lib/loyalty";
 import { mergeCardMessages } from "@/lib/shop-extras";
 
@@ -160,7 +159,6 @@ const updateShopSchema = z.object({
   comeback_enabled: z.boolean().optional(),
   comeback_days: z.coerce.number().int().min(7).max(120).optional(),
   comeback_message: z.string().trim().max(300).optional().or(z.literal("")),
-  passlet_template_id: z.string().trim().max(80).optional().or(z.literal("")),
   stamp_shape: z.string().trim().max(24).optional(),
   logo_shape: z.enum(["square", "rounded", "circle"]).optional(),
   loyalty_mode: z.enum(["stamps", "points", "both"]).optional(),
@@ -281,9 +279,6 @@ export async function PATCH(request: Request) {
   if (parsed.data.comeback_message !== undefined) {
     updates.comeback_message = parsed.data.comeback_message.trim() || null;
   }
-  if (parsed.data.passlet_template_id !== undefined) {
-    updates.passlet_template_id = parsed.data.passlet_template_id.trim() || null;
-  }
   if (parsed.data.stamp_shape !== undefined) {
     updates.stamp_shape = parsed.data.stamp_shape;
   }
@@ -388,7 +383,6 @@ export async function PATCH(request: Request) {
       delete updates.comeback_enabled;
       delete updates.comeback_days;
       delete updates.comeback_message;
-      delete updates.passlet_template_id;
       delete updates.stamp_shape;
       delete updates.logo_shape;
       delete updates.loyalty_mode;
@@ -422,63 +416,6 @@ export async function PATCH(request: Request) {
   }
 
   const admin = createAdminClient();
-
-  // A mode switch changes how members earn and what the target is. It does not
-  // touch a single stored balance and it does not rewrite anybody's history: a
-  // member who earned 499 points still has 499 points, and the same is true of
-  // a stamp card. Rescaling them on the way through used to cost the member
-  // points for nothing (499 of 500 came back as 437 after a round trip).
-
-  // Passes are redrawn in the unit the shop earns in now: a shop switched to
-  // points must not leave a pass on the member's phone that still says STAMPS,
-  // and one switched to stamps must not keep a POINTS x / 500 header.
-  const { data: members } = await admin
-    .from("members")
-    .select(
-      "id, name, stamps, card_token, created_at, passlet_pass_id, passlet_revision"
-    )
-    .eq("shop_id", parsed.data.id)
-    .not("passlet_pass_id", "is", null);
-
-  if (members && members.length > 0) {
-    const shopInfo = {
-      id: parsed.data.id,
-      name: parsed.data.name,
-      slug: parsed.data.slug,
-      brand_color: parsed.data.brand_color,
-      logo_url: parsed.data.logo_url || null,
-      reward_target: parsed.data.reward_target,
-      reward_label: parsed.data.reward_label,
-      reward_tiers: updates.reward_tiers,
-      // The mode may have just changed, so every pass is redrawn in the unit the
-      // shop earns in now. The balance is the member's own, untouched: a card
-      // that earned stamps reads its stamps, and points reads its points.
-      mode: nextMode,
-      points_target: pointsTargetStored,
-    };
-    // Every pass is re-synced, and several at a time. One at a time with a
-    // deadline quietly skipped whoever came last in the query - which is how a
-    // shop could switch to points and still be looking at a pass that said
-    // STAMPS on the owner's own phone. Passlet's own per-call timeout bounds a
-    // stuck request, so there is no wall-clock cut-off here; the whole loop is
-    // still capped by the number of members a shop has.
-    const queue = [...members];
-    const workers = Array.from(
-      { length: Math.min(6, queue.length) },
-      async () => {
-        for (;;) {
-          const m = queue.shift();
-          if (!m) return;
-          try {
-            await syncPass(m, shopInfo);
-          } catch (err) {
-            console.error("[Passlet] Shop update sync failed:", err);
-          }
-        }
-      }
-    );
-    await Promise.all(workers);
-  }
 
   // Refresh the native Google Wallet class in the background when links,
   // location, or branding may have changed.

@@ -999,7 +999,7 @@ export async function patchGoogleLoyaltyObject(
 
 /**
  * Directly pushes a TEXT_AND_NOTIFY message to a member's native Google Wallet
- * LoyaltyObject (~1-3s delivery on Android vs waiting in Passlet's async queue).
+ * LoyaltyObject (~1-3s direct delivery on Android).
  * Strictly respects Google's 3 notifications / 24h cap per pass.
  * Returns { ok: false, status: 404 } quietly when the member has no native pass.
  */

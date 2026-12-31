@@ -8,6 +8,8 @@ import { ComebackDueCard, type DueMemberItem } from "./ComebackDueCard";
 import { SettingsForm } from "../settings/SettingsForm";
 import { loadShopSettings } from "@/lib/shop-settings";
 import { shopUnit } from "@/lib/loyalty";
+import { isGoogleWalletEnabled } from "@/lib/google-wallet";
+import { isAppleWalletEnabled } from "@/lib/apple-wallet";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +24,6 @@ type MessageMemberRow = {
   points: number | null;
   last_visit_at: string | null;
   created_at: string | null;
-  passlet_pass_id?: string | null;
   comeback_nudged_at?: string | null;
 };
 
@@ -43,7 +44,7 @@ export default async function MessagesPage() {
     supabase
       .from("members")
       .select(
-        "id, name, phone, stamps, points, last_visit_at, created_at, passlet_pass_id, comeback_nudged_at"
+        "id, name, phone, stamps, points, last_visit_at, created_at, comeback_nudged_at"
       )
       .eq("shop_id", shopRow.id)
       .order("last_visit_at", { ascending: false, nullsFirst: false }),
@@ -57,12 +58,13 @@ export default async function MessagesPage() {
   if (fullErr) {
     const { data: fallbackMembers } = await supabase
       .from("members")
-      .select("id, name, phone, stamps, points, last_visit_at, created_at, passlet_pass_id")
+      .select("id, name, phone, stamps, points, last_visit_at, created_at")
       .eq("shop_id", shop.id)
       .order("last_visit_at", { ascending: false, nullsFirst: false });
     members = (fallbackMembers as MessageMemberRow[] | null) || [];
   }
 
+  const walletsReady = isGoogleWalletEnabled() || isAppleWalletEnabled();
   const daysThreshold =
     Number(shop.comeback_days) > 0 ? Number(shop.comeback_days) : 21;
   const now = Date.now();
@@ -84,7 +86,7 @@ export default async function MessagesPage() {
         id: m.id,
         name: m.name || "—",
         daysAway,
-        hasWalletPass: Boolean(m.passlet_pass_id),
+        hasWalletPass: walletsReady,
       };
     })
     .filter((item): item is DueMemberItem => Boolean(item))

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
-import { isPassletConfigured } from "@/lib/passlet";
 import { isGoogleWalletEnabled } from "@/lib/google-wallet";
+import { isAppleWalletEnabled } from "@/lib/apple-wallet";
 import { deliverWalletMessage } from "@/lib/wallet-notify";
 import { isNearReward, memberBalance, shopUnit } from "@/lib/loyalty";
 import {
@@ -31,7 +31,6 @@ interface ShopRow {
 interface MemberTarget {
   id: string;
   name: string | null;
-  passlet_pass_id: string | null;
   last_visit_at: string | null;
   created_at: string | null;
   stamps: number | null;
@@ -50,13 +49,13 @@ async function deliverScheduled(
   shop: ShopRow,
   item: { id: string; segment: string; text: string; query?: string | null }
 ): Promise<{ sent: number; failed: number; error?: string }> {
-  if (!isPassletConfigured() && !isGoogleWalletEnabled()) {
-    return { sent: 0, failed: 0, error: "passlet_not_configured" };
+  if (!isGoogleWalletEnabled() && !isAppleWalletEnabled()) {
+    return { sent: 0, failed: 0, error: "wallet_not_configured" };
   }
 
   const { data: allRows } = await admin
     .from("members")
-    .select("id, name, passlet_pass_id, last_visit_at, created_at, stamps, points")
+    .select("id, name, last_visit_at, created_at, stamps, points")
     .eq("shop_id", shop.id);
 
   const all = (allRows as MemberTarget[]) || [];
@@ -76,9 +75,7 @@ async function deliverScheduled(
     matched = all.filter((m) => (m.name || "").toLowerCase().includes(q));
   }
 
-  const targets = matched
-    .filter((m) => Boolean(m.passlet_pass_id) || isGoogleWalletEnabled())
-    .slice(0, MAX_RECIPIENTS);
+  const targets = matched.slice(0, MAX_RECIPIENTS);
   let sent = 0;
   let failed = 0;
   let cursor = 0;
@@ -94,7 +91,7 @@ async function deliverScheduled(
       });
       const res = await deliverWalletMessage({
         memberId: member.id,
-        passletPassId: member.passlet_pass_id,
+        shopId: shop.id,
         shopName: shop.name || "",
         message: msg,
         idempotencyKey: `sched-${shop.id}-${item.id}-${member.id}`,

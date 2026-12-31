@@ -12,7 +12,7 @@ import {
   parsePointsTarget,
 } from "@/lib/loyalty";
 import { previewCount, walletDesign } from "@/lib/wallet-card";
-import { isPassletConfigured, sharedTemplateId } from "@/lib/passlet";
+import { isAppleWalletEnabled } from "@/lib/apple-wallet";
 import { isGoogleWalletEnabled } from "@/lib/google-wallet";
 import { WalletDesignForm } from "./WalletDesignForm";
 
@@ -94,15 +94,7 @@ export default async function WalletCardPage() {
     ? `${getSiteUrl()}/c/${token}`
     : `${getSiteUrl()}/j/${shop.slug}`;
 
-  // The shop row is already loaded, so readiness costs no query: the shop's own
-  // Passlet template, else the shared one.
-  const passletReady =
-    isPassletConfigured() &&
-    Boolean(
-      String(
-        (shop as { passlet_template_id?: string | null }).passlet_template_id ?? ""
-      ).trim() || sharedTemplateId()
-    );
+  const appleReady = isAppleWalletEnabled();
   const googleReady = isGoogleWalletEnabled();
 
   let qrSvg: string | null = null;
@@ -138,8 +130,8 @@ export default async function WalletCardPage() {
         }}
         walletTest={{
           appleHref:
-            token && passletReady
-              ? `/api/wallet/${encodeURIComponent(token)}?platform=apple`
+            token && appleReady
+              ? `/api/wallet/apple/${encodeURIComponent(token)}`
               : null,
           googleHref:
             token && googleReady

@@ -1,11 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
-import {
-  getPassNotification,
-  isPassletConfigured,
-} from "@/lib/passlet";
 import { isGoogleWalletEnabled } from "@/lib/google-wallet";
+import { isAppleWalletEnabled } from "@/lib/apple-wallet";
 import { deliverWalletMessage } from "@/lib/wallet-notify";
 import { detectCardLang } from "@/lib/card-messages";
 
@@ -54,40 +51,9 @@ function cardTokenFrom(query: string): string | null {
   return null;
 }
 
-/** Re-read one notification: delivery is asynchronous, so the owner can look again. */
-export async function GET(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
-  const url = new URL(request.url);
-  const notificationId = url.searchParams.get("notification_id");
-  const memberId = url.searchParams.get("member_id");
-  if (!notificationId || !memberId) {
-    return NextResponse.json({ error: "bad_request" }, { status: 400 });
-  }
-  const admin = createAdminClient();
-  const { data: member } = await admin
-    .from("members")
-    .select("id, passlet_pass_id, shops!inner(owner_id)")
-    .eq("id", memberId)
-    .single();
-  const shopRow = member
-    ? Array.isArray(member.shops)
-      ? member.shops[0]
-      : member.shops
-    : null;
-  if (!member || !member.passlet_pass_id || shopRow?.owner_id !== user.id) {
-    return NextResponse.json({ error: "not_found" }, { status: 404 });
-  }
-  const notification = await getPassNotification(
-    String(member.passlet_pass_id),
-    notificationId
-  );
-  return NextResponse.json({ notification });
+/** Native wallet pushes settle inline inside POST, so GET returns null cleanly. */
+export async function GET() {
+  return NextResponse.json({ notification: null });
 }
 
 export async function POST(request: Request) {
@@ -123,17 +89,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "no_shop" }, { status: 404 });
   }
 
-  // Find the member: by id when one was picked, otherwise by what was typed.
+  if (!isGoogleWalletEnabled() && !isAppleWalletEnabled()) {
+    return NextResponse.json({ error: "wallet_not_configured" }, { status: 503 });
+  }
+
   type Candidate = {
     id: string;
     name: string | null;
     phone_last4: string | null;
-    passlet_pass_id: string | null;
     last_visit_at: string | null;
     created_at: string | null;
   };
-  const fields =
-    "id, name, phone_last4, passlet_pass_id, last_visit_at, created_at";
+  const fields = "id, name, phone_last4, last_visit_at, created_at";
 
   let candidates: Candidate[] = [];
   if (parsed.data.member_id) {
@@ -196,16 +163,6 @@ export async function POST(request: Request) {
   }
 
   const member = candidates[0];
-  if (!member.passlet_pass_id && !isGoogleWalletEnabled()) {
-    return NextResponse.json(
-      { error: "no_pass", member: { name: member.name } },
-      { status: 409 }
-    );
-  }
-  if (!isPassletConfigured() && !isGoogleWalletEnabled()) {
-    return NextResponse.json({ error: "passlet_not_configured" }, { status: 503 });
-  }
-
   const days =
     parsed.data.days && parsed.data.days > 0
       ? parsed.data.days
@@ -228,21 +185,11 @@ export async function POST(request: Request) {
 
   const result = await deliverWalletMessage({
     memberId: member.id,
-    passletPassId: member.passlet_pass_id,
+    shopId: shop.id,
     shopName: shop.name || "",
     message,
     idempotencyKey: `comeback-test-${member.id}-${Date.now()}`,
   });
-
-  // A test is a test: it never touches the cooldown, so the owner can press it
-  // as often as he likes and the daily run still reaches this member normally.
-
-  // Report what Passlet accepted, and nothing more. Passlet returns PENDING and
-  // settles its push later; waiting for that inside the request made the owner
-  // sit through three seconds of polling for an answer the page already fetches
-  // on its own right after (the watch loop in SettingsForm). The send is done
-  // when this returns; the delivery status keeps arriving in the background.
-  const delivery = result.notification || null;
 
   const lastVisit = member.last_visit_at || member.created_at;
   const daysAway = lastVisit
@@ -254,21 +201,21 @@ export async function POST(request: Request) {
     status: result.status,
     error: result.error || null,
     google_native: result.googleNative,
-    notification_id: delivery?.id || null,
-    notification_status: result.googleNative
-      ? "SENT"
-      : delivery?.status || null,
-    apple: delivery?.apple || null,
-    google: result.googleNative
-      ? { status: "SENT", error: null }
-      : delivery?.google || null,
-    passlet_message: result.error || null,
+    apple_native: result.appleNative,
+    notification_id: null,
+    notification_status: result.ok ? "SENT" : null,
+    apple: result.appleNative ? { status: "SENT", deviceCount: 1, error: null } : null,
+    google: result.googleNative ? { status: "SENT", error: null } : null,
+    wallet_message: result.error || null,
     member: { name: member.name, phone_last4: member.phone_last4 },
     member_id: member.id,
     days_away: daysAway,
     message,
-    pass_id_tail: member.passlet_pass_id
-      ? String(member.passlet_pass_id).slice(-6)
-      : "google",
+    pass_id_tail:
+      result.appleNative && result.googleNative
+        ? "apple+google"
+        : result.appleNative
+        ? "apple"
+        : "google",
   });
 }

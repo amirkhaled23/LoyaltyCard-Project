@@ -502,12 +502,22 @@ export async function generateApplePass(params: {
   files.set("icon@3x.png", renderIconPng(87, design.bg));
 
   const customLogoUrl = (params.shop.wallet_logo_url || params.shop.logo_url || "").trim();
+  const renderedLogoUrl =
+    customLogoUrl && params.shop.slug
+      ? `${publicOrigin}/api/wallet/logo/${encodeURIComponent(params.shop.slug)}`
+      : "";
   const stripSourceUrl = params.shop.wallet_strip_url
     ? `${publicOrigin}/api/wallet/hero/${encodeURIComponent(params.shop.slug)}`
     : "";
 
   const [fetchedLogo, fetchedStrip] = await Promise.all([
-    customLogoUrl ? fetchPngWithTimeout(customLogoUrl, ASSET_TIMEOUT_MS) : Promise.resolve(null),
+    renderedLogoUrl
+      ? fetchPngWithTimeout(renderedLogoUrl, ASSET_TIMEOUT_MS).then(
+          (buf) => buf || (customLogoUrl ? fetchPngWithTimeout(customLogoUrl, ASSET_TIMEOUT_MS) : null)
+        )
+      : customLogoUrl
+        ? fetchPngWithTimeout(customLogoUrl, ASSET_TIMEOUT_MS)
+        : Promise.resolve(null),
     stripSourceUrl ? fetchPngWithTimeout(stripSourceUrl, STRIP_TIMEOUT_MS) : Promise.resolve(null),
   ]);
 

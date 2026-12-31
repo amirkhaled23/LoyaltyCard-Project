@@ -8,7 +8,6 @@ import { assertCleanUrl } from "@/lib/links";
 import { parseMode, parseProgram, parsePointsTarget } from "@/lib/loyalty";
 import { readGiftsTakenForToken } from "@/lib/gifts";
 import { CARD_LANG_COOKIE, LanguageProvider, type Language } from "@/lib/i18n";
-import { isPassletConfigured, sharedTemplateId } from "@/lib/passlet";
 import { isGoogleWalletEnabled } from "@/lib/google-wallet";
 import { isAppleWalletEnabled } from "@/lib/apple-wallet";
 import { parseShopGrowth } from "@/lib/shop-extras";
@@ -34,7 +33,6 @@ export async function generateMetadata(): Promise<Metadata> {
 type ShopRow = {
   id?: string;
   slug?: string | null;
-  passlet_template_id?: string | null;
   address?: string | null;
   hours?: string | null;
   location_message?: string | null;
@@ -145,11 +143,6 @@ export default async function CardPage({
   const pointsTarget = parsePointsTarget(
     (shopRow as { points_target?: unknown }).points_target
   );
-  // The shop row is already in hand, so wallet readiness costs no query: the
-  // per-shop template, else the shared one.
-  const passletConfigured =
-    isPassletConfigured() &&
-    Boolean((shopRow.passlet_template_id || "").trim() || sharedTemplateId());
 
   const shopAddress = (shopRow.address || shopRow.location_message || "").trim();
   const growth = parseShopGrowth(shopRow.card_messages, program);
@@ -203,7 +196,7 @@ export default async function CardPage({
       stampShape={stampShape}
       logoShape={logoShape}
       wallet={{
-        configured: passletConfigured || appleNativeEnabled || googleNativeEnabled,
+        configured: appleNativeEnabled || googleNativeEnabled,
         appleUrl: null,
         googleUrl: null,
         appleNativeEnabled,

@@ -38,7 +38,7 @@ const copy = {
     emptyText: "Write the message first",
     pickMember: "Pick the member",
     notFound: "No member matched that",
-    noPasslet: "Wallet sending is not set up yet",
+    noWallet: "Wallet sending is not set up yet",
     noPass: "That member has no wallet pass yet",
     capped: "This batch covered the first 200 members",
   },
@@ -75,7 +75,7 @@ const copy = {
     emptyText: "اكتب الرسالة الأول",
     pickMember: "اختار العميل",
     notFound: "مفيش عميل بالبيانات دي",
-    noPasslet: "إرسال المحفظة لسه مش متظبط",
+    noWallet: "إرسال المحفظة لسه مش متظبط",
     noPass: "العميل ده معندوش كارت في المحفظة لسه",
     capped: "الدفعة دي غطت أول ٢٠٠ عميل",
   },
@@ -260,8 +260,9 @@ export function Composer({ shopName }: { shopName: string }) {
         setResult({
           ok: false,
           message:
+            data.error === "wallet_not_configured" ||
             data.error === "passlet_not_configured"
-              ? t.noPasslet
+              ? t.noWallet
               : data.error === "not_found"
                 ? t.notFound
                 : data.error === "no_pass"
