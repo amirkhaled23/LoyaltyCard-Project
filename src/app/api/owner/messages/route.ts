@@ -2,9 +2,14 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
-import { isGoogleWalletEnabled } from "@/lib/google-wallet";
-import { isAppleWalletEnabled } from "@/lib/apple-wallet";
-import { deliverWalletMessage } from "@/lib/wallet-notify";
+import {
+  isGoogleWalletEnabled,
+  sendGoogleWalletMessage,
+} from "@/lib/google-wallet";
+import {
+  isAppleWalletEnabled,
+  sendAppleWalletBroadcast,
+} from "@/lib/apple-wallet";
 import { isNearReward, memberBalance, shopUnit } from "@/lib/loyalty";
 import {
   mergeCardMessages,
@@ -402,8 +407,61 @@ async function send(
     return NextResponse.json({ error: "wallet_not_configured" }, { status: 503 });
   }
 
-  const runId = Date.now();
+  const gwEnabled = isGoogleWalletEnabled();
+  const apEnabled = isAppleWalletEnabled();
   const batch = targets.slice(0, MAX_RECIPIENTS);
+  const renderedMessages = batch.map((member) => ({
+    memberId: member.id,
+    message: render(input.text, {
+      name: member.name || "",
+      shop: shop.name || "",
+    }),
+  }));
+
+  // Multiplex all Apple Wallet pushes over one HTTP/2 TLS connection while
+  // sending Google Wallet TEXT_AND_NOTIFY messages concurrently.
+  const applePromise = apEnabled
+    ? sendAppleWalletBroadcast({
+        shopId: shop.id,
+        messages: renderedMessages,
+      })
+    : Promise.resolve(new Set<string>());
+
+  const gwResults: Array<{ ok: boolean; status: number }> = new Array(batch.length).fill({
+    ok: false,
+    status: 0,
+  });
+
+  const googlePromise = (async () => {
+    if (!gwEnabled) return;
+    let cursor = 0;
+    const workerCount = Math.min(8, batch.length);
+    const workers = Array.from({ length: workerCount }, async () => {
+      for (;;) {
+        const idx = cursor++;
+        if (idx >= batch.length) return;
+        const item = renderedMessages[idx];
+        let res = await sendGoogleWalletMessage({
+          memberId: item.memberId,
+          shopName: shop.name || "",
+          body: item.message,
+        });
+        if (!res.ok && (res.status === 0 || res.status >= 500)) {
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          res = await sendGoogleWalletMessage({
+            memberId: item.memberId,
+            shopName: shop.name || "",
+            body: item.message,
+          });
+        }
+        gwResults[idx] = { ok: res.ok, status: res.status };
+      }
+    });
+    await Promise.all(workers);
+  })();
+
+  const [applePushedSet] = await Promise.all([applePromise, googlePromise]);
+
   const results: {
     id: string;
     name: string | null;
@@ -415,51 +473,38 @@ async function send(
   let sent = 0;
   let failed = 0;
   let googleNative = 0;
+  let appleNative = 0;
 
-  // Send up to 8 recipients concurrently instead of waiting one by one.
-  let cursor = 0;
-  const workerCount = Math.min(8, batch.length);
-  const workers = Array.from({ length: workerCount }, async () => {
-    for (;;) {
-      const idx = cursor++;
-      if (idx >= batch.length) return;
-      const member = batch[idx];
-      const message = render(input.text, {
-        name: member.name || "",
-        shop: shop.name || "",
-      });
-      const result = await deliverWalletMessage({
-        memberId: member.id,
-        shopId: shop.id,
-        shopName: shop.name || "",
-        message,
-        idempotencyKey: `msg-${shop.id}-${member.id}-${runId}`,
-      });
-      if (result.ok) {
-        sent += 1;
-        if (result.googleNative) googleNative += 1;
-        results[idx] = {
-          id: member.id,
-          name: member.name,
-          status: "sent",
-          google_native: result.googleNative,
-          apple_native: result.appleNative,
-          error: null,
-        };
-      } else {
-        failed += 1;
-        results[idx] = {
-          id: member.id,
-          name: member.name,
-          status: "failed",
-          google_native: false,
-          apple_native: false,
-          error: result.error || (result.status ? `HTTP_${result.status}` : null),
-        };
-      }
+  for (let idx = 0; idx < batch.length; idx++) {
+    const member = batch[idx];
+    const gwOk = gwResults[idx].ok;
+    const gwStatus = gwResults[idx].status;
+    const apOk = applePushedSet.has(member.id);
+
+    if (gwOk || apOk) {
+      sent += 1;
+      if (gwOk) googleNative += 1;
+      if (apOk) appleNative += 1;
+      results[idx] = {
+        id: member.id,
+        name: member.name,
+        status: "sent",
+        google_native: gwOk,
+        apple_native: apOk,
+        error: null,
+      };
+    } else {
+      failed += 1;
+      results[idx] = {
+        id: member.id,
+        name: member.name,
+        status: "failed",
+        google_native: false,
+        apple_native: false,
+        error: gwStatus === 429 ? "google_daily_cap" : "no_pass",
+      };
     }
-  });
-  await Promise.all(workers);
+  }
 
   if (input.segment === "one" && sent === 0 && results[0]?.error === "no_pass") {
     return NextResponse.json(
@@ -473,6 +518,7 @@ async function send(
     sent,
     failed,
     google_native: googleNative,
+    apple_native: appleNative,
     capped: count > MAX_RECIPIENTS,
     results: results.slice(0, 60),
   });

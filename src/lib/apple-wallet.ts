@@ -311,17 +311,36 @@ async function fetchPngWithTimeout(
   }
 }
 
+/**
+ * Encodes the low 12 bits of a timestamp as invisible zero-width characters so
+ * iOS Wallet always treats a freshly sent message as changed (firing its
+ * lock-screen `changeMessage` banner) even when the exact same text is re-sent.
+ */
+function withInvisibleVersion(text: string, stamp?: string | null): string {
+  if (!stamp) return text;
+  const ms = Date.parse(stamp);
+  if (!Number.isFinite(ms)) return text;
+  let bits = Math.abs(Math.floor(ms)) & 0xfff;
+  let tag = "";
+  for (let i = 0; i < 12; i++) {
+    tag += (bits & 1) ? "\u200B" : "\u200C";
+    bits >>= 1;
+  }
+  return `${text}${tag}`;
+}
+
 export function buildApplePassJson(params: {
   member: AppleWalletMember;
   shop: AppleWalletShop;
   lastMessage?: string | null;
+  lastMessageAt?: string | null;
 }): Record<string, unknown> {
   const cfg = getConfig();
   if (!cfg) {
     throw new Error("Apple Wallet is not configured");
   }
 
-  const { member, shop, lastMessage } = params;
+  const { member, shop, lastMessage, lastMessageAt } = params;
   const publicOrigin = getPublicSiteUrl();
   const design = walletDesign(shop);
 
@@ -351,15 +370,17 @@ export function buildApplePassJson(params: {
   const shopAddress = (shop.address || shop.location_message || "").trim();
   const shopHours = (shop.hours || "").trim();
 
+  const rawLatestMessage =
+    (lastMessage && lastMessage.trim()) ||
+    (count >= target
+      ? `Your reward is ready: ${rewardLabel}`
+      : `Welcome to ${shop.name}! Show this pass on every visit.`);
+
   const backFields: Record<string, unknown>[] = [
     {
       key: "latestMessage",
       label: "LATEST MESSAGE",
-      value:
-        (lastMessage && lastMessage.trim()) ||
-        (count >= target
-          ? `Your reward is ready: ${rewardLabel}`
-          : `Welcome to ${shop.name}! Show this pass on every visit.`),
+      value: withInvisibleVersion(rawLatestMessage, lastMessageAt),
       changeMessage: "%@",
     },
   ];
@@ -452,7 +473,6 @@ export function buildApplePassJson(params: {
           key: "balance",
           label: counterLabel,
           value: `\u2066${count} / ${target}\u2069`,
-          changeMessage: "%@",
         },
       ],
       secondaryFields: [
@@ -511,6 +531,7 @@ export async function generateApplePass(params: {
   member: AppleWalletMember;
   shop: AppleWalletShop;
   lastMessage?: string | null;
+  lastMessageAt?: string | null;
 }): Promise<Buffer> {
   const cfg = getConfig();
   if (!cfg) {
@@ -824,6 +845,7 @@ export async function loadMemberAndShopForApplePass(query: {
   member: AppleWalletMember;
   shop: AppleWalletShop;
   lastMessage: string | null;
+  lastMessageAt: string | null;
   passUpdatedAt: string | null;
 } | null> {
   if (!query.token && !query.memberId) return null;
@@ -849,6 +871,7 @@ export async function loadMemberAndShopForApplePass(query: {
   >;
 
   let lastMessage: string | null = null;
+  let lastMessageAt: string | null = null;
   let passUpdatedAt: string | null = row.last_visit_at
     ? String(row.last_visit_at)
     : row.created_at
@@ -858,12 +881,15 @@ export async function loadMemberAndShopForApplePass(query: {
   try {
     const { data: stateRow, error: stateErr } = await admin
       .from("apple_wallet_pass_state")
-      .select("last_message, pass_updated_at")
+      .select("last_message, last_message_at, pass_updated_at")
       .eq("member_id", row.id)
       .maybeSingle();
     if (!stateErr && stateRow) {
       if (typeof stateRow.last_message === "string" && stateRow.last_message.trim()) {
         lastMessage = stateRow.last_message.trim();
+      }
+      if (stateRow.last_message_at) {
+        lastMessageAt = String(stateRow.last_message_at);
       }
       if (stateRow.pass_updated_at) {
         passUpdatedAt = String(stateRow.pass_updated_at);
@@ -888,6 +914,7 @@ export async function loadMemberAndShopForApplePass(query: {
     },
     shop: normalizeShopRow(shopRaw),
     lastMessage,
+    lastMessageAt,
     passUpdatedAt,
   };
 }
@@ -1061,6 +1088,101 @@ export async function sendAppleWalletMessage(params: {
     shopId: params.shopId,
     message: params.message,
   });
+}
+
+/**
+ * Ultra-fast multiplexed broadcast for Apple Wallet: one registration lookup,
+ * one batch pass-state upsert, and one shared HTTP/2 TLS connection to APNs.
+ * Returns the set of member IDs that were successfully pushed.
+ */
+export async function sendAppleWalletBroadcast(params: {
+  shopId: string;
+  messages: Array<{ memberId: string; message: string }>;
+}): Promise<Set<string>> {
+  const pushedMemberIds = new Set<string>();
+  if (
+    !isAppleWalletEnabled() ||
+    !params.shopId ||
+    params.messages.length === 0
+  ) {
+    return pushedMemberIds;
+  }
+
+  const admin = createAdminClient();
+  const messageByMember = new Map<string, string>();
+  for (const item of params.messages) {
+    if (item.memberId && item.message.trim()) {
+      messageByMember.set(item.memberId, item.message.trim().slice(0, 240));
+    }
+  }
+  const memberIds = Array.from(messageByMember.keys());
+  if (memberIds.length === 0) return pushedMemberIds;
+
+  let regs: { member_id?: string | null; serial_number?: string; push_token?: string }[] = [];
+  try {
+    const { data, error } = await admin
+      .from("apple_wallet_registrations")
+      .select("member_id, serial_number, push_token")
+      .eq("shop_id", params.shopId)
+      .in("serial_number", memberIds);
+    if (error || !data || data.length === 0) return pushedMemberIds;
+    regs = data;
+  } catch {
+    return pushedMemberIds;
+  }
+
+  const regMemberIds = Array.from(
+    new Set(
+      regs
+        .map((r) => String(r.member_id || r.serial_number || ""))
+        .filter((id) => id && messageByMember.has(id))
+    )
+  );
+  if (regMemberIds.length === 0) return pushedMemberIds;
+
+  const nowIso = new Date().toISOString();
+  try {
+    await admin.from("apple_wallet_pass_state").upsert(
+      regMemberIds.map((member_id) => ({
+        member_id,
+        shop_id: params.shopId,
+        last_message: messageByMember.get(member_id) || "",
+        last_message_at: nowIso,
+        pass_updated_at: nowIso,
+      })),
+      { onConflict: "member_id" }
+    );
+  } catch {
+    // Table may not be migrated yet; still attempt APNs push.
+  }
+
+  const tokens = regs.map((r) => String(r.push_token || "")).filter(Boolean);
+  if (tokens.length === 0) return pushedMemberIds;
+
+  const pushRes = await sendApplePassPush(tokens);
+  const removedSet = new Set(pushRes.removedTokens);
+  if (pushRes.removedTokens.length > 0) {
+    try {
+      await admin
+        .from("apple_wallet_registrations")
+        .delete()
+        .in("push_token", pushRes.removedTokens);
+    } catch {
+      // Ignore cleanup errors.
+    }
+  }
+
+  if (pushRes.sent > 0) {
+    for (const r of regs) {
+      const mid = String(r.member_id || r.serial_number || "");
+      const tok = String(r.push_token || "");
+      if (mid && tok && !removedSet.has(tok)) {
+        pushedMemberIds.add(mid);
+      }
+    }
+  }
+
+  return pushedMemberIds;
 }
 
 export async function getAppleRegisteredMemberIds(

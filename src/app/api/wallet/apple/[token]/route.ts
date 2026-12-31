@@ -41,6 +41,7 @@ export async function GET(
       member: loaded.member,
       shop: loaded.shop,
       lastMessage: loaded.lastMessage,
+      lastMessageAt: loaded.lastMessageAt,
     });
 
     const safeSlug = (loaded.shop.slug || "seal")
