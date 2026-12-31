@@ -28,6 +28,7 @@ import {
 import { renderIconPng } from "./icon-png";
 import { walletDesign } from "./wallet-card";
 import { cleanWhatsappDigits, parseShopGrowth } from "./shop-extras";
+import { detectCardLang } from "./card-messages";
 
 const FALLBACK_PUBLIC_ORIGIN = "https://seal-eg.vercel.app";
 const APNS_HOST = "https://api.push.apple.com";
@@ -509,14 +510,23 @@ export function buildApplePassJson(params: {
       ? Math.max(50, Math.min(1000, Math.round(rawRadius)))
       : 150;
     passJson.maxDistance = maxDistance;
+    const cardLang = detectCardLang({
+      rewardLabel,
+      shopName: shop.name,
+    });
+    const defaultRelevantText =
+      cardLang === "ar"
+        ? count >= target
+          ? `${shop.name}: مكافأتك (${rewardLabel}) جاهزة!`
+          : `أنت قريب من ${shop.name} — ورّينا كارتك!`
+        : count >= target
+          ? `${shop.name}: Your reward (${rewardLabel}) is ready!`
+          : `You're near ${shop.name} — scan your card!`;
     passJson.locations = [
       {
         latitude: lat,
         longitude: lng,
-        relevantText:
-          count >= target
-            ? `${shop.name}: Your reward (${rewardLabel}) is ready!`
-            : `You're near ${shop.name} — scan your card!`,
+        relevantText: growth.nearbyMessage || defaultRelevantText,
       },
     ];
   }

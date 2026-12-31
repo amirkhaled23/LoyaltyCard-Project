@@ -171,6 +171,7 @@ const updateShopSchema = z.object({
       instagramUrl: z.string().trim().max(300).optional().or(z.literal("")),
       referralEnabled: z.boolean().optional(),
       referralBonus: z.coerce.number().int().min(1).max(500).optional(),
+      nearbyMessage: z.string().trim().max(140).optional().or(z.literal("")),
     })
     .optional(),
   happyHour: z

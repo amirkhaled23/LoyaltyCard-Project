@@ -524,7 +524,7 @@ export async function ensureLoyaltyClass(
         classTemplateInfo: body.classTemplateInfo,
         linksModuleData: body.linksModuleData,
         ...(heroImage ? { heroImage } : {}),
-        ...(locations ? { locations } : {}),
+        locations: locations ?? [],
         // Google Wallet rejects PATCH on an APPROVED class unless reviewStatus
         // is explicitly set to UNDER_REVIEW.
         reviewStatus: "UNDER_REVIEW",
@@ -615,12 +615,26 @@ export function buildLoyaltyObject(
   const pointsLabelAr = program === "points" ? "النقاط" : "الأختام";
   const pointsLabelEn = program === "points" ? "POINTS" : "STAMPS";
 
+  const objLat = shop.latitude != null ? Number(shop.latitude) : NaN;
+  const objLng = shop.longitude != null ? Number(shop.longitude) : NaN;
+  const objHasLocation =
+    Number.isFinite(objLat) &&
+    Number.isFinite(objLng) &&
+    objLat >= -90 &&
+    objLat <= 90 &&
+    objLng >= -180 &&
+    objLng <= 180 &&
+    !(objLat === 0 && objLng === 0);
+
   return {
     id: objectId,
     classId,
     state: "ACTIVE" as const,
     accountName: customer.name,
     accountId: (customer.phone || "").trim() || customer.id,
+    ...(objHasLocation
+      ? { locations: [{ latitude: objLat, longitude: objLng }] }
+      : {}),
     barcode: {
       type: "QR_CODE" as const,
       value: cardUrl,
@@ -676,7 +690,11 @@ export async function createGoogleWalletSaveUrl(
   const design = walletDesign(shop);
   const heroUri = heroImageUrlForShop(shop, getPublicSiteUrl()) || "";
   const rewardText = loyaltyObject.textModulesData[0]?.body || "";
-  const cacheKey = `v3|${loyaltyObject.id}|${loyaltyObject.loyaltyPoints.label}|${loyaltyObject.loyaltyPoints.balance.string}|${rewardText}|${design.bg}|${heroUri}`;
+  const locKey =
+    shop.latitude != null && shop.longitude != null
+      ? `${Number(shop.latitude).toFixed(5)},${Number(shop.longitude).toFixed(5)}`
+      : "";
+  const cacheKey = `v4|${loyaltyObject.id}|${loyaltyObject.loyaltyPoints.label}|${loyaltyObject.loyaltyPoints.balance.string}|${rewardText}|${design.bg}|${heroUri}|${locKey}`;
   const cached = saveUrlCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.url;

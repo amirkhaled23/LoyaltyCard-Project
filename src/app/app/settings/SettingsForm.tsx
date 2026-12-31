@@ -101,6 +101,27 @@ export function SettingsForm({
   const [instagramUrl, setInstagramUrl] = useState(initialGrowth.instagramUrl);
   const [referralEnabled, setReferralEnabled] = useState(initialGrowth.referralEnabled);
   const [referralBonus, setReferralBonus] = useState(String(initialGrowth.referralBonus));
+  const [nearbyMessage, setNearbyMessage] = useState(initialGrowth.nearbyMessage);
+  const [latitude, setLatitude] = useState(
+    shop.latitude !== null && shop.latitude !== undefined && Number.isFinite(Number(shop.latitude))
+      ? String(shop.latitude)
+      : ""
+  );
+  const [longitude, setLongitude] = useState(
+    shop.longitude !== null && shop.longitude !== undefined && Number.isFinite(Number(shop.longitude))
+      ? String(shop.longitude)
+      : ""
+  );
+  const [radiusMeters, setRadiusMeters] = useState(
+    shop.radius_meters !== null &&
+      shop.radius_meters !== undefined &&
+      Number.isFinite(Number(shop.radius_meters))
+      ? String(Math.round(Number(shop.radius_meters)))
+      : "150"
+  );
+  const [mapsInput, setMapsInput] = useState("");
+  const [locBusy, setLocBusy] = useState(false);
+  const [locStatus, setLocStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [comebackEnabled, setComebackEnabled] = useState(
     Boolean(shop.comeback_enabled)
   );
@@ -333,6 +354,157 @@ export function SettingsForm({
   const [deleting, setDeleting] = useState(false);
   const [deleteErr, setDeleteErr] = useState<string | null>(null);
 
+  function parseCoordsLocal(
+    raw: string
+  ): { latitude: number; longitude: number } | null {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const bare = trimmed.match(/^(-?\d{1,3}(?:\.\d+)?)\s*[,،\s]\s*(-?\d{1,3}(?:\.\d+)?)$/);
+    if (bare) {
+      const lat = Number(bare[1]);
+      const lng = Number(bare[2]);
+      if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180 && !(lat === 0 && lng === 0)) {
+        return { latitude: Number(lat.toFixed(6)), longitude: Number(lng.toFixed(6)) };
+      }
+    }
+    const patterns = [
+      /!3d(-?\d{1,3}\.\d+)!4d(-?\d{1,3}\.\d+)/,
+      /@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/,
+      /[?&](?:q|ll|center|query)=(-?\d{1,3}\.\d+)(?:%2C|,)\s*(-?\d{1,3}\.\d+)/i,
+      /\/search\/(-?\d{1,3}\.\d+),\s*(-?\d{1,3}\.\d+)/i,
+    ];
+    for (const re of patterns) {
+      const m = trimmed.match(re);
+      if (m) {
+        const lat = Number(m[1]);
+        const lng = Number(m[2]);
+        if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180 && !(lat === 0 && lng === 0)) {
+          return { latitude: Number(lat.toFixed(6)), longitude: Number(lng.toFixed(6)) };
+        }
+      }
+    }
+    return null;
+  }
+
+  function handleUseMyLocation() {
+    setLocStatus(null);
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setLocStatus({
+        ok: false,
+        text:
+          lang === "ar"
+            ? "المتصفح مش بيدعم تحديد الموقع تلقائي — الصق رابط Google Maps تحت."
+            : "Location isn't supported here — paste a Google Maps link below.",
+      });
+      return;
+    }
+    setLocBusy(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        setLatitude(String(lat));
+        setLongitude(String(lng));
+        setLocStatus({
+          ok: true,
+          text:
+            lang === "ar"
+              ? "تم التقاط موقعك الحالي — اضغط «احفظ الإعدادات» تحت لتفعيله."
+              : "Location captured — press Save settings below to activate it.",
+        });
+        setLocBusy(false);
+      },
+      () => {
+        setLocStatus({
+          ok: false,
+          text:
+            lang === "ar"
+              ? "مقدرناش نوصل للموقع — اسمح بالصلاحية أو الصق رابط Google Maps."
+              : "Could not access location — allow permission or paste a Google Maps link.",
+        });
+        setLocBusy(false);
+      },
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 }
+    );
+  }
+
+  async function handleExtractMapsLink() {
+    setLocStatus(null);
+    const raw = mapsInput.trim();
+    if (!raw) return;
+
+    const direct = parseCoordsLocal(raw);
+    if (direct) {
+      setLatitude(String(direct.latitude));
+      setLongitude(String(direct.longitude));
+      setLocStatus({
+        ok: true,
+        text:
+          lang === "ar"
+            ? "تم استخراج الإحداثيات — اضغط «احفظ الإعدادات» تحت لتفعيله."
+            : "Coordinates extracted — press Save settings below to activate it.",
+      });
+      return;
+    }
+
+    if (/^https:\/\/(?:maps\.app\.goo\.gl|goo\.gl|(?:www\.|maps\.)?google\.com)\//i.test(raw)) {
+      setLocBusy(true);
+      try {
+        const res = await fetch("/api/owner/resolve-maps-link", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: raw }),
+        });
+        const data = (await res.json()) as {
+          latitude?: number;
+          longitude?: number;
+        };
+        if (
+          res.ok &&
+          typeof data.latitude === "number" &&
+          typeof data.longitude === "number"
+        ) {
+          setLatitude(String(data.latitude));
+          setLongitude(String(data.longitude));
+          setLocStatus({
+            ok: true,
+            text:
+              lang === "ar"
+                ? "تم استخراج موقع المحل من الرابط — اضغط «احفظ الإعدادات» تحت لتفعيله."
+                : "Shop location extracted from link — press Save settings below to activate it.",
+          });
+        } else {
+          setLocStatus({
+            ok: false,
+            text:
+              lang === "ar"
+                ? "مقدرناش نطلع الإحداثيات من الرابط ده — جرّب نسخ رابط المشاركة أو الإحداثيات."
+                : "Could not read coordinates from this link — try copying the share link or coordinates.",
+          });
+        }
+      } catch {
+        setLocStatus({
+          ok: false,
+          text:
+            lang === "ar"
+              ? "حصل خطأ في قراءة الرابط، جرّب تاني."
+              : "Failed to resolve the link — please try again.",
+        });
+      } finally {
+        setLocBusy(false);
+      }
+      return;
+    }
+
+    setLocStatus({
+      ok: false,
+      text:
+        lang === "ar"
+          ? "الصق رابط Google Maps صحيح أو إحداثيات بالشكل: 30.2931, 31.7418"
+          : "Paste a valid Google Maps link or coordinates like: 30.2931, 31.7418",
+    });
+  }
+
   async function handleSaveShop(e: React.FormEvent, confirmed = false) {
     e.preventDefault();
     setShopMsg(null);
@@ -402,6 +574,18 @@ export function SettingsForm({
           comeback_message: comebackMessage.trim(),
           ...(showSettings
             ? {
+                latitude:
+                  latitude.trim() !== "" && Number.isFinite(Number(latitude))
+                    ? Number(latitude)
+                    : null,
+                longitude:
+                  longitude.trim() !== "" && Number.isFinite(Number(longitude))
+                    ? Number(longitude)
+                    : null,
+                radius_meters:
+                  radiusMeters.trim() !== "" && Number.isFinite(Number(radiusMeters))
+                    ? Math.max(50, Math.min(20000, Math.round(Number(radiusMeters))))
+                    : 150,
                 growth: {
                   googleReviewUrl: googleReviewUrl.trim(),
                   shopPhone: shopPhone.trim(),
@@ -415,6 +599,7 @@ export function SettingsForm({
                         Math.round(Number(referralBonus) || 1)
                       )
                     ),
+                  nearbyMessage: nearbyMessage.trim(),
                 },
               }
             : {}),
@@ -610,6 +795,205 @@ export function SettingsForm({
           <p className="mt-1 text-[12px] text-[#57534E]">{t.shopHoursHint}</p>
         </div>
 
+        {/* Shop Location & Nearby Wallet Alert (Geofencing) */}
+        <div className="pt-3 border-t border-[#EAE4DC]">
+          <div className="rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] p-4 space-y-3">
+            <div className="space-y-1">
+              <h3 className="font-display text-[16px] font-bold text-[#1C1917]">
+                {lang === "ar"
+                  ? "موقع المحل على الخريطة (إشعار القرب)"
+                  : "Shop location (Nearby Wallet alert)"}
+              </h3>
+              <p className="text-[12.5px] text-[#57534E]">
+                {lang === "ar"
+                  ? "لما عميل معاه الكارت في Apple Wallet أو Google Wallet يعدّي قريب من المحل، الكارت هيظهرله تلقائي على شاشة القفل برسالتك."
+                  : "When a customer with your card in Apple or Google Wallet walks near your shop, your card pops up on their lock screen."}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleUseMyLocation}
+                disabled={locBusy}
+                className="min-h-[44px] px-4 rounded-[12px] bg-[#1C1917] hover:bg-[#332E2B] text-white text-[13px] font-semibold cursor-pointer disabled:opacity-60 transition-colors"
+              >
+                {locBusy
+                  ? lang === "ar"
+                    ? "جاري التحديد..."
+                    : "Locating..."
+                  : lang === "ar"
+                  ? "📍 استخدم موقعي الحالي"
+                  : "📍 Use my current location"}
+              </button>
+              {latitude.trim() !== "" &&
+                longitude.trim() !== "" &&
+                Number.isFinite(Number(latitude)) &&
+                Number.isFinite(Number(longitude)) && (
+                  <>
+                    <a
+                      href={`https://www.google.com/maps?q=${encodeURIComponent(
+                        `${latitude.trim()},${longitude.trim()}`
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center min-h-[44px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-white text-[12.5px] font-semibold text-[#1F7A4D] hover:bg-[#F4EFE8] transition-colors"
+                    >
+                      {lang === "ar" ? "✓ افتح على الخريطة للتأكد" : "✓ Verify on Maps"}
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLatitude("");
+                        setLongitude("");
+                        setMapsInput("");
+                        setLocStatus({
+                          ok: true,
+                          text:
+                            lang === "ar"
+                              ? "تم مسح الموقع — اضغط «احفظ الإعدادات» تحت لتأكيد الإزالة."
+                              : "Location cleared — press Save settings below to apply.",
+                        });
+                      }}
+                      className="min-h-[44px] px-3 rounded-[12px] text-[12.5px] font-semibold text-[#C0362C] hover:bg-red-50 cursor-pointer transition-colors"
+                    >
+                      {lang === "ar" ? "مسح الموقع" : "Clear"}
+                    </button>
+                  </>
+                )}
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="settings-maps-link"
+                className="block text-[13px] font-medium text-[#1C1917]"
+              >
+                {lang === "ar"
+                  ? "أو الصق رابط Google Maps أو الإحداثيات"
+                  : "Or paste a Google Maps link or coordinates"}
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  id="settings-maps-link"
+                  type="text"
+                  dir="ltr"
+                  value={mapsInput}
+                  onChange={(e) => setMapsInput(e.target.value)}
+                  placeholder="https://maps.app.goo.gl/...  or  30.2931, 31.7418"
+                  className="flex-1 h-[46px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-white text-[13.5px]"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleExtractMapsLink()}
+                  disabled={locBusy || !mapsInput.trim()}
+                  className="shrink-0 min-h-[46px] px-4 rounded-[12px] border border-[#EAE4DC] bg-white hover:bg-[#F4EFE8] text-[13px] font-semibold text-[#1C1917] cursor-pointer disabled:opacity-50 transition-colors"
+                >
+                  {lang === "ar" ? "استخراج الإحداثيات" : "Extract"}
+                </button>
+              </div>
+            </div>
+
+            {locStatus && (
+              <p
+                className={`text-[12.5px] font-medium ${
+                  locStatus.ok ? "text-emerald-700" : "text-[#C0362C]"
+                }`}
+                role="status"
+              >
+                {locStatus.text}
+              </p>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label
+                  htmlFor="settings-lat"
+                  className="block text-[12px] font-medium text-[#57534E] mb-1"
+                >
+                  {lang === "ar" ? "خط العرض (Latitude)" : "Latitude"}
+                </label>
+                <input
+                  id="settings-lat"
+                  type="text"
+                  inputMode="decimal"
+                  dir="ltr"
+                  value={latitude}
+                  onChange={(e) => setLatitude(e.target.value)}
+                  placeholder="30.293100"
+                  className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-white text-[13.5px] tabular-nums"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="settings-lng"
+                  className="block text-[12px] font-medium text-[#57534E] mb-1"
+                >
+                  {lang === "ar" ? "خط الطول (Longitude)" : "Longitude"}
+                </label>
+                <input
+                  id="settings-lng"
+                  type="text"
+                  inputMode="decimal"
+                  dir="ltr"
+                  value={longitude}
+                  onChange={(e) => setLongitude(e.target.value)}
+                  placeholder="31.741800"
+                  className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-white text-[13.5px] tabular-nums"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="settings-radius"
+                  className="block text-[12px] font-medium text-[#57534E] mb-1"
+                >
+                  {lang === "ar" ? "نطاق الإشعار (متر)" : "Alert radius (m)"}
+                </label>
+                <select
+                  id="settings-radius"
+                  value={radiusMeters}
+                  onChange={(e) => setRadiusMeters(e.target.value)}
+                  className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-white text-[13.5px]"
+                >
+                  <option value="100">{lang === "ar" ? "100 متر" : "100 m"}</option>
+                  <option value="150">{lang === "ar" ? "150 متر (موصى به)" : "150 m (Recommended)"}</option>
+                  <option value="250">{lang === "ar" ? "250 متر" : "250 m"}</option>
+                  <option value="500">{lang === "ar" ? "500 متر" : "500 m"}</option>
+                  <option value="1000">{lang === "ar" ? "1000 متر (1 كم)" : "1000 m (1 km)"}</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="settings-nearby-msg"
+                className="block text-[13px] font-medium text-[#1C1917] mb-1"
+              >
+                {lang === "ar"
+                  ? "رسالة شاشة القفل لما العميل يقرب (اختياري — لـ Apple Wallet)"
+                  : "Lock-screen message when nearby (optional — Apple Wallet)"}
+              </label>
+              <input
+                id="settings-nearby-msg"
+                type="text"
+                maxLength={140}
+                value={nearbyMessage}
+                onChange={(e) => setNearbyMessage(e.target.value)}
+                placeholder={
+                  lang === "ar"
+                    ? "أنت قريب من المحل — عدّي خد قهوتك واجمع ختمك! ☕"
+                    : "You're nearby — pop in for your coffee & stamp! ☕"
+                }
+                className="w-full h-[46px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-white text-[13.5px]"
+              />
+              <p className="mt-1 text-[11.5px] text-[#57534E]">
+                {lang === "ar"
+                  ? "سيبها فاضية لاستخدام رسالة تلقائية باسم المحل (أو رسالة جاهزية المكافأة لو كارت العميل اكتمل)."
+                  : "Leave blank for an automatic message with your shop name (or reward-ready notice when full)."}
+              </p>
+            </div>
+          </div>
+        </div>
+
         {/* Growth & Back of Card */}
         <div className="pt-3 border-t border-[#EAE4DC] space-y-4">
           <div className="space-y-1">
@@ -618,8 +1002,8 @@ export function SettingsForm({
             </h3>
             <p className="text-[12.5px] text-[#57534E]">
               {lang === "ar"
-                ? "الروابط دي بتظهر تحت كارت العميل وجوه Google Wallet عشان تزود التقييمات وتجيب عملاء جدد."
-                : "These links appear under the customer card and inside Google Wallet to boost reviews and referrals."}
+                ? "الروابط دي بتظهر تحت كارت العميل وجوه Apple Wallet و Google Wallet عشان تزود التقييمات وتجيب عملاء جدد."
+                : "These links appear under the customer card and inside Apple Wallet & Google Wallet to boost reviews and referrals."}
             </p>
           </div>
 

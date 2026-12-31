@@ -13,6 +13,8 @@ export interface ShopGrowthConfig {
   referralEnabled: boolean;
   /** Bonus stamps or points awarded to the referrer when a friend joins. */
   referralBonus: number;
+  /** Optional custom lock-screen message shown when customer is near the shop. */
+  nearbyMessage: string;
 }
 
 export interface HappyHourConfig {
@@ -92,6 +94,8 @@ export function parseShopGrowth(
     instagramUrl: cleanHttpsUrl(g.instagramUrl),
     referralEnabled: Boolean(g.referralEnabled),
     referralBonus,
+    nearbyMessage:
+      typeof g.nearbyMessage === "string" ? g.nearbyMessage.trim().slice(0, 140) : "",
   };
 }
 
@@ -243,6 +247,10 @@ export function mergeCardMessages(
               )
             )
           : prev.referralBonus,
+      nearbyMessage:
+        patch.growth.nearbyMessage !== undefined
+          ? String(patch.growth.nearbyMessage).trim().slice(0, 140)
+          : prev.nearbyMessage,
     };
   }
 
