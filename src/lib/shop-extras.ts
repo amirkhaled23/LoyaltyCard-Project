@@ -6,6 +6,50 @@
  * All helpers are pure and safe against malformed or empty JSONB values.
  */
 
+export type NotificationLang = "ar" | "en";
+
+export interface ShopBranch {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  radiusMeters: number;
+  nearbyMessage?: string;
+}
+
+export interface AntiFraudConfig {
+  enabled: boolean;
+  /** 0 = unlimited per day */
+  maxPerDay: number;
+  /** 0 = no cooldown */
+  cooldownMinutes: number;
+}
+
+export interface BirthdayConfig {
+  enabled: boolean;
+  message: string;
+  /** Bonus stamps or points awarded on birthday (0 = message only). */
+  bonus: number;
+}
+
+export type VipTierLevel = "bronze" | "silver" | "gold";
+
+export interface VipTiersConfig {
+  enabled: boolean;
+  silverAt: number;
+  goldAt: number;
+  silverPerk: string;
+  goldPerk: string;
+}
+
+export interface VipTierStatus {
+  level: VipTierLevel;
+  labelAr: string;
+  labelEn: string;
+  perk: string;
+  colors: { bg: string; fg: string; label: string } | null;
+}
+
 export interface ShopGrowthConfig {
   googleReviewUrl: string;
   shopPhone: string;
@@ -205,16 +249,310 @@ export function parseScheduledMessages(
   );
 }
 
+export function parseNotificationLang(cardMessages: unknown): NotificationLang {
+  const root = asRecord(cardMessages);
+  return root.notificationLang === "en" ? "en" : "ar";
+}
+
+function isValidLatLng(lat: number, lng: number): boolean {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180 &&
+    !(lat === 0 && lng === 0)
+  );
+}
+
+function clampRadius(raw: unknown, fallback = 150): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(50, Math.min(1000, Math.round(n)));
+}
+
+export function parseShopBranches(shop: {
+  card_messages?: unknown;
+  latitude?: number | string | null;
+  longitude?: number | string | null;
+  radius_meters?: number | string | null;
+  name?: string | null;
+}): ShopBranch[] {
+  const root = asRecord(shop.card_messages);
+  const rawList = root.branches;
+  if (Array.isArray(rawList)) {
+    const branches: ShopBranch[] = [];
+    for (let i = 0; i < rawList.length && branches.length < 10; i += 1) {
+      const entry = asRecord(rawList[i]);
+      const lat = Number(entry.latitude);
+      const lng = Number(entry.longitude);
+      if (!isValidLatLng(lat, lng)) continue;
+      const id =
+        typeof entry.id === "string" && entry.id.trim()
+          ? entry.id.trim().slice(0, 40)
+          : `b_${i + 1}`;
+      const name =
+        typeof entry.name === "string" && entry.name.trim()
+          ? entry.name.trim().slice(0, 60)
+          : `Branch ${i + 1}`;
+      const nearbyMessage =
+        typeof entry.nearbyMessage === "string"
+          ? entry.nearbyMessage.trim().slice(0, 140)
+          : "";
+      branches.push({
+        id,
+        name,
+        latitude: lat,
+        longitude: lng,
+        radiusMeters: clampRadius(entry.radiusMeters, 150),
+        ...(nearbyMessage ? { nearbyMessage } : {}),
+      });
+    }
+    return branches;
+  }
+
+  const lat = shop.latitude != null ? Number(shop.latitude) : NaN;
+  const lng = shop.longitude != null ? Number(shop.longitude) : NaN;
+  if (!isValidLatLng(lat, lng)) return [];
+  const growth = parseShopGrowth(shop.card_messages);
+  return [
+    {
+      id: "main",
+      name: (shop.name || "Main Branch").trim().slice(0, 60) || "Main Branch",
+      latitude: lat,
+      longitude: lng,
+      radiusMeters: clampRadius(shop.radius_meters, 150),
+      ...(growth.nearbyMessage ? { nearbyMessage: growth.nearbyMessage } : {}),
+    },
+  ];
+}
+
+export function parseAntiFraud(cardMessages: unknown): AntiFraudConfig {
+  const root = asRecord(cardMessages);
+  const af = asRecord(root.antiFraud);
+  const rawMax = af.maxPerDay !== undefined ? Number(af.maxPerDay) : 2;
+  const rawCooldown =
+    af.cooldownMinutes !== undefined ? Number(af.cooldownMinutes) : 60;
+  return {
+    enabled: Boolean(af.enabled),
+    maxPerDay: Number.isFinite(rawMax)
+      ? Math.max(0, Math.min(20, Math.round(rawMax)))
+      : 2,
+    cooldownMinutes: Number.isFinite(rawCooldown)
+      ? Math.max(0, Math.min(1440, Math.round(rawCooldown)))
+      : 60,
+  };
+}
+
+export function parseBirthdayConfig(
+  cardMessages: unknown,
+  defaultUnit: "stamps" | "points" = "stamps"
+): BirthdayConfig {
+  const root = asRecord(cardMessages);
+  const b = asRecord(root.birthday);
+  const fallbackBonus = defaultUnit === "points" ? 20 : 1;
+  const maxBonus = defaultUnit === "points" ? 500 : 10;
+  const rawBonus = b.bonus !== undefined ? Number(b.bonus) : fallbackBonus;
+  return {
+    enabled: Boolean(b.enabled),
+    message: typeof b.message === "string" ? b.message.trim().slice(0, 240) : "",
+    bonus: Number.isFinite(rawBonus)
+      ? Math.max(0, Math.min(maxBonus, Math.round(rawBonus)))
+      : fallbackBonus,
+  };
+}
+
+export function parseVipTiers(
+  cardMessages: unknown,
+  defaultUnit: "stamps" | "points" = "stamps"
+): VipTiersConfig {
+  const root = asRecord(cardMessages);
+  const v = asRecord(root.vip);
+  const defaultSilver = defaultUnit === "points" ? 200 : 10;
+  const defaultGold = defaultUnit === "points" ? 500 : 25;
+  const rawSilver = Number(v.silverAt);
+  const rawGold = Number(v.goldAt);
+  const silverAt =
+    Number.isFinite(rawSilver) && rawSilver >= 1
+      ? Math.min(100000, Math.round(rawSilver))
+      : defaultSilver;
+  const goldAtBase =
+    Number.isFinite(rawGold) && rawGold >= 2
+      ? Math.min(1000000, Math.round(rawGold))
+      : defaultGold;
+  const goldAt = goldAtBase > silverAt ? goldAtBase : silverAt + (defaultUnit === "points" ? 100 : 5);
+  return {
+    enabled: Boolean(v.enabled),
+    silverAt,
+    goldAt,
+    silverPerk:
+      typeof v.silverPerk === "string" ? v.silverPerk.trim().slice(0, 100) : "",
+    goldPerk:
+      typeof v.goldPerk === "string" ? v.goldPerk.trim().slice(0, 100) : "",
+  };
+}
+
+export function resolveVipTier(
+  cfg: VipTiersConfig,
+  lifetimeCount: number
+): VipTierStatus | null {
+  if (!cfg.enabled) return null;
+  const total = Math.max(0, Math.round(Number(lifetimeCount) || 0));
+  if (total >= cfg.goldAt) {
+    return {
+      level: "gold",
+      labelAr: "VIP ذهبي 👑",
+      labelEn: "Gold VIP 👑",
+      perk: cfg.goldPerk,
+      colors: { bg: "#1A150E", fg: "#F7D98C", label: "#D4AF37" },
+    };
+  }
+  if (total >= cfg.silverAt) {
+    return {
+      level: "silver",
+      labelAr: "VIP فضي ⭐",
+      labelEn: "Silver VIP ⭐",
+      perk: cfg.silverPerk,
+      colors: { bg: "#262C36", fg: "#F3F6FA", label: "#B8C4D4" },
+    };
+  }
+  return {
+    level: "bronze",
+    labelAr: "برونزي",
+    labelEn: "Bronze",
+    perk: "",
+    colors: null,
+  };
+}
+
+const BRANCH_SEP = " · ";
+
+export function formatStaffBranch(staff: string, branch?: string | null): string {
+  const cleanStaff = (staff || "staff").trim() || "staff";
+  const cleanBranch = (branch || "").trim();
+  if (!cleanBranch) return cleanStaff.slice(0, 60);
+  return `${cleanStaff}${BRANCH_SEP}${cleanBranch}`.slice(0, 60);
+}
+
+export function splitStaffBranch(rawLabel: string | null | undefined): {
+  staff: string;
+  branch: string | null;
+} {
+  const raw = (rawLabel || "").trim();
+  if (!raw) return { staff: "staff", branch: null };
+  const idx = raw.indexOf(BRANCH_SEP);
+  if (idx === -1) return { staff: raw, branch: null };
+  const staff = raw.slice(0, idx).trim() || "staff";
+  const branch = raw.slice(idx + BRANCH_SEP.length).trim() || null;
+  return { staff, branch };
+}
+
 export function mergeCardMessages(
   existing: unknown,
   patch: {
     growth?: Partial<ShopGrowthConfig>;
     happyHour?: Partial<HappyHourConfig>;
     scheduledMessages?: ScheduledMessageItem[];
+    notificationLang?: NotificationLang;
+    branches?: ShopBranch[];
+    antiFraud?: Partial<AntiFraudConfig>;
+    birthday?: Partial<BirthdayConfig>;
+    vip?: Partial<VipTiersConfig>;
   },
   defaultUnit: "stamps" | "points" = "stamps"
 ): Record<string, unknown> {
   const root = { ...asRecord(existing) };
+
+  if (patch.notificationLang === "ar" || patch.notificationLang === "en") {
+    root.notificationLang = patch.notificationLang;
+  }
+
+  if (patch.branches !== undefined) {
+    root.branches = patch.branches
+      .filter((b) => isValidLatLng(Number(b.latitude), Number(b.longitude)))
+      .slice(0, 10)
+      .map((b, i) => {
+        const nearbyMessage = (b.nearbyMessage || "").trim().slice(0, 140);
+        return {
+          id: (b.id || `b_${i + 1}`).trim().slice(0, 40) || `b_${i + 1}`,
+          name: (b.name || `Branch ${i + 1}`).trim().slice(0, 60) || `Branch ${i + 1}`,
+          latitude: Number(b.latitude),
+          longitude: Number(b.longitude),
+          radiusMeters: clampRadius(b.radiusMeters, 150),
+          ...(nearbyMessage ? { nearbyMessage } : {}),
+        };
+      });
+  }
+
+  if (patch.antiFraud) {
+    const prev = parseAntiFraud(existing);
+    root.antiFraud = {
+      enabled:
+        patch.antiFraud.enabled !== undefined
+          ? Boolean(patch.antiFraud.enabled)
+          : prev.enabled,
+      maxPerDay:
+        patch.antiFraud.maxPerDay !== undefined
+          ? Math.max(0, Math.min(20, Math.round(Number(patch.antiFraud.maxPerDay) || 0)))
+          : prev.maxPerDay,
+      cooldownMinutes:
+        patch.antiFraud.cooldownMinutes !== undefined
+          ? Math.max(
+              0,
+              Math.min(1440, Math.round(Number(patch.antiFraud.cooldownMinutes) || 0))
+            )
+          : prev.cooldownMinutes,
+    };
+  }
+
+  if (patch.birthday) {
+    const prev = parseBirthdayConfig(existing, defaultUnit);
+    const maxBonus = defaultUnit === "points" ? 500 : 10;
+    root.birthday = {
+      enabled:
+        patch.birthday.enabled !== undefined
+          ? Boolean(patch.birthday.enabled)
+          : prev.enabled,
+      message:
+        patch.birthday.message !== undefined
+          ? String(patch.birthday.message).trim().slice(0, 240)
+          : prev.message,
+      bonus:
+        patch.birthday.bonus !== undefined
+          ? Math.max(0, Math.min(maxBonus, Math.round(Number(patch.birthday.bonus) || 0)))
+          : prev.bonus,
+    };
+  }
+
+  if (patch.vip) {
+    const prev = parseVipTiers(existing, defaultUnit);
+    const silverAt =
+      patch.vip.silverAt !== undefined
+        ? Math.max(1, Math.min(100000, Math.round(Number(patch.vip.silverAt) || prev.silverAt)))
+        : prev.silverAt;
+    const goldRaw =
+      patch.vip.goldAt !== undefined
+        ? Math.max(2, Math.min(1000000, Math.round(Number(patch.vip.goldAt) || prev.goldAt)))
+        : prev.goldAt;
+    root.vip = {
+      enabled:
+        patch.vip.enabled !== undefined ? Boolean(patch.vip.enabled) : prev.enabled,
+      silverAt,
+      goldAt:
+        goldRaw > silverAt
+          ? goldRaw
+          : silverAt + (defaultUnit === "points" ? 100 : 5),
+      silverPerk:
+        patch.vip.silverPerk !== undefined
+          ? String(patch.vip.silverPerk).trim().slice(0, 100)
+          : prev.silverPerk,
+      goldPerk:
+        patch.vip.goldPerk !== undefined
+          ? String(patch.vip.goldPerk).trim().slice(0, 100)
+          : prev.goldPerk,
+    };
+  }
 
   if (patch.growth) {
     const prev = parseShopGrowth(existing, defaultUnit);

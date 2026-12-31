@@ -272,6 +272,7 @@ interface ShopInfo {
   egpPerPoint: number;
   pointsTarget: number;
   happyHour?: HappyHourConfig;
+  branches?: { id: string; name: string }[];
 }
 
 type LiveShopPatch = Partial<
@@ -307,6 +308,13 @@ export function StaffClient({
   const [queuedMemberIds, setQueuedMemberIds] = useState<Set<string>>(
     new Set()
   );
+  const [outboxCount, setOutboxCount] = useState(0);
+  const [syncingOutbox, setSyncingOutbox] = useState(false);
+  const [selectedBranch, setSelectedBranch] = useState<string>(() => {
+    const list = initialShop.branches || [];
+    if (list.length < 2) return "";
+    return list[0].name;
+  });
   const [selected, setSelected] = useState<CachedMember | null>(null);
   // The amount the staff typed for a points card. Cleared for every new member.
   const [amount, setAmount] = useState("");
@@ -411,10 +419,29 @@ export function StaffClient({
     };
   }, []);
 
+  useEffect(() => {
+    const list = shop.branches || [];
+    if (list.length < 2) return;
+    try {
+      const saved = window.localStorage.getItem(`seal_staff_branch:${shop.slug}`);
+      if (saved && list.some((b) => b.name === saved)) {
+        setSelectedBranch(saved);
+      } else {
+        setSelectedBranch(list[0].name);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [shop.slug, shop.branches]);
+
+  const activeBranch =
+    shop.branches && shop.branches.length >= 2 ? selectedBranch : "";
+
   const refreshOutboxBadges = useCallback(async () => {
     try {
       const items = await getOutbox();
       setQueuedMemberIds(new Set(items.map((i) => i.memberId)));
+      setOutboxCount(items.length);
     } catch {
       // Ignore IDB errors
     }
@@ -472,6 +499,7 @@ export function StaffClient({
 
   const replayOutbox = useCallback(async () => {
     if (!navigator.onLine) return;
+    setSyncingOutbox(true);
     try {
       const items = await getOutbox();
       if (items.length === 0) return;
@@ -484,9 +512,16 @@ export function StaffClient({
           body: JSON.stringify({
             memberId: item.memberId,
             idempotencyKey: item.idempotencyKey,
+            ...(typeof item.amount === "number" ? { amount: item.amount } : {}),
+            ...(item.branchName ? { branchName: item.branchName } : {}),
           }),
         });
-        if (res.ok || res.status === 400 || res.status === 404) {
+        if (
+          res.ok ||
+          res.status === 400 ||
+          res.status === 404 ||
+          res.status === 429
+        ) {
           await removeFromOutbox(item.id);
         } else {
           break;
@@ -496,6 +531,8 @@ export function StaffClient({
       await syncMembers();
     } catch {
       // Will retry on next interval
+    } finally {
+      setSyncingOutbox(false);
     }
   }, [refreshOutboxBadges, syncMembers]);
 
@@ -674,6 +711,7 @@ export function StaffClient({
         kind: "stamp",
         idempotencyKey: uuid,
         createdAt: Date.now(),
+        ...(activeBranch ? { branchName: activeBranch } : {}),
       });
       await refreshOutboxBadges();
       showToast(t.stampSaved(optimistic, shop.rewardTarget));
@@ -688,11 +726,13 @@ export function StaffClient({
         body: JSON.stringify({
           memberId: target.id,
           idempotencyKey: uuid,
+          ...(activeBranch ? { branchName: activeBranch } : {}),
         }),
       });
 
       if (!res.ok) {
-        rollback(t.stampFailed);
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        rollback(errData.error || t.stampFailed);
         return;
       }
 
@@ -742,6 +782,7 @@ export function StaffClient({
         kind: "stamp",
         idempotencyKey: uuid,
         createdAt: Date.now(),
+        ...(activeBranch ? { branchName: activeBranch } : {}),
       });
       await refreshOutboxBadges();
       showToast(t.stampSaved(optimistic, shop.rewardTarget));
@@ -771,18 +812,56 @@ export function StaffClient({
   async function handleAddPoints() {
     if (!selected || busy) return;
     const value = Number(amount);
-    if (pointsForAmount(value, shop.egpPerPoint) < 1) {
+    const baseEarned = pointsForAmount(value, shop.egpPerPoint);
+    if (baseEarned < 1) {
       showToast(t.amountTooSmall, "error");
-      return;
-    }
-    // Stamps queue offline; points need the server to do the sum, so say so
-    // instead of showing a number that only exists on this phone.
-    if (!navigator.onLine) {
-      showToast(t.pointsOffline, "error");
       return;
     }
     const target = selected;
     const uuid = crypto.randomUUID();
+    const hhActive = Boolean(shop.happyHour && isHappyHourActive(shop.happyHour));
+    const optimisticPts =
+      Math.max(0, Number(target.points ?? 0) || 0) +
+      baseEarned * (hhActive ? 2 : 1);
+
+    const queuePointsOffline = async () => {
+      await addToOutbox({
+        id: uuid,
+        memberId: target.id,
+        kind: "stamp",
+        amount: value,
+        idempotencyKey: uuid,
+        createdAt: Date.now(),
+        ...(activeBranch ? { branchName: activeBranch } : {}),
+      });
+      setMembers((prev) =>
+        prev.map((m) =>
+          m.id === target.id
+            ? { ...m, program: "points", points: optimisticPts }
+            : m
+        )
+      );
+      setSelected(null);
+      setQuery("");
+      await refreshOutboxBadges();
+      showToast(
+        lang === "ar"
+          ? `${t.pointsSaved(optimisticPts, shop.pointsTarget)} — هتترفع أول ما النت يرجع`
+          : `${t.pointsSaved(optimisticPts, shop.pointsTarget)} — queued offline`
+      );
+    };
+
+    if (!navigator.onLine) {
+      setBusy(true);
+      setBusyKind("points");
+      try {
+        await queuePointsOffline();
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
     setBusy(true);
     setBusyKind("points");
     try {
@@ -793,6 +872,7 @@ export function StaffClient({
           memberId: target.id,
           idempotencyKey: uuid,
           amount: value,
+          ...(activeBranch ? { branchName: activeBranch } : {}),
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -843,7 +923,7 @@ export function StaffClient({
       }
       searchInputRef.current?.focus();
     } catch {
-      showToast(t.network, "error");
+      await queuePointsOffline();
     } finally {
       setBusy(false);
     }
@@ -916,6 +996,7 @@ export function StaffClient({
         body: JSON.stringify({
           memberId: target.id,
           idempotencyKey: uuid,
+          ...(activeBranch ? { branchName: activeBranch } : {}),
         }),
       });
       if (!res.ok) {
@@ -1016,19 +1097,34 @@ export function StaffClient({
     }
 
     try {
-      const res = await fetch(
-        `/api/staff/search?token=${encodeURIComponent(token)}`
-      );
-      if (res.ok) {
-        const data = (await res.json()) as { members: CachedMember[] };
-        if (data.members.length > 0) {
-          setScannerOpen(false);
-          openMember(data.members[0]);
-          return true;
+      if (navigator.onLine) {
+        const res = await fetch(
+          `/api/staff/search?token=${encodeURIComponent(token)}`
+        );
+        if (res.ok) {
+          const data = (await res.json()) as { members: CachedMember[] };
+          if (data.members.length > 0) {
+            setScannerOpen(false);
+            openMember(data.members[0]);
+            return true;
+          }
         }
       }
     } catch {
-      // Fall through to failure
+      // Offline fallback below
+    }
+
+    // Offline QR lookup straight from IndexedDB customer cache.
+    try {
+      const cached = await getMembersCache();
+      const hit = cached.find((m) => m.card_token === token);
+      if (hit) {
+        setScannerOpen(false);
+        openMember(hit);
+        return true;
+      }
+    } catch {
+      // Ignore IDB errors
     }
     scanFailCount.current += 1;
     if (scanFailCount.current >= 2) {
@@ -1426,6 +1522,59 @@ export function StaffClient({
           <p className="sm:hidden inline-flex items-center px-3 py-1 rounded-full bg-[#A8532A] text-white text-[12px] font-bold">
             {lang === "ar" ? "ساعة السعادة شغالة ×2" : "2× Happy Hour active"}
           </p>
+        )}
+        {shop.branches && shop.branches.length >= 2 && (
+          <div className="flex items-center gap-2 rounded-[12px] border border-[#EAE4DC] bg-white px-3 py-2">
+            <label
+              htmlFor="staff-branch-select"
+              className="text-[12.5px] font-semibold text-[#57534E] shrink-0"
+            >
+              {lang === "ar" ? "الفرع:" : "Branch:"}
+            </label>
+            <select
+              id="staff-branch-select"
+              value={selectedBranch}
+              onChange={(e) => {
+                const next = e.target.value;
+                setSelectedBranch(next);
+                try {
+                  window.localStorage.setItem(`seal_staff_branch:${shop.slug}`, next);
+                } catch {
+                  // Ignore storage errors
+                }
+              }}
+              className="flex-1 bg-transparent text-[13.5px] font-semibold text-[#1C1917] focus:outline-none"
+            >
+              {shop.branches.map((b) => (
+                <option key={b.id} value={b.name}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {outboxCount > 0 && (
+          <div className="flex items-center justify-between gap-2 rounded-[12px] border border-amber-200 bg-amber-50 px-3.5 py-2 text-[12.5px] font-semibold text-amber-900">
+            <span>
+              {lang === "ar"
+                ? `في ${outboxCount} عملية مستنية المزامنة`
+                : `${outboxCount} pending offline ${outboxCount === 1 ? "action" : "actions"}`}
+            </span>
+            <button
+              type="button"
+              disabled={!online || syncingOutbox}
+              onClick={() => void replayOutbox()}
+              className="px-3 py-1 rounded-[8px] bg-amber-700 text-white text-[12px] font-semibold disabled:opacity-50 cursor-pointer"
+            >
+              {syncingOutbox
+                ? lang === "ar"
+                  ? "جاري…"
+                  : "Syncing…"
+                : lang === "ar"
+                  ? "مزامنة دلوقتي"
+                  : "Sync now"}
+            </button>
+          </div>
         )}
         {!online && (
           <p className="text-[13px] text-amber-800 bg-amber-50 border border-amber-200 rounded-[12px] px-3 py-2">

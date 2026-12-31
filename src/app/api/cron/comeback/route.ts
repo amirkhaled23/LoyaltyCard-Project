@@ -3,7 +3,9 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { isGoogleWalletEnabled } from "@/lib/google-wallet";
 import { isAppleWalletEnabled } from "@/lib/apple-wallet";
 import { deliverWalletMessage } from "@/lib/wallet-notify";
-import { detectCardLang } from "@/lib/card-messages";
+import { comebackDefaultMessage } from "@/lib/card-messages";
+import { parseNotificationLang } from "@/lib/shop-extras";
+import { runBirthdayCron } from "@/lib/birthday-cron";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -74,7 +76,9 @@ export async function GET(request: Request) {
 
   const { data: shops, error: shopError } = await admin
     .from("shops")
-    .select("id, name, reward_label, comeback_enabled, comeback_days, comeback_message")
+    .select(
+      "id, name, reward_label, comeback_enabled, comeback_days, comeback_message, card_messages"
+    )
     .eq("comeback_enabled", true);
 
   if (shopError) {
@@ -123,13 +127,15 @@ export async function GET(request: Request) {
         if (idx >= due.length) return;
         if (Date.now() - started > BUDGET_MS) return;
         const member = due[idx];
-        const cardLang = detectCardLang({
-          rewardLabel: shop.reward_label,
-          shopName: shop.name,
-        });
+        const notifLang = parseNotificationLang(shop.card_messages);
         const template =
           (shop.comeback_message || "").trim() ||
-          DEFAULT_LINE(member.name || "", shop.name || "", days, cardLang);
+          comebackDefaultMessage({
+            name: member.name || "",
+            shopName: shop.name || "",
+            days,
+            lang: notifLang,
+          });
         const message = render(template, {
           name: member.name || "",
           shop: shop.name || "",
@@ -160,10 +166,18 @@ export async function GET(request: Request) {
     await Promise.all(workers);
   }
 
+  const remainingMs = Math.max(5_000, BUDGET_MS - (Date.now() - started));
+  const birthdayRes = await runBirthdayCron(remainingMs).catch(() => ({
+    sent: 0,
+    failed: 0,
+  }));
+
   return NextResponse.json({
     ok: true,
     shops: (shops || []).length,
     nudged,
     failed,
+    birthdaysSent: birthdayRes.sent,
+    birthdaysFailed: birthdayRes.failed,
   });
 }

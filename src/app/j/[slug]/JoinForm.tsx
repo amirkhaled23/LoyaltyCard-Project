@@ -113,6 +113,8 @@ export function JoinForm({
   const t = copy[lang];
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [birthDay, setBirthDay] = useState("");
+  const [birthMonth, setBirthMonth] = useState("");
   // Only used when the shop offers both cards.
   const [picked, setPicked] = useState<"stamps" | "points">("stamps");
   // The card type is settled here once, outside the submit.
@@ -150,6 +152,10 @@ export function JoinForm({
 
     setLoading(true);
     try {
+      const birthdayMmDd =
+        birthMonth && birthDay
+          ? `${birthMonth.padStart(2, "0")}-${birthDay.padStart(2, "0")}`
+          : undefined;
       const res = await fetch("/api/join", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -159,6 +165,7 @@ export function JoinForm({
           phone: phone.trim(),
           program: cardProgram,
           ...(referralToken ? { ref: referralToken } : {}),
+          ...(birthdayMmDd ? { birthday_mmdd: birthdayMmDd } : {}),
         }),
       });
       const data = (await res.json()) as {
@@ -351,6 +358,71 @@ export function JoinForm({
             {fieldErrors.phone}
           </p>
         )}
+      </div>
+
+      <div>
+        <span className="block text-[13.5px] font-medium text-[#1C1917] mb-1.5">
+          {lang === "ar"
+            ? "عيد ميلادك (اختياري — لهدية يوم ميلادك 🎂)"
+            : "Birthday (optional — for a birthday gift 🎂)"}
+        </span>
+        <div className="grid grid-cols-2 gap-2">
+          <select
+            aria-label={lang === "ar" ? "يوم الميلاد" : "Birth day"}
+            value={birthDay}
+            onChange={(e) => setBirthDay(e.target.value)}
+            className="h-[48px] px-3 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14.5px] text-[#1C1917]"
+          >
+            <option value="">{lang === "ar" ? "اليوم" : "Day"}</option>
+            {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+              <option key={d} value={String(d)}>
+                {d}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label={lang === "ar" ? "شهر الميلاد" : "Birth month"}
+            value={birthMonth}
+            onChange={(e) => setBirthMonth(e.target.value)}
+            className="h-[48px] px-3 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14.5px] text-[#1C1917]"
+          >
+            <option value="">{lang === "ar" ? "الشهر" : "Month"}</option>
+            {(lang === "ar"
+              ? [
+                  "يناير",
+                  "فبراير",
+                  "مارس",
+                  "أبريل",
+                  "مايو",
+                  "يونيو",
+                  "يوليو",
+                  "أغسطس",
+                  "سبتمبر",
+                  "أكتوبر",
+                  "نوفمبر",
+                  "ديسمبر",
+                ]
+              : [
+                  "Jan",
+                  "Feb",
+                  "Mar",
+                  "Apr",
+                  "May",
+                  "Jun",
+                  "Jul",
+                  "Aug",
+                  "Sep",
+                  "Oct",
+                  "Nov",
+                  "Dec",
+                ]
+            ).map((label, idx) => (
+              <option key={label} value={String(idx + 1)}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {fieldErrors.form && (

@@ -7,7 +7,14 @@ import { useLanguage } from "@/lib/i18n";
 import { LogoutButton } from "@/components/LogoutButton";
 import { mapAuthError } from "@/lib/auth-errors";
 import { logoRadius, parseLogoShape, type LogoShape } from "@/lib/logo-shape";
-import { parseShopGrowth } from "@/lib/shop-extras";
+import {
+  parseAntiFraud,
+  parseBirthdayConfig,
+  parseNotificationLang,
+  parseShopBranches,
+  parseShopGrowth,
+  type NotificationLang,
+} from "@/lib/shop-extras";
 import {
   DEFAULT_REWARD_ICON,
   isRewardIcon,
@@ -96,6 +103,67 @@ export function SettingsForm({
     shop.card_messages,
     shop.loyalty_mode === "points" ? "points" : "stamps"
   );
+  const initialUnit: "stamps" | "points" =
+    shop.loyalty_mode === "points" ? "points" : "stamps";
+  const initialAntiFraud = parseAntiFraud(shop.card_messages);
+  const initialBirthday = parseBirthdayConfig(shop.card_messages, initialUnit);
+  const initialBranches = parseShopBranches({
+    card_messages: shop.card_messages,
+    latitude: shop.latitude,
+    longitude: shop.longitude,
+    radius_meters: shop.radius_meters,
+    name: shop.name,
+  });
+
+  const [notificationLang, setNotificationLang] = useState<NotificationLang>(() =>
+    parseNotificationLang(shop.card_messages)
+  );
+  const [antiFraudEnabled, setAntiFraudEnabled] = useState(initialAntiFraud.enabled);
+  const [antiFraudMaxPerDay, setAntiFraudMaxPerDay] = useState(
+    String(initialAntiFraud.maxPerDay)
+  );
+  const [antiFraudCooldown, setAntiFraudCooldown] = useState(
+    String(initialAntiFraud.cooldownMinutes)
+  );
+  const [birthdayEnabled, setBirthdayEnabled] = useState(initialBirthday.enabled);
+  const [birthdayBonus, setBirthdayBonus] = useState(String(initialBirthday.bonus));
+  const [birthdayMessage, setBirthdayMessage] = useState(initialBirthday.message);
+
+  interface EditableBranch {
+    id: string;
+    name: string;
+    latitude: string;
+    longitude: string;
+    radiusMeters: string;
+    nearbyMessage: string;
+    mapsInput: string;
+  }
+
+  const [branches, setBranches] = useState<EditableBranch[]>(() =>
+    initialBranches.length > 0
+      ? initialBranches.map((b) => ({
+          id: b.id,
+          name: b.name,
+          latitude: String(b.latitude),
+          longitude: String(b.longitude),
+          radiusMeters: String(b.radiusMeters),
+          nearbyMessage: b.nearbyMessage || "",
+          mapsInput: "",
+        }))
+      : [
+          {
+            id: "main",
+            name: text(shop.name) || "Main Branch",
+            latitude: "",
+            longitude: "",
+            radiusMeters: "150",
+            nearbyMessage: initialGrowth.nearbyMessage || "",
+            mapsInput: "",
+          },
+        ]
+  );
+  const [branchBusyIdx, setBranchBusyIdx] = useState<number | null>(null);
+
   const [googleReviewUrl, setGoogleReviewUrl] = useState(initialGrowth.googleReviewUrl);
   const [shopPhone, setShopPhone] = useState(initialGrowth.shopPhone);
   const [instagramUrl, setInstagramUrl] = useState(initialGrowth.instagramUrl);
@@ -386,6 +454,146 @@ export function SettingsForm({
     return null;
   }
 
+  function updateBranch(idx: number, patch: Partial<EditableBranch>) {
+    setBranches((prev) =>
+      prev.map((b, i) => (i === idx ? { ...b, ...patch } : b))
+    );
+  }
+
+  function handleUseBranchLocation(idx: number) {
+    setLocStatus(null);
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setLocStatus({
+        ok: false,
+        text:
+          lang === "ar"
+            ? "المتصفح مش بيدعم تحديد الموقع تلقائي — الصق رابط Google Maps تحت."
+            : "Location isn't supported here — paste a Google Maps link below.",
+      });
+      return;
+    }
+    setBranchBusyIdx(idx);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        updateBranch(idx, { latitude: String(lat), longitude: String(lng) });
+        if (idx === 0) {
+          setLatitude(String(lat));
+          setLongitude(String(lng));
+        }
+        setLocStatus({
+          ok: true,
+          text:
+            lang === "ar"
+              ? "تم التقاط موقع الفرع — اضغط «احفظ الإعدادات» تحت لتفعيله."
+              : "Branch location captured — press Save settings below to activate it.",
+        });
+        setBranchBusyIdx(null);
+      },
+      () => {
+        setLocStatus({
+          ok: false,
+          text:
+            lang === "ar"
+              ? "مقدرناش نوصل للموقع — اسمح بالصلاحية أو الصق رابط Google Maps."
+              : "Could not access location — allow permission or paste a Google Maps link.",
+        });
+        setBranchBusyIdx(null);
+      },
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 }
+    );
+  }
+
+  async function handleExtractBranchMapsLink(idx: number) {
+    setLocStatus(null);
+    const raw = (branches[idx]?.mapsInput || "").trim();
+    if (!raw) return;
+
+    const direct = parseCoordsLocal(raw);
+    if (direct) {
+      updateBranch(idx, {
+        latitude: String(direct.latitude),
+        longitude: String(direct.longitude),
+      });
+      if (idx === 0) {
+        setLatitude(String(direct.latitude));
+        setLongitude(String(direct.longitude));
+      }
+      setLocStatus({
+        ok: true,
+        text:
+          lang === "ar"
+            ? "تم استخراج الإحداثيات — اضغط «احفظ الإعدادات» تحت لتفعيله."
+            : "Coordinates extracted — press Save settings below to activate it.",
+      });
+      return;
+    }
+
+    if (/^https:\/\/(?:maps\.app\.goo\.gl|goo\.gl|(?:www\.|maps\.)?google\.com)\//i.test(raw)) {
+      setBranchBusyIdx(idx);
+      try {
+        const res = await fetch("/api/owner/resolve-maps-link", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: raw }),
+        });
+        const data = (await res.json()) as {
+          latitude?: number;
+          longitude?: number;
+        };
+        if (
+          res.ok &&
+          typeof data.latitude === "number" &&
+          typeof data.longitude === "number"
+        ) {
+          updateBranch(idx, {
+            latitude: String(data.latitude),
+            longitude: String(data.longitude),
+          });
+          if (idx === 0) {
+            setLatitude(String(data.latitude));
+            setLongitude(String(data.longitude));
+          }
+          setLocStatus({
+            ok: true,
+            text:
+              lang === "ar"
+                ? "تم استخراج موقع الفرع من الرابط — اضغط «احفظ الإعدادات» تحت لتفعيله."
+                : "Branch location extracted — press Save settings below to activate it.",
+          });
+        } else {
+          setLocStatus({
+            ok: false,
+            text:
+              lang === "ar"
+                ? "مقدرناش نطلع الإحداثيات من الرابط ده — جرّب نسخ رابط المشاركة أو الإحداثيات."
+                : "Could not read coordinates from this link — try copying the share link or coordinates.",
+          });
+        }
+      } catch {
+        setLocStatus({
+          ok: false,
+          text:
+            lang === "ar"
+              ? "حصل خطأ في قراءة الرابط، جرّب تاني."
+              : "Failed to resolve the link — please try again.",
+        });
+      } finally {
+        setBranchBusyIdx(null);
+      }
+      return;
+    }
+
+    setLocStatus({
+      ok: false,
+      text:
+        lang === "ar"
+          ? "الصق رابط Google Maps صحيح أو إحداثيات بالشكل: 30.2931, 31.7418"
+          : "Paste a valid Google Maps link or coordinates like: 30.2931, 31.7418",
+    });
+  }
+
   function handleUseMyLocation() {
     setLocStatus(null);
     if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -572,19 +780,68 @@ export function SettingsForm({
           comeback_enabled: comebackEnabled,
           comeback_days: comebackDays.trim() === "" ? 21 : Number(comebackDays),
           comeback_message: comebackMessage.trim(),
+          ...(showMessages
+            ? {
+                birthday: {
+                  enabled: birthdayEnabled,
+                  bonus: Math.max(
+                    0,
+                    Math.min(
+                      mode === "points" ? 500 : 10,
+                      Math.round(Number(birthdayBonus) || 0)
+                    )
+                  ),
+                  message: birthdayMessage.trim(),
+                },
+              }
+            : {}),
           ...(showSettings
             ? {
+                notificationLang,
+                antiFraud: {
+                  enabled: antiFraudEnabled,
+                  maxPerDay: Math.max(
+                    0,
+                    Math.min(20, Math.round(Number(antiFraudMaxPerDay) || 0))
+                  ),
+                  cooldownMinutes: Math.max(
+                    0,
+                    Math.min(1440, Math.round(Number(antiFraudCooldown) || 0))
+                  ),
+                },
+                branches: branches
+                  .filter(
+                    (b) =>
+                      b.latitude.trim() !== "" &&
+                      b.longitude.trim() !== "" &&
+                      Number.isFinite(Number(b.latitude)) &&
+                      Number.isFinite(Number(b.longitude)) &&
+                      !(Number(b.latitude) === 0 && Number(b.longitude) === 0)
+                  )
+                  .slice(0, 10)
+                  .map((b, i) => ({
+                    id: b.id || `b_${i + 1}`,
+                    name: b.name.trim() || `Branch ${i + 1}`,
+                    latitude: Number(b.latitude),
+                    longitude: Number(b.longitude),
+                    radiusMeters: Math.max(
+                      50,
+                      Math.min(1000, Math.round(Number(b.radiusMeters) || 150))
+                    ),
+                    nearbyMessage: b.nearbyMessage.trim(),
+                  })),
                 latitude:
-                  latitude.trim() !== "" && Number.isFinite(Number(latitude))
-                    ? Number(latitude)
+                  branches[0]?.latitude.trim() && Number.isFinite(Number(branches[0].latitude))
+                    ? Number(branches[0].latitude)
                     : null,
                 longitude:
-                  longitude.trim() !== "" && Number.isFinite(Number(longitude))
-                    ? Number(longitude)
+                  branches[0]?.longitude.trim() && Number.isFinite(Number(branches[0].longitude))
+                    ? Number(branches[0].longitude)
                     : null,
                 radius_meters:
-                  radiusMeters.trim() !== "" && Number.isFinite(Number(radiusMeters))
-                    ? Math.max(50, Math.min(20000, Math.round(Number(radiusMeters))))
+                  branches[0]?.radiusMeters.trim() &&
+                  Number.isFinite(Number(branches[0].radiusMeters))
+                    ? Math.max(50, Math.min(1000, Math.round(Number(branches[0].radiusMeters))))
                     : 150,
                 growth: {
                   googleReviewUrl: googleReviewUrl.trim(),
@@ -599,7 +856,7 @@ export function SettingsForm({
                         Math.round(Number(referralBonus) || 1)
                       )
                     ),
-                  nearbyMessage: nearbyMessage.trim(),
+                  nearbyMessage: (branches[0]?.nearbyMessage || nearbyMessage).trim(),
                 },
               }
             : {}),
@@ -795,102 +1052,103 @@ export function SettingsForm({
           <p className="mt-1 text-[12px] text-[#57534E]">{t.shopHoursHint}</p>
         </div>
 
-        {/* Shop Location & Nearby Wallet Alert (Geofencing) */}
+        {/* Notification Language (Apple & Google Wallet automatic alerts) */}
         <div className="pt-3 border-t border-[#EAE4DC]">
-          <div className="rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] p-4 space-y-3">
-            <div className="space-y-1">
+          <div className="rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] p-4 space-y-2.5">
+            <div className="space-y-0.5">
               <h3 className="font-display text-[16px] font-bold text-[#1C1917]">
                 {lang === "ar"
-                  ? "موقع المحل على الخريطة (إشعار القرب)"
-                  : "Shop location (Nearby Wallet alert)"}
+                  ? "لغة إشعارات Apple & Google Wallet"
+                  : "Wallet notification language"}
               </h3>
               <p className="text-[12.5px] text-[#57534E]">
                 {lang === "ar"
-                  ? "لما عميل معاه الكارت في Apple Wallet أو Google Wallet يعدّي قريب من المحل، الكارت هيظهرله تلقائي على شاشة القفل برسالتك."
-                  : "When a customer with your card in Apple or Google Wallet walks near your shop, your card pops up on their lock screen."}
+                  ? "اللغة المستخدمة في إشعارات الختم والمكافأة واللوكيشن وعيد الميلاد والـ VIP."
+                  : "Language for automatic stamp, reward, nearby, birthday, and VIP Wallet alerts."}
               </p>
             </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleUseMyLocation}
-                disabled={locBusy}
-                className="min-h-[44px] px-4 rounded-[12px] bg-[#1C1917] hover:bg-[#332E2B] text-white text-[13px] font-semibold cursor-pointer disabled:opacity-60 transition-colors"
-              >
-                {locBusy
-                  ? lang === "ar"
-                    ? "جاري التحديد..."
-                    : "Locating..."
-                  : lang === "ar"
-                  ? "📍 استخدم موقعي الحالي"
-                  : "📍 Use my current location"}
-              </button>
-              {latitude.trim() !== "" &&
-                longitude.trim() !== "" &&
-                Number.isFinite(Number(latitude)) &&
-                Number.isFinite(Number(longitude)) && (
-                  <>
-                    <a
-                      href={`https://www.google.com/maps?q=${encodeURIComponent(
-                        `${latitude.trim()},${longitude.trim()}`
-                      )}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center min-h-[44px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-white text-[12.5px] font-semibold text-[#1F7A4D] hover:bg-[#F4EFE8] transition-colors"
-                    >
-                      {lang === "ar" ? "✓ افتح على الخريطة للتأكد" : "✓ Verify on Maps"}
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setLatitude("");
-                        setLongitude("");
-                        setMapsInput("");
-                        setLocStatus({
-                          ok: true,
-                          text:
-                            lang === "ar"
-                              ? "تم مسح الموقع — اضغط «احفظ الإعدادات» تحت لتأكيد الإزالة."
-                              : "Location cleared — press Save settings below to apply.",
-                        });
-                      }}
-                      className="min-h-[44px] px-3 rounded-[12px] text-[12.5px] font-semibold text-[#C0362C] hover:bg-red-50 cursor-pointer transition-colors"
-                    >
-                      {lang === "ar" ? "مسح الموقع" : "Clear"}
-                    </button>
-                  </>
-                )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {(
+                [
+                  {
+                    value: "ar" as const,
+                    title: "مصري هزار بإيموجي 🇪🇬🎉",
+                    sub: lang === "ar" ? "موصى به للسوق المصري" : "Playful Egyptian Arabic",
+                  },
+                  {
+                    value: "en" as const,
+                    title: "English 🇬🇧",
+                    sub: lang === "ar" ? "إنجليزي بسيط وواضح" : "Clean English alerts",
+                  },
+                ]
+              ).map((opt) => {
+                const active = notificationLang === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setNotificationLang(opt.value)}
+                    className={`text-start rounded-[12px] border px-3.5 py-2.5 transition-colors cursor-pointer ${
+                      active
+                        ? "border-[#A8532A] bg-white shadow-[inset_0_0_0_1px_#A8532A]"
+                        : "border-[#EAE4DC] bg-white/70 hover:bg-white"
+                    }`}
+                  >
+                    <span className="block text-[13.5px] font-semibold text-[#1C1917]">
+                      {opt.title}
+                    </span>
+                    <span className="block text-[11.5px] text-[#57534E]">
+                      {opt.sub}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
+          </div>
+        </div>
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="settings-maps-link"
-                className="block text-[13px] font-medium text-[#1C1917]"
-              >
-                {lang === "ar"
-                  ? "أو الصق رابط Google Maps أو الإحداثيات"
-                  : "Or paste a Google Maps link or coordinates"}
-              </label>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <input
-                  id="settings-maps-link"
-                  type="text"
-                  dir="ltr"
-                  value={mapsInput}
-                  onChange={(e) => setMapsInput(e.target.value)}
-                  placeholder="https://maps.app.goo.gl/...  or  30.2931, 31.7418"
-                  className="flex-1 h-[46px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-white text-[13.5px]"
-                />
+        {/* Multi-Branch Locations & Nearby Wallet Alerts (up to 10 branches) */}
+        <div className="pt-3 border-t border-[#EAE4DC]">
+          <div className="rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] p-4 space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="space-y-1">
+                <h3 className="font-display text-[16px] font-bold text-[#1C1917]">
+                  {lang === "ar"
+                    ? "فروع المحل ومواقع الخريطة (إشعار القرب)"
+                    : "Branches & locations (Nearby Wallet alert)"}
+                </h3>
+                <p className="text-[12.5px] text-[#57534E]">
+                  {lang === "ar"
+                    ? "أضف فرع أو لحد 10 فروع على نفس الكارت. لما عميل معاه الكارت يعدّي قريب من أي فرع، الكارت هيظهرله تلقائي على شاشة القفل."
+                    : "Add up to 10 branches on the same pass. When a customer walks near any branch, your card pops up on their lock screen."}
+                </p>
+              </div>
+              {branches.length < 10 && (
                 <button
                   type="button"
-                  onClick={() => void handleExtractMapsLink()}
-                  disabled={locBusy || !mapsInput.trim()}
-                  className="shrink-0 min-h-[46px] px-4 rounded-[12px] border border-[#EAE4DC] bg-white hover:bg-[#F4EFE8] text-[13px] font-semibold text-[#1C1917] cursor-pointer disabled:opacity-50 transition-colors"
+                  onClick={() =>
+                    setBranches((prev) => [
+                      ...prev,
+                      {
+                        id: `b_${Date.now().toString(36)}`,
+                        name:
+                          lang === "ar"
+                            ? `فرع ${prev.length + 1}`
+                            : `Branch ${prev.length + 1}`,
+                        latitude: "",
+                        longitude: "",
+                        radiusMeters: "150",
+                        nearbyMessage: "",
+                        mapsInput: "",
+                      },
+                    ])
+                  }
+                  className="shrink-0 min-h-[40px] px-3.5 rounded-[10px] border border-[#A8532A] bg-white text-[#A8532A] text-[12.5px] font-semibold hover:bg-[#FBF8F4] cursor-pointer"
                 >
-                  {lang === "ar" ? "استخراج الإحداثيات" : "Extract"}
+                  {lang === "ar" ? "+ إضافة فرع جديد" : "+ Add branch"}
                 </button>
-              </div>
+              )}
             </div>
 
             {locStatus && (
@@ -904,93 +1162,236 @@ export function SettingsForm({
               </p>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label
-                  htmlFor="settings-lat"
-                  className="block text-[12px] font-medium text-[#57534E] mb-1"
-                >
-                  {lang === "ar" ? "خط العرض (Latitude)" : "Latitude"}
-                </label>
-                <input
-                  id="settings-lat"
-                  type="text"
-                  inputMode="decimal"
-                  dir="ltr"
-                  value={latitude}
-                  onChange={(e) => setLatitude(e.target.value)}
-                  placeholder="30.293100"
-                  className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-white text-[13.5px] tabular-nums"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="settings-lng"
-                  className="block text-[12px] font-medium text-[#57534E] mb-1"
-                >
-                  {lang === "ar" ? "خط الطول (Longitude)" : "Longitude"}
-                </label>
-                <input
-                  id="settings-lng"
-                  type="text"
-                  inputMode="decimal"
-                  dir="ltr"
-                  value={longitude}
-                  onChange={(e) => setLongitude(e.target.value)}
-                  placeholder="31.741800"
-                  className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-white text-[13.5px] tabular-nums"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="settings-radius"
-                  className="block text-[12px] font-medium text-[#57534E] mb-1"
-                >
-                  {lang === "ar" ? "نطاق الإشعار (متر)" : "Alert radius (m)"}
-                </label>
-                <select
-                  id="settings-radius"
-                  value={radiusMeters}
-                  onChange={(e) => setRadiusMeters(e.target.value)}
-                  className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-white text-[13.5px]"
-                >
-                  <option value="100">{lang === "ar" ? "100 متر" : "100 m"}</option>
-                  <option value="150">{lang === "ar" ? "150 متر (موصى به)" : "150 m (Recommended)"}</option>
-                  <option value="250">{lang === "ar" ? "250 متر" : "250 m"}</option>
-                  <option value="500">{lang === "ar" ? "500 متر" : "500 m"}</option>
-                  <option value="1000">{lang === "ar" ? "1000 متر (1 كم)" : "1000 m (1 km)"}</option>
-                </select>
-              </div>
-            </div>
+            <div className="space-y-3">
+              {branches.map((branch, idx) => {
+                const hasCoords =
+                  branch.latitude.trim() !== "" &&
+                  branch.longitude.trim() !== "" &&
+                  Number.isFinite(Number(branch.latitude)) &&
+                  Number.isFinite(Number(branch.longitude));
+                const busyHere = branchBusyIdx === idx;
+                return (
+                  <div
+                    key={branch.id}
+                    className="rounded-[14px] border border-[#EAE4DC] bg-white p-3.5 space-y-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <input
+                        type="text"
+                        maxLength={60}
+                        value={branch.name}
+                        onChange={(e) => updateBranch(idx, { name: e.target.value })}
+                        placeholder={
+                          lang === "ar" ? `اسم الفرع ${idx + 1}` : `Branch ${idx + 1} name`
+                        }
+                        className="flex-1 h-[40px] px-3 rounded-[10px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13.5px] font-semibold text-[#1C1917]"
+                      />
+                      {branches.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setBranches((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="shrink-0 min-h-[40px] px-3 rounded-[10px] text-[12px] font-semibold text-[#C0362C] hover:bg-red-50 cursor-pointer"
+                        >
+                          {lang === "ar" ? "حذف" : "Remove"}
+                        </button>
+                      )}
+                    </div>
 
-            <div>
-              <label
-                htmlFor="settings-nearby-msg"
-                className="block text-[13px] font-medium text-[#1C1917] mb-1"
-              >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleUseBranchLocation(idx)}
+                        disabled={busyHere}
+                        className="min-h-[40px] px-3.5 rounded-[10px] bg-[#1C1917] hover:bg-[#332E2B] text-white text-[12.5px] font-semibold cursor-pointer disabled:opacity-60 transition-colors"
+                      >
+                        {busyHere
+                          ? lang === "ar"
+                            ? "جاري التحديد..."
+                            : "Locating..."
+                          : lang === "ar"
+                            ? "📍 موقعي الحالي"
+                            : "📍 Use current location"}
+                      </button>
+                      {hasCoords && (
+                        <>
+                          <a
+                            href={`https://www.google.com/maps?q=${encodeURIComponent(
+                              `${branch.latitude.trim()},${branch.longitude.trim()}`
+                            )}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center min-h-[40px] px-3 rounded-[10px] border border-[#EAE4DC] bg-[#FBF8F4] text-[12px] font-semibold text-[#1F7A4D] hover:bg-[#F4EFE8]"
+                          >
+                            {lang === "ar" ? "✓ تأكد على الخريطة" : "✓ Verify on Maps"}
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateBranch(idx, {
+                                latitude: "",
+                                longitude: "",
+                                mapsInput: "",
+                              })
+                            }
+                            className="min-h-[40px] px-2.5 rounded-[10px] text-[12px] font-semibold text-[#C0362C] hover:bg-red-50 cursor-pointer"
+                          >
+                            {lang === "ar" ? "مسح" : "Clear"}
+                          </button>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={branch.mapsInput}
+                        onChange={(e) =>
+                          updateBranch(idx, { mapsInput: e.target.value })
+                        }
+                        placeholder="https://maps.app.goo.gl/...  or  30.2931, 31.7418"
+                        className="flex-1 h-[42px] px-3 rounded-[10px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13px]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleExtractBranchMapsLink(idx)}
+                        disabled={busyHere || !branch.mapsInput.trim()}
+                        className="shrink-0 min-h-[42px] px-3.5 rounded-[10px] border border-[#EAE4DC] bg-white hover:bg-[#F4EFE8] text-[12.5px] font-semibold text-[#1C1917] cursor-pointer disabled:opacity-50"
+                      >
+                        {lang === "ar" ? "استخراج" : "Extract"}
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        dir="ltr"
+                        value={branch.latitude}
+                        onChange={(e) =>
+                          updateBranch(idx, { latitude: e.target.value })
+                        }
+                        placeholder="Lat: 30.293100"
+                        className="w-full h-[40px] px-3 rounded-[10px] border border-[#EAE4DC] bg-[#FBF8F4] text-[12.5px] tabular-nums"
+                      />
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        dir="ltr"
+                        value={branch.longitude}
+                        onChange={(e) =>
+                          updateBranch(idx, { longitude: e.target.value })
+                        }
+                        placeholder="Lng: 31.741800"
+                        className="w-full h-[40px] px-3 rounded-[10px] border border-[#EAE4DC] bg-[#FBF8F4] text-[12.5px] tabular-nums"
+                      />
+                      <select
+                        value={branch.radiusMeters}
+                        onChange={(e) =>
+                          updateBranch(idx, { radiusMeters: e.target.value })
+                        }
+                        className="w-full h-[40px] px-3 rounded-[10px] border border-[#EAE4DC] bg-[#FBF8F4] text-[12.5px]"
+                      >
+                        <option value="100">{lang === "ar" ? "100 متر" : "100 m"}</option>
+                        <option value="150">{lang === "ar" ? "150 متر (موصى به)" : "150 m (Rec)"}</option>
+                        <option value="250">{lang === "ar" ? "250 متر" : "250 m"}</option>
+                        <option value="500">{lang === "ar" ? "500 متر" : "500 m"}</option>
+                        <option value="1000">{lang === "ar" ? "1000 متر (1 كم)" : "1000 m"}</option>
+                      </select>
+                    </div>
+
+                    <input
+                      type="text"
+                      maxLength={140}
+                      value={branch.nearbyMessage}
+                      onChange={(e) =>
+                        updateBranch(idx, { nearbyMessage: e.target.value })
+                      }
+                      placeholder={
+                        lang === "ar"
+                          ? "رسالة القرب للفرع (اختياري — لو فاضية هنستخدم رسالة مصري تلقائي ☕🔥)"
+                          : "Nearby message (optional — blank uses playful default)"
+                      }
+                      className="w-full h-[40px] px-3 rounded-[10px] border border-[#EAE4DC] bg-[#FBF8F4] text-[12.5px]"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Anti-Fraud Protection */}
+        <div className="pt-3 border-t border-[#EAE4DC]">
+          <div className="rounded-[16px] border border-[#EAE4DC] bg-[#FBF8F4] p-4 space-y-3">
+            <div className="space-y-0.5">
+              <h3 className="font-display text-[16px] font-bold text-[#1C1917]">
                 {lang === "ar"
-                  ? "رسالة شاشة القفل لما العميل يقرب (اختياري — لـ Apple Wallet)"
-                  : "Lock-screen message when nearby (optional — Apple Wallet)"}
-              </label>
-              <input
-                id="settings-nearby-msg"
-                type="text"
-                maxLength={140}
-                value={nearbyMessage}
-                onChange={(e) => setNearbyMessage(e.target.value)}
-                placeholder={
-                  lang === "ar"
-                    ? "أنت قريب من المحل — عدّي خد قهوتك واجمع ختمك! ☕"
-                    : "You're nearby — pop in for your coffee & stamp! ☕"
-                }
-                className="w-full h-[46px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-white text-[13.5px]"
-              />
-              <p className="mt-1 text-[11.5px] text-[#57534E]">
+                  ? "حماية ضد تلاعب الكاشير (Anti-Fraud 🛡️)"
+                  : "Anti-Fraud Cashier Protection 🛡️"}
+              </h3>
+              <p className="text-[12.5px] text-[#57534E]">
                 {lang === "ar"
-                  ? "سيبها فاضية لاستخدام رسالة تلقائية باسم المحل (أو رسالة جاهزية المكافأة لو كارت العميل اكتمل)."
-                  : "Leave blank for an automatic message with your shop name (or reward-ready notice when full)."}
+                  ? "قفل أمان يمنع الكاشير يدي نفس العميل أختام متكررة بالغلط أو التلاعب."
+                  : "Prevents duplicate or abusive repeated stamping on the same customer."}
               </p>
             </div>
+            <label className="flex min-h-[44px] items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={antiFraudEnabled}
+                onChange={(e) => setAntiFraudEnabled(e.target.checked)}
+                className="w-[18px] h-[18px] accent-[#A8532A] shrink-0"
+              />
+              <span className="text-[14px] font-semibold text-[#1C1917]">
+                {lang === "ar"
+                  ? "تفعيل الحماية التلقائية ضد تكرار الأختام"
+                  : "Enable automatic repeat-stamp protection"}
+              </span>
+            </label>
+            {antiFraudEnabled && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[12.5px] font-medium text-[#1C1917] mb-1">
+                    {lang === "ar"
+                      ? "الحد الأقصى للعميل في اليوم"
+                      : "Max earns per customer / day"}
+                  </label>
+                  <select
+                    value={antiFraudMaxPerDay}
+                    onChange={(e) => setAntiFraudMaxPerDay(e.target.value)}
+                    className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-white text-[13.5px]"
+                  >
+                    <option value="0">{lang === "ar" ? "بدون حد يومي" : "Unlimited"}</option>
+                    <option value="1">{lang === "ar" ? "مرة واحدة في اليوم" : "1 per day"}</option>
+                    <option value="2">{lang === "ar" ? "مرتين في اليوم (موصى به)" : "2 per day (Rec)"}</option>
+                    <option value="3">{lang === "ar" ? "3 مرات في اليوم" : "3 per day"}</option>
+                    <option value="5">{lang === "ar" ? "5 مرات في اليوم" : "5 per day"}</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[12.5px] font-medium text-[#1C1917] mb-1">
+                    {lang === "ar"
+                      ? "أقل وقت بين ختمين لنفس العميل"
+                      : "Cooldown between earns"}
+                  </label>
+                  <select
+                    value={antiFraudCooldown}
+                    onChange={(e) => setAntiFraudCooldown(e.target.value)}
+                    className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-white text-[13.5px]"
+                  >
+                    <option value="0">{lang === "ar" ? "بدون انتظار" : "None"}</option>
+                    <option value="15">{lang === "ar" ? "15 دقيقة" : "15 minutes"}</option>
+                    <option value="30">{lang === "ar" ? "30 دقيقة" : "30 minutes"}</option>
+                    <option value="60">{lang === "ar" ? "ساعة (موصى به)" : "1 hour (Rec)"}</option>
+                    <option value="180">{lang === "ar" ? "3 ساعات" : "3 hours"}</option>
+                    <option value="360">{lang === "ar" ? "6 ساعات" : "6 hours"}</option>
+                  </select>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -1231,6 +1632,75 @@ export function SettingsForm({
           </div>
         </div>
 
+        {/* Automatic Birthday Reward */}
+        <div className="pt-4 border-t border-[#EAE4DC] space-y-2.5">
+          <div className="space-y-0.5">
+            <h2 className="font-display text-[17px] font-bold text-[#1C1917]">
+              {lang === "ar"
+                ? "مكافأة عيد الميلاد أوتوماتيك 🎂"
+                : "Automatic Birthday Reward 🎂"}
+            </h2>
+            <p className="text-[12px] text-[#57534E]">
+              {lang === "ar"
+                ? "كل عميل يكتب يوم وشهر ميلاده وقت التسجيل، يوصله إشعار وهدية أوتوماتيك يوم عيد ميلاده."
+                : "Customers who add their birth day & month receive an automatic Wallet alert and bonus on their birthday."}
+            </p>
+          </div>
+          <label className="inline-flex min-h-[44px] items-center gap-2.5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={birthdayEnabled}
+              onChange={(e) => setBirthdayEnabled(e.target.checked)}
+              className="w-[18px] h-[18px] accent-[#A8532A]"
+            />
+            <span className="text-[13px] font-semibold">
+              {lang === "ar" ? "تفعيل هدية عيد الميلاد" : "Enable birthday rewards"}
+            </span>
+          </label>
+          {birthdayEnabled && (
+            <>
+              <div>
+                <label className="block text-[12px] text-[#57534E] mb-1">
+                  {lang === "ar"
+                    ? mode === "points"
+                      ? "نقاط هدية عيد الميلاد (0 = رسالة بس)"
+                      : "أختام هدية عيد الميلاد (0 = رسالة بس)"
+                    : mode === "points"
+                      ? "Birthday bonus points (0 = message only)"
+                      : "Birthday bonus stamps (0 = message only)"}
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={mode === "points" ? 500 : 10}
+                  dir="ltr"
+                  value={birthdayBonus}
+                  onChange={(e) => setBirthdayBonus(e.target.value)}
+                  className="w-full sm:w-40 h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-[12px] text-[#57534E] mb-1">
+                  {lang === "ar"
+                    ? "رسالة عيد الميلاد (اختياري — لو فاضية هنستخدم رسالة مصري بإيموجي 🎉)"
+                    : "Custom birthday message (optional)"}
+                </label>
+                <textarea
+                  value={birthdayMessage}
+                  onChange={(e) => setBirthdayMessage(e.target.value)}
+                  rows={2}
+                  dir="auto"
+                  placeholder={
+                    lang === "ar"
+                      ? "كل سنة وإنت طيب يا {name}! 🎂 {bonus} في {shop}"
+                      : "Happy Birthday {name}! 🎂 {bonus} at {shop}"
+                  }
+                  className="w-full min-w-0 px-3.5 py-2.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px] leading-6 resize-y"
+                />
+              </div>
+            </>
+          )}
+        </div>
 
         </>)}
         {showSettings && (<>

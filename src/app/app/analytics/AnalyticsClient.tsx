@@ -1194,7 +1194,11 @@ export function AnalyticsClient({
                           ? lang === "ar"
                             ? "دعوة صديق (واتساب)"
                             : "WhatsApp referral"
-                          : row.label}
+                          : row.label === "birthday"
+                            ? lang === "ar"
+                              ? "هدية عيد ميلاد 🎂"
+                              : "Birthday bonus 🎂"
+                            : row.label}
                   </span>
                   <div className="flex items-center gap-3 tabular-nums shrink-0 text-[12.5px]">
                     <span className="text-[#57534E]">
@@ -1252,6 +1256,7 @@ export function AnalyticsClient({
                         : lang === "ar"
                           ? `${alert.count} استلام مكافأة خلال ٢٤ ساعة`
                           : `${alert.count} redeems within ${alert.windowLabel}`}
+                      {alert.staffLabel ? ` · ${alert.staffLabel}` : ""}
                     </p>
                   </div>
                   <span className="shrink-0 px-2 py-0.5 rounded-full bg-amber-200/70 text-amber-950 text-[11px] font-bold tabular-nums">
@@ -1263,6 +1268,42 @@ export function AnalyticsClient({
           )}
         </section>
       </div>
+
+      {summary.branchBreakdown.length > 0 && (
+        <section className="bg-white rounded-[18px] border border-[#EAE4DC] p-5 space-y-3">
+          <div className="space-y-0.5">
+            <h2 className="text-[15px] font-bold text-[#1C1917]">
+              {lang === "ar" ? "النشاط حسب الفرع" : "Activity by branch"}
+            </h2>
+            <p className="text-[12px]" style={{ color: MUTED }}>
+              {lang === "ar"
+                ? "إجمالي الأختام والمكافآت المتسجلة من كل فرع في الفترة دي."
+                : "Total earns and redeems logged by each branch in this period."}
+            </p>
+          </div>
+          <div className="divide-y divide-[#F4F1ED]">
+            {summary.branchBreakdown.map((row) => (
+              <div
+                key={row.label}
+                className="py-2.5 flex items-center justify-between gap-3 text-[13.5px]"
+              >
+                <span className="font-semibold text-[#1C1917] truncate">
+                  {row.label}
+                </span>
+                <div className="flex items-center gap-3 tabular-nums shrink-0 text-[12.5px]">
+                  <span className="text-[#57534E]">
+                    {row.stamps} {lang === "ar" ? "إضافة" : "earns"}
+                  </span>
+                  <span className="text-[#57534E]">
+                    {row.redeems} {lang === "ar" ? "مكافأة" : "redeems"}
+                  </span>
+                  <span className="font-bold text-[#1C1917]">{row.total}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <p className="text-[11.5px] leading-relaxed" style={{ color: MUTED }}>
         {t.footnote}

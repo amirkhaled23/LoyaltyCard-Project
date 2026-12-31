@@ -13,7 +13,11 @@ import {
   isAppleWalletEnabled,
   notifyAppleWalletMember,
 } from "@/lib/apple-wallet";
-import { cardMessageState, toastLine } from "@/lib/card-messages";
+import {
+  cardMessageState,
+  rewardReadyWalletMessage,
+  toastLine,
+} from "@/lib/card-messages";
 import { getShopSubscription } from "@/lib/billing";
 import { recordVisit } from "@/lib/visits";
 import {
@@ -23,7 +27,7 @@ import {
   resolveProgram,
   type Program,
 } from "@/lib/loyalty";
-import { parseShopGrowth } from "@/lib/shop-extras";
+import { parseNotificationLang, parseShopGrowth } from "@/lib/shop-extras";
 
 /** One named cookie out of a Cookie header, or null. */
 function readCookie(header: string | null, name: string): string | null {
@@ -43,6 +47,13 @@ const joinSchema = z.object({
   program: z.enum(["stamps", "points"]).optional(),
   /** Optional referral token (?ref=<card_token>) from an existing member. */
   ref: z.string().trim().max(64).optional(),
+  /** Optional birthday month-day ("MM-DD") for automatic birthday rewards. */
+  birthday_mmdd: z
+    .string()
+    .trim()
+    .regex(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/)
+    .optional()
+    .or(z.literal("")),
 });
 
 /** The card an existing member already holds. Missing column means stamps. */
@@ -198,6 +209,18 @@ export async function POST(request: Request) {
     }
   }
 
+  // Optional birthday (MM-DD only); fail open if the column is not migrated yet.
+  if (parsed.data.birthday_mmdd) {
+    try {
+      await admin
+        .from("members")
+        .update({ birthday_mmdd: parsed.data.birthday_mmdd })
+        .eq("id", created.id);
+    } catch {
+      // Migration pending — keep join working cleanly.
+    }
+  }
+
   await recordVisit({ shopId: shop.id, memberId: created.id, kind: "join" });
 
   // Award WhatsApp referral bonus when a brand-new member joins via a valid
@@ -214,6 +237,7 @@ export async function POST(request: Request) {
         shopExtras?.card_messages,
         mode === "points" ? "points" : "stamps"
       );
+      const notifLang = parseNotificationLang(shopExtras?.card_messages);
       if (growth.referralEnabled && growth.referralBonus > 0) {
         const { data: referrer } = await admin
           .from("members")
@@ -288,14 +312,18 @@ export async function POST(request: Request) {
                 );
                 if (isAppleWalletEnabled()) {
                   const appleMsg = unlockedRewardLabel
-                    ? `مبروك! مكافأتك جاهزة في ${shop.name}: ${unlockedRewardLabel}`
+                    ? rewardReadyWalletMessage({
+                        shopName: shop.name,
+                        rewardLabel: unlockedRewardLabel,
+                        lang: notifLang,
+                      })
                     : toastLine(
                         cardMessageState(nextPts, pointsTarget),
                         Math.max(0, pointsTarget - nextPts),
                         Date.now(),
                         null,
                         "points",
-                        "ar"
+                        notifLang
                       );
                   after(() =>
                     notifyAppleWalletMember(referrer.id, {
@@ -360,14 +388,18 @@ export async function POST(request: Request) {
                 );
                 if (isAppleWalletEnabled()) {
                   const appleMsg = unlockedRewardLabel
-                    ? `مبروك! مكافأتك جاهزة في ${shop.name}: ${unlockedRewardLabel}`
+                    ? rewardReadyWalletMessage({
+                        shopName: shop.name,
+                        rewardLabel: unlockedRewardLabel,
+                        lang: notifLang,
+                      })
                     : toastLine(
                         cardMessageState(latestStamps, shop.reward_target),
                         Math.max(0, shop.reward_target - latestStamps),
                         Date.now(),
                         null,
                         "stamps",
-                        "ar"
+                        notifLang
                       );
                   after(() =>
                     notifyAppleWalletMember(referrer.id, {

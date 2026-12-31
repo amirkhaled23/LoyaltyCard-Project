@@ -31,8 +31,19 @@ import {
   type AppleWalletLogoBundle,
 } from "./wallet-logo-render";
 import { walletDesign } from "./wallet-card";
-import { cleanWhatsappDigits, parseShopGrowth } from "./shop-extras";
-import { detectCardLang } from "./card-messages";
+import {
+  cleanWhatsappDigits,
+  parseNotificationLang,
+  parseShopBranches,
+  parseShopGrowth,
+  parseVipTiers,
+  resolveVipTier,
+} from "./shop-extras";
+import {
+  nearbyDefaultMessage,
+  rewardReadyWalletMessage,
+  welcomeWalletMessage,
+} from "./card-messages";
 
 const FALLBACK_PUBLIC_ORIGIN = "https://seal-eg.vercel.app";
 const APNS_HOST = "https://api.push.apple.com";
@@ -74,6 +85,7 @@ export interface AppleWalletMember {
   name: string;
   phone?: string | null;
   stamps: number;
+  lifetime_stamps?: number | null;
   points?: number | null;
   program?: string | null;
   card_token: string;
@@ -398,6 +410,10 @@ export function buildApplePassJson(params: {
   const cardUrl = `${publicOrigin}/c/${member.card_token}`;
   const phoneCode = memberCodeFromPhone(member.phone);
   const growth = parseShopGrowth(shop.card_messages, program);
+  const notifLang = parseNotificationLang(shop.card_messages);
+  const vipCfg = parseVipTiers(shop.card_messages, program);
+  const lifetimeCount = Math.max(count, Number(member.lifetime_stamps ?? 0) || 0);
+  const vipStatus = resolveVipTier(vipCfg, lifetimeCount);
   const waDigits = cleanWhatsappDigits(growth.shopPhone);
   const shopAddress = (shop.address || shop.location_message || "").trim();
   const shopHours = (shop.hours || "").trim();
@@ -405,8 +421,15 @@ export function buildApplePassJson(params: {
   const rawLatestMessage =
     (lastMessage && lastMessage.trim()) ||
     (count >= target
-      ? `Your reward is ready: ${rewardLabel}`
-      : `Welcome to ${shop.name}! Show this pass on every visit.`);
+      ? rewardReadyWalletMessage({
+          shopName: shop.name,
+          rewardLabel,
+          lang: notifLang,
+        })
+      : welcomeWalletMessage({
+          shopName: shop.name,
+          lang: notifLang,
+        }));
 
   const backFields: Record<string, unknown>[] = [
     {
@@ -416,6 +439,14 @@ export function buildApplePassJson(params: {
       changeMessage: "%@",
     },
   ];
+
+  if (vipStatus && vipStatus.perk) {
+    backFields.push({
+      key: "vipPerk",
+      label: notifLang === "ar" ? "ميزة الـ VIP" : "VIP PERK",
+      value: vipStatus.perk,
+    });
+  }
 
   if (growth.googleReviewUrl) {
     backFields.push({
@@ -472,6 +503,30 @@ export function buildApplePassJson(params: {
     value: cardUrl,
   });
 
+  const effectiveBg = vipStatus?.colors?.bg ?? design.bg;
+  const effectiveFg = vipStatus?.colors?.fg ?? design.fg;
+  const effectiveLabel = vipStatus?.colors?.label ?? design.label;
+
+  const secondaryFields: Record<string, unknown>[] = [
+    {
+      key: "reward",
+      label: "REWARD",
+      value: rewardLabel,
+    },
+    {
+      key: "member",
+      label: "MEMBER",
+      value: member.name || "Member",
+    },
+  ];
+  if (vipStatus && vipStatus.level !== "bronze") {
+    secondaryFields.push({
+      key: "vip",
+      label: "VIP",
+      value: notifLang === "ar" ? vipStatus.labelAr : vipStatus.labelEn,
+    });
+  }
+
   const passJson: Record<string, unknown> = {
     formatVersion: 1,
     passTypeIdentifier: cfg.passTypeId,
@@ -480,9 +535,9 @@ export function buildApplePassJson(params: {
     organizationName: shop.name,
     description: `${shop.name} — Loyalty Card`,
     logoText: shop.name,
-    backgroundColor: hexToRgbString(design.bg),
-    foregroundColor: hexToRgbString(design.fg),
-    labelColor: hexToRgbString(design.label),
+    backgroundColor: hexToRgbString(effectiveBg),
+    foregroundColor: hexToRgbString(effectiveFg),
+    labelColor: hexToRgbString(effectiveLabel),
     webServiceURL: `${publicOrigin}/api/apple-wallet`,
     authenticationToken: appleAuthTokenFor(member.id),
     barcode: {
@@ -507,59 +562,28 @@ export function buildApplePassJson(params: {
           value: `\u2066${count} / ${target}\u2069`,
         },
       ],
-      secondaryFields: [
-        {
-          key: "reward",
-          label: "REWARD",
-          value: rewardLabel,
-        },
-        {
-          key: "member",
-          label: "MEMBER",
-          value: member.name || "Member",
-        },
-      ],
+      secondaryFields,
       backFields,
     },
   };
 
-  const lat = Number(shop.latitude);
-  const lng = Number(shop.longitude);
-  if (
-    shop.latitude != null &&
-    shop.longitude != null &&
-    Number.isFinite(lat) &&
-    Number.isFinite(lng) &&
-    lat >= -90 &&
-    lat <= 90 &&
-    lng >= -180 &&
-    lng <= 180 &&
-    !(lat === 0 && lng === 0)
-  ) {
-    const rawRadius = Number(shop.radius_meters);
-    const maxDistance = Number.isFinite(rawRadius)
-      ? Math.max(50, Math.min(1000, Math.round(rawRadius)))
-      : 150;
-    passJson.maxDistance = maxDistance;
-    const cardLang = detectCardLang({
-      rewardLabel,
-      shopName: shop.name,
-    });
-    const defaultRelevantText =
-      cardLang === "ar"
-        ? count >= target
-          ? `${shop.name}: مكافأتك (${rewardLabel}) جاهزة!`
-          : `أنت قريب من ${shop.name} — ورّينا كارتك!`
-        : count >= target
-          ? `${shop.name}: Your reward (${rewardLabel}) is ready!`
-          : `You're near ${shop.name} — scan your card!`;
-    passJson.locations = [
-      {
-        latitude: lat,
-        longitude: lng,
-        relevantText: growth.nearbyMessage || defaultRelevantText,
-      },
-    ];
+  const branches = parseShopBranches(shop);
+  if (branches.length > 0) {
+    passJson.maxDistance = Math.max(50, Math.min(1000, branches[0].radiusMeters));
+    passJson.locations = branches.slice(0, 10).map((b) => ({
+      latitude: b.latitude,
+      longitude: b.longitude,
+      relevantText:
+        b.nearbyMessage ||
+        growth.nearbyMessage ||
+        nearbyDefaultMessage({
+          shopName: shop.name,
+          rewardLabel,
+          ready: count >= target,
+          branchName: branches.length > 1 ? b.name : undefined,
+          lang: notifLang,
+        }),
+    }));
   }
 
   return passJson;
@@ -581,6 +605,16 @@ export async function generateApplePass(params: {
 
   const publicOrigin = getPublicSiteUrl();
   const design = walletDesign(params.shop);
+  const program = resolveProgram(params.shop.loyalty_mode, params.member.program);
+  const count =
+    program === "points"
+      ? Math.max(0, Math.round(Number(params.member.points ?? 0) || 0))
+      : Math.max(0, Math.round(Number(params.member.stamps ?? 0) || 0));
+  const vipStatus = resolveVipTier(
+    parseVipTiers(params.shop.card_messages, program),
+    Math.max(count, Number(params.member.lifetime_stamps ?? 0) || 0)
+  );
+  const effectiveBg = vipStatus?.colors?.bg ?? design.bg;
   const passJson = buildApplePassJson(params);
   const passJsonBuf = Buffer.from(JSON.stringify(passJson), "utf8");
 
@@ -595,10 +629,10 @@ export async function generateApplePass(params: {
     String(params.shop.strip_focus_x ?? ""),
     String(params.shop.strip_focus_y ?? ""),
     String(params.shop.strip_zoom ?? ""),
-    params.shop.wallet_bg_color || "",
+    effectiveBg,
     params.shop.brand_color || "",
   ].join("|");
-  const logoCacheKey = customLogoUrl ? `${customLogoUrl}|${design.bg}` : "";
+  const logoCacheKey = customLogoUrl ? `${customLogoUrl}|${effectiveBg}` : "";
   const designVer = createHash("sha1")
     .update(designFingerprint)
     .digest("hex")
@@ -613,7 +647,7 @@ export async function generateApplePass(params: {
         if (cached) return Promise.resolve(cached);
         return renderAppleWalletLogos({
           sourceUrl: customLogoUrl,
-          cardBg: design.bg,
+          cardBg: effectiveBg,
           timeoutMs: ASSET_TIMEOUT_MS,
         }).then((bundle) => {
           if (bundle) setCachedLogoBundle(logoCacheKey, bundle);
@@ -642,12 +676,12 @@ export async function generateApplePass(params: {
     files.set("logo@2x.png", logoBundle.logo2x);
     files.set("logo@3x.png", logoBundle.logo3x);
   } else {
-    files.set("icon.png", renderIconPng(29, design.bg));
-    files.set("icon@2x.png", renderIconPng(58, design.bg));
-    files.set("icon@3x.png", renderIconPng(87, design.bg));
-    files.set("logo.png", renderIconPng(50, design.bg));
-    files.set("logo@2x.png", renderIconPng(100, design.bg));
-    files.set("logo@3x.png", renderIconPng(150, design.bg));
+    files.set("icon.png", renderIconPng(29, effectiveBg));
+    files.set("icon@2x.png", renderIconPng(58, effectiveBg));
+    files.set("icon@3x.png", renderIconPng(87, effectiveBg));
+    files.set("logo.png", renderIconPng(50, effectiveBg));
+    files.set("logo@2x.png", renderIconPng(100, effectiveBg));
+    files.set("logo@3x.png", renderIconPng(150, effectiveBg));
   }
 
   if (fetchedStrip) {
@@ -936,7 +970,7 @@ export async function loadMemberAndShopForApplePass(query: {
   let req = admin
     .from("members")
     .select(
-      "id, shop_id, name, phone, stamps, points, program, card_token, created_at, last_visit_at, shops!inner(*)"
+      "id, shop_id, name, phone, stamps, lifetime_stamps, points, program, card_token, created_at, last_visit_at, shops!inner(*)"
     );
 
   if (query.token) {
@@ -1012,6 +1046,7 @@ export async function loadMemberAndShopForApplePass(query: {
       name: String(row.name ?? ""),
       phone: row.phone ? String(row.phone) : null,
       stamps: Number(row.stamps ?? 0) || 0,
+      lifetime_stamps: row.lifetime_stamps != null ? Number(row.lifetime_stamps) : 0,
       points: row.points != null ? Number(row.points) : 0,
       program: row.program ? String(row.program) : null,
       card_token: String(row.card_token),

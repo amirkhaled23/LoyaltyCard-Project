@@ -309,3 +309,90 @@ export function toastLine(
   if (!avoid || first !== avoid || pool.length < 2) return first;
   return pool[(index + 1) % pool.length](count);
 }
+
+/**
+ * Playful Egyptian Arabic (+ emoji) automatic Wallet notification helpers,
+ * with clean English counterparts when a shop switches notificationLang to "en".
+ */
+export function nearbyDefaultMessage(opts: {
+  shopName: string;
+  rewardLabel: string;
+  ready: boolean;
+  branchName?: string;
+  lang?: "ar" | "en";
+}): string {
+  const lang = opts.lang === "en" ? "en" : "ar";
+  const branchPart = opts.branchName ? ` (${opts.branchName})` : "";
+  if (lang === "en") {
+    return opts.ready
+      ? `You're near ${opts.shopName}${branchPart} — your reward (${opts.rewardLabel}) is ready! 🎉`
+      : `You're near ${opts.shopName}${branchPart} — pop in and scan your card! ☕`;
+  }
+  return opts.ready
+    ? `يا معلم إنت جنب ${opts.shopName}${branchPart} ومكافأتك (${opts.rewardLabel}) مستنياك — تعالى استلم! 🎉☕`
+    : `يا باشا إنت عدّيت جنب ${opts.shopName}${branchPart} — خش خد طلبك وجمّع ختمك! ☕🔥`;
+}
+
+export function welcomeWalletMessage(opts: {
+  shopName: string;
+  lang?: "ar" | "en";
+}): string {
+  const lang = opts.lang === "en" ? "en" : "ar";
+  if (lang === "en") {
+    return `Welcome to ${opts.shopName}! Show this pass on every visit ✨`;
+  }
+  return `أهلاً بيك في ${opts.shopName}! ورّينا الكارت في كل زيارة وجمّع هداياك 🎉✨`;
+}
+
+export function rewardReadyWalletMessage(opts: {
+  shopName: string;
+  rewardLabel: string;
+  lang?: "ar" | "en";
+}): string {
+  const lang = opts.lang === "en" ? "en" : "ar";
+  if (lang === "en") {
+    return `Congrats! 🎉 Your reward is ready at ${opts.shopName}: ${opts.rewardLabel}`;
+  }
+  return `مبروك يا وحش! 🎉 مكافأتك جاهزة في ${opts.shopName}: ${opts.rewardLabel} — تعالى استلمها قبل ما تبرد 🔥`;
+}
+
+export function comebackDefaultMessage(opts: {
+  name?: string | null;
+  shopName: string;
+  days: number;
+  lang?: "ar" | "en";
+}): string {
+  const lang = opts.lang === "en" ? "en" : "ar";
+  const name = (opts.name || "").trim();
+  if (lang === "en") {
+    return `Hey ${name || "there"}, it's been ${opts.days} days since your last visit at ${opts.shopName} — we miss you! ☕`;
+  }
+  return `يا ${name || "جميل"} بقالك ${opts.days} يوم مختفي عن ${opts.shopName} 👀 وحشتنا والله، عدّي علينا وكارتك مستنيك! ☕💛`;
+}
+
+export function birthdayDefaultMessage(opts: {
+  name?: string | null;
+  shopName: string;
+  bonusText?: string;
+  lang?: "ar" | "en";
+}): string {
+  const lang = opts.lang === "en" ? "en" : "ar";
+  const name = (opts.name || "").trim();
+  if (lang === "en") {
+    return `Happy Birthday ${name || "there"}! 🎂🎉 Celebrate with us at ${opts.shopName}${opts.bonusText ? ` — ${opts.bonusText}` : ""} 🎁`;
+  }
+  return `كل سنة وإنت طيب يا ${name || "جميل"}! 🎂🎉 عيد ميلادك علينا في ${opts.shopName}${opts.bonusText ? ` — ${opts.bonusText}` : ""} تعالى احتفل معانا! 🎁`;
+}
+
+export function vipUpgradeMessage(opts: {
+  shopName: string;
+  tierLabel: string;
+  perk?: string;
+  lang?: "ar" | "en";
+}): string {
+  const lang = opts.lang === "en" ? "en" : "ar";
+  if (lang === "en") {
+    return `Level up! 👑 You reached ${opts.tierLabel} at ${opts.shopName}!${opts.perk ? ` Perk: ${opts.perk} ✨` : ""}`;
+  }
+  return `يا جامد! 👑 اترقّيت رسمي لمستوى ${opts.tierLabel} في ${opts.shopName}!${opts.perk ? ` ميزتك: ${opts.perk} 🔥` : ""}`;
+}

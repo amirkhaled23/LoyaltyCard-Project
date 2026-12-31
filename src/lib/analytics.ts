@@ -6,6 +6,7 @@
  */
 
 import { isNearReward, resolveProgram } from "@/lib/loyalty";
+import { splitStaffBranch } from "@/lib/shop-extras";
 
 export const SHOP_TZ = "Africa/Cairo";
 
@@ -128,6 +129,7 @@ export interface FraudAlert {
   count: number;
   windowLabel: string;
   lastAt: string;
+  staffLabel?: string;
 }
 
 export interface Summary {
@@ -186,6 +188,7 @@ export interface Summary {
   cameBackCount: number;
   recent: RecentVisit[];
   staffBreakdown: StaffBreakdownRow[];
+  branchBreakdown: StaffBreakdownRow[];
   fraudAlerts: FraudAlert[];
   capped: boolean;
 }
@@ -583,10 +586,11 @@ export function summarise(input: {
     if (daysSet.has(yesterdayKeyValue)) yesterdayVisits += 1;
   }
 
-  // Per-staff activity breakdown & anti-fraud spike detection inside [from, to].
+  // Per-staff and per-branch activity breakdown & anti-fraud spike detection inside [from, to].
   const staffMap = new Map<string, { stamps: number; redeems: number }>();
-  const stampsByMember = new Map<string, number[]>();
-  const redeemsByMember = new Map<string, number[]>();
+  const branchMap = new Map<string, { stamps: number; redeems: number }>();
+  const stampsByMember = new Map<string, Array<{ ts: number; staff: string }>>();
+  const redeemsByMember = new Map<string, Array<{ ts: number; staff: string }>>();
   for (const event of events) {
     if (event.staff_label === "system") continue;
     if (!inRange(dayKey(event.created_at))) continue;
@@ -596,22 +600,31 @@ export function summarise(input: {
     const isRedeem = event.kind === "redeem";
     if (!isPositiveStamp && !isRedeem) continue;
 
-    const label = (event.staff_label || "staff").trim() || "staff";
-    const row = staffMap.get(label) || { stamps: 0, redeems: 0 };
+    const rawLabel = (event.staff_label || "staff").trim() || "staff";
+    const { staff: staffName, branch: branchName } = splitStaffBranch(rawLabel);
+
+    const row = staffMap.get(staffName) || { stamps: 0, redeems: 0 };
     if (isPositiveStamp) row.stamps += 1;
     if (isRedeem) row.redeems += 1;
-    staffMap.set(label, row);
+    staffMap.set(staffName, row);
+
+    if (branchName) {
+      const bRow = branchMap.get(branchName) || { stamps: 0, redeems: 0 };
+      if (isPositiveStamp) bRow.stamps += 1;
+      if (isRedeem) bRow.redeems += 1;
+      branchMap.set(branchName, bRow);
+    }
 
     const ts = new Date(event.created_at).getTime();
     if (!Number.isFinite(ts)) continue;
-    if (isPositiveStamp && label !== "referral") {
+    if (isPositiveStamp && staffName !== "referral" && staffName !== "birthday") {
       const list = stampsByMember.get(event.member_id) || [];
-      list.push(ts);
+      list.push({ ts, staff: rawLabel });
       stampsByMember.set(event.member_id, list);
     }
     if (isRedeem) {
       const list = redeemsByMember.get(event.member_id) || [];
-      list.push(ts);
+      list.push({ ts, staff: rawLabel });
       redeemsByMember.set(event.member_id, list);
     }
   }
@@ -625,21 +638,32 @@ export function summarise(input: {
     }))
     .sort((a, b) => b.total - a.total);
 
+  const branchBreakdown: StaffBreakdownRow[] = Array.from(branchMap.entries())
+    .map(([label, counts]) => ({
+      label,
+      stamps: counts.stamps,
+      redeems: counts.redeems,
+      total: counts.stamps + counts.redeems,
+    }))
+    .sort((a, b) => b.total - a.total);
+
   const fraudAlerts: FraudAlert[] = [];
   const HOUR_MS = 60 * 60 * 1000;
   const DAY_WINDOW_MS = 24 * HOUR_MS;
-  for (const [memberId, times] of stampsByMember.entries()) {
-    if (times.length < 3) continue;
-    times.sort((a, b) => a - b);
+  for (const [memberId, entries] of stampsByMember.entries()) {
+    if (entries.length < 3) continue;
+    entries.sort((a, b) => a.ts - b.ts);
     let maxInWindow = 0;
-    let peakEnd = times[0];
+    let peakEnd = entries[0].ts;
+    let peakStaff = entries[0].staff;
     let left = 0;
-    for (let right = 0; right < times.length; right += 1) {
-      while (times[right] - times[left] > HOUR_MS) left += 1;
+    for (let right = 0; right < entries.length; right += 1) {
+      while (entries[right].ts - entries[left].ts > HOUR_MS) left += 1;
       const winCount = right - left + 1;
       if (winCount >= maxInWindow) {
         maxInWindow = winCount;
-        peakEnd = times[right];
+        peakEnd = entries[right].ts;
+        peakStaff = entries[right].staff;
       }
     }
     if (maxInWindow >= 3) {
@@ -650,21 +674,24 @@ export function summarise(input: {
         count: maxInWindow,
         windowLabel: "60m",
         lastAt: new Date(peakEnd).toISOString(),
+        staffLabel: peakStaff,
       });
     }
   }
-  for (const [memberId, times] of redeemsByMember.entries()) {
-    if (times.length < 2) continue;
-    times.sort((a, b) => a - b);
+  for (const [memberId, entries] of redeemsByMember.entries()) {
+    if (entries.length < 2) continue;
+    entries.sort((a, b) => a.ts - b.ts);
     let maxInWindow = 0;
-    let peakEnd = times[0];
+    let peakEnd = entries[0].ts;
+    let peakStaff = entries[0].staff;
     let left = 0;
-    for (let right = 0; right < times.length; right += 1) {
-      while (times[right] - times[left] > DAY_WINDOW_MS) left += 1;
+    for (let right = 0; right < entries.length; right += 1) {
+      while (entries[right].ts - entries[left].ts > DAY_WINDOW_MS) left += 1;
       const winCount = right - left + 1;
       if (winCount >= maxInWindow) {
         maxInWindow = winCount;
-        peakEnd = times[right];
+        peakEnd = entries[right].ts;
+        peakStaff = entries[right].staff;
       }
     }
     if (maxInWindow >= 2) {
@@ -675,6 +702,7 @@ export function summarise(input: {
         count: maxInWindow,
         windowLabel: "24h",
         lastAt: new Date(peakEnd).toISOString(),
+        staffLabel: peakStaff,
       });
     }
   }
@@ -753,6 +781,7 @@ export function summarise(input: {
     cameBackCount: rangeCustomers.filter((c) => c.cameBack).length,
     recent,
     staffBreakdown,
+    branchBreakdown,
     fraudAlerts: fraudAlerts.slice(0, 12),
     capped: Boolean(input.capped),
   };

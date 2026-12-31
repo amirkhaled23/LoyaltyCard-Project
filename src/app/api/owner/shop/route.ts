@@ -181,6 +181,43 @@ const updateShopSchema = z.object({
       endHour: z.coerce.number().int().min(0).max(23).optional(),
     })
     .optional(),
+  notificationLang: z.enum(["ar", "en"]).optional(),
+  branches: z
+    .array(
+      z.object({
+        id: z.string().max(40).optional(),
+        name: z.string().trim().max(60),
+        latitude: z.number().min(-90).max(90),
+        longitude: z.number().min(-180).max(180),
+        radiusMeters: z.coerce.number().int().min(50).max(1000).optional(),
+        nearbyMessage: z.string().trim().max(140).optional().or(z.literal("")),
+      })
+    )
+    .max(10)
+    .optional(),
+  antiFraud: z
+    .object({
+      enabled: z.boolean().optional(),
+      maxPerDay: z.coerce.number().int().min(0).max(20).optional(),
+      cooldownMinutes: z.coerce.number().int().min(0).max(1440).optional(),
+    })
+    .optional(),
+  birthday: z
+    .object({
+      enabled: z.boolean().optional(),
+      message: z.string().trim().max(240).optional().or(z.literal("")),
+      bonus: z.coerce.number().int().min(0).max(500).optional(),
+    })
+    .optional(),
+  vip: z
+    .object({
+      enabled: z.boolean().optional(),
+      silverAt: z.coerce.number().int().min(1).max(100000).optional(),
+      goldAt: z.coerce.number().int().min(2).max(1000000).optional(),
+      silverPerk: z.string().trim().max(100).optional().or(z.literal("")),
+      goldPerk: z.string().trim().max(100).optional().or(z.literal("")),
+    })
+    .optional(),
 });
 
 export async function PATCH(request: Request) {
@@ -296,8 +333,50 @@ export async function PATCH(request: Request) {
     updates.points_target = parsed.data.points_target;
   }
 
+  let normalizedBranches:
+    | Array<{
+        id: string;
+        name: string;
+        latitude: number;
+        longitude: number;
+        radiusMeters: number;
+        nearbyMessage?: string;
+      }>
+    | undefined;
+  if (parsed.data.branches !== undefined) {
+    normalizedBranches = parsed.data.branches
+      .filter((b) => !(b.latitude === 0 && b.longitude === 0))
+      .slice(0, 10)
+      .map((b, i) => ({
+        id: (b.id || `b_${i + 1}`).trim().slice(0, 40) || `b_${i + 1}`,
+        name: b.name.trim() || `Branch ${i + 1}`,
+        latitude: b.latitude,
+        longitude: b.longitude,
+        radiusMeters: Math.max(50, Math.min(1000, Math.round(b.radiusMeters ?? 150))),
+        ...(b.nearbyMessage?.trim()
+          ? { nearbyMessage: b.nearbyMessage.trim().slice(0, 140) }
+          : {}),
+      }));
+    if (normalizedBranches.length > 0) {
+      updates.latitude = normalizedBranches[0].latitude;
+      updates.longitude = normalizedBranches[0].longitude;
+      updates.radius_meters = normalizedBranches[0].radiusMeters;
+    } else {
+      updates.latitude = null;
+      updates.longitude = null;
+    }
+  }
+
   let mergedCardMessages: Record<string, unknown> | undefined;
-  if (parsed.data.growth || parsed.data.happyHour) {
+  if (
+    parsed.data.growth ||
+    parsed.data.happyHour ||
+    parsed.data.notificationLang ||
+    normalizedBranches !== undefined ||
+    parsed.data.antiFraud ||
+    parsed.data.birthday ||
+    parsed.data.vip
+  ) {
     const { data: existingExtras } = await adminReader
       .from("shops")
       .select("card_messages")
@@ -308,6 +387,11 @@ export async function PATCH(request: Request) {
       {
         growth: parsed.data.growth,
         happyHour: parsed.data.happyHour,
+        notificationLang: parsed.data.notificationLang,
+        branches: normalizedBranches,
+        antiFraud: parsed.data.antiFraud,
+        birthday: parsed.data.birthday,
+        vip: parsed.data.vip,
       },
       nextMode
     );

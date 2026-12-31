@@ -8,7 +8,11 @@ import {
 } from "@/components/CustomerCard";
 import { Celebration } from "@/components/Celebration";
 import { useLanguage } from "@/lib/i18n";
-import { cleanWhatsappDigits, type ShopGrowthConfig } from "@/lib/shop-extras";
+import {
+  cleanWhatsappDigits,
+  type ShopGrowthConfig,
+  type VipTierStatus,
+} from "@/lib/shop-extras";
 import {
   cardMessageState,
   toastLine,
@@ -186,6 +190,7 @@ export function CardView({
   points,
   pointsTarget,
   giftsTaken = [],
+  vipStatus = null,
 }: {
   token: string;
   program: "stamps" | "points";
@@ -193,6 +198,7 @@ export function CardView({
   pointsTarget: number;
   /** Gifts along the way this member already took in the current cycle. */
   giftsTaken?: number[];
+  vipStatus?: VipTierStatus | null;
   build: string | null;
   initialState: CardState;
   qrSvg: string;
@@ -616,6 +622,7 @@ export function CardView({
           stampShape={stampShape}
           qrPulse={qrPulse}
           flourish={flourish}
+          vipStatus={vipStatus}
           onToggleLang={toggleLang}
         />
 

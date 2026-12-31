@@ -18,9 +18,21 @@ import {
   parseRungs,
   resolveProgram,
 } from "./loyalty";
-import { cardMessageState, detectCardLang, toastLine } from "./card-messages";
+import {
+  cardMessageState,
+  detectCardLang,
+  rewardReadyWalletMessage,
+  toastLine,
+} from "./card-messages";
 import { walletDesign } from "./wallet-card";
-import { cleanWhatsappDigits, parseShopGrowth } from "./shop-extras";
+import {
+  cleanWhatsappDigits,
+  parseNotificationLang,
+  parseShopBranches,
+  parseShopGrowth,
+  parseVipTiers,
+  resolveVipTier,
+} from "./shop-extras";
 
 const WALLET_API_BASE = "https://walletobjects.googleapis.com/walletobjects/v1";
 const OAUTH_TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -63,6 +75,7 @@ export interface GoogleWalletCustomer {
   name: string;
   phone?: string | null;
   stamps: number;
+  lifetime_stamps?: number | null;
   points?: number | null;
   program?: string | null;
   card_token: string;
@@ -278,24 +291,12 @@ export async function ensureLoyaltyClass(
   const programName = lang === "ar" ? "كارت الولاء" : "Loyalty Card";
   const langTag = lang === "ar" ? "ar" : "en-US";
 
-  // Valid geofence coordinates (Google Wallet triggers nearby notifications).
-  const rawLat =
-    shop.latitude !== null && shop.latitude !== undefined && shop.latitude !== ""
-      ? Number(shop.latitude)
-      : NaN;
-  const rawLng =
-    shop.longitude !== null && shop.longitude !== undefined && shop.longitude !== ""
-      ? Number(shop.longitude)
-      : NaN;
-  const hasLocation =
-    Number.isFinite(rawLat) &&
-    Number.isFinite(rawLng) &&
-    rawLat >= -90 &&
-    rawLat <= 90 &&
-    rawLng >= -180 &&
-    rawLng <= 180 &&
-    !(rawLat === 0 && rawLng === 0);
-  const locations = hasLocation ? [{ latitude: rawLat, longitude: rawLng }] : undefined;
+  // Valid geofence coordinates (Google Wallet triggers nearby notifications; up to 10 branches).
+  const branches = parseShopBranches(shop);
+  const locations =
+    branches.length > 0
+      ? branches.slice(0, 10).map((b) => ({ latitude: b.latitude, longitude: b.longitude }))
+      : undefined;
 
   const growth = parseShopGrowth(shop.card_messages);
   const linkUris: Array<{ uri: string; description: string; id: string }> = [];
@@ -331,8 +332,10 @@ export async function ensureLoyaltyClass(
   });
 
   const linksSig = linkUris.map((u) => `${u.id}:${u.uri}`).join(",");
-  const locSig = hasLocation ? `${rawLat.toFixed(5)},${rawLng.toFixed(5)}` : "";
-  const cacheKey = `v3|${classId}|${issuerName}|${programName}|${color}|${logoUri}|${heroUri || ""}|${locSig}|${linksSig}`;
+  const locSig = (locations || [])
+    .map((l) => `${l.latitude.toFixed(5)},${l.longitude.toFixed(5)}`)
+    .join(";");
+  const cacheKey = `v4|${classId}|${issuerName}|${programName}|${color}|${logoUri}|${heroUri || ""}|${locSig}|${linksSig}`;
   const cachedUntil = classCache.get(cacheKey);
   if (cachedUntil && cachedUntil > Date.now()) {
     return classId;
@@ -472,14 +475,10 @@ export async function ensureLoyaltyClass(
         const sameLogo = existing.programLogo?.sourceUri?.uri === logoUri;
         const sameHero =
           (existing.heroImage?.sourceUri?.uri || "") === (heroUri || "");
-        const existingLoc = existing.locations?.[0];
-        const sameLoc = hasLocation
-          ? Boolean(
-              existingLoc &&
-                Math.abs(Number(existingLoc.latitude) - rawLat) < 0.0001 &&
-                Math.abs(Number(existingLoc.longitude) - rawLng) < 0.0001
-            )
-          : !existingLoc;
+        const existingLocSig = (existing.locations || [])
+          .map((l) => `${Number(l.latitude).toFixed(5)},${Number(l.longitude).toFixed(5)}`)
+          .join(";");
+        const sameLoc = existingLocSig === locSig;
         const existingLinksSig = (existing.linksModuleData?.uris || [])
           .map((u) => `${u.id || ""}:${u.uri || ""}`)
           .join(",");
@@ -615,16 +614,61 @@ export function buildLoyaltyObject(
   const pointsLabelAr = program === "points" ? "النقاط" : "الأختام";
   const pointsLabelEn = program === "points" ? "POINTS" : "STAMPS";
 
-  const objLat = shop.latitude != null ? Number(shop.latitude) : NaN;
-  const objLng = shop.longitude != null ? Number(shop.longitude) : NaN;
-  const objHasLocation =
-    Number.isFinite(objLat) &&
-    Number.isFinite(objLng) &&
-    objLat >= -90 &&
-    objLat <= 90 &&
-    objLng >= -180 &&
-    objLng <= 180 &&
-    !(objLat === 0 && objLng === 0);
+  const objBranches = parseShopBranches(shop);
+  const objLocations =
+    objBranches.length > 0
+      ? objBranches
+          .slice(0, 10)
+          .map((b) => ({ latitude: b.latitude, longitude: b.longitude }))
+      : undefined;
+
+  const notifLang = parseNotificationLang(shop.card_messages);
+  const vipStatus = resolveVipTier(
+    parseVipTiers(shop.card_messages, program),
+    Math.max(activeCount, Number(customer.lifetime_stamps ?? 0) || 0)
+  );
+  const textModulesData: Array<{
+    id: string;
+    header: string;
+    localizedHeader: {
+      defaultValue: { language: string; value: string };
+      translatedValues: Array<{ language: string; value: string }>;
+    };
+    body: string;
+  }> = [
+    {
+      id: "next_reward",
+      header: lang === "ar" ? "المكافأة" : "REWARD",
+      localizedHeader: {
+        defaultValue: {
+          language: lang === "ar" ? "ar" : "en-US",
+          value: lang === "ar" ? "المكافأة" : "REWARD",
+        },
+        translatedValues: [
+          { language: "ar", value: "المكافأة" },
+          { language: "en-US", value: "REWARD" },
+        ],
+      },
+      body: nextRewardBody,
+    },
+  ];
+
+  if (vipStatus && vipStatus.level !== "bronze") {
+    const tierLabel =
+      notifLang === "ar" ? vipStatus.labelAr : vipStatus.labelEn;
+    textModulesData.push({
+      id: "vip_tier",
+      header: "VIP",
+      localizedHeader: {
+        defaultValue: { language: "en-US", value: "VIP" },
+        translatedValues: [
+          { language: "ar", value: "مستوى VIP" },
+          { language: "en-US", value: "VIP" },
+        ],
+      },
+      body: vipStatus.perk ? `${tierLabel} — ${vipStatus.perk}` : tierLabel,
+    });
+  }
 
   return {
     id: objectId,
@@ -632,9 +676,7 @@ export function buildLoyaltyObject(
     state: "ACTIVE" as const,
     accountName: customer.name,
     accountId: (customer.phone || "").trim() || customer.id,
-    ...(objHasLocation
-      ? { locations: [{ latitude: objLat, longitude: objLng }] }
-      : {}),
+    ...(objLocations ? { locations: objLocations } : {}),
     barcode: {
       type: "QR_CODE" as const,
       value: cardUrl,
@@ -657,23 +699,7 @@ export function buildLoyaltyObject(
         string: `\u2066${activeCount} / ${activeTarget}\u2069`,
       },
     },
-    textModulesData: [
-      {
-        id: "next_reward",
-        header: lang === "ar" ? "المكافأة" : "REWARD",
-        localizedHeader: {
-          defaultValue: {
-            language: lang === "ar" ? "ar" : "en-US",
-            value: lang === "ar" ? "المكافأة" : "REWARD",
-          },
-          translatedValues: [
-            { language: "ar", value: "المكافأة" },
-            { language: "en-US", value: "REWARD" },
-          ],
-        },
-        body: nextRewardBody,
-      },
-    ],
+    textModulesData,
   };
 }
 
@@ -690,11 +716,10 @@ export async function createGoogleWalletSaveUrl(
   const design = walletDesign(shop);
   const heroUri = heroImageUrlForShop(shop, getPublicSiteUrl()) || "";
   const rewardText = loyaltyObject.textModulesData[0]?.body || "";
-  const locKey =
-    shop.latitude != null && shop.longitude != null
-      ? `${Number(shop.latitude).toFixed(5)},${Number(shop.longitude).toFixed(5)}`
-      : "";
-  const cacheKey = `v4|${loyaltyObject.id}|${loyaltyObject.loyaltyPoints.label}|${loyaltyObject.loyaltyPoints.balance.string}|${rewardText}|${design.bg}|${heroUri}|${locKey}`;
+  const locKey = parseShopBranches(shop)
+    .map((b) => `${b.latitude.toFixed(5)},${b.longitude.toFixed(5)}`)
+    .join(";");
+  const cacheKey = `v5|${loyaltyObject.id}|${loyaltyObject.loyaltyPoints.label}|${loyaltyObject.loyaltyPoints.balance.string}|${rewardText}|${design.bg}|${heroUri}|${locKey}|${loyaltyObject.textModulesData.length}`;
   const cached = saveUrlCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.url;
@@ -978,15 +1003,19 @@ export async function patchGoogleLoyaltyObject(
         const left = Math.max(0, activeTarget - activeCount);
         const seed = Date.now() + activeCount * 31;
 
+        const notifLang = parseNotificationLang(shop.card_messages);
         let body = "";
         if (notifyKind === "redeem") {
-          body = toastLine("used", 0, seed, null, program, "ar");
+          body = toastLine("used", 0, seed, null, program, notifLang);
         } else if (unlocked) {
-          const readyLine = toastLine("ready", 0, seed, null, program, "ar");
-          body = `${readyLine} — ${unlocked}`;
+          body = rewardReadyWalletMessage({
+            shopName: shop.name,
+            rewardLabel: unlocked,
+            lang: notifLang,
+          });
         } else {
           const state = cardMessageState(activeCount, activeTarget);
-          body = toastLine(state, left, seed, null, program, "ar");
+          body = toastLine(state, left, seed, null, program, notifLang);
         }
 
         const token = await getAccessToken(cfg);

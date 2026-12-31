@@ -10,7 +10,7 @@ import { readGiftsTakenForToken } from "@/lib/gifts";
 import { CARD_LANG_COOKIE, LanguageProvider, type Language } from "@/lib/i18n";
 import { isGoogleWalletEnabled } from "@/lib/google-wallet";
 import { isAppleWalletEnabled } from "@/lib/apple-wallet";
-import { parseShopGrowth } from "@/lib/shop-extras";
+import { parseShopGrowth, parseVipTiers, resolveVipTier } from "@/lib/shop-extras";
 import { SetupScreen } from "@/components/SetupScreen";
 import { CardView } from "./CardView";
 
@@ -99,7 +99,7 @@ export default async function CardPage({
     admin.rpc("card_state", { p_token: token }),
     admin
       .from("members")
-      .select("id, phone, program, points, shops(*)")
+      .select("id, phone, program, points, lifetime_stamps, shops(*)")
       .eq("card_token", token)
       .maybeSingle(),
     readGiftsTakenForToken(token),
@@ -126,6 +126,7 @@ export default async function CardPage({
         phone?: string | null;
         program?: string | null;
         points?: number | null;
+        lifetime_stamps?: number | null;
         shops?: ShopRow | ShopRow[] | null;
       }
     | null;
@@ -146,6 +147,11 @@ export default async function CardPage({
 
   const shopAddress = (shopRow.address || shopRow.location_message || "").trim();
   const growth = parseShopGrowth(shopRow.card_messages, program);
+  const activeCount = program === "points" ? points : Number(state.stamps ?? 0) || 0;
+  const vipStatus = resolveVipTier(
+    parseVipTiers(shopRow.card_messages, program),
+    Math.max(activeCount, Math.round(Number(extraRow?.lifetime_stamps ?? 0) || 0))
+  );
   const rewardTiers = parseTiers(shopRow.reward_tiers);
   const logoShape =
     typeof (shopRow as { logo_shape?: unknown }).logo_shape === "string"
@@ -207,6 +213,7 @@ export default async function CardPage({
       points={points}
       pointsTarget={pointsTarget}
       giftsTaken={giftsTaken}
+      vipStatus={vipStatus}
     />
     </LanguageProvider>
   );

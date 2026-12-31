@@ -11,8 +11,14 @@ import {
   isAppleWalletEnabled,
   notifyAppleWalletMember,
 } from "@/lib/apple-wallet";
-import { cardMessageState, toastLine } from "@/lib/card-messages";
+import {
+  cardMessageState,
+  rewardReadyWalletMessage,
+  toastLine,
+  vipUpgradeMessage,
+} from "@/lib/card-messages";
 import { recordVisit } from "@/lib/visits";
+import { dayKey, todayKey } from "@/lib/analytics";
 import {
   parseMode,
   parseProgram,
@@ -20,13 +26,23 @@ import {
   parsePointsTarget,
   pointsForAmount,
 } from "@/lib/loyalty";
-import { isHappyHourActive, parseHappyHour } from "@/lib/shop-extras";
+import {
+  formatStaffBranch,
+  isHappyHourActive,
+  parseAntiFraud,
+  parseHappyHour,
+  parseNotificationLang,
+  parseVipTiers,
+  resolveVipTier,
+} from "@/lib/shop-extras";
 
 const stampSchema = z.object({
   memberId: z.string().uuid(),
   idempotencyKey: z.string().min(8).max(120),
   /** What the customer spent. Points cards only; stamp cards ignore it. */
   amount: z.coerce.number().min(0).max(1000000).optional(),
+  /** Optional branch name when the shop runs multiple branches. */
+  branchName: z.string().trim().max(40).optional(),
 });
 
 export async function POST(request: Request) {
@@ -51,7 +67,7 @@ export async function POST(request: Request) {
   const { data: member } = await admin
     .from("members")
     .select(
-      "id, shop_id, name, phone, stamps, program, points, card_token, created_at, shops!inner(id, name, slug, brand_color, logo_url, reward_target, reward_label, reward_tiers, loyalty_mode, egp_per_point, points_target, latitude, longitude, card_messages)"
+      "id, shop_id, name, phone, stamps, lifetime_stamps, program, points, card_token, created_at, shops!inner(id, name, slug, brand_color, logo_url, reward_target, reward_label, reward_tiers, loyalty_mode, egp_per_point, points_target, latitude, longitude, card_messages)"
     )
     .eq("id", parsed.data.memberId)
     .eq("shop_id", session.shopId)
@@ -70,16 +86,110 @@ export async function POST(request: Request) {
     longitude?: number | string | null;
     card_messages?: unknown;
   };
-  const staffLabel = session.staffName?.trim() || "staff";
+  const staffLabel = formatStaffBranch(
+    session.staffName?.trim() || "staff",
+    parsed.data.branchName
+  );
   const happyHourOn = isHappyHourActive(parseHappyHour(shopExtras.card_messages));
   const multiplier = happyHourOn ? 2 : 1;
   const rewardTarget = shopRow.reward_target;
-  const memberExtras = member as { program?: unknown; points?: unknown };
+  const memberExtras = member as {
+    program?: unknown;
+    points?: unknown;
+    lifetime_stamps?: unknown;
+  };
   const shopMode = parseMode(shopExtras.loyalty_mode);
   const earnsPoints =
     shopMode === "both"
       ? parseProgram(memberExtras?.program) === "points"
       : shopMode === "points";
+  const notifLang = parseNotificationLang(shopExtras.card_messages);
+  const vipCfg = parseVipTiers(
+    shopExtras.card_messages,
+    earnsPoints ? "points" : "stamps"
+  );
+  const currentBalanceForFallback = earnsPoints
+    ? Math.max(0, Number(memberExtras?.points ?? 0) || 0)
+    : Math.max(0, Math.round(Number(member.stamps) || 0));
+  const prevLifetime = Math.max(
+    currentBalanceForFallback,
+    Math.round(Number(memberExtras?.lifetime_stamps ?? 0) || 0)
+  );
+
+  // Server-enforced Anti-Fraud check (skipped if this exact idempotency key was
+  // already applied, so retried offline syncs return duplicate cleanly).
+  const antiFraud = parseAntiFraud(shopExtras.card_messages);
+  if (
+    antiFraud.enabled &&
+    (antiFraud.cooldownMinutes > 0 || antiFraud.maxPerDay > 0)
+  ) {
+    const keyCandidate = earnsPoints
+      ? `${parsed.data.idempotencyKey}:points`
+      : `${parsed.data.idempotencyKey}:confirm`;
+    const { data: existingClaim } = await admin
+      .from("stamp_events")
+      .select("id")
+      .eq("idempotency_key", keyCandidate)
+      .maybeSingle();
+
+    if (!existingClaim) {
+      const lookbackMs = Math.max(
+        26 * 60 * 60 * 1000,
+        antiFraud.cooldownMinutes * 60_000
+      );
+      const sinceIso = new Date(Date.now() - lookbackMs).toISOString();
+      const { data: recentEvents } = await admin
+        .from("stamp_events")
+        .select("created_at, delta, staff_label")
+        .eq("shop_id", session.shopId)
+        .eq("member_id", member.id)
+        .eq("kind", "stamp")
+        .gte("created_at", sinceIso)
+        .order("created_at", { ascending: false })
+        .limit(40);
+
+      const staffStamps = (recentEvents || []).filter(
+        (ev) =>
+          (ev.delta == null || Number(ev.delta) > 0) &&
+          ev.staff_label !== "referral" &&
+          ev.staff_label !== "birthday" &&
+          ev.staff_label !== "system"
+      );
+
+      if (antiFraud.cooldownMinutes > 0 && staffStamps.length > 0) {
+        const latestMs = new Date(staffStamps[0].created_at).getTime();
+        const cooldownMs = antiFraud.cooldownMinutes * 60_000;
+        const elapsed = Date.now() - latestMs;
+        if (Number.isFinite(latestMs) && elapsed < cooldownMs) {
+          const waitMins = Math.max(1, Math.ceil((cooldownMs - elapsed) / 60_000));
+          return NextResponse.json(
+            {
+              error: `حماية ضد التكرار: العميل لسه واخد ختم — استنى ${waitMins} دقيقة`,
+              code: "fraud_cooldown",
+              wait_minutes: waitMins,
+            },
+            { status: 429 }
+          );
+        }
+      }
+
+      if (antiFraud.maxPerDay > 0) {
+        const today = todayKey();
+        const todayCount = staffStamps.filter(
+          (ev) => dayKey(ev.created_at) === today
+        ).length;
+        if (todayCount >= antiFraud.maxPerDay) {
+          return NextResponse.json(
+            {
+              error: `حماية ضد التكرار: العميل وصل للحد الأقصى (${antiFraud.maxPerDay}) النهارده`,
+              code: "fraud_daily_limit",
+            },
+            { status: 429 }
+          );
+        }
+      }
+    }
+  }
 
   if (earnsPoints) {
     const egpPerPoint = parseEgpPerPoint(shopExtras.egp_per_point);
@@ -185,6 +295,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "حصلت مشكلة، جرّب تاني" }, { status: 500 });
     }
 
+    const nextLifetime = prevLifetime + earned;
+    await admin
+      .from("members")
+      .update({ lifetime_stamps: nextLifetime })
+      .eq("id", member.id)
+      .eq("shop_id", session.shopId);
+
+    const prevVip = resolveVipTier(vipCfg, prevLifetime);
+    const nextVip = resolveVipTier(vipCfg, nextLifetime);
+    const vipUpgraded =
+      nextVip &&
+      prevVip &&
+      nextVip.level !== prevVip.level &&
+      nextVip.level !== "bronze"
+        ? nextVip
+        : null;
+
     const unlockedRewardLabel = detectUnlockedReward({
       prevCount: base,
       nextCount: next,
@@ -207,6 +334,7 @@ export async function POST(request: Request) {
           name: member.name,
           phone: member.phone,
           stamps: member.stamps,
+          lifetime_stamps: nextLifetime,
           points: next,
           program: "points",
           card_token: member.card_token,
@@ -231,15 +359,26 @@ export async function POST(request: Request) {
     ];
     if (isAppleWalletEnabled()) {
       const appleMsg = unlockedRewardLabel
-        ? `مبروك! مكافأتك جاهزة في ${shopRow.name}: ${unlockedRewardLabel}`
-        : toastLine(
-            cardMessageState(next, pointsTarget),
-            Math.max(0, pointsTarget - next),
-            Date.now(),
-            null,
-            "points",
-            "ar"
-          );
+        ? rewardReadyWalletMessage({
+            shopName: shopRow.name,
+            rewardLabel: unlockedRewardLabel,
+            lang: notifLang,
+          })
+        : vipUpgraded
+          ? vipUpgradeMessage({
+              shopName: shopRow.name,
+              tierLabel: notifLang === "ar" ? vipUpgraded.labelAr : vipUpgraded.labelEn,
+              perk: vipUpgraded.perk,
+              lang: notifLang,
+            })
+          : toastLine(
+              cardMessageState(next, pointsTarget),
+              Math.max(0, pointsTarget - next),
+              Date.now(),
+              null,
+              "points",
+              notifLang
+            );
       bgTasks.push(
         notifyAppleWalletMember(member.id, {
           shopId: shopRow.id,
@@ -258,6 +397,7 @@ export async function POST(request: Request) {
       needs_confirm: false,
       reward_issued: false,
       happy_hour: happyHourOn,
+      vip_tier: nextVip?.level ?? null,
     });
   }
 
@@ -315,8 +455,36 @@ export async function POST(request: Request) {
     }
   }
 
+  let nextVipTier: string | null = null;
   if (result.applied) {
     const shop = shopRow;
+    let nextLifetime = prevLifetime + appliedCount;
+    const { data: freshLife } = await admin
+      .from("members")
+      .select("lifetime_stamps")
+      .eq("id", member.id)
+      .maybeSingle();
+    const dbLife = Math.round(Number(freshLife?.lifetime_stamps ?? 0) || 0);
+    if (dbLife >= nextLifetime) {
+      nextLifetime = dbLife;
+    } else {
+      await admin
+        .from("members")
+        .update({ lifetime_stamps: nextLifetime })
+        .eq("id", member.id)
+        .eq("shop_id", session.shopId);
+    }
+    const prevVip = resolveVipTier(vipCfg, prevLifetime);
+    const nextVip = resolveVipTier(vipCfg, nextLifetime);
+    nextVipTier = nextVip?.level ?? null;
+    const vipUpgraded =
+      nextVip &&
+      prevVip &&
+      nextVip.level !== prevVip.level &&
+      nextVip.level !== "bronze"
+        ? nextVip
+        : null;
+
     void patchLoyaltyObjectInBackground({
       memberId: parsed.data.memberId,
       stamps: result.stamps,
@@ -344,6 +512,7 @@ export async function POST(request: Request) {
           name: member.name,
           phone: member.phone,
           stamps: result.stamps,
+          lifetime_stamps: nextLifetime,
           points: Math.max(0, Number(memberExtras?.points ?? 0) || 0),
           program: "stamps",
           card_token: member.card_token,
@@ -367,15 +536,26 @@ export async function POST(request: Request) {
     ];
     if (isAppleWalletEnabled()) {
       const appleMsg = unlockedRewardLabel
-        ? `مبروك! مكافأتك جاهزة في ${shop.name}: ${unlockedRewardLabel}`
-        : toastLine(
-            cardMessageState(result.stamps, result.reward_target),
-            Math.max(0, result.reward_target - result.stamps),
-            Date.now(),
-            null,
-            "stamps",
-            "ar"
-          );
+        ? rewardReadyWalletMessage({
+            shopName: shop.name,
+            rewardLabel: unlockedRewardLabel,
+            lang: notifLang,
+          })
+        : vipUpgraded
+          ? vipUpgradeMessage({
+              shopName: shop.name,
+              tierLabel: notifLang === "ar" ? vipUpgraded.labelAr : vipUpgraded.labelEn,
+              perk: vipUpgraded.perk,
+              lang: notifLang,
+            })
+          : toastLine(
+              cardMessageState(result.stamps, result.reward_target),
+              Math.max(0, result.reward_target - result.stamps),
+              Date.now(),
+              null,
+              "stamps",
+              notifLang
+            );
       bgTasks.push(
         notifyAppleWalletMember(member.id, {
           shopId: shop.id,
@@ -390,5 +570,6 @@ export async function POST(request: Request) {
     ...result,
     happy_hour: happyHourOn && appliedCount >= 2,
     awarded: appliedCount,
+    vip_tier: nextVipTier,
   });
 }

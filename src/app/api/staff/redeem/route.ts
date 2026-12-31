@@ -11,10 +11,12 @@ import {
 import { toastLine } from "@/lib/card-messages";
 import { recordVisit } from "@/lib/visits";
 import { resolveProgram, parseProgram, parsePointsTarget } from "@/lib/loyalty";
+import { formatStaffBranch, parseNotificationLang } from "@/lib/shop-extras";
 
 const redeemSchema = z.object({
   memberId: z.string().uuid(),
   idempotencyKey: z.string().min(8).max(120),
+  branchName: z.string().trim().max(40).optional(),
 });
 
 export async function POST(request: Request) {
@@ -52,7 +54,10 @@ export async function POST(request: Request) {
   // A card that ran past its target is pulled back first, so a redeem takes a
   // full card to zero instead of leaving the overshoot behind.
   const shopRow = Array.isArray(member.shops) ? member.shops[0] : member.shops;
-  const staffLabel = session.staffName?.trim() || "staff";
+  const staffLabel = formatStaffBranch(
+    session.staffName?.trim() || "staff",
+    parsed.data.branchName
+  );
   const redeemExtras = member as { program?: unknown; points?: unknown };
   const redeemMode = shopRow as {
     loyalty_mode?: unknown;
@@ -61,6 +66,7 @@ export async function POST(request: Request) {
     longitude?: number | string | null;
     card_messages?: unknown;
   };
+  const notifLang = parseNotificationLang(redeemMode.card_messages);
 
   if (resolveProgram(redeemMode?.loyalty_mode, redeemExtras?.program) === "points") {
     const pointsTarget = parsePointsTarget(redeemMode?.points_target);
@@ -124,7 +130,7 @@ export async function POST(request: Request) {
       ).catch(() => {}),
     ];
     if (isAppleWalletEnabled()) {
-      const appleMsg = toastLine("used", 0, Date.now(), null, "points", "ar");
+      const appleMsg = toastLine("used", 0, Date.now(), null, "points", notifLang);
       bgTasks.push(
         notifyAppleWalletMember(member.id, {
           shopId: shopRow.id,
@@ -211,7 +217,7 @@ export async function POST(request: Request) {
       ).catch(() => {}),
     ];
     if (isAppleWalletEnabled()) {
-      const appleMsg = toastLine("used", 0, Date.now(), null, "stamps", "ar");
+      const appleMsg = toastLine("used", 0, Date.now(), null, "stamps", notifLang);
       bgTasks.push(
         notifyAppleWalletMember(member.id, {
           shopId: shop.id,

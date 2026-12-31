@@ -24,6 +24,8 @@ export interface OutboxItem {
   kind: "stamp" | "redeem";
   idempotencyKey: string;
   createdAt: number;
+  amount?: number;
+  branchName?: string;
 }
 
 const DB_NAME = "stamp-staff-db";
