@@ -228,3 +228,5 @@ export async function GET(request: Request) {
     failed: totalFailed,
   });
 }
+
+export const POST = GET;
