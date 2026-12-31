@@ -112,6 +112,7 @@ export default async function QrPrintPage() {
       <QrActions
         joinUrl={joinUrl}
         staffUrl={`${getSiteUrl()}/s/${shop.slug}`}
+        bioUrl={`${getSiteUrl()}/b/${shop.slug}`}
         shopName={shop.name}
         pngUrl={`/api/qr/png/${shop.slug}`}
         fileName={`seal-qr-${shop.slug}.png`}

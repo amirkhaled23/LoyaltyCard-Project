@@ -8,6 +8,7 @@ import { ComebackDueCard, type DueMemberItem } from "./ComebackDueCard";
 import { SettingsForm } from "../settings/SettingsForm";
 import { loadShopSettings } from "@/lib/shop-settings";
 import { shopUnit } from "@/lib/loyalty";
+import { getSiteUrl } from "@/lib/env";
 import { isGoogleWalletEnabled } from "@/lib/google-wallet";
 import { isAppleWalletEnabled } from "@/lib/apple-wallet";
 
@@ -25,6 +26,7 @@ type MessageMemberRow = {
   last_visit_at: string | null;
   created_at: string | null;
   comeback_nudged_at?: string | null;
+  card_token?: string | null;
 };
 
 export default async function MessagesPage() {
@@ -44,7 +46,7 @@ export default async function MessagesPage() {
     supabase
       .from("members")
       .select(
-        "id, name, phone, stamps, points, last_visit_at, created_at, comeback_nudged_at"
+        "id, name, phone, stamps, points, last_visit_at, created_at, comeback_nudged_at, card_token"
       )
       .eq("shop_id", shopRow.id)
       .order("last_visit_at", { ascending: false, nullsFirst: false }),
@@ -58,7 +60,7 @@ export default async function MessagesPage() {
   if (fullErr) {
     const { data: fallbackMembers } = await supabase
       .from("members")
-      .select("id, name, phone, stamps, points, last_visit_at, created_at")
+      .select("id, name, phone, stamps, points, last_visit_at, created_at, card_token")
       .eq("shop_id", shop.id)
       .order("last_visit_at", { ascending: false, nullsFirst: false });
     members = (fallbackMembers as MessageMemberRow[] | null) || [];
@@ -120,6 +122,7 @@ export default async function MessagesPage() {
         rewardTarget={unit.target}
         rewardLabel={shop.reward_label}
         unit={unit.unit}
+        siteUrl={getSiteUrl()}
       />
     </main>
   );

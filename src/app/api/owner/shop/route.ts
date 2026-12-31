@@ -169,6 +169,7 @@ const updateShopSchema = z.object({
       googleReviewUrl: z.string().trim().max(300).optional().or(z.literal("")),
       shopPhone: z.string().trim().max(24).optional().or(z.literal("")),
       instagramUrl: z.string().trim().max(300).optional().or(z.literal("")),
+      menuUrl: z.string().trim().max(300).optional().or(z.literal("")),
       referralEnabled: z.boolean().optional(),
       referralBonus: z.coerce.number().int().min(1).max(500).optional(),
       nearbyMessage: z.string().trim().max(140).optional().or(z.literal("")),
@@ -216,6 +217,29 @@ const updateShopSchema = z.object({
       goldAt: z.coerce.number().int().min(2).max(1000000).optional(),
       silverPerk: z.string().trim().max(100).optional().or(z.literal("")),
       goldPerk: z.string().trim().max(100).optional().or(z.literal("")),
+    })
+    .optional(),
+  reviewShield: z
+    .object({
+      enabled: z.boolean().optional(),
+    })
+    .optional(),
+  roiAvgCheckEgp: z.coerce.number().min(10).max(50000).optional(),
+  spinWheel: z
+    .object({
+      enabled: z.boolean().optional(),
+      slices: z
+        .array(
+          z.object({
+            id: z.string().max(32).optional(),
+            label: z.string().trim().max(60),
+            type: z.enum(["bonus", "perk", "none"]),
+            amount: z.coerce.number().int().min(0).max(200).optional(),
+            color: z.string().max(16).optional(),
+          })
+        )
+        .max(8)
+        .optional(),
     })
     .optional(),
 });
@@ -332,6 +356,9 @@ export async function PATCH(request: Request) {
   if (parsed.data.points_target !== undefined) {
     updates.points_target = parsed.data.points_target;
   }
+  if (parsed.data.roiAvgCheckEgp !== undefined) {
+    updates.stamp_value_egp = Math.round(parsed.data.roiAvgCheckEgp);
+  }
 
   let normalizedBranches:
     | Array<{
@@ -375,7 +402,10 @@ export async function PATCH(request: Request) {
     normalizedBranches !== undefined ||
     parsed.data.antiFraud ||
     parsed.data.birthday ||
-    parsed.data.vip
+    parsed.data.vip ||
+    parsed.data.reviewShield ||
+    parsed.data.roiAvgCheckEgp !== undefined ||
+    parsed.data.spinWheel
   ) {
     const { data: existingExtras } = await adminReader
       .from("shops")
@@ -392,6 +422,20 @@ export async function PATCH(request: Request) {
         antiFraud: parsed.data.antiFraud,
         birthday: parsed.data.birthday,
         vip: parsed.data.vip,
+        reviewShield: parsed.data.reviewShield,
+        roiAvgCheckEgp: parsed.data.roiAvgCheckEgp,
+        spinWheel: parsed.data.spinWheel
+          ? {
+              enabled: parsed.data.spinWheel.enabled,
+              slices: parsed.data.spinWheel.slices?.map((s, i) => ({
+                id: s.id || `s_${i + 1}`,
+                label: s.label,
+                type: s.type,
+                amount: s.amount ?? 0,
+                color: s.color,
+              })),
+            }
+          : undefined,
       },
       nextMode
     );
@@ -473,6 +517,7 @@ export async function PATCH(request: Request) {
       delete updates.loyalty_mode;
       delete updates.egp_per_point;
       delete updates.points_target;
+      delete updates.stamp_value_egp;
     }
     ({ data: savedRows, error } = await writer
       .from("shops")

@@ -3,10 +3,11 @@ import { createClient, getViewer } from "@/lib/supabase/server";
 import { AppSubHeader } from "@/components/AppSubHeader";
 import { CardDesignForm } from "@/components/CardDesignForm";
 import { loadShopSettings } from "@/lib/shop-settings";
-import { parseHappyHour, parseVipTiers } from "@/lib/shop-extras";
+import { parseHappyHour, parseSpinWheel, parseVipTiers } from "@/lib/shop-extras";
 import { parseMode } from "@/lib/loyalty";
 import { HappyHourCard } from "./HappyHourCard";
 import { VipTiersCard } from "./VipTiersCard";
+import { SpinWheelCard } from "./SpinWheelCard";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +55,22 @@ export default async function ProgramsPage() {
           reward_label: loaded.shop.reward_label,
         }}
         initialVip={parseVipTiers(
+          loaded.shop.card_messages,
+          parseMode(loaded.shop.loyalty_mode) === "points" ? "points" : "stamps"
+        )}
+        unit={parseMode(loaded.shop.loyalty_mode) === "points" ? "points" : "stamps"}
+      />
+      <SpinWheelCard
+        shop={{
+          id: loaded.shop.id,
+          name: loaded.shop.name,
+          slug: loaded.shop.slug,
+          brand_color: loaded.shop.brand_color,
+          logo_url: loaded.shop.logo_url,
+          reward_target: loaded.shop.reward_target,
+          reward_label: loaded.shop.reward_label,
+        }}
+        initialSpinWheel={parseSpinWheel(
           loaded.shop.card_messages,
           parseMode(loaded.shop.loyalty_mode) === "points" ? "points" : "stamps"
         )}

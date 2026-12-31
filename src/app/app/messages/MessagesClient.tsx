@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 import { cardLine } from "@/lib/card-messages";
 import { isNearReward } from "@/lib/loyalty";
+import { cleanWhatsappDigits } from "@/lib/shop-extras";
 
 interface MessageMember {
   id: string;
@@ -13,7 +14,34 @@ interface MessageMember {
   points: number | null;
   last_visit_at: string | null;
   created_at: string | null;
+  card_token?: string | null;
 }
+
+type SegmentKey = "all" | "ready" | "close" | "lapsed";
+type TemplateKey = "close" | "lapsed" | "ready" | "card";
+
+const TEMPLATES: Record<TemplateKey, { labelAr: string; labelEn: string; text: string }> = {
+  close: {
+    labelAr: "قربت على المكافأة 🔥",
+    labelEn: "Close to reward 🔥",
+    text: "أهلاً {name}! 👋 باقيلك {left} بس وتاخد {reward} في {shop} 🎉 افتح كارتك من هنا: {card}",
+  },
+  lapsed: {
+    labelAr: "وحشتنا ☕",
+    labelEn: "We miss you ☕",
+    text: "أهلاً {name}، وحشتنا في {shop}! ☕ مستنيينك تنورنا تاني وكارتك لسه شغال ومكافأتك مستنياك 🎁 {card}",
+  },
+  ready: {
+    labelAr: "مكافأتك جاهزة 🎉",
+    labelEn: "Reward ready 🎉",
+    text: "مبروك يا {name}! 🎉 مكافأتك ({reward}) جاهزة في {shop} — ورّي الكارت للكاشير واستلمها فورًا: {card}",
+  },
+  card: {
+    labelAr: "لينك كارتك 📱",
+    labelEn: "Your card link 📱",
+    text: "أهلاً {name}! ده لينك كارت الولاء بتاعك في {shop}، احفظه عندك عشان تفتحه في ثانية في أي زيارة: {card}",
+  },
+};
 
 export function MessagesClient({
   members,
@@ -21,6 +49,7 @@ export function MessagesClient({
   rewardTarget,
   rewardLabel,
   unit,
+  siteUrl = "https://seal-eg.vercel.app",
 }: {
   members: MessageMember[];
   shopName: string;
@@ -28,19 +57,24 @@ export function MessagesClient({
   rewardLabel: string;
   /** The shop's own unit: the audience and the copy both follow it. */
   unit: "points" | "stamps";
+  siteUrl?: string;
 }) {
   const { lang } = useLanguage();
-  const [segment, setSegment] = useState<"all" | "close" | "lapsed">("all");
+  const [segment, setSegment] = useState<SegmentKey>("all");
+  const [templateKey, setTemplateKey] = useState<TemplateKey>("card");
+  const [templateText, setTemplateText] = useState(TEMPLATES.card.text);
+  const [customEdited, setCustomEdited] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copiedCardId, setCopiedCardId] = useState<string | null>(null);
 
   const now = Date.now();
   const twentyOneDaysMs = 21 * 24 * 60 * 60 * 1000;
+  const baseUrl = siteUrl.replace(/\/+$/, "");
 
   const filtered = members.filter((m) => {
-    // A points member's balance is their points: counting stamps here left the
-    // "close to reward" audience empty on every points shop.
     const balance = unit === "points" ? m.points ?? 0 : m.stamps;
-    if (segment === "close") return isNearReward(balance, rewardTarget, unit);
+    if (segment === "ready") return balance >= rewardTarget;
+    if (segment === "close") return balance < rewardTarget && isNearReward(balance, rewardTarget, unit);
     if (segment === "lapsed") {
       const ref = m.last_visit_at ?? m.created_at;
       return ref ? now - new Date(ref).getTime() > twentyOneDaysMs : false;
@@ -48,19 +82,47 @@ export function MessagesClient({
     return true;
   });
 
+  function selectSegment(next: SegmentKey) {
+    setSegment(next);
+    if (!customEdited) {
+      const matched: TemplateKey =
+        next === "ready" || next === "close" || next === "lapsed" ? next : "card";
+      setTemplateKey(matched);
+      setTemplateText(TEMPLATES[matched].text);
+    }
+  }
+
+  function selectTemplate(next: TemplateKey) {
+    setTemplateKey(next);
+    setTemplateText(TEMPLATES[next].text);
+    setCustomEdited(false);
+  }
+
+  function cardUrlFor(m: MessageMember): string {
+    return m.card_token ? `${baseUrl}/c/${m.card_token}` : baseUrl;
+  }
+
   function buildMessage(m: MessageMember) {
     const balance = unit === "points" ? m.points ?? 0 : m.stamps;
-    // The number and its unit come from the card's own dictionary, so a points
-    // shop reads "فاضل ٣ نقط" and a stamps shop "فاضل ٣ أختام".
     const left = Math.max(0, rewardTarget - balance);
-    const progress = cardLine("collecting", left, unit, "ar");
-    if (segment === "close") {
-      return `أهلاً يا ${m.name}، ${progress} في ${shopName} وتاخد ${rewardLabel}! مستنيينك 🌟`;
-    }
-    if (segment === "lapsed") {
-      return `وحشتنا يا ${m.name}! بقالك فترة منزلتش ${shopName}. عدّي علينا و${progress} عشان تاخد ${rewardLabel} ☕`;
-    }
-    return `أهلاً يا ${m.name} من ${shopName}! ${progress}. نورنا قريب!`;
+    const leftText =
+      left === 0
+        ? cardLine("ready", 0, unit, "ar")
+        : unit === "points"
+          ? `${left} نقطة`
+          : left === 1
+            ? "ختم واحد"
+            : left === 2
+              ? "ختمين"
+              : `${left} أختام`;
+    const cardLink = cardUrlFor(m);
+    return templateText
+      .replace(/\{name\}/g, m.name || "")
+      .replace(/\{shop\}/g, shopName)
+      .replace(/\{reward\}/g, rewardLabel)
+      .replace(/\{left\}/g, leftText)
+      .replace(/\{card\}/g, cardLink)
+      .trim();
   }
 
   async function handleCopyAll() {
@@ -78,20 +140,24 @@ export function MessagesClient({
     <section className="space-y-4">
       <div className="space-y-1">
         <h2 className="font-display text-[17px] font-bold text-[#1C1917]">
-          {lang === "ar" ? "رسائل واتساب مباشرة" : "Direct WhatsApp messages"}
+          {lang === "ar"
+            ? "رسائل واتساب جاهزة للسوق المصري 💬"
+            : "Practical WhatsApp outreach (Egypt) 💬"}
         </h2>
         <p className="text-[13px] text-[#57534E]">
           {lang === "ar"
-            ? "افتح محادثة واتساب جاهزة لأي عميل أو انسخ الأرقام كلها."
-            : "Open a pre-filled WhatsApp message for any customer or copy all numbers."}
+            ? "مناسبة جدًا لعملاء أندرويد اللي مش بيستخدموا Google Wallet — كل رسالة فيها لينك الكارت المباشر بضغطة واحدة."
+            : "Ideal for Android customers without Google Wallet — every message can include their direct 1-tap card link."}
         </p>
       </div>
 
+      {/* Segment Filter */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           {(
             [
-              ["all", lang === "ar" ? "الكل" : "All customers"],
+              ["all", lang === "ar" ? "الكل" : "All"],
+              ["ready", lang === "ar" ? "مكافأتهم جاهزة 🎉" : "Reward ready 🎉"],
               ["close", lang === "ar" ? "قريبين من المكافأة" : "Close to reward"],
               ["lapsed", lang === "ar" ? "غايبين 21+ يوم" : "Away 21+ days"],
             ] as const
@@ -99,8 +165,8 @@ export function MessagesClient({
             <button
               key={key}
               type="button"
-              onClick={() => setSegment(key)}
-              className={`min-h-[44px] px-4 rounded-[12px] text-[14px] font-medium border transition-colors cursor-pointer ${
+              onClick={() => selectSegment(key)}
+              className={`min-h-[44px] px-4 rounded-[12px] text-[13.5px] font-medium border transition-colors cursor-pointer ${
                 segment === key
                   ? "bg-[#A8532A] text-white border-[#A8532A]"
                   : "bg-white text-[#1C1917] border-[#EAE4DC]"
@@ -122,10 +188,51 @@ export function MessagesClient({
                 ? "تم النسخ ✓"
                 : "Copied ✓"
               : lang === "ar"
-              ? "نسخ كل الأرقام"
-              : "Copy all numbers"}
+                ? "نسخ كل الأرقام"
+                : "Copy all numbers"}
           </button>
         )}
+      </div>
+
+      {/* Template Picker & Editor */}
+      <div className="bg-white rounded-[18px] border border-[#EAE4DC] p-4 space-y-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[12px] font-semibold text-[#57534E] me-1">
+            {lang === "ar" ? "قالب الرسالة:" : "Template:"}
+          </span>
+          {(Object.keys(TEMPLATES) as TemplateKey[]).map((k) => {
+            const active = templateKey === k && !customEdited;
+            return (
+              <button
+                key={k}
+                type="button"
+                onClick={() => selectTemplate(k)}
+                className={`min-h-[36px] px-3 rounded-[10px] text-[12px] font-semibold border transition-colors cursor-pointer ${
+                  active
+                    ? "bg-[#1C1917] text-white border-[#1C1917]"
+                    : "bg-[#FBF8F4] text-[#1C1917] border-[#EAE4DC]"
+                }`}
+              >
+                {lang === "ar" ? TEMPLATES[k].labelAr : TEMPLATES[k].labelEn}
+              </button>
+            );
+          })}
+        </div>
+        <textarea
+          rows={2}
+          dir="auto"
+          value={templateText}
+          onChange={(e) => {
+            setTemplateText(e.target.value);
+            setCustomEdited(true);
+          }}
+          className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13.5px] leading-relaxed resize-y"
+        />
+        <p className="text-[11.5px] text-[#57534E]">
+          {lang === "ar"
+            ? "متغيرات جاهزة: {name} الاسم · {shop} اسم المحل · {reward} المكافأة · {left} المتبقي · {card} لينك كارت العميل"
+            : "Placeholders: {name} · {shop} · {reward} · {left} · {card} direct card link"}
+        </p>
       </div>
 
       {filtered.length === 0 ? (
@@ -137,7 +244,8 @@ export function MessagesClient({
       ) : (
         <div className="bg-white rounded-[20px] border border-[#EAE4DC] divide-y divide-[#EAE4DC] overflow-hidden">
           {filtered.map((m) => {
-            const waPhone = m.phone.replace(/\D/g, "");
+            const balance = unit === "points" ? m.points ?? 0 : m.stamps;
+            const waPhone = cleanWhatsappDigits(m.phone) || m.phone.replace(/\D/g, "");
             const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(
               buildMessage(m)
             )}`;
@@ -145,25 +253,61 @@ export function MessagesClient({
               m.phone.startsWith("20") && m.phone.length === 12
                 ? `0${m.phone.slice(2)}`
                 : m.phone;
+            const ready = balance >= rewardTarget;
             return (
               <div
                 key={m.id}
-                className="p-4 flex items-center justify-between gap-3"
+                className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
-                <div>
-                  <p className="text-[16px] font-medium text-[#1C1917]">{m.name}</p>
-                  <p className="text-[13px] text-[#57534E] tabular-nums" dir="ltr">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-[15.5px] font-semibold text-[#1C1917] truncate">
+                      {m.name}
+                    </p>
+                    <span
+                      dir="ltr"
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
+                        ready
+                          ? "bg-[#1F7A4D]/12 text-[#175B3A]"
+                          : "bg-[#F5F2EE] text-[#57534E]"
+                      }`}
+                    >
+                      {balance} / {rewardTarget}
+                    </span>
+                  </div>
+                  <p className="text-[12.5px] text-[#57534E] tabular-nums" dir="ltr">
                     {displayPhone}
                   </p>
                 </div>
-                <a
-                  href={waUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="min-h-[44px] px-4 rounded-[10px] bg-[#25D366] text-white text-[13px] font-semibold inline-flex items-center shrink-0"
-                >
-                  {lang === "ar" ? "إرسال واتساب" : "WhatsApp"}
-                </a>
+                <div className="flex items-center gap-2 shrink-0">
+                  {m.card_token && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(cardUrlFor(m));
+                        setCopiedCardId(m.id);
+                        setTimeout(() => setCopiedCardId(null), 1800);
+                      }}
+                      className="min-h-[42px] px-3 rounded-[10px] bg-[#FBF8F4] border border-[#EAE4DC] text-[12.5px] font-semibold text-[#1C1917] cursor-pointer"
+                    >
+                      {copiedCardId === m.id
+                        ? lang === "ar"
+                          ? "اتنسخ ✓"
+                          : "Copied ✓"
+                        : lang === "ar"
+                          ? "نسخ الكارت"
+                          : "Copy card"}
+                    </button>
+                  )}
+                  <a
+                    href={waUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[42px] px-4 rounded-[10px] bg-[#1F7A4D] hover:bg-[#19653F] text-white text-[13px] font-semibold inline-flex items-center shrink-0 transition-colors"
+                  >
+                    {lang === "ar" ? "واتساب" : "WhatsApp"}
+                  </a>
+                </div>
               </div>
             );
           })}

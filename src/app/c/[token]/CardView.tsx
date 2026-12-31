@@ -7,10 +7,13 @@ import {
   type RewardTier,
 } from "@/components/CustomerCard";
 import { Celebration } from "@/components/Celebration";
+import { SpinWheelModal } from "@/components/SpinWheelModal";
 import { useLanguage } from "@/lib/i18n";
 import {
   cleanWhatsappDigits,
+  type ReviewShieldConfig,
   type ShopGrowthConfig,
+  type SpinWheelConfig,
   type VipTierStatus,
 } from "@/lib/shop-extras";
 import {
@@ -180,6 +183,10 @@ export function CardView({
   shopHours,
   shopSlug,
   growth,
+  reviewShield,
+  spinWheel = null,
+  spinAlreadyUsed = false,
+  spinWonLabel = null,
   rewardTiers,
   stampShape,
   logoShape,
@@ -207,6 +214,10 @@ export function CardView({
   shopHours: string;
   shopSlug?: string;
   growth?: ShopGrowthConfig;
+  reviewShield?: ReviewShieldConfig;
+  spinWheel?: SpinWheelConfig | null;
+  spinAlreadyUsed?: boolean;
+  spinWonLabel?: string | null;
   rewardTiers: RewardTier[];
   stampShape?: string;
   logoShape?: string;
@@ -242,6 +253,16 @@ export function CardView({
   );
   const [sheetOpen, setSheetOpen] = useState(false);
   const [inviteCopied, setInviteCopied] = useState(false);
+  // Smart Review Shield state
+  const [selectedRating, setSelectedRating] = useState<number>(0);
+  const [feedbackComment, setFeedbackComment] = useState("");
+  const [feedbackBusy, setFeedbackBusy] = useState(false);
+  const [feedbackDone, setFeedbackDone] = useState<"google" | "private" | null>(null);
+  const [feedbackError, setFeedbackError] = useState<string | null>(null);
+  // Spin-to-Win state
+  const [hasSpun, setHasSpun] = useState(spinAlreadyUsed);
+  const [spinModalOpen, setSpinModalOpen] = useState(false);
+  const [wonPerkLabel, setWonPerkLabel] = useState<string | null>(spinWonLabel);
   const sheetTriggerRef = useRef<HTMLButtonElement>(null);
   const sheetCloseRef = useRef<HTMLButtonElement>(null);
   const [qrPulse, setQrPulse] = useState(false);
@@ -336,6 +357,61 @@ export function CardView({
     const id = setTimeout(() => setFlourish(false), 1700);
     return () => clearTimeout(id);
   }, [initialState.stamps, initialState.reward_target, program, points, pointsTarget, token]);
+
+  // Auto-open Spin-to-Win wheel once for brand-new members with 0 stamps/points.
+  useEffect(() => {
+    if (!spinWheel?.enabled || hasSpun) return;
+    const counted = program === "points" ? points : initialState.stamps;
+    if (counted > 0) return;
+    const key = `seal_spin_prompted_${token}`;
+    try {
+      if (sessionStorage.getItem(key) === "1") return;
+      sessionStorage.setItem(key, "1");
+    } catch {
+      // ignore storage failures
+    }
+    const timer = setTimeout(() => setSpinModalOpen(true), 650);
+    return () => clearTimeout(timer);
+  }, [spinWheel?.enabled, hasSpun, program, points, initialState.stamps, token]);
+
+  async function submitReviewRating(rating: number, comment = "") {
+    setFeedbackBusy(true);
+    setFeedbackError(null);
+    try {
+      const res = await fetch(`/api/card/${encodeURIComponent(token)}/feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rating, comment }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        action?: "google_review" | "private_saved";
+        error?: string;
+      };
+      if (!res.ok) {
+        setFeedbackError(
+          data.error ||
+            (lang === "ar"
+              ? "حصلت مشكلة — جرّب تاني."
+              : "Something went wrong — try again.")
+        );
+        return;
+      }
+      if (rating >= 4) {
+        setFeedbackDone("google");
+      } else {
+        setFeedbackDone("private");
+      }
+    } catch {
+      setFeedbackError(
+        lang === "ar"
+          ? "مشكلة في الاتصال — جرّب تاني."
+          : "Network error — please try again."
+      );
+    } finally {
+      setFeedbackBusy(false);
+    }
+  }
 
   // The service worker keeps the last known card so it still opens offline.
   useEffect(() => {
@@ -626,6 +702,47 @@ export function CardView({
           onToggleLang={toggleLang}
         />
 
+        {/* Spin-to-Win Welcome Banner / Won Perk Badge */}
+        {spinWheel?.enabled && !hasSpun && (
+          <button
+            type="button"
+            onClick={() => setSpinModalOpen(true)}
+            className="w-full mt-4 rounded-[16px] p-3.5 text-start flex items-center justify-between gap-3 cursor-pointer transition-transform active:scale-[0.99] shadow-sm"
+            style={{
+              background: "linear-gradient(135deg, #1C1917 0%, #3A251B 100%)",
+              color: "#FFFFFF",
+              border: "1px solid #5A3A28",
+            }}
+          >
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-[14px] font-bold">
+                {lang === "ar"
+                  ? "🎡 عندك لفة حظ ترحيبية مجانية!"
+                  : "🎡 You have a free welcome spin!"}
+              </p>
+              <p className="text-[12px] text-white/80">
+                {lang === "ar"
+                  ? "اضغط هنا لف العجلة واكسب هديتك فورًا"
+                  : "Tap to spin the wheel & win a welcome bonus"}
+              </p>
+            </div>
+            <span className="shrink-0 px-3 py-1.5 rounded-[10px] bg-[#A8532A] text-white text-[12.5px] font-bold">
+              {lang === "ar" ? "لف الآن" : "Spin"}
+            </span>
+          </button>
+        )}
+
+        {wonPerkLabel && (
+          <div className="mt-4 rounded-[14px] border border-[#1F7A4D]/30 bg-[#1F7A4D]/8 px-4 py-3 flex items-center gap-2.5 text-[13px] text-[#175B3A] font-semibold">
+            <span aria-hidden="true">🎁</span>
+            <span>
+              {lang === "ar"
+                ? `هدية عجلة الحظ: ${wonPerkLabel}`
+                : `Welcome wheel gift: ${wonPerkLabel}`}
+            </span>
+          </div>
+        )}
+
         {/* The card first, one wallet straight under it: the one this device
             can actually add a pass to. A device that can use neither gets the
             card alone, never a dead or greyed-out button. */}
@@ -681,6 +798,31 @@ export function CardView({
           {t.homeScreen}
         </button>
 
+        {/* Save card link on WhatsApp (especially useful for Android users without Google Wallet) */}
+        <a
+          href={`https://wa.me/?text=${encodeURIComponent(
+            lang === "ar"
+              ? `كارت الولاء بتاعي في ${state.shop_name} 🎁:\n${
+                  typeof window !== "undefined"
+                    ? `${window.location.origin}/c/${token}`
+                    : `https://seal-eg.vercel.app/c/${token}`
+                }`
+              : `My loyalty card at ${state.shop_name} 🎁:\n${
+                  typeof window !== "undefined"
+                    ? `${window.location.origin}/c/${token}`
+                    : `https://seal-eg.vercel.app/c/${token}`
+                }`
+          )}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="w-full mt-1.5 min-h-[44px] px-4 rounded-[12px] border border-[#1F7A4D]/30 bg-[#1F7A4D]/8 hover:bg-[#1F7A4D]/12 text-[#175B3A] text-[13px] font-semibold flex items-center justify-center gap-2 transition-colors"
+        >
+          <span aria-hidden="true">💬</span>
+          {lang === "ar"
+            ? "احفظ لينك كارتك على واتساب"
+            : "Save your card link on WhatsApp"}
+        </a>
+
         {/* Back-of-card: Google Maps Review, WhatsApp Referral, Shop Info */}
         {(() => {
           const activeCount = liveProgram === "points" ? livePoints : state.stamps;
@@ -688,6 +830,7 @@ export function CardView({
             liveProgram === "points" ? livePointsTarget : state.reward_target;
           const isRewardReady = activeCount >= activeTarget;
           const reviewUrl = growth?.googleReviewUrl || "";
+          const shieldOn = reviewShield?.enabled !== false;
           const waDigits = cleanWhatsappDigits(growth?.shopPhone || "");
           const instaUrl = growth?.instagramUrl || "";
           const referralOn = Boolean(growth?.referralEnabled && shopSlug);
@@ -719,7 +862,134 @@ export function CardView({
 
           return (
             <div className="space-y-3" style={{ marginTop: 18 }}>
-              {reviewUrl && (
+              {reviewUrl && shieldOn ? (
+                <div
+                  className="rounded-[16px] p-4 space-y-3"
+                  style={{
+                    background: isRewardReady ? "#FFF6EE" : "#FFFFFF",
+                    border: isRewardReady
+                      ? "1.5px solid #A8532A"
+                      : "1px solid #EAE4DC",
+                  }}
+                >
+                  <div className="space-y-0.5 text-center">
+                    <p
+                      className="text-[14.5px] font-bold"
+                      style={{ color: isRewardReady ? "#934621" : "#1C1917" }}
+                    >
+                      {lang === "ar"
+                        ? "تجربتك النهارده كام من 5؟ ⭐"
+                        : "How was your visit today? ⭐"}
+                    </p>
+                    <p className="text-[12px] text-[#57534E]">
+                      {lang === "ar"
+                        ? "رأيك بيهمنا جدًا وبيخلّينا نقدم أحسن خدمة"
+                        : "Your feedback helps us make every visit better"}
+                    </p>
+                  </div>
+
+                  {feedbackDone === "google" ? (
+                    <div className="rounded-[12px] bg-[#1F7A4D]/10 border border-[#1F7A4D]/25 p-3 text-center space-y-2.5">
+                      <p className="text-[13px] font-semibold text-[#175B3A]">
+                        {lang === "ar"
+                          ? "فرحتونا جدًا! ❤️ سيب لنا تقييمك على جوجل في ثانية"
+                          : "So glad you loved it! ❤️ Share your rating on Google"}
+                      </p>
+                      <a
+                        href={reviewUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center w-full min-h-[44px] px-4 rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[13.5px] font-bold transition-colors"
+                      >
+                        {lang === "ar"
+                          ? "قيّمنا على خرائط جوجل ⭐"
+                          : "Rate us on Google Maps ⭐"}
+                      </a>
+                    </div>
+                  ) : feedbackDone === "private" ? (
+                    <div className="rounded-[12px] bg-[#FBF8F4] border border-[#EAE4DC] p-3 text-center">
+                      <p className="text-[13px] font-semibold text-[#1C1917]">
+                        {lang === "ar"
+                          ? "رسالتك وصلت لصاحب المحل في سريّة — شكرًا إنك ساعدتنا نتحسّن ❤️"
+                          : "Sent privately to the shop owner — thank you for helping us improve ❤️"}
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex items-center justify-center gap-1.5" dir="ltr">
+                        {[1, 2, 3, 4, 5].map((star) => {
+                          const active = selectedRating >= star;
+                          return (
+                            <button
+                              key={star}
+                              type="button"
+                              disabled={feedbackBusy}
+                              aria-label={`${star} / 5`}
+                              onClick={() => {
+                                setSelectedRating(star);
+                                setFeedbackError(null);
+                                if (star >= 4) {
+                                  void submitReviewRating(star, "");
+                                }
+                              }}
+                              className="w-11 h-11 rounded-[12px] flex items-center justify-center text-[24px] transition-transform active:scale-90 cursor-pointer hover:bg-[#FBF8F4] disabled:opacity-60"
+                              style={{
+                                color: active ? "#E09B1F" : "#D6CEC3",
+                              }}
+                            >
+                              ★
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {selectedRating > 0 && selectedRating <= 3 && (
+                        <div className="space-y-2.5 pt-1">
+                          <p className="text-[12.5px] font-medium text-[#1C1917] text-center">
+                            {lang === "ar"
+                              ? "آسفين لو في حاجة ضايقتك — احكيلنا في سريّة وصاحب المحل هيحلها فورًا"
+                              : "Sorry anything fell short — tell us privately and the owner will follow up"}
+                          </p>
+                          <textarea
+                            rows={3}
+                            maxLength={500}
+                            value={feedbackComment}
+                            onChange={(e) => setFeedbackComment(e.target.value)}
+                            placeholder={
+                              lang === "ar"
+                                ? "اكتب ملاحظتك أو المشكلة اللي حصلت…"
+                                : "Share what could be better…"
+                            }
+                            className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13.5px] leading-relaxed resize-y"
+                          />
+                          <button
+                            type="button"
+                            disabled={feedbackBusy}
+                            onClick={() =>
+                              void submitReviewRating(selectedRating, feedbackComment)
+                            }
+                            className="w-full min-h-[44px] rounded-[12px] bg-[#1C1917] text-white text-[13.5px] font-semibold cursor-pointer disabled:opacity-60"
+                          >
+                            {feedbackBusy
+                              ? lang === "ar"
+                                ? "جاري الإرسال…"
+                                : "Sending…"
+                              : lang === "ar"
+                                ? "إرسال لصاحب المحل في سريّة"
+                                : "Send privately to owner"}
+                          </button>
+                        </div>
+                      )}
+
+                      {feedbackError && (
+                        <p className="text-[12.5px] font-medium text-[#C0362C] text-center">
+                          {feedbackError}
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
+              ) : reviewUrl ? (
                 <a
                   href={reviewUrl}
                   target="_blank"
@@ -757,7 +1027,7 @@ export function CardView({
                     </span>
                   </div>
                 </a>
-              )}
+              ) : null}
 
               {referralOn && (
                 <div className="bg-white rounded-[16px] border border-[#EAE4DC] p-4 space-y-3">
@@ -960,6 +1230,36 @@ export function CardView({
             </div>
           </div>
         </div>
+      )}
+      {spinWheel?.enabled && (
+        <SpinWheelModal
+          open={spinModalOpen}
+          onClose={() => setSpinModalOpen(false)}
+          token={token}
+          shopName={state.shop_name}
+          slices={spinWheel.slices}
+          lang={lang}
+          onResult={(result) => {
+            setHasSpun(true);
+            if (result.slice.type === "bonus" && result.appliedDelta > 0) {
+              if (liveProgram === "points") {
+                setLivePoints(result.points);
+                prevCount.current = result.points;
+              } else {
+                setState((prev) => ({ ...prev, stamps: result.stamps }));
+                prevCount.current = result.stamps;
+              }
+              setCelebrate(true);
+              if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
+              celebrateTimer.current = setTimeout(() => setCelebrate(false), 2400);
+            } else if (result.slice.type === "perk") {
+              setWonPerkLabel(result.slice.label);
+              setCelebrate(true);
+              if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
+              celebrateTimer.current = setTimeout(() => setCelebrate(false), 2400);
+            }
+          }}
+        />
       )}
     </main>
   );

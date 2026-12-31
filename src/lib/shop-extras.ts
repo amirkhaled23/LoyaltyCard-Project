@@ -54,11 +54,42 @@ export interface ShopGrowthConfig {
   googleReviewUrl: string;
   shopPhone: string;
   instagramUrl: string;
+  menuUrl: string;
   referralEnabled: boolean;
   /** Bonus stamps or points awarded to the referrer when a friend joins. */
   referralBonus: number;
   /** Optional custom lock-screen message shown when customer is near the shop. */
   nearbyMessage: string;
+}
+
+export interface ReviewShieldConfig {
+  enabled: boolean;
+}
+
+export interface PrivateFeedbackItem {
+  id: string;
+  memberId: string;
+  memberName: string;
+  memberPhone?: string;
+  rating: number; // 1..3
+  comment: string;
+  createdAt: string;
+  resolved?: boolean;
+}
+
+export type SpinSliceType = "bonus" | "perk" | "none";
+
+export interface SpinWheelSlice {
+  id: string;
+  label: string;
+  type: SpinSliceType;
+  amount: number;
+  color?: string;
+}
+
+export interface SpinWheelConfig {
+  enabled: boolean;
+  slices: SpinWheelSlice[];
 }
 
 export interface HappyHourConfig {
@@ -136,10 +167,158 @@ export function parseShopGrowth(
     googleReviewUrl: cleanHttpsUrl(g.googleReviewUrl),
     shopPhone: typeof g.shopPhone === "string" ? g.shopPhone.trim().slice(0, 24) : "",
     instagramUrl: cleanHttpsUrl(g.instagramUrl),
+    menuUrl: cleanHttpsUrl(g.menuUrl),
     referralEnabled: Boolean(g.referralEnabled),
     referralBonus,
     nearbyMessage:
       typeof g.nearbyMessage === "string" ? g.nearbyMessage.trim().slice(0, 140) : "",
+  };
+}
+
+export function parseReviewShield(cardMessages: unknown): ReviewShieldConfig {
+  const root = asRecord(cardMessages);
+  const rs = asRecord(root.reviewShield);
+  return {
+    enabled: rs.enabled !== false,
+  };
+}
+
+export function parsePrivateFeedback(cardMessages: unknown): PrivateFeedbackItem[] {
+  const root = asRecord(cardMessages);
+  const raw = root.privateFeedback;
+  if (!Array.isArray(raw)) return [];
+  const items: PrivateFeedbackItem[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const e = entry as Record<string, unknown>;
+    const id = typeof e.id === "string" ? e.id.trim() : "";
+    const memberId = typeof e.memberId === "string" ? e.memberId.trim() : "";
+    const ratingNum = Number(e.rating);
+    if (!id || !memberId || !Number.isFinite(ratingNum)) continue;
+    const rating = Math.max(1, Math.min(3, Math.round(ratingNum)));
+    items.push({
+      id: id.slice(0, 60),
+      memberId: memberId.slice(0, 64),
+      memberName:
+        typeof e.memberName === "string" && e.memberName.trim()
+          ? e.memberName.trim().slice(0, 80)
+          : "Customer",
+      ...(typeof e.memberPhone === "string" && e.memberPhone.trim()
+        ? { memberPhone: e.memberPhone.trim().slice(0, 30) }
+        : {}),
+      rating,
+      comment: typeof e.comment === "string" ? e.comment.trim().slice(0, 500) : "",
+      createdAt:
+        typeof e.createdAt === "string" && e.createdAt.trim()
+          ? e.createdAt.trim()
+          : new Date().toISOString(),
+      resolved: Boolean(e.resolved),
+    });
+  }
+  return items
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    )
+    .slice(0, 100);
+}
+
+export function parseRoiAvgCheckEgp(
+  cardMessages: unknown,
+  stampValueEgp?: number | string | null
+): number {
+  const root = asRecord(cardMessages);
+  const fromJson = Number(root.roiAvgCheckEgp);
+  if (Number.isFinite(fromJson) && fromJson >= 10) {
+    return Math.min(50000, Math.round(fromJson));
+  }
+  const fromCol = stampValueEgp != null ? Number(stampValueEgp) : NaN;
+  if (Number.isFinite(fromCol) && fromCol >= 10) {
+    return Math.min(50000, Math.round(fromCol));
+  }
+  return 150;
+}
+
+const DEFAULT_SLICE_COLORS = [
+  "#A8532A",
+  "#262C36",
+  "#C98963",
+  "#1F7A4D",
+  "#8C3F1E",
+  "#4A5568",
+  "#B5653B",
+  "#1C1917",
+];
+
+export function defaultSpinSlices(
+  defaultUnit: "stamps" | "points" = "stamps"
+): SpinWheelSlice[] {
+  if (defaultUnit === "points") {
+    return [
+      { id: "s1", label: "+15 نقطة هدية 🎉", type: "bonus", amount: 15, color: DEFAULT_SLICE_COLORS[0] },
+      { id: "s2", label: "حظ أوفر المرة الجاية ☕", type: "none", amount: 0, color: DEFAULT_SLICE_COLORS[1] },
+      { id: "s3", label: "+30 نقطة هدية 🔥", type: "bonus", amount: 30, color: DEFAULT_SLICE_COLORS[2] },
+      { id: "s4", label: "خصم 10% على طلبك الجاي 🎁", type: "perk", amount: 0, color: DEFAULT_SLICE_COLORS[3] },
+      { id: "s5", label: "+10 نقط هدية ⭐", type: "bonus", amount: 10, color: DEFAULT_SLICE_COLORS[4] },
+      { id: "s6", label: "إضافة مجانية على مشروبك ✨", type: "perk", amount: 0, color: DEFAULT_SLICE_COLORS[5] },
+    ];
+  }
+  return [
+    { id: "s1", label: "+1 ختم هدية 🎉", type: "bonus", amount: 1, color: DEFAULT_SLICE_COLORS[0] },
+    { id: "s2", label: "حظ أوفر المرة الجاية ☕", type: "none", amount: 0, color: DEFAULT_SLICE_COLORS[1] },
+    { id: "s3", label: "+2 أختام هدية 🔥", type: "bonus", amount: 2, color: DEFAULT_SLICE_COLORS[2] },
+    { id: "s4", label: "خصم 10% على طلبك الجاي 🎁", type: "perk", amount: 0, color: DEFAULT_SLICE_COLORS[3] },
+    { id: "s5", label: "+1 ختم هدية ⭐", type: "bonus", amount: 1, color: DEFAULT_SLICE_COLORS[4] },
+    { id: "s6", label: "إضافة مجانية على مشروبك ✨", type: "perk", amount: 0, color: DEFAULT_SLICE_COLORS[5] },
+  ];
+}
+
+function normalizeSpinSlices(
+  rawList: unknown,
+  defaultUnit: "stamps" | "points"
+): SpinWheelSlice[] {
+  const maxBonus = defaultUnit === "points" ? 200 : 5;
+  if (!Array.isArray(rawList)) return defaultSpinSlices(defaultUnit);
+  const slices: SpinWheelSlice[] = [];
+  for (let i = 0; i < rawList.length && slices.length < 8; i += 1) {
+    const e = asRecord(rawList[i]);
+    const label = typeof e.label === "string" ? e.label.trim().slice(0, 60) : "";
+    if (!label) continue;
+    const type: SpinSliceType =
+      e.type === "bonus" || e.type === "perk" || e.type === "none"
+        ? e.type
+        : "perk";
+    const rawAmt = Number(e.amount);
+    const amount =
+      type === "bonus" && Number.isFinite(rawAmt) && rawAmt >= 1
+        ? Math.min(maxBonus, Math.round(rawAmt))
+        : type === "bonus"
+          ? defaultUnit === "points"
+            ? 10
+            : 1
+          : 0;
+    const color =
+      typeof e.color === "string" && /^#[0-9a-fA-F]{6}$/.test(e.color.trim())
+        ? e.color.trim()
+        : DEFAULT_SLICE_COLORS[slices.length % DEFAULT_SLICE_COLORS.length];
+    const id =
+      typeof e.id === "string" && e.id.trim()
+        ? e.id.trim().slice(0, 32)
+        : `s_${slices.length + 1}`;
+    slices.push({ id, label, type, amount, color });
+  }
+  return slices.length >= 2 ? slices : defaultSpinSlices(defaultUnit);
+}
+
+export function parseSpinWheel(
+  cardMessages: unknown,
+  defaultUnit: "stamps" | "points" = "stamps"
+): SpinWheelConfig {
+  const root = asRecord(cardMessages);
+  const sw = asRecord(root.spinWheel);
+  return {
+    enabled: Boolean(sw.enabled),
+    slices: normalizeSpinSlices(sw.slices, defaultUnit),
   };
 }
 
@@ -459,6 +638,10 @@ export function mergeCardMessages(
     antiFraud?: Partial<AntiFraudConfig>;
     birthday?: Partial<BirthdayConfig>;
     vip?: Partial<VipTiersConfig>;
+    reviewShield?: Partial<ReviewShieldConfig>;
+    privateFeedback?: PrivateFeedbackItem[];
+    roiAvgCheckEgp?: number;
+    spinWheel?: Partial<SpinWheelConfig>;
   },
   defaultUnit: "stamps" | "points" = "stamps"
 ): Record<string, unknown> {
@@ -567,6 +750,10 @@ export function mergeCardMessages(
         patch.growth.instagramUrl !== undefined
           ? cleanHttpsUrl(patch.growth.instagramUrl)
           : prev.instagramUrl,
+      menuUrl:
+        patch.growth.menuUrl !== undefined
+          ? cleanHttpsUrl(patch.growth.menuUrl)
+          : prev.menuUrl,
       shopPhone:
         patch.growth.shopPhone !== undefined
           ? String(patch.growth.shopPhone).trim().slice(0, 24)
@@ -614,6 +801,42 @@ export function mergeCardMessages(
   if (patch.scheduledMessages !== undefined) {
     // Keep at most 50 recent items so the JSONB column stays compact.
     root.scheduledMessages = patch.scheduledMessages.slice(-50);
+  }
+
+  if (patch.reviewShield) {
+    const prev = parseReviewShield(existing);
+    root.reviewShield = {
+      enabled:
+        patch.reviewShield.enabled !== undefined
+          ? Boolean(patch.reviewShield.enabled)
+          : prev.enabled,
+    };
+  }
+
+  if (patch.privateFeedback !== undefined) {
+    // Keep at most 100 recent private feedback entries.
+    root.privateFeedback = patch.privateFeedback.slice(0, 100);
+  }
+
+  if (patch.roiAvgCheckEgp !== undefined) {
+    const val = Number(patch.roiAvgCheckEgp);
+    if (Number.isFinite(val) && val >= 10) {
+      root.roiAvgCheckEgp = Math.min(50000, Math.round(val));
+    }
+  }
+
+  if (patch.spinWheel) {
+    const prev = parseSpinWheel(existing, defaultUnit);
+    root.spinWheel = {
+      enabled:
+        patch.spinWheel.enabled !== undefined
+          ? Boolean(patch.spinWheel.enabled)
+          : prev.enabled,
+      slices:
+        patch.spinWheel.slices !== undefined
+          ? normalizeSpinSlices(patch.spinWheel.slices, defaultUnit)
+          : prev.slices,
+    };
   }
 
   return root;

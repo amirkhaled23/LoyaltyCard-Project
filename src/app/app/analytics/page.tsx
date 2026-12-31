@@ -15,6 +15,7 @@ import {
   type MemberRow,
 } from "@/lib/analytics";
 import { parseEgpPerPoint, parseMode, parsePointsTarget } from "@/lib/loyalty";
+import { parsePrivateFeedback, parseRoiAvgCheckEgp } from "@/lib/shop-extras";
 import { AnalyticsClient } from "./AnalyticsClient";
 
 export const dynamic = "force-dynamic";
@@ -102,6 +103,8 @@ export default async function AnalyticsPage({
     { data: events },
     { data: loyalty },
     { data: walletExtras },
+    { data: extrasRow },
+    { data: stampValRow },
   ] = await Promise.all([
     supabase
       .from("members")
@@ -124,6 +127,16 @@ export default async function AnalyticsPage({
     supabase
       .from("shops")
       .select("wallet_bg_color, wallet_strip_url")
+      .eq("id", shop.id)
+      .maybeSingle(),
+    supabase
+      .from("shops")
+      .select("card_messages")
+      .eq("id", shop.id)
+      .maybeSingle(),
+    supabase
+      .from("shops")
+      .select("stamp_value_egp")
       .eq("id", shop.id)
       .maybeSingle(),
   ]);
@@ -173,6 +186,12 @@ export default async function AnalyticsPage({
     walletExtras?.wallet_bg_color || walletExtras?.wallet_strip_url
   );
 
+  const initialAvgCheckEgp = parseRoiAvgCheckEgp(
+    extrasRow?.card_messages,
+    (stampValRow as { stamp_value_egp?: number | string | null } | null)?.stamp_value_egp
+  );
+  const initialFeedback = parsePrivateFeedback(extrasRow?.card_messages);
+
   return (
     <main className="min-h-dvh bg-[#FBF8F4] px-4 py-6 sm:px-5 md:px-8 max-w-[1040px] mx-auto space-y-5">
       <AppSubHeader titleEn="Analytics" titleAr="التحليلات" />
@@ -188,6 +207,17 @@ export default async function AnalyticsPage({
         today={today}
         initialMetric={initialMetric}
         shopName={shop.name}
+        shopBase={{
+          id: shop.id,
+          name: shop.name,
+          slug: shop.slug,
+          brand_color: shop.brand_color || "#A8532A",
+          logo_url: shop.logo_url || null,
+          reward_target: shop.reward_target,
+          reward_label: shop.reward_label,
+        }}
+        initialAvgCheckEgp={initialAvgCheckEgp}
+        initialFeedback={initialFeedback}
       />
     </main>
   );

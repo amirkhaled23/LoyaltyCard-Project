@@ -10,6 +10,10 @@ import {
   type CardFilter,
   type Summary,
 } from "@/lib/analytics";
+import {
+  cleanWhatsappDigits,
+  type PrivateFeedbackItem,
+} from "@/lib/shop-extras";
 
 const ACCENT = "#A8532A";
 const INK = "#1C1917";
@@ -233,12 +237,26 @@ export function AnalyticsClient({
   today,
   initialMetric = "visits",
   shopName,
+  shopBase,
+  initialAvgCheckEgp = 150,
+  initialFeedback = [],
 }: {
   summary: Summary;
   joinKey: string;
   today: string;
   initialMetric?: AnalyticsMetric;
   shopName?: string;
+  shopBase: {
+    id: string;
+    name: string;
+    slug: string;
+    brand_color: string;
+    logo_url: string | null;
+    reward_target: number;
+    reward_label: string;
+  };
+  initialAvgCheckEgp?: number;
+  initialFeedback?: PrivateFeedbackItem[];
 }) {
   const router = useRouter();
   const { lang } = useLanguage();
@@ -246,6 +264,72 @@ export function AnalyticsClient({
   const [busy, setBusy] = useState(false);
   const [metric, setMetric] = useState<AnalyticsMetric>(initialMetric);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [avgCheckInput, setAvgCheckInput] = useState(String(initialAvgCheckEgp));
+  const [savedAvgCheck, setSavedAvgCheck] = useState(initialAvgCheckEgp);
+  const [roiSaving, setRoiSaving] = useState(false);
+  const [roiMsg, setRoiMsg] = useState<string | null>(null);
+  const [feedbackItems, setFeedbackItems] = useState<PrivateFeedbackItem[]>(initialFeedback);
+  const [fbBusyId, setFbBusyId] = useState<string | null>(null);
+
+  const avgCheckEgp = Math.max(
+    10,
+    Math.min(50000, Math.round(Number(avgCheckInput) || savedAvgCheck || 150))
+  );
+  const returningRevenueEgp = summary.returningVisits * avgCheckEgp;
+  const totalRevenueEgp = summary.visits * avgCheckEgp;
+  const unresolvedFeedbackCount = feedbackItems.filter((i) => !i.resolved).length;
+
+  async function saveAvgCheck() {
+    setRoiSaving(true);
+    setRoiMsg(null);
+    const cleanVal = avgCheckEgp;
+    setAvgCheckInput(String(cleanVal));
+    try {
+      const res = await fetch("/api/owner/shop", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...shopBase,
+          logo_url: shopBase.logo_url || "",
+          roiAvgCheckEgp: cleanVal,
+        }),
+      });
+      if (!res.ok) {
+        setRoiMsg(lang === "ar" ? "تعذر الحفظ" : "Could not save");
+        return;
+      }
+      setSavedAvgCheck(cleanVal);
+      setRoiMsg(lang === "ar" ? "اتحفظ ✓" : "Saved ✓");
+      setTimeout(() => setRoiMsg(null), 2000);
+    } catch {
+      setRoiMsg(lang === "ar" ? "خطأ اتصال" : "Network error");
+    } finally {
+      setRoiSaving(false);
+    }
+  }
+
+  async function toggleFeedbackResolved(item: PrivateFeedbackItem) {
+    setFbBusyId(item.id);
+    const nextResolved = !item.resolved;
+    try {
+      const res = await fetch("/api/owner/feedback", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          shopId: shopBase.id,
+          feedbackId: item.id,
+          resolved: nextResolved,
+        }),
+      });
+      if (res.ok) {
+        setFeedbackItems((prev) =>
+          prev.map((f) => (f.id === item.id ? { ...f, resolved: nextResolved } : f))
+        );
+      }
+    } finally {
+      setFbBusyId(null);
+    }
+  }
 
   useEffect(() => {
     setBusy(false);
@@ -590,6 +674,91 @@ export function AnalyticsClient({
                 );
               })}
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* EGP ROI Hero Card */}
+      <section
+        className="rounded-[20px] p-5 sm:p-6 text-white space-y-4 shadow-sm"
+        style={{
+          background: "linear-gradient(135deg, #1C1917 0%, #3A251B 100%)",
+          border: "1px solid #4A3124",
+        }}
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/12 text-[11px] font-bold tracking-[0.06em] uppercase text-[#F7D98C]">
+              {lang === "ar" ? "العائد بالجنيه المصري 💰" : "Estimated ROI (EGP) 💰"}
+            </span>
+            <h2 className="font-display text-[22px] sm:text-[26px] font-bold leading-snug">
+              {lang === "ar" ? (
+                <>
+                  سيل جابلك{" "}
+                  <span className="text-[#F7D98C] tabular-nums">
+                    {summary.returningVisits.toLocaleString("en-US")} زيارة راجعة
+                  </span>{" "}
+                  في الفترة دي ≈{" "}
+                  <span className="text-[#7BE0A8] tabular-nums">
+                    {returningRevenueEgp.toLocaleString("en-US")} ج.م
+                  </span>{" "}
+                  مبيعات راجعة
+                </>
+              ) : (
+                <>
+                  Seal drove{" "}
+                  <span className="text-[#F7D98C] tabular-nums">
+                    {summary.returningVisits.toLocaleString("en-US")} returning visits
+                  </span>{" "}
+                  ≈{" "}
+                  <span className="text-[#7BE0A8] tabular-nums">
+                    {returningRevenueEgp.toLocaleString("en-US")} EGP
+                  </span>{" "}
+                  in repeat sales
+                </>
+              )}
+            </h2>
+            <p className="text-[12.5px] text-white/75 tabular-nums">
+              {lang === "ar"
+                ? `إجمالي قيمة زيارات الولاء (${summary.visits.toLocaleString("en-US")} زيارة): ≈ ${totalRevenueEgp.toLocaleString("en-US")} ج.م`
+                : `Total loyalty visit value (${summary.visits.toLocaleString("en-US")} visits): ≈ ${totalRevenueEgp.toLocaleString("en-US")} EGP`}
+            </p>
+          </div>
+
+          <div className="rounded-[14px] bg-white/10 border border-white/15 p-3.5 shrink-0 space-y-2">
+            <label
+              htmlFor="roi-avg-check"
+              className="block text-[11.5px] font-semibold text-white/85"
+            >
+              {lang === "ar" ? "متوسط سعر الفاتورة (ج.م)" : "Avg. ticket (EGP)"}
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                id="roi-avg-check"
+                type="number"
+                min={10}
+                max={50000}
+                dir="ltr"
+                value={avgCheckInput}
+                onChange={(e) => setAvgCheckInput(e.target.value)}
+                className="w-28 h-[42px] px-3 rounded-[10px] bg-white text-[#1C1917] text-[14px] font-bold tabular-nums"
+              />
+              <button
+                type="button"
+                disabled={roiSaving}
+                onClick={() => void saveAvgCheck()}
+                className="h-[42px] px-4 rounded-[10px] bg-[#A8532A] hover:bg-[#934621] text-white text-[13px] font-bold cursor-pointer disabled:opacity-60"
+              >
+                {roiSaving
+                  ? "…"
+                  : lang === "ar"
+                    ? "حفظ"
+                    : "Save"}
+              </button>
+            </div>
+            {roiMsg && (
+              <p className="text-[11.5px] font-semibold text-[#7BE0A8]">{roiMsg}</p>
+            )}
           </div>
         </div>
       </section>
@@ -1304,6 +1473,109 @@ export function AnalyticsClient({
           </div>
         </section>
       )}
+
+      {/* Smart Review Shield Private Feedback Inbox */}
+      <section className="bg-white rounded-[18px] border border-[#EAE4DC] p-5 space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="space-y-0.5">
+            <h2 className="text-[15px] font-bold text-[#1C1917]">
+              {lang === "ar"
+                ? "تقييمات وشكاوى خاصة (Review Shield 🛡️)"
+                : "Private feedback inbox (Review Shield 🛡️)"}
+            </h2>
+            <p className="text-[12px]" style={{ color: MUTED }}>
+              {lang === "ar"
+                ? "التقييمات من 1 إلى 3 نجوم بتتحجز هنا في سريّة ليك بس بدل ما تنزل على Google Maps."
+                : "1–3★ ratings stay privately here so you can resolve issues instead of hurting your Google rating."}
+            </p>
+          </div>
+          {unresolvedFeedbackCount > 0 && (
+            <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-[11.5px] font-bold tabular-nums">
+              {lang === "ar"
+                ? `${unresolvedFeedbackCount} قيد المتابعة`
+                : `${unresolvedFeedbackCount} open`}
+            </span>
+          )}
+        </div>
+        {feedbackItems.length === 0 ? (
+          <div className="rounded-[12px] bg-[#1F7A4D]/8 border border-[#1F7A4D]/25 px-3.5 py-3 text-[13px] font-semibold text-[#1F7A4D]">
+            {lang === "ar"
+              ? "مفيش أي شكاوى خاصة حاليًا — شغلك ممتاز! ⭐"
+              : "No private complaints yet — great work! ⭐"}
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {feedbackItems.slice(0, 20).map((item) => {
+              const waDigits = cleanWhatsappDigits(item.memberPhone || "");
+              const waUrl = waDigits
+                ? `https://wa.me/${waDigits}?text=${encodeURIComponent(
+                    lang === "ar"
+                      ? `أهلاً يا ${item.memberName}، أنا صاحب ${shopBase.name}. وصلتنا ملاحظتك وبنعتذر جدًا عن أي تقصير — حابين نعوضك في زيارتك الجاية ❤️`
+                      : `Hi ${item.memberName}, this is the owner of ${shopBase.name}. We received your feedback and apologize — we'd love to make it right on your next visit ❤️`
+                  )}`
+                : "";
+              return (
+                <div
+                  key={item.id}
+                  className={`rounded-[14px] border p-3.5 space-y-2 ${
+                    item.resolved
+                      ? "bg-[#FAF8F6] border-[#EAE4DC] opacity-75"
+                      : "bg-amber-50/70 border-amber-200"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="px-2 py-0.5 rounded-full bg-white border border-amber-200 text-[12px] font-bold text-amber-800 shrink-0"
+                        dir="ltr"
+                      >
+                        {"★".repeat(item.rating)}{"☆".repeat(3 - Math.min(3, item.rating))} {item.rating}/5
+                      </span>
+                      <span className="text-[13.5px] font-bold text-[#1C1917] truncate">
+                        {item.memberName}
+                      </span>
+                    </div>
+                    <span className="text-[11.5px] text-[#57534E] tabular-nums">
+                      {ago(item.createdAt, lang)}
+                    </span>
+                  </div>
+                  {item.comment && (
+                    <p className="text-[13px] text-[#1C1917] leading-relaxed" dir="auto">
+                      {item.comment}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    {waUrl && (
+                      <a
+                        href={waUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center min-h-[38px] px-3 rounded-[10px] bg-[#1F7A4D] hover:bg-[#19653F] text-white text-[12px] font-semibold"
+                      >
+                        {lang === "ar" ? "تواصل واتساب" : "WhatsApp"}
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      disabled={fbBusyId === item.id}
+                      onClick={() => void toggleFeedbackResolved(item)}
+                      className="inline-flex items-center min-h-[38px] px-3 rounded-[10px] bg-white border border-[#EAE4DC] text-[12px] font-semibold text-[#1C1917] cursor-pointer disabled:opacity-60"
+                    >
+                      {item.resolved
+                        ? lang === "ar"
+                          ? "تم الحل ✓"
+                          : "Resolved ✓"
+                        : lang === "ar"
+                          ? "تحديد كـ تم الحل"
+                          : "Mark resolved"}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       <p className="text-[11.5px] leading-relaxed" style={{ color: MUTED }}>
         {t.footnote}

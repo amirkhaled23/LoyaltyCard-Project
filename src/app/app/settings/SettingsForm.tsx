@@ -11,6 +11,7 @@ import {
   parseAntiFraud,
   parseBirthdayConfig,
   parseNotificationLang,
+  parseReviewShield,
   parseShopBranches,
   parseShopGrowth,
   type NotificationLang,
@@ -165,8 +166,13 @@ export function SettingsForm({
   const [branchBusyIdx, setBranchBusyIdx] = useState<number | null>(null);
 
   const [googleReviewUrl, setGoogleReviewUrl] = useState(initialGrowth.googleReviewUrl);
+  const [reviewShieldEnabled, setReviewShieldEnabled] = useState(
+    () => parseReviewShield(shop.card_messages).enabled
+  );
   const [shopPhone, setShopPhone] = useState(initialGrowth.shopPhone);
   const [instagramUrl, setInstagramUrl] = useState(initialGrowth.instagramUrl);
+  const [menuUrl, setMenuUrl] = useState(initialGrowth.menuUrl);
+  const [bioCopied, setBioCopied] = useState(false);
   const [referralEnabled, setReferralEnabled] = useState(initialGrowth.referralEnabled);
   const [referralBonus, setReferralBonus] = useState(String(initialGrowth.referralBonus));
   const [nearbyMessage, setNearbyMessage] = useState(initialGrowth.nearbyMessage);
@@ -843,10 +849,14 @@ export function SettingsForm({
                   Number.isFinite(Number(branches[0].radiusMeters))
                     ? Math.max(50, Math.min(1000, Math.round(Number(branches[0].radiusMeters))))
                     : 150,
+                reviewShield: {
+                  enabled: reviewShieldEnabled,
+                },
                 growth: {
                   googleReviewUrl: googleReviewUrl.trim(),
                   shopPhone: shopPhone.trim(),
                   instagramUrl: instagramUrl.trim(),
+                  menuUrl: menuUrl.trim(),
                   referralEnabled,
                   referralBonus:
                     Math.max(
@@ -1426,6 +1436,19 @@ export function SettingsForm({
               placeholder="https://g.page/r/..."
               className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px]"
             />
+            <label className="mt-2 flex min-h-[40px] items-center gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={reviewShieldEnabled}
+                onChange={(e) => setReviewShieldEnabled(e.target.checked)}
+                className="w-[18px] h-[18px] accent-[#A8532A] shrink-0"
+              />
+              <span className="text-[12.5px] font-medium text-[#1C1917]">
+                {lang === "ar"
+                  ? "تفعيل درع التقييمات الذكي (Smart Review Shield 🛡️): 4–5★ تروح لجوجل، و1–3★ توصلك كشكوى خاصة في التحليلات"
+                  : "Enable Smart Review Shield 🛡️: 4–5★ go to Google Maps; 1–3★ arrive privately in Analytics"}
+              </span>
+            </label>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1467,6 +1490,77 @@ export function SettingsForm({
                 placeholder="https://instagram.com/..."
                 className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px]"
               />
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="settings-menu-url"
+              className="block text-[14px] font-medium mb-1"
+            >
+              {lang === "ar"
+                ? "رابط المنيو (اختياري — لصفحة الـ Bio Link)"
+                : "Menu URL (optional — shown on your Bio Link page)"}
+            </label>
+            <input
+              id="settings-menu-url"
+              type="url"
+              dir="ltr"
+              value={menuUrl}
+              onChange={(e) => setMenuUrl(e.target.value)}
+              placeholder="https://..."
+              className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px]"
+            />
+          </div>
+
+          <div className="rounded-[16px] border border-[#A8532A]/30 bg-[#FFF8F3] p-4 space-y-2.5">
+            <div className="space-y-0.5">
+              <p className="text-[14px] font-bold text-[#1C1917]">
+                {lang === "ar"
+                  ? "صفحة الـ Bio Link للإنستجرام (بديل Linktree) 🔗"
+                  : "Instagram Bio Link page (Linktree alternative) 🔗"}
+              </p>
+              <p className="text-[12px] text-[#57534E]">
+                {lang === "ar"
+                  ? "لينك واحد تحطه في بايو الإنستجرام يجمع كارت الولاء + المنيو + واتساب + كل فروعك على الخريطة."
+                  : "One link for your Instagram bio combining your loyalty card, menu, WhatsApp, and branches."}
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+              <code
+                dir="ltr"
+                className="flex-1 min-w-0 truncate px-3 py-2.5 rounded-[10px] bg-white border border-[#EAE4DC] text-[12.5px] font-mono text-[#1C1917]"
+              >
+                {`${typeof window !== "undefined" ? window.location.origin : "https://seal-eg.vercel.app"}/b/${slug}`}
+              </code>
+              <div className="flex gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url = `${typeof window !== "undefined" ? window.location.origin : "https://seal-eg.vercel.app"}/b/${slug}`;
+                    void navigator.clipboard?.writeText(url);
+                    setBioCopied(true);
+                    setTimeout(() => setBioCopied(false), 1800);
+                  }}
+                  className="min-h-[40px] px-3.5 rounded-[10px] bg-white border border-[#EAE4DC] text-[12.5px] font-semibold text-[#1C1917] cursor-pointer"
+                >
+                  {bioCopied
+                    ? lang === "ar"
+                      ? "اتنسخ ✓"
+                      : "Copied ✓"
+                    : lang === "ar"
+                      ? "نسخ اللينك"
+                      : "Copy"}
+                </button>
+                <a
+                  href={`/b/${slug}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[40px] px-3.5 rounded-[10px] bg-[#A8532A] hover:bg-[#934621] text-white text-[12.5px] font-semibold inline-flex items-center"
+                >
+                  {lang === "ar" ? "معاينة" : "Preview"}
+                </a>
+              </div>
             </div>
           </div>
 
