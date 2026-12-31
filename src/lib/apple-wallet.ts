@@ -264,11 +264,38 @@ function signManifestDetachedDer(
   return Buffer.from(derBytes, "binary");
 }
 
+const ASSET_CACHE_TTL_MS = 10 * 60 * 1000;
+const ASSET_CACHE_MAX_ENTRIES = 100;
+const assetCache = new Map<string, { buf: Buffer; expiresAt: number }>();
+
+function getCachedAsset(cacheKey: string): Buffer | null {
+  const entry = assetCache.get(cacheKey);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    assetCache.delete(cacheKey);
+    return null;
+  }
+  return entry.buf;
+}
+
+function setCachedAsset(cacheKey: string, buf: Buffer): void {
+  if (assetCache.size >= ASSET_CACHE_MAX_ENTRIES) {
+    const oldestKey = assetCache.keys().next().value;
+    if (oldestKey) assetCache.delete(oldestKey);
+  }
+  assetCache.set(cacheKey, { buf, expiresAt: Date.now() + ASSET_CACHE_TTL_MS });
+}
+
 async function fetchPngWithTimeout(
   url: string,
-  timeoutMs: number
+  timeoutMs: number,
+  cacheKey?: string
 ): Promise<Buffer | null> {
   if (!url || !url.startsWith("https://")) return null;
+  if (cacheKey) {
+    const cached = getCachedAsset(cacheKey);
+    if (cached) return cached;
+  }
   try {
     const res = await fetch(url, {
       signal: AbortSignal.timeout(timeoutMs),
@@ -276,7 +303,9 @@ async function fetchPngWithTimeout(
     });
     if (!res.ok) return null;
     const buf = Buffer.from(await res.arrayBuffer());
-    return isPngBuffer(buf) ? buf : null;
+    if (!isPngBuffer(buf)) return null;
+    if (cacheKey) setCachedAsset(cacheKey, buf);
+    return buf;
   } catch {
     return null;
   }
@@ -502,6 +531,16 @@ export async function generateApplePass(params: {
   files.set("icon@3x.png", renderIconPng(87, design.bg));
 
   const customLogoUrl = (params.shop.wallet_logo_url || params.shop.logo_url || "").trim();
+  const designFingerprint = [
+    params.shop.wallet_logo_url || "",
+    params.shop.logo_url || "",
+    params.shop.wallet_strip_url || "",
+    String(params.shop.strip_focus_x ?? ""),
+    String(params.shop.strip_focus_y ?? ""),
+    String(params.shop.strip_zoom ?? ""),
+    params.shop.wallet_bg_color || "",
+    params.shop.brand_color || "",
+  ].join("|");
   const renderedLogoUrl =
     customLogoUrl && params.shop.slug
       ? `${publicOrigin}/api/wallet/logo/${encodeURIComponent(params.shop.slug)}`
@@ -512,13 +551,35 @@ export async function generateApplePass(params: {
 
   const [fetchedLogo, fetchedStrip] = await Promise.all([
     renderedLogoUrl
-      ? fetchPngWithTimeout(renderedLogoUrl, ASSET_TIMEOUT_MS).then(
-          (buf) => buf || (customLogoUrl ? fetchPngWithTimeout(customLogoUrl, ASSET_TIMEOUT_MS) : null)
+      ? fetchPngWithTimeout(
+          renderedLogoUrl,
+          ASSET_TIMEOUT_MS,
+          `logo:${renderedLogoUrl}:${designFingerprint}`
+        ).then(
+          (buf) =>
+            buf ||
+            (customLogoUrl
+              ? fetchPngWithTimeout(
+                  customLogoUrl,
+                  ASSET_TIMEOUT_MS,
+                  `logo-raw:${customLogoUrl}:${designFingerprint}`
+                )
+              : null)
         )
       : customLogoUrl
-        ? fetchPngWithTimeout(customLogoUrl, ASSET_TIMEOUT_MS)
+        ? fetchPngWithTimeout(
+            customLogoUrl,
+            ASSET_TIMEOUT_MS,
+            `logo-raw:${customLogoUrl}:${designFingerprint}`
+          )
         : Promise.resolve(null),
-    stripSourceUrl ? fetchPngWithTimeout(stripSourceUrl, STRIP_TIMEOUT_MS) : Promise.resolve(null),
+    stripSourceUrl
+      ? fetchPngWithTimeout(
+          stripSourceUrl,
+          STRIP_TIMEOUT_MS,
+          `strip:${stripSourceUrl}:${designFingerprint}`
+        )
+      : Promise.resolve(null),
   ]);
 
   if (fetchedLogo) {
@@ -551,14 +612,15 @@ export async function generateApplePass(params: {
   return zip.generateAsync({
     type: "nodebuffer",
     compression: "DEFLATE",
-    compressionOptions: { level: 6 },
+    compressionOptions: { level: 1 },
   });
 }
 
-function sendSingleApnsPush(
+function sendApnsRequest(
   client: http2.ClientHttp2Session,
   pushToken: string,
-  topic: string
+  headers: http2.OutgoingHttpHeaders,
+  payload: string
 ): Promise<{ status: number; reason: string | null }> {
   return new Promise((resolve) => {
     let settled = false;
@@ -572,9 +634,7 @@ function sendSingleApnsPush(
       const req = client.request({
         ":method": "POST",
         ":path": `/3/device/${encodeURIComponent(pushToken)}`,
-        "apns-topic": topic,
-        "apns-push-type": "background",
-        "content-type": "application/json",
+        ...headers,
       });
 
       let status = 0;
@@ -585,8 +645,8 @@ function sendSingleApnsPush(
         done(0, "timeout");
       });
 
-      req.on("response", (headers) => {
-        status = Number(headers[":status"] ?? 0);
+      req.on("response", (resHeaders) => {
+        status = Number(resHeaders[":status"] ?? 0);
       });
 
       req.setEncoding("utf8");
@@ -611,11 +671,49 @@ function sendSingleApnsPush(
         done(0, err.message);
       });
 
-      req.end("{}");
+      req.end(payload);
     } catch (err) {
       done(0, err instanceof Error ? err.message : String(err));
     }
   });
+}
+
+async function sendSingleApnsPush(
+  client: http2.ClientHttp2Session,
+  pushToken: string,
+  topic: string
+): Promise<{ status: number; reason: string | null }> {
+  const fastRes = await sendApnsRequest(
+    client,
+    pushToken,
+    {
+      "apns-topic": topic,
+      "apns-priority": "10",
+      "content-type": "application/json",
+    },
+    "{}"
+  );
+
+  if (
+    fastRes.status === 400 &&
+    (fastRes.reason === "MissingPushType" ||
+      fastRes.reason === "InvalidPushType" ||
+      fastRes.reason === "BadPriority")
+  ) {
+    return sendApnsRequest(
+      client,
+      pushToken,
+      {
+        "apns-topic": topic,
+        "apns-push-type": "background",
+        "apns-priority": "5",
+        "content-type": "application/json",
+      },
+      '{"aps":{}}'
+    );
+  }
+
+  return fastRes;
 }
 
 /**
@@ -808,26 +906,14 @@ export async function notifyAppleWalletMember(
 
   const admin = createAdminClient();
   const nowIso = new Date().toISOString();
-
   let shopId = opts?.shopId || "";
-  if (!shopId) {
-    try {
-      const { data: mRow } = await admin
-        .from("members")
-        .select("shop_id")
-        .eq("id", memberId)
-        .maybeSingle();
-      if (mRow?.shop_id) shopId = String(mRow.shop_id);
-    } catch {
-      // Ignore lookup error.
-    }
-  }
 
-  if (shopId) {
+  const upsertPassState = async (resolvedShopId: string) => {
+    if (!resolvedShopId) return;
     try {
       const payload: Record<string, unknown> = {
         member_id: memberId,
-        shop_id: shopId,
+        shop_id: resolvedShopId,
         pass_updated_at: nowIso,
       };
       if (typeof opts?.message === "string" && opts.message.trim()) {
@@ -840,22 +926,47 @@ export async function notifyAppleWalletMember(
     } catch {
       // Table may not be migrated yet; fail silently.
     }
-  }
+  };
+
+  const loadPushTokens = async (): Promise<string[]> => {
+    try {
+      const { data: regs, error } = await admin
+        .from("apple_wallet_registrations")
+        .select("push_token")
+        .eq("serial_number", memberId);
+      if (error || !regs || regs.length === 0) return [];
+      return regs
+        .map((r) => String((r as { push_token?: unknown }).push_token ?? ""))
+        .filter(Boolean);
+    } catch {
+      return [];
+    }
+  };
 
   let pushTokens: string[] = [];
-  try {
-    const { data: regs, error } = await admin
-      .from("apple_wallet_registrations")
-      .select("push_token")
-      .eq("serial_number", memberId);
-    if (error || !regs || regs.length === 0) {
-      return { ok: false, pushed: 0, registered: false };
+  if (shopId) {
+    // Run state write and push-token read concurrently to shave one DB round trip.
+    const [, tokens] = await Promise.all([
+      upsertPassState(shopId),
+      loadPushTokens(),
+    ]);
+    pushTokens = tokens;
+  } else {
+    try {
+      const { data: mRow } = await admin
+        .from("members")
+        .select("shop_id")
+        .eq("id", memberId)
+        .maybeSingle();
+      if (mRow?.shop_id) shopId = String(mRow.shop_id);
+    } catch {
+      // Ignore lookup error.
     }
-    pushTokens = regs
-      .map((r) => String((r as { push_token?: unknown }).push_token ?? ""))
-      .filter(Boolean);
-  } catch {
-    return { ok: false, pushed: 0, registered: false };
+    const [, tokens] = await Promise.all([
+      upsertPassState(shopId),
+      loadPushTokens(),
+    ]);
+    pushTokens = tokens;
   }
 
   if (pushTokens.length === 0) {

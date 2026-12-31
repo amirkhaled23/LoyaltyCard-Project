@@ -42,19 +42,9 @@ export async function GET(
     return new NextResponse(null, { status: 404 });
   }
 
-  const updatedDate = new Date(loaded.passUpdatedAt || Date.now());
-  const ifModifiedSince = request.headers.get("if-modified-since");
-  if (ifModifiedSince) {
-    const imsMs = Date.parse(ifModifiedSince);
-    // HTTP dates have 1-second resolution.
-    if (
-      Number.isFinite(imsMs) &&
-      Math.floor(updatedDate.getTime() / 1000) <= Math.floor(imsMs / 1000)
-    ) {
-      return new NextResponse(null, { status: 304 });
-    }
-  }
-
+  // Always serve the fresh signed .pkpass: iOS only calls this endpoint when
+  // the registrations list reported an update, so skipping the 1s-resolution
+  // If-Modified-Since check prevents rapid back-to-back updates from being dropped.
   try {
     const pkpass = await generateApplePass({
       member: loaded.member,
@@ -66,7 +56,7 @@ export async function GET(
       status: 200,
       headers: {
         "Content-Type": "application/vnd.apple.pkpass",
-        "Last-Modified": updatedDate.toUTCString(),
+        "Last-Modified": new Date().toUTCString(),
         "Cache-Control": "no-store",
       },
     });
