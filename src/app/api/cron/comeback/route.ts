@@ -14,6 +14,8 @@ const COOLDOWN_MS = 45 * DAY_MS;
 /** A run has a fixed budget: every nudge is a network round trip. */
 const MAX_PER_SHOP = 60;
 const BUDGET_MS = 40_000;
+/** Recipients in flight at once: the sends are network waits, not CPU work. */
+const WORKERS = 8;
 
 const DEFAULT_LINE = (
   name: string,
@@ -111,41 +113,52 @@ export async function GET(request: Request) {
       return true;
     });
 
-    for (const member of due) {
-      if (Date.now() - started > BUDGET_MS) break;
-      const cardLang = detectCardLang({
-        rewardLabel: shop.reward_label,
-        shopName: shop.name,
-      });
-      const template =
-        (shop.comeback_message || "").trim() ||
-        DEFAULT_LINE(member.name || "", shop.name || "", days, cardLang);
-      const message = render(template, {
-        name: member.name || "",
-        shop: shop.name || "",
-        days,
-      });
-      const result = await deliverWalletMessage({
-        memberId: member.id,
-        passletPassId: member.passlet_pass_id,
-        shopName: shop.name || "",
-        message,
-        idempotencyKey: `comeback-${member.id}-${new Date(now).toISOString().slice(0, 10)}`,
-      });
-      if (result.ok) {
-        nudged += 1;
-        await admin
-          .from("members")
-          .update({ comeback_nudged_at: new Date().toISOString() })
-          .eq("id", member.id);
-      } else {
-        failed += 1;
-        // A missing scope or a refused pass is worth seeing once, not sixty times.
-        if (failed === 1) {
-          console.error("[comeback] first failure:", result.status, result.error);
+    // Eight at a time, like the other two send paths. One at a time meant a
+    // nudge took about a second and a half each, so a 40s budget covered only
+    // the first couple of dozen members and quietly left the rest for tomorrow.
+    let cursor = 0;
+    const workerCount = Math.min(WORKERS, due.length);
+    const workers = Array.from({ length: workerCount }, async () => {
+      for (;;) {
+        const idx = cursor++;
+        if (idx >= due.length) return;
+        if (Date.now() - started > BUDGET_MS) return;
+        const member = due[idx];
+        const cardLang = detectCardLang({
+          rewardLabel: shop.reward_label,
+          shopName: shop.name,
+        });
+        const template =
+          (shop.comeback_message || "").trim() ||
+          DEFAULT_LINE(member.name || "", shop.name || "", days, cardLang);
+        const message = render(template, {
+          name: member.name || "",
+          shop: shop.name || "",
+          days,
+        });
+        const result = await deliverWalletMessage({
+          memberId: member.id,
+          passletPassId: member.passlet_pass_id,
+          shopName: shop.name || "",
+          message,
+          idempotencyKey: `comeback-${member.id}-${new Date(now).toISOString().slice(0, 10)}`,
+        });
+        if (result.ok) {
+          nudged += 1;
+          await admin
+            .from("members")
+            .update({ comeback_nudged_at: new Date().toISOString() })
+            .eq("id", member.id);
+        } else {
+          failed += 1;
+          // A missing scope or a refused pass is worth seeing once, not sixty times.
+          if (failed === 1) {
+            console.error("[comeback] first failure:", result.status, result.error);
+          }
         }
       }
-    }
+    });
+    await Promise.all(workers);
   }
 
   return NextResponse.json({

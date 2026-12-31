@@ -237,20 +237,12 @@ export async function POST(request: Request) {
   // A test is a test: it never touches the cooldown, so the owner can press it
   // as often as he likes and the daily run still reaches this member normally.
 
-  // Ask Passlet what happened to the Apple/legacy pass without stalling when
-  // native Google Wallet already delivered immediately.
-  let delivery = result.notification || null;
-  if (result.ok && member.passlet_pass_id && delivery?.id && !result.googleNative) {
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      if (delivery && delivery.status !== "PENDING") break;
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-      const next = await getPassNotification(
-        String(member.passlet_pass_id),
-        delivery.id
-      );
-      if (next) delivery = next;
-    }
-  }
+  // Report what Passlet accepted, and nothing more. Passlet returns PENDING and
+  // settles its push later; waiting for that inside the request made the owner
+  // sit through three seconds of polling for an answer the page already fetches
+  // on its own right after (the watch loop in SettingsForm). The send is done
+  // when this returns; the delivery status keeps arriving in the background.
+  const delivery = result.notification || null;
 
   const lastVisit = member.last_visit_at || member.created_at;
   const daysAway = lastVisit

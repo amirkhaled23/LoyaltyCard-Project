@@ -25,6 +25,29 @@ export interface DeliverWalletMessageResult {
   error?: string | null;
 }
 
+/** A network drop or a 5xx is worth one more try; a refusal or a cap is not. */
+function isTransient(status: number): boolean {
+  return status === 0 || status >= 500;
+}
+
+/**
+ * One retry, with the same idempotency key so Passlet hands back the same
+ * notification instead of pushing a second one. Without it a single dropped
+ * connection lost that member's message for good: the cron only logs the first
+ * failure and nothing sends it again.
+ */
+async function sendPassNotificationOnce(
+  passId: string,
+  message: string,
+  idempotencyKey: string,
+  platforms: ("apple" | "google")[]
+): Promise<Awaited<ReturnType<typeof sendPassNotification>>> {
+  const first = await sendPassNotification(passId, message, idempotencyKey, platforms);
+  if (first.ok || !isTransient(first.status)) return first;
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  return sendPassNotification(passId, message, idempotencyKey, platforms);
+}
+
 export async function deliverWalletMessage(params: {
   memberId: string;
   passletPassId: string | null;
@@ -37,11 +60,19 @@ export async function deliverWalletMessage(params: {
   let gwStatus = 0;
 
   if (gwEnabled) {
-    const gwRes = await sendGoogleWalletMessage({
+    let gwRes = await sendGoogleWalletMessage({
       memberId: params.memberId,
       shopName: params.shopName,
       body: params.message,
     });
+    if (!gwRes.ok && isTransient(gwRes.status)) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      gwRes = await sendGoogleWalletMessage({
+        memberId: params.memberId,
+        shopName: params.shopName,
+        body: params.message,
+      });
+    }
     gwOk = gwRes.ok;
     gwStatus = gwRes.status;
   }
@@ -54,7 +85,7 @@ export async function deliverWalletMessage(params: {
       : gwStatus === 429
         ? ["apple"]
         : ["apple", "google"];
-    const pRes = await sendPassNotification(
+    const pRes = await sendPassNotificationOnce(
       String(params.passletPassId),
       params.message,
       params.idempotencyKey,
