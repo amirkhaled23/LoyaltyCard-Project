@@ -14,26 +14,26 @@ export function PricingSection() {
   const isYearly = billing === "yearly";
 
   return (
-    <section id="pricing" className="py-16 md:py-24 bg-[#F7F3EF]">
-      <div className="max-w-5xl mx-auto px-5 md:px-8">
-        <div data-reveal className="text-center max-w-2xl mx-auto mb-10">
-          <p className="eyebrow text-[12px] font-bold uppercase tracking-[0.14em] text-[#A8532A] mb-2.5">
+    <section id="pricing" className="py-16 md:py-[88px] bg-[#F7F3EF]">
+      <div className="max-w-[1152px] mx-auto px-5 md:px-8">
+        <div data-reveal className="mb-10">
+          <p className="eyebrow mb-2">
             {t.eyebrow}
           </p>
-          <h2 className="font-display text-[30px] md:text-[42px] font-bold tracking-[-0.025em] leading-[1.12] text-[#24211F]">
+          <h2 className="font-display max-w-[672px] text-[30px] md:text-[40px] font-bold tracking-[-0.025em] leading-[1.1] text-[#24211F]">
             {t.title}
           </h2>
-          <p className="mt-3.5 text-[16px] md:text-[17.5px] text-[#5C554E] leading-[1.6]">
+          <p className="mt-2.5 max-w-[576px] text-[16px] leading-[26px] text-[#5C554E]">
             {t.subtitle}
           </p>
 
           {/* Toggle */}
-          <div className="mt-7 inline-flex items-center p-1 rounded-[14px] bg-white border border-[#E7DFD6]">
+          <div className="mt-6 inline-flex items-center p-1 rounded-[12px] bg-white border border-[#E7DFD6]">
             <button
               type="button"
               onClick={() => setBilling("monthly")}
               aria-pressed={!isYearly}
-              className={`min-h-[42px] px-5 rounded-[10px] text-[14px] font-semibold transition-colors cursor-pointer ${
+              className={`h-10 px-5 rounded-[12px] text-[14px] font-semibold transition-colors cursor-pointer ${
                 !isYearly ? "bg-[#24211F] text-white" : "text-[#5C554E] hover:text-[#24211F]"
               }`}
             >
@@ -43,16 +43,16 @@ export function PricingSection() {
               type="button"
               onClick={() => setBilling("yearly")}
               aria-pressed={isYearly}
-              className={`min-h-[42px] px-5 rounded-[10px] text-[14px] font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer ${
+              className={`h-10 px-5 rounded-[12px] text-[14px] font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer ${
                 isYearly ? "bg-[#24211F] text-white" : "text-[#5C554E] hover:text-[#24211F]"
               }`}
             >
               <span>{t.yearlyLabel}</span>
               <span
-                className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                className={`h-8 px-2.5 rounded-full text-[13px] font-medium inline-flex items-center ${
                   isYearly
                     ? "bg-[#A8532A] text-white"
-                    : "bg-[#FDF7F2] text-[#A8532A] border border-[#D9B99F]/70"
+                    : "bg-[#F7F3EF] text-[#A8532A] border border-[#E7DFD6]"
                 }`}
               >
                 {t.yearlyBadge}
@@ -66,53 +66,50 @@ export function PricingSection() {
           data-reveal
           className="rounded-[24px] border border-[#E7DFD6] bg-white overflow-hidden shadow-[0_14px_34px_rgba(36,33,31,0.05)]"
         >
-          <div className="bg-[#FDF7F2] border-b border-[#E7DFD6] px-6 py-3.5 text-center text-[13.5px] font-semibold text-[#8B411F]">
-            {t.trialBanner}
-          </div>
-
-          <div className="p-7 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+          <div className="p-5 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-5 space-y-5">
-              <div className="space-y-1.5">
-                <div className="flex items-baseline gap-2.5 flex-wrap">
-                  <span className="font-display text-[48px] font-bold tracking-[-0.03em] text-[#24211F] tabular-nums leading-none">
-                    {isYearly ? "3,990" : "399"}
-                  </span>
-                  <span className="text-[16px] font-semibold text-[#5C554E]">
-                    {isYearly ? t.perYear : t.perMonth}
-                  </span>
-                </div>
-                <p className="text-[14px] text-[#5C554E] leading-relaxed">
-                  {isYearly ? t.yearlyBreakdown : t.monthlyNote}
+              {/* Numeral Hierarchy: 14px currency, 48px price, 14px period under it */}
+              <div className="space-y-1">
+                <p className="text-[14px] leading-[22px] font-semibold text-[#5C554E]">
+                  {lang === "ar" ? "ج.م" : "EGP"}
+                </p>
+                <p className="font-display text-[48px] leading-none font-bold tracking-[-0.03em] text-[#24211F] tabular-nums">
+                  {isYearly ? "3,990" : "399"}
+                </p>
+                <p className="text-[14px] leading-[22px] font-medium text-[#5C554E]">
+                  {isYearly
+                    ? lang === "ar"
+                      ? "سنوياً"
+                      : "per year"
+                    : lang === "ar"
+                      ? "شهرياً"
+                      : "per month"}
                 </p>
               </div>
 
-              <div className="space-y-2.5 pt-2">
+              <div className="space-y-2.5 pt-1">
                 <Link
                   href="/login?mode=signup"
-                  className="w-full h-[52px] inline-flex items-center justify-center rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[15.5px] font-semibold shadow-[0_4px_14px_rgba(168,83,42,0.22)] transition-colors"
+                  className="w-full h-11 md:h-12 px-6 inline-flex items-center justify-center rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[15px] font-semibold shadow-[0_4px_14px_rgba(168,83,42,0.22)] transition-colors"
                 >
                   {t.ctaPrimary}
                 </Link>
                 <Link
                   href="/pricing"
-                  className="w-full h-[46px] inline-flex items-center justify-center rounded-[12px] border border-[#E7DFD6] bg-[#F7F3EF] hover:border-[#A8532A]/40 text-[#24211F] text-[14px] font-semibold transition-colors"
+                  className="w-full h-11 md:h-12 px-6 inline-flex items-center justify-center rounded-[12px] border border-[#E7DFD6] bg-transparent hover:border-[#A8532A]/40 text-[#24211F] text-[15px] font-semibold transition-colors"
                 >
                   {t.ctaSecondary}
                 </Link>
               </div>
-
-              <p className="text-[12.5px] text-[#5C554E] leading-relaxed">
-                {t.billingNote}
-              </p>
             </div>
 
-            <div className="lg:col-span-7 lg:border-s lg:border-[#E7DFD6] lg:ps-10 space-y-4">
-              <p className="text-[12px] font-bold uppercase tracking-[0.1em] text-[#5C554E]">
+            <div className="lg:col-span-7 space-y-4">
+              <p className="eyebrow text-[#5C554E]">
                 {t.includedTitle}
               </p>
-              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
                 {PLAN_FEATURES.map((feat) => (
-                  <li key={feat.key} className="flex items-start gap-2.5 text-[14px] text-[#24211F] leading-snug">
+                  <li key={feat.key} className="flex items-start gap-2.5 text-[15px] leading-[24px] text-[#24211F]">
                     <span className="w-5 h-5 rounded-full bg-[#A8532A]/12 text-[#A8532A] inline-flex items-center justify-center shrink-0 mt-0.5">
                       <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <polyline points="20 6 9 17 4 12" />
@@ -125,6 +122,11 @@ export function PricingSection() {
             </div>
           </div>
         </div>
+
+        {/* One cancel line under the card */}
+        <p className="mt-4 text-[14px] leading-[22px] text-[#5C554E]">
+          {isYearly ? t.yearlyBreakdown : t.monthlyNote} {t.billingNote}
+        </p>
       </div>
     </section>
   );
@@ -136,21 +138,24 @@ export function FaqSection() {
   const [openIdx, setOpenIdx] = useState<number | null>(0);
 
   return (
-    <section id="faq" className="py-16 md:py-24 bg-white border-t border-[#E7DFD6]">
-      <div className="max-w-4xl mx-auto px-5 md:px-8">
-        <div data-reveal className="text-center max-w-2xl mx-auto mb-12">
-          <p className="eyebrow text-[12px] font-bold uppercase tracking-[0.14em] text-[#A8532A] mb-2.5">
+    <section id="faq" className="py-16 md:py-[88px] bg-white border-t border-[#E7DFD6]">
+      <div className="max-w-[1152px] mx-auto px-5 md:px-8">
+        <div data-reveal className="mb-10">
+          <p className="eyebrow mb-2">
             {t.eyebrow}
           </p>
-          <h2 className="font-display text-[30px] md:text-[42px] font-bold tracking-[-0.025em] leading-[1.12] text-[#24211F]">
+          <h2 className="font-display max-w-[672px] text-[30px] md:text-[40px] font-bold tracking-[-0.025em] leading-[1.1] text-[#24211F]">
             {t.title}
           </h2>
-          <p className="mt-3.5 text-[16px] md:text-[17.5px] text-[#5C554E] leading-[1.6]">
+          <p className="mt-2.5 max-w-[576px] text-[16px] leading-[26px] text-[#5C554E]">
             {t.subtitle}
           </p>
         </div>
 
-        <div data-reveal className="rounded-[20px] border border-[#E7DFD6] divide-y divide-[#E7DFD6] overflow-hidden bg-[#F7F3EF]/40">
+        <div
+          data-reveal
+          className="max-w-[720px] rounded-[24px] border border-[#E7DFD6] divide-y divide-[#E7DFD6] overflow-hidden bg-white"
+        >
           {t.items.map((item, idx) => {
             const isOpen = openIdx === idx;
             const panelId = `faq-panel-${idx}`;
@@ -163,9 +168,9 @@ export function FaqSection() {
                   aria-expanded={isOpen}
                   aria-controls={panelId}
                   onClick={() => setOpenIdx(isOpen ? null : idx)}
-                  className="w-full px-6 py-5 flex items-center justify-between gap-4 text-start hover:bg-[#FAF7F3] transition-colors cursor-pointer"
+                  className="w-full min-h-[56px] px-5 md:px-6 py-4 flex items-center justify-between gap-4 text-start hover:bg-[#F7F3EF]/60 transition-colors cursor-pointer"
                 >
-                  <span className="text-[15.5px] sm:text-[16.5px] font-semibold text-[#24211F] leading-snug">
+                  <span className="text-[16px] leading-[26px] font-semibold text-[#24211F]">
                     <BidiText text={item.q} lang={lang} />
                   </span>
                   <span
@@ -185,7 +190,7 @@ export function FaqSection() {
                   data-open={isOpen ? "true" : "false"}
                 >
                   <div>
-                    <p className="px-6 pb-5 text-[15px] text-[#5C554E] leading-[1.65]">
+                    <p className="px-5 md:px-6 pb-5 text-[14px] leading-[22px] text-[#5C554E]">
                       <BidiText text={item.a} lang={lang} />
                     </p>
                   </div>
@@ -195,10 +200,10 @@ export function FaqSection() {
           })}
         </div>
 
-        <div className="mt-8 text-center">
+        <div className="mt-8">
           <Link
             href="/faq"
-            className="inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-[#A8532A] hover:text-[#934621] transition-colors"
+            className="inline-flex items-center gap-1.5 text-[14px] leading-[22px] font-semibold text-[#A8532A] hover:text-[#934621] transition-colors"
           >
             {t.moreLink}
             <span aria-hidden="true">{lang === "ar" ? "←" : "→"}</span>

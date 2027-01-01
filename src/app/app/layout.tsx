@@ -7,7 +7,7 @@ import { getShopSubscription } from "@/lib/billing";
 import { isLockedOut } from "@/lib/subscription-gate";
 import { getViewerShop } from "@/lib/viewer-shop";
 import { triggerDueScheduledMessagesForShop } from "@/lib/scheduled-messages";
-import { LANG_COOKIE, LanguageProvider, type Language } from "@/lib/i18n";
+import { CARD_LANG_COOKIE, LANG_COOKIE, LanguageProvider, type Language } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,10 @@ export default async function AppLayout({
   children: React.ReactNode;
 }) {
   const cookieStore = await cookies();
-  const lang: Language = cookieStore.get(LANG_COOKIE)?.value === "ar" ? "ar" : "en";
+  const rawLang =
+    cookieStore.get(LANG_COOKIE)?.value ||
+    cookieStore.get(CARD_LANG_COOKIE)?.value;
+  const lang: Language = rawLang === "ar" ? "ar" : "en";
 
   // Billing is always open: it is where an expired shop pays, so gating it
   // would lock the owner out of the only way back in.

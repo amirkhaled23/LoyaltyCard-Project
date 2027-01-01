@@ -9,33 +9,35 @@ import { qrSvgFor } from "@/lib/qr-svg";
 import { walletDesign } from "@/lib/wallet-card";
 import { DEMO_CARD_PATH, DEMO_CARD_URL, landingCopy } from "./copy";
 
-type ShowcaseTab = "card" | "staff" | "dashboard";
+type ShowcaseTab = "card" | "staff" | "dashboard" | "reviews";
 
 export function ProductShowcase() {
   const { lang } = useLanguage();
   const t = landingCopy[lang].showcase;
+  const shield = landingCopy[lang].features.shield;
   const ar = lang === "ar";
   // Default to the real Customer Card component.
   const [tab, setTab] = useState<ShowcaseTab>("card");
   const [demoStaffStamps, setDemoStaffStamps] = useState(5);
+  const [shieldRating, setShieldRating] = useState(5);
 
   const qrSvg = useMemo(() => qrSvgFor(DEMO_CARD_URL, { margin: 1 }), []);
-  const design = useMemo(() => walletDesign({ brand_color: "#534733" }), []);
+  const design = useMemo(() => walletDesign({ brand_color: "#24211F" }), []);
 
   const current = t[tab];
 
   return (
-    <section id="product" className="py-16 md:py-22 bg-[#F7F3EF]">
-      <div className="max-w-6xl mx-auto px-5 md:px-8 space-y-6">
+    <section id="product" className="py-16 md:py-[88px] bg-[#F7F3EF]">
+      <div className="max-w-[1152px] mx-auto px-5 md:px-8 space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
-          <div data-reveal className="max-w-xl">
-            <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#A8532A] mb-2">
+          <div data-reveal>
+            <p className="eyebrow mb-2">
               {t.eyebrow}
             </p>
-            <h2 className="font-display text-[30px] md:text-[40px] font-bold tracking-[-0.025em] leading-[1.12] text-[#24211F]">
+            <h2 className="font-display max-w-[672px] text-[30px] md:text-[40px] font-bold tracking-[-0.025em] leading-[1.1] text-[#24211F]">
               {t.title}
             </h2>
-            <p className="mt-2.5 text-[16px] text-[#5C554E] leading-[1.6]">
+            <p className="mt-2.5 max-w-[576px] text-[16px] leading-[26px] text-[#5C554E]">
               {t.subtitle}
             </p>
           </div>
@@ -44,7 +46,7 @@ export function ProductShowcase() {
           <div
             role="tablist"
             aria-label={t.eyebrow}
-            className="inline-flex flex-wrap gap-1 p-1 rounded-[13px] bg-white border border-[#E7DFD6] w-fit"
+            className="inline-flex flex-wrap gap-1 p-1 rounded-[12px] bg-white border border-[#E7DFD6] w-fit"
           >
             {t.tabs.map((item) => {
               const active = tab === item.id;
@@ -55,7 +57,7 @@ export function ProductShowcase() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setTab(item.id as ShowcaseTab)}
-                  className={`min-h-[40px] px-4 rounded-[9px] text-[13.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[40px] px-4 rounded-[12px] text-[14px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     active
                       ? "bg-[#24211F] text-white"
                       : "text-[#5C554E] hover:text-[#24211F]"
@@ -74,16 +76,16 @@ export function ProductShowcase() {
           className="rounded-[24px] border border-[#E7DFD6] bg-white overflow-hidden grid grid-cols-1 lg:grid-cols-12"
         >
           {/* Copy Side */}
-          <div className="lg:col-span-5 p-7 md:p-9 flex flex-col justify-center space-y-5 border-b lg:border-b-0 lg:border-e border-[#E7DFD6]">
-            <h3 className="font-display text-[23px] md:text-[26px] font-bold tracking-[-0.02em] text-[#24211F] leading-[1.2]">
+          <div className="lg:col-span-5 p-5 md:p-6 flex flex-col justify-center space-y-4 border-b lg:border-b-0 lg:border-e border-[#E7DFD6]">
+            <h3 className="font-display text-[22px] leading-[28px] tracking-[-0.01em] font-bold text-[#24211F]">
               {current.title}
             </h3>
-            <p className="text-[15px] text-[#5C554E] leading-[1.6]">
+            <p className="text-[14px] leading-[22px] text-[#5C554E]">
               {current.desc}
             </p>
             <ul className="space-y-2.5 pt-1">
               {current.bullets.map((b) => (
-                <li key={b} className="flex items-start gap-2.5 text-[14px] text-[#24211F]">
+                <li key={b} className="flex items-start gap-2.5 text-[14px] leading-[22px] text-[#24211F]">
                   <span className="w-5 h-5 rounded-full bg-[#A8532A]/12 text-[#A8532A] inline-flex items-center justify-center shrink-0 mt-0.5">
                     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <polyline points="20 6 9 17 4 12" />
@@ -93,13 +95,13 @@ export function ProductShowcase() {
                 </li>
               ))}
             </ul>
-            <p className="text-[12px] text-[#78716C] pt-2 border-t border-[#E7DFD6]">
+            <p className="text-[12px] leading-[18px] text-[#78716C] pt-2 border-t border-[#E7DFD6]">
               {current.previewNote}
             </p>
           </div>
 
           {/* Visual Side */}
-          <div className="lg:col-span-7 bg-[#EFE8DF] p-6 md:p-9 flex items-center justify-center min-h-[370px]">
+          <div className="lg:col-span-7 bg-[#F7F3EF] p-5 md:p-6 flex items-center justify-center min-h-[370px]">
             {tab === "card" && (
               <div className="preserve-light flex flex-col sm:flex-row items-center gap-6 justify-center w-full">
                 <div className="w-full max-w-[242px]">
@@ -264,7 +266,7 @@ export function ProductShowcase() {
                           <p className="text-[11px] text-[#5C554E]">{m.status}</p>
                         </div>
                         <div className="flex items-center gap-2.5 shrink-0">
-                          <div className="w-16 h-1.5 rounded-full bg-[#EFE8DF] overflow-hidden">
+                          <div className="w-16 h-1.5 rounded-full bg-[#E7DFD6] overflow-hidden">
                             <div
                               className="h-full bg-[#A8532A]"
                               style={{ width: `${m.pct}%` }}
@@ -280,13 +282,55 @@ export function ProductShowcase() {
                 </div>
               </div>
             )}
+
+            {tab === "reviews" && (
+              <div className="preserve-light w-full max-w-[380px] rounded-[24px] bg-white border border-[#E7DFD6] p-5 md:p-6 space-y-4">
+                <div className="space-y-1">
+                  <p className="eyebrow">{shield.badge}</p>
+                  <h4 className="font-display text-[22px] leading-[28px] tracking-[-0.01em] font-bold text-[#24211F]">
+                    {shield.title}
+                  </h4>
+                  <p className="text-[14px] leading-[22px] text-[#5C554E]">{shield.prompt}</p>
+                </div>
+                <div className="flex items-center justify-center gap-2">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setShieldRating(star)}
+                      aria-label={`${star} stars`}
+                      aria-pressed={shieldRating === star}
+                      className={`w-11 h-11 rounded-[12px] text-[18px] transition-colors cursor-pointer border ${
+                        star <= shieldRating
+                          ? "bg-[#F7F3EF] border-[#A8532A] text-[#A8532A]"
+                          : "bg-white border-[#E7DFD6] text-[#9A9086]"
+                      }`}
+                    >
+                      ★
+                    </button>
+                  ))}
+                </div>
+                <div
+                  className={`rounded-[12px] px-3.5 py-3 text-[14px] leading-[22px] font-medium border transition-colors ${
+                    shieldRating >= 4
+                      ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                      : "bg-amber-50 border-amber-200 text-amber-900"
+                  }`}
+                >
+                  <span className="font-bold">
+                    {shieldRating >= 4 ? shield.goodLabel : shield.badLabel}:
+                  </span>{" "}
+                  {shieldRating >= 4 ? shield.goodAction : shield.badAction}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Integrated Live Demo QR Strip (replaces separate repetitive demo section) */}
+        {/* Integrated Live Demo QR Strip */}
         <div
           data-reveal
-          className="rounded-[20px] border border-[#E7DFD6] bg-white px-6 py-5 md:px-8 flex flex-col sm:flex-row items-center justify-between gap-5"
+          className="rounded-[24px] border border-[#E7DFD6] bg-white p-5 md:p-6 flex flex-col sm:flex-row items-center justify-between gap-5"
         >
           <div className="flex items-center gap-4 text-center sm:text-start">
             <div
@@ -296,27 +340,26 @@ export function ProductShowcase() {
               dangerouslySetInnerHTML={{ __html: qrSvg }}
             />
             <div className="space-y-1">
-              <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#1F7A4D]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#1F7A4D]" aria-hidden="true" />
+              <p className="eyebrow text-[#1F7A4D]">
                 {t.liveBar.badge}
               </p>
-              <h3 className="font-display text-[18px] font-bold text-[#24211F]">
+              <h3 className="font-display text-[22px] leading-[28px] tracking-[-0.01em] font-bold text-[#24211F]">
                 {t.liveBar.title}
               </h3>
-              <p className="text-[13.5px] text-[#5C554E]">{t.liveBar.desc}</p>
+              <p className="text-[14px] leading-[22px] text-[#5C554E]">{t.liveBar.desc}</p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-2.5 shrink-0 w-full sm:w-auto">
             <Link
               href={DEMO_CARD_PATH}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center h-11 px-5 rounded-[11px] bg-[#A8532A] hover:bg-[#934621] text-white text-[13.5px] font-semibold transition-colors whitespace-nowrap"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center h-11 md:h-12 px-6 rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[15px] font-semibold transition-colors whitespace-nowrap"
             >
               {t.liveBar.openCard}
             </Link>
             <Link
               href="/demo"
-              className="flex-1 sm:flex-none inline-flex items-center justify-center h-11 px-5 rounded-[11px] bg-[#F7F3EF] border border-[#E7DFD6] hover:border-[#A8532A]/40 text-[#24211F] text-[13.5px] font-semibold transition-colors whitespace-nowrap"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center h-11 md:h-12 px-6 rounded-[12px] bg-[#F7F3EF] border border-[#E7DFD6] hover:border-[#A8532A]/40 text-[#24211F] text-[15px] font-semibold transition-colors whitespace-nowrap"
             >
               {t.liveBar.instantDemo}
             </Link>

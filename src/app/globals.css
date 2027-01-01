@@ -2,15 +2,15 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --color-paper: #FBF8F4;
+  --color-paper: #F7F3EF;
   --color-surface: #FFFFFF;
-  --color-surface-subtle: #F4EFE8;
+  --color-surface-subtle: #F7F3EF;
   --color-ink: #1C1917;
   --color-ink-secondary: #57534E;
-  --color-hairline: #EAE4DC;
+  --color-hairline: #E7DFD6;
   --color-accent: #A8532A;
   --color-accent-hover: #934621;
-  --color-accent-tint: #FDF7F2;
+  --color-accent-tint: #F7F3EF;
   --color-gold: #B08A3E;
   --color-success: #1F7A4D;
   --color-danger: #C0362C;
@@ -143,6 +143,15 @@ body {
   animation: stamp-pop 160ms ease-out forwards;
 }
 
+.eyebrow {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #A8532A;
+}
+
 /* Arabic RTL typography rules (L2 + L11): no letter-spacing in either
    direction and generous line-height so descenders never touch the line below. */
 [dir="rtl"] h1,
@@ -151,7 +160,7 @@ body {
   letter-spacing: 0;
 }
 
-[dir="rtl"] h1 {
+[dir="rtl"] .landing-hero-h1 {
   font-size: 48px;
 }
 

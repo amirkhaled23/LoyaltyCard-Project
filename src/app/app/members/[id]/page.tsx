@@ -116,8 +116,11 @@ export default async function MemberDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const cookieStore = await cookies();
   const lang: "ar" | "en" =
-    (await cookies()).get("stamp_lang")?.value === "ar" ? "ar" : "en";
+    (cookieStore.get("stamp_lang")?.value || cookieStore.get("stamp_card_lang")?.value) === "ar"
+      ? "ar"
+      : "en";
   const supabase = await createClient();
   const viewer = await getViewer();
 

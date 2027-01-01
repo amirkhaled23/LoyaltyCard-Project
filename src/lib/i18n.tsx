@@ -83,7 +83,6 @@ export function LanguageProvider({
     } catch {
       // ignore storage errors
     }
-    document.cookie = `${cookieName}=${lang}; path=/; max-age=31536000; samesite=lax`;
   }, [lang, cookieName]);
 
   const setLang = (next: Language) => {
@@ -123,25 +122,25 @@ export function LanguageToggle({ className = "" }: { className?: string }) {
         router.refresh();
       }}
       aria-label={lang === "en" ? "Switch to Arabic" : "Switch to English"}
-      className={`inline-flex items-center justify-center gap-1.5 h-11 min-w-[44px] px-3.5 rounded-full border border-[#EAE4DC] bg-white/90 text-[13px] font-medium text-[#1C1917] shadow-[0_1px_2px_rgba(28,25,23,0.04)] hover:border-[#A8532A]/40 hover:bg-white transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A8532A] ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 h-11 min-w-[44px] w-[56px] sm:w-auto sm:px-3.5 rounded-full border border-[#E7DFD6] bg-white/90 text-[13px] font-medium text-[#1C1917] shadow-[0_1px_2px_rgba(28,25,23,0.04)] hover:border-[#A8532A]/40 hover:bg-white transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A8532A] ${className}`}
     >
       <svg
-        width="14"
-        height="14"
+        width="16"
+        height="16"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
-        className="text-[#A8532A]"
+        className="text-[#A8532A] shrink-0"
         aria-hidden="true"
       >
         <circle cx="12" cy="12" r="10" />
         <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
         <path d="M2 12h20" />
       </svg>
-      <span>{lang === "en" ? "عربي" : "EN"}</span>
+      <span className="hidden sm:inline">{lang === "en" ? "عربي" : "EN"}</span>
     </button>
   );
 }

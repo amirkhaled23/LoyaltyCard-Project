@@ -100,13 +100,13 @@ export function LandingNavbar() {
           : "bg-[#F7F3EF] border-b border-transparent"
       }`}
     >
-      <div className="max-w-6xl mx-auto px-5 md:px-8 h-[72px] flex items-center justify-between gap-4">
+      <div className="max-w-[1152px] mx-auto px-5 md:px-8 h-[72px] flex items-center justify-between gap-4">
         <Link
           href="/"
           className="inline-flex items-center gap-2.5 shrink-0 min-h-[44px]"
           onClick={() => setMobileOpen(false)}
         >
-          <SealMark className="w-9 h-9 rounded-[10px] border border-[#E7DFD6]" priority />
+          <SealMark className="w-9 h-9 rounded-[12px] border border-[#E7DFD6]" priority />
           <span className="font-display text-[20px] font-bold tracking-[-0.02em] text-[#24211F]">
             {t.brand}
           </span>
@@ -123,7 +123,7 @@ export function LandingNavbar() {
               <a
                 key={link.id}
                 href={link.href}
-                className={`px-3 py-2 rounded-lg text-[14px] font-medium transition-colors whitespace-nowrap ${
+                className={`px-3 py-2 rounded-[12px] text-[14px] font-medium transition-colors whitespace-nowrap ${
                   active
                     ? "text-[#A8532A] bg-[#A8532A]/8"
                     : "text-[#5C554E] hover:text-[#24211F] hover:bg-white/70"
@@ -141,13 +141,13 @@ export function LandingNavbar() {
           <LanguageToggle />
           <Link
             href="/login"
-            className="h-10 px-3 inline-flex items-center text-[14px] font-medium text-[#5C554E] hover:text-[#24211F] transition-colors whitespace-nowrap"
+            className="h-12 px-4 inline-flex items-center text-[15px] font-semibold text-[#5C554E] hover:text-[#24211F] transition-colors whitespace-nowrap"
           >
             {t.nav.signIn}
           </Link>
           <Link
             href="/login?mode=signup"
-            className="h-10 px-5 inline-flex items-center rounded-[10px] bg-[#A8532A] hover:bg-[#934621] text-white text-[14px] font-semibold transition-colors whitespace-nowrap shadow-[0_2px_10px_rgba(168,83,42,0.22)]"
+            className="h-12 px-6 inline-flex items-center rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[15px] font-semibold transition-colors whitespace-nowrap shadow-[0_2px_10px_rgba(168,83,42,0.22)]"
           >
             {t.nav.startTrial}
           </Link>
@@ -163,7 +163,7 @@ export function LandingNavbar() {
             aria-controls="landing-mobile-menu"
             aria-label={mobileOpen ? t.nav.menuClose : t.nav.menuOpen}
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="w-11 h-11 rounded-[10px] border border-[#E7DFD6] bg-white inline-flex items-center justify-center text-[#24211F] cursor-pointer"
+            className="w-11 h-11 rounded-[12px] border border-[#E7DFD6] bg-white inline-flex items-center justify-center text-[#24211F] cursor-pointer"
           >
             {mobileOpen ? (
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

@@ -3,15 +3,12 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/lib/i18n";
-import { WalletPassPreview } from "@/components/WalletPassPreview";
-import { GooglePassPreview } from "@/components/GooglePassPreview";
 import { BidiText } from "@/components/BidiText";
 import {
   AppleWalletIcon,
   GoogleWalletIcon,
 } from "@/components/landing/WalletBrandIcons";
 import { qrSvgFor } from "@/lib/qr-svg";
-import { walletDesign } from "@/lib/wallet-card";
 
 const SHOPS = [
   {
@@ -20,14 +17,14 @@ const SHOPS = [
     ar: "كافيه",
     shopName: "Roast & Co.",
     shopNameAr: "روست آند كو",
+    monogram: "R",
     memberName: "Mariam",
     memberNameAr: "مريم",
     rewardLabel: "Free coffee",
     rewardLabelAr: "قهوة مجانية",
     count: 6,
     target: 8,
-    bg: "#534733",
-    strip: "/roast-and-co-strip.jpg",
+    bg: "#24211F",
     notifEn: (n: number, total: number, left: number) =>
       `+1 stamp! ${n} of ${total} — ${left} more for a free coffee.`,
     notifAr: (n: number, total: number, left: number) =>
@@ -41,14 +38,14 @@ const SHOPS = [
     ar: "صالون",
     shopName: "Nakhla Salon",
     shopNameAr: "صالون نخلة",
+    monogram: "N",
     memberName: "Youssef",
     memberNameAr: "يوسف",
     rewardLabel: "Free trim",
     rewardLabelAr: "حلاقة مجانية",
     count: 4,
     target: 6,
-    bg: "#703830",
-    strip: "/nakhla-salon-strip.jpg",
+    bg: "#24211F",
     notifEn: (n: number, total: number, left: number) =>
       `+1 stamp! ${n} of ${total} — ${left} more for a free trim.`,
     notifAr: (n: number, total: number, left: number) =>
@@ -62,14 +59,14 @@ const SHOPS = [
     ar: "مطعم",
     shopName: "Zeit & Zaatar",
     shopNameAr: "زيت وزعتر",
+    monogram: "Z",
     memberName: "Hana",
     memberNameAr: "هناء",
     rewardLabel: "Free mezze",
     rewardLabelAr: "مزة مجانية",
     count: 7,
     target: 10,
-    bg: "#304A68",
-    strip: "/zeit-zaatar-strip.jpg",
+    bg: "#24211F",
     notifEn: (n: number, total: number, left: number) =>
       `+1 stamp! ${n} of ${total} — ${left} more for a free mezze.`,
     notifAr: (n: number, total: number, left: number) =>
@@ -177,25 +174,24 @@ export function LandingHero() {
     () => qrSvgFor("https://seal-eg.vercel.app/c/R_KIsgX9t-8QFsxC", { margin: 1 }),
     []
   );
-  const design = walletDesign({ brand_color: shop.bg });
 
   return (
     <section className="relative overflow-x-clip border-b border-[#E7DFD6]">
-      <div className="max-w-6xl mx-auto px-5 md:px-8 pt-8 pb-12 lg:pt-10 lg:pb-14 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+      <div className="max-w-[1152px] mx-auto px-5 md:px-8 pt-8 pb-12 lg:pt-[72px] lg:pb-[88px] grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
         {/* Left Copy Column */}
         <div className="lg:col-span-6 space-y-6">
           <h1
-            className={`font-display text-[36px] sm:text-[46px] lg:text-[54px] font-bold text-[#24211F] max-w-[15ch] ${
+            className={`landing-hero-h1 font-display max-w-[672px] text-[36px] sm:text-[48px] lg:text-[56px] font-bold text-[#24211F] ${
               lang === "ar"
                 ? "leading-[1.35] tracking-normal"
-                : "leading-[1.08] tracking-[-0.03em]"
+                : "leading-[1.07] lg:leading-[60px] tracking-[-0.03em]"
             }`}
           >
             {t.headlineStart}{" "}
             <span className="text-[#A8532A]">{t.headlineAccent}</span>
           </h1>
 
-          <p className="text-[17px] sm:text-[18.5px] text-[#5C554E] leading-[1.6] max-w-[30rem]">
+          <p className="text-[16px] leading-[26px] text-[#5C554E] max-w-[576px]">
             <BidiText text={t.sub} lang={lang} />
           </p>
 
@@ -205,25 +201,25 @@ export function LandingHero() {
           >
             <Link
               href="/login?mode=signup"
-              className="w-full sm:w-auto inline-flex items-center justify-center h-[52px] px-7 rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[15.5px] font-semibold shadow-[0_6px_20px_rgba(168,83,42,0.24)] transition-all hover:-translate-y-px"
+              className="w-full sm:w-auto inline-flex items-center justify-center h-11 md:h-12 px-6 rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[15px] font-semibold shadow-[0_6px_20px_rgba(168,83,42,0.24)] transition-all hover:-translate-y-px"
             >
               {t.primary}
             </Link>
             <a
               href="#product"
-              className="w-full sm:w-auto inline-flex items-center justify-center h-11 sm:h-[52px] px-6 rounded-[12px] bg-transparent sm:bg-white border border-[#E7DFD6] hover:border-[#A8532A]/45 text-[#24211F] text-[15px] font-semibold transition-colors"
+              className="w-full sm:w-auto inline-flex items-center justify-center h-11 md:h-12 px-6 rounded-[12px] bg-transparent md:bg-white border border-[#E7DFD6] hover:border-[#A8532A]/45 text-[#24211F] text-[15px] font-semibold transition-colors"
             >
               {t.secondary}
             </a>
             <Link
               href="/demo"
-              className="inline-flex items-center justify-center h-11 px-2 text-[14.5px] font-semibold text-[#A8532A] hover:text-[#934621] underline underline-offset-4 transition-colors"
+              className="inline-flex items-center justify-center h-11 px-2 text-[14px] leading-[22px] font-semibold text-[#A8532A] hover:text-[#934621] underline underline-offset-4 transition-colors"
             >
               {t.shopDemo}
             </Link>
           </div>
 
-          <p className="text-[14px] text-[#5C554E] leading-[1.5]">
+          <p className="text-[14px] leading-[22px] text-[#5C554E]">
             <strong className="font-semibold text-[#24211F]">
               {t.pricePrefix}
             </strong>
@@ -238,7 +234,7 @@ export function LandingHero() {
             <div
               role="group"
               aria-label={t.tabLabel}
-              className="flex lg:hidden w-full items-center gap-1 p-1 mb-3 rounded-[12px] bg-white border border-[#E7DFD6]"
+              className="flex lg:hidden w-full items-center gap-1 p-1 mb-3 rounded-full bg-white border border-[#E7DFD6]"
             >
               {SHOPS.map((s, i) => (
                 <button
@@ -250,7 +246,7 @@ export function LandingHero() {
                     setNotifKey((k) => k + 1);
                   }}
                   aria-pressed={i === active}
-                  className={`flex-1 h-9 px-2 rounded-[9px] text-[12px] font-medium transition-colors cursor-pointer ${
+                  className={`flex-1 h-8 px-2 rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
                     i === active
                       ? "bg-[#A8532A] text-white"
                       : "text-[#5C554E] hover:text-[#24211F]"
@@ -263,76 +259,120 @@ export function LandingHero() {
 
             <div
               aria-hidden="true"
-              className="absolute -inset-x-5 -inset-y-3 rounded-[38px] bg-[#EFE8DF] border border-[#E7DFD6] -z-10"
+              className="absolute -inset-x-5 -inset-y-3 rounded-[24px] bg-white border border-[#E7DFD6] -z-10"
             />
 
             <PhoneFrame lang={lang} platform={walletPlatform}>
-              <div className="px-2.5 pb-3 pt-0.5 space-y-2.5 transition-opacity duration-200">
+              <div className="px-2.5 pb-2.5 pt-0.5 space-y-2 transition-opacity duration-200">
                 {/* Notification banner with restored seal-drop animation */}
                 <div
                   key={notifKey}
-                  className="seal-notif z-10 rounded-[15px] bg-[#F4F3F1] border border-black/[0.06] px-2.5 py-2 shadow-[0_4px_12px_rgba(36,33,31,0.08)]"
+                  className="seal-notif z-10 rounded-[12px] bg-[#F7F3EF] border border-[#E7DFD6] px-2.5 py-2 shadow-[0_4px_12px_rgba(36,33,31,0.08)]"
                 >
                   <div className="flex items-start gap-2.5">
                     <span
-                      className="w-8 h-8 rounded-[9px] text-white inline-flex items-center justify-center shrink-0 mt-0.5"
+                      className="w-8 h-8 rounded-[12px] text-white inline-flex items-center justify-center shrink-0 mt-0.5"
                       style={{ backgroundColor: shop.bg }}
                     >
                       <ShopBrandGlyph id={shop.id} />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-2">
-                        <p className="text-[11px] font-bold text-[#24211F] truncate">
+                        <p className="text-[12px] leading-[16px] font-bold text-[#24211F] truncate">
                           {displayShopName}
                         </p>
-                        <span className="text-[9.5px] text-[#78716C] shrink-0">
+                        <span className="text-[11px] text-[#78716C] shrink-0">
                           {t.notifTime}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-[10.5px] text-[#3A3531] leading-[1.35] tabular-nums">
+                      <p className="mt-0.5 text-[11px] text-[#3A3531] leading-[1.35] tabular-nums">
                         {notifMessage}
                       </p>
                     </div>
                   </div>
                 </div>
 
-                {walletPlatform === "apple" ? (
-                  <WalletPassPreview
-                    key={`apple-${shop.id}`}
-                    shopName={displayShopName}
-                    logoUrl={null}
-                    stripUrl={shop.strip}
-                    memberName={lang === "ar" ? shop.memberNameAr : shop.memberName}
-                    rewardLabel={displayReward}
-                    count={currentCount}
-                    target={shop.target}
-                    mode="stamps"
-                    bg={design.bg}
-                    fg={design.fg}
-                    labelColor={design.label}
-                    qrSvg={qrSvg}
-                    lang={lang}
-                    code="4021 8837 1190"
-                  />
-                ) : (
-                  <div className="py-1">
-                    <GooglePassPreview
-                      key={`google-${shop.id}`}
-                      shopName={displayShopName}
-                      logoUrl={null}
-                      stripUrl={shop.strip}
-                      memberName={lang === "ar" ? shop.memberNameAr : shop.memberName}
-                      rewardLabel={displayReward}
-                      count={currentCount}
-                      target={shop.target}
-                      mode="stamps"
-                      bg={design.bg}
-                      qrSvg={qrSvg}
-                      code="4021 8837 1190"
-                      lang={lang}
+                {/* L17: Hero Loyalty Card (#24211F, 22px stamp dots, 72px QR) */}
+                <div
+                  dir={lang === "ar" ? "rtl" : "ltr"}
+                  className="rounded-[24px] bg-[#24211F] text-white p-4 space-y-3.5 shadow-[0_14px_30px_rgba(36,33,31,0.22)]"
+                >
+                  {/* Header: Monogram + Shop Name | Counter */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-8 h-8 rounded-[12px] bg-[#A8532A] text-white text-[14px] font-bold inline-flex items-center justify-center shrink-0">
+                        {shop.monogram}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[14px] leading-[18px] font-bold text-white truncate">
+                          {displayShopName}
+                        </p>
+                        <p className="text-[11px] leading-[14px] text-[#E3C6A8]">
+                          {walletPlatform === "apple" ? t.appleWallet : t.googleWallet}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-end shrink-0">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-white/62">
+                        {lang === "ar" ? "الأختام" : "Stamps"}
+                      </p>
+                      <p className="text-[16px] font-bold tabular-nums leading-tight" dir="ltr">
+                        {currentCount} <span className="text-white/55">/</span> {shop.target}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* 8 Stamp Dots (22px, filled #A8532A, empty 1px rgba(255,255,255,0.25) ring) */}
+                  <div className="space-y-2 pt-1 border-t border-white/10">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      {Array.from({ length: shop.target }, (_, idx) => {
+                        const filled = idx < currentCount;
+                        return (
+                          <span
+                            key={idx}
+                            aria-hidden="true"
+                            className={`w-[22px] h-[22px] rounded-full inline-flex items-center justify-center text-[11px] font-bold transition-colors ${
+                              filled
+                                ? "bg-[#A8532A] text-white"
+                                : "border border-white/25 text-white/40"
+                            }`}
+                          >
+                            {filled ? "✓" : ""}
+                          </span>
+                        );
+                      })}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[12px] leading-[18px]">
+                      <span className="text-white/62">
+                        {lang === "ar" ? "المكافأة" : "Reward"}
+                      </span>
+                      <span className="font-semibold text-[#E3C6A8] truncate">
+                        {displayReward}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Bottom-aligned 72x72 QR + 11px caption */}
+                  <div className="pt-1 border-t border-white/10 flex items-end justify-between gap-3">
+                    <div className="space-y-0.5 min-w-0">
+                      <p className="text-[11px] uppercase tracking-[0.04em] text-white/62">
+                        {lang === "ar" ? "العميل" : "Member"}
+                      </p>
+                      <p className="text-[13px] font-semibold text-white truncate">
+                        {lang === "ar" ? shop.memberNameAr : shop.memberName}
+                      </p>
+                      <p className="text-[11px] text-white/62">
+                        {lang === "ar" ? "امسح الكود عند الكاشير" : "Scan at counter"}
+                      </p>
+                    </div>
+                    <div
+                      className="w-[72px] h-[72px] rounded-[12px] bg-white p-1.5 shrink-0 overflow-hidden"
+                      role="img"
+                      aria-label={lang === "ar" ? "كود QR" : "QR code"}
+                      dangerouslySetInnerHTML={{ __html: qrSvg }}
                     />
                   </div>
-                )}
+                </div>
               </div>
             </PhoneFrame>
 
@@ -342,7 +382,7 @@ export function LandingHero() {
               <div
                 role="group"
                 aria-label={t.walletToggleLabel}
-                className="grid grid-cols-2 w-full items-center gap-1 p-1 rounded-[13px] bg-white border border-[#E7DFD6] shadow-[0_2px_8px_rgba(36,33,31,0.04)]"
+                className="grid grid-cols-2 w-full items-center gap-1 p-1 rounded-[12px] bg-white border border-[#E7DFD6] shadow-[0_2px_8px_rgba(36,33,31,0.04)]"
               >
                 {(["apple", "google"] as const).map((platform) => {
                   const selected = walletPlatform === platform;
@@ -352,16 +392,16 @@ export function LandingHero() {
                       type="button"
                       onClick={() => setWalletPlatform(platform)}
                       aria-pressed={selected}
-                      className={`h-10 px-2.5 rounded-[10px] text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                      className={`h-10 px-2.5 rounded-[12px] text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
                         selected
                           ? "bg-[#24211F] text-white shadow-[0_2px_6px_rgba(36,33,31,0.18)]"
                           : "text-[#5C554E] hover:text-[#24211F] hover:bg-[#F7F3EF]"
                       }`}
                     >
                       {platform === "apple" ? (
-                        <AppleWalletIcon className="w-[19px] h-[16px] shrink-0" />
+                        <AppleWalletIcon className="w-[20px] h-[17px] shrink-0" />
                       ) : (
-                        <GoogleWalletIcon className="w-[19px] h-[16px] shrink-0" />
+                        <GoogleWalletIcon className="w-[20px] h-[17px] shrink-0" />
                       )}
                       <bdi dir="ltr">
                         {platform === "apple" ? t.appleWallet : t.googleWallet}
@@ -377,7 +417,7 @@ export function LandingHero() {
                   setExtraStamps((n) => (isReady ? 0 : n + 1));
                   setNotifKey((k) => k + 1);
                 }}
-                className="w-full h-10 px-4 rounded-[12px] text-[13.5px] font-semibold transition-colors cursor-pointer bg-transparent border border-[#E7DFD6] text-[#A8532A] hover:bg-[#A8532A]/5"
+                className="w-full h-10 px-4 rounded-[12px] text-[14px] font-semibold transition-colors cursor-pointer bg-transparent border border-[#E7DFD6] text-[#A8532A] hover:bg-[#A8532A]/5"
               >
                 {isReady ? t.resetDemo : t.tryStamp}
               </button>
@@ -398,7 +438,7 @@ export function LandingHero() {
                       setNotifKey((k) => k + 1);
                     }}
                     aria-pressed={i === active}
-                    className={`flex-1 h-9 px-2.5 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`flex-1 h-8 px-2.5 rounded-full text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                       i === active
                         ? "bg-[#A8532A] text-white"
                         : "text-[#5C554E] hover:text-[#24211F]"
@@ -409,7 +449,7 @@ export function LandingHero() {
                 ))}
               </div>
 
-              <p className="text-[11.5px] text-[#78716C] text-center">{t.liveNote}</p>
+              <p className="text-[12px] leading-[18px] text-[#78716C] text-center">{t.liveNote}</p>
             </div>
           </div>
         </div>
@@ -463,10 +503,10 @@ function PhoneFrame({
 }) {
   const isApple = platform === "apple";
   return (
-    <div className="relative rounded-[38px] bg-[#24211F] p-[8px] shadow-[0_22px_50px_rgba(36,33,31,0.18)] ring-1 ring-black/10 dark:ring-white/15">
+    <div className="relative max-h-[560px] lg:max-h-none overflow-hidden rounded-[24px] bg-[#24211F] p-[8px] shadow-[0_22px_50px_rgba(36,33,31,0.18)] ring-1 ring-black/10 dark:ring-white/15">
       <div
-        className={`preserve-light relative rounded-[30px] overflow-hidden transition-colors duration-200 ${
-          isApple ? "bg-[#F2F2F7]" : "bg-white"
+        className={`preserve-light relative rounded-[24px] overflow-hidden transition-colors duration-200 ${
+          isApple ? "bg-[#F4F1ED]" : "bg-white"
         }`}
       >
         {/* Status bar — Dynamic Island for Apple, Punch-hole for Android */}

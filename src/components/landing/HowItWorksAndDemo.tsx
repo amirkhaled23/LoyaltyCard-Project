@@ -13,16 +13,16 @@ export function HowItWorksSection() {
   const miniQr = useMemo(() => qrSvgFor(DEMO_CARD_URL, { margin: 1 }), []);
 
   return (
-    <section id="how-it-works" className="py-16 md:py-22 bg-white border-b border-[#E7DFD6]">
-      <div className="max-w-6xl mx-auto px-5 md:px-8">
-        <div data-reveal className="max-w-xl mb-10 md:mb-12">
-          <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#A8532A] mb-2">
+    <section id="how-it-works" className="py-16 md:py-[88px] bg-white border-b border-[#E7DFD6]">
+      <div className="max-w-[1152px] mx-auto px-5 md:px-8">
+        <div data-reveal className="mb-10 md:mb-12">
+          <p className="eyebrow mb-2">
             {t.eyebrow}
           </p>
-          <h2 className="font-display text-[30px] md:text-[40px] font-bold tracking-[-0.025em] leading-[1.12] text-[#24211F]">
+          <h2 className="font-display max-w-[672px] text-[30px] md:text-[40px] font-bold tracking-[-0.025em] leading-[1.1] text-[#24211F]">
             {t.title}
           </h2>
-          <p className="mt-2.5 text-[16px] text-[#5C554E] leading-[1.6]">
+          <p className="mt-2.5 max-w-[576px] text-[16px] text-[#5C554E] leading-[26px]">
             {t.subtitle}
           </p>
         </div>
@@ -33,23 +33,23 @@ export function HowItWorksSection() {
               key={step.id}
               data-reveal
               style={{ ["--reveal-i" as string]: idx } as React.CSSProperties}
-              className="rounded-[20px] bg-[#F7F3EF] border border-[#E7DFD6] p-6 flex flex-col gap-5"
+              className="rounded-[24px] bg-[#F7F3EF] border border-[#E7DFD6] p-5 md:p-6 flex flex-col gap-5"
             >
               {/* Visual Mini-Preview */}
-              <div className="preserve-light h-[112px] rounded-[14px] bg-white border border-[#E7DFD6] flex items-center justify-center px-4">
+              <div className="preserve-light h-[112px] rounded-[12px] bg-white border border-[#E7DFD6] flex items-center justify-center px-4">
                 {step.id === "join" && (
                   <div className="flex items-center gap-4">
                     <div
-                      className="w-[74px] h-[74px] rounded-[10px] border border-[#E7DFD6] p-1 bg-white overflow-hidden shrink-0"
+                      className="w-[74px] h-[74px] rounded-[12px] border border-[#E7DFD6] p-1 bg-white overflow-hidden shrink-0"
                       role="img"
                       aria-label={ar ? "كود QR تجريبي" : "Sample QR code"}
                       dangerouslySetInnerHTML={{ __html: miniQr }}
                     />
                     <div className="space-y-1">
-                      <p className="text-[12px] font-bold text-[#24211F]">
+                      <p className="text-[12px] leading-[18px] font-bold text-[#24211F]">
                         {ar ? "امسح وابدأ" : "Scan & save"}
                       </p>
-                      <p className="text-[11px] text-[#5C554E]">
+                      <p className="text-[12px] leading-[18px] text-[#5C554E]">
                         {ar ? "الاسم + رقم الموبايل" : "Name + phone"}
                       </p>
                     </div>
@@ -58,7 +58,7 @@ export function HowItWorksSection() {
 
                 {step.id === "collect" && (
                   <div className="w-full max-w-[200px] space-y-2.5">
-                    <div className="flex items-center justify-between text-[11px] font-semibold text-[#5C554E]">
+                    <div className="flex items-center justify-between text-[12px] leading-[18px] font-semibold text-[#5C554E]">
                       <span>{ar ? "روست آند كو" : "Roast & Co."}</span>
                       <span className="tabular-nums text-[#24211F]" dir="ltr">6 / 8</span>
                     </div>
@@ -68,7 +68,7 @@ export function HowItWorksSection() {
                         return (
                           <span
                             key={i}
-                            className={`h-7 rounded-full flex items-center justify-center text-[11px] font-bold ${
+                            className={`h-7 rounded-full flex items-center justify-center text-[12px] leading-[18px] font-bold ${
                               filled
                                 ? "bg-[#A8532A] text-white"
                                 : "bg-[#F7F3EF] border border-[#E7DFD6] text-[#9A9086]"
@@ -84,7 +84,7 @@ export function HowItWorksSection() {
 
                 {step.id === "reward" && (
                   <div className="w-full max-w-[210px] rounded-[12px] bg-[#24211F] text-white p-3.5 flex items-center gap-3 shadow-[0_6px_16px_rgba(36,33,31,0.14)]">
-                    <span className="w-9 h-9 rounded-[10px] bg-[#A8532A] text-white inline-flex items-center justify-center shrink-0">
+                    <span className="w-9 h-9 rounded-[12px] bg-[#A8532A] text-white inline-flex items-center justify-center shrink-0">
                       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <rect x="3" y="8" width="18" height="4" rx="1" />
                         <path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
@@ -92,10 +92,10 @@ export function HowItWorksSection() {
                       </svg>
                     </span>
                     <div className="min-w-0">
-                      <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#D9B99F]">
+                      <p className="text-[12px] leading-[18px] font-bold uppercase tracking-[0.08em] text-[#E3C6A8]">
                         {ar ? "مكافأة جاهزة" : "Unlocked"}
                       </p>
-                      <p className="text-[13px] font-bold truncate">
+                      <p className="text-[14px] leading-[22px] font-bold truncate">
                         {ar ? "قهوة مجانية" : "Free coffee"}
                       </p>
                     </div>
@@ -106,14 +106,14 @@ export function HowItWorksSection() {
               {/* Concise Copy */}
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2.5">
-                  <span className="text-[12px] font-bold text-[#A8532A] tabular-nums" dir="ltr">
+                  <span className="text-[12px] leading-[18px] font-bold text-[#A8532A] tabular-nums" dir="ltr">
                     {step.num}
                   </span>
-                  <h3 className="font-display text-[19px] font-bold text-[#24211F]">
+                  <h3 className="font-display text-[22px] leading-[28px] tracking-[-0.01em] font-bold text-[#24211F]">
                     {step.title}
                   </h3>
                 </div>
-                <p className="text-[14.5px] text-[#5C554E] leading-[1.55]">
+                <p className="text-[14px] leading-[22px] text-[#5C554E]">
                   <BidiText text={step.desc} lang={lang} />
                 </p>
               </div>

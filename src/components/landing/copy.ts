@@ -59,6 +59,7 @@ export const landingCopy = {
         { id: "card", label: "Customer Card" },
         { id: "staff", label: "Staff Counter" },
         { id: "dashboard", label: "Owner Dashboard" },
+        { id: "reviews", label: "Review Shield" },
       ],
       card: {
         title: "A branded card guests keep on their phone",
@@ -90,6 +91,16 @@ export const landingCopy = {
         ],
         previewNote: "Representative preview (sample data)",
       },
+      reviews: {
+        title: "Route happy guests to Google Maps",
+        desc: "4–5 star ratings open Google Reviews; 1–3 star feedback stays private in Seal.",
+        bullets: [
+          "Positive ratings boost Google Maps",
+          "Low ratings stay private for follow-up",
+          "Built right into the card flow",
+        ],
+        previewNote: "Interactive preview — tap a star rating",
+      },
       liveBar: {
         badge: "Live Sandbox",
         title: "Try a real Seal card on your phone",
@@ -103,18 +114,38 @@ export const landingCopy = {
       eyebrow: "Key Features",
       title: "Built to bring guests back.",
       subtitle: "Everything essential for daily loyalty — without legacy POS bloat.",
-      wallets: {
-        title: "Apple Wallet, Google Wallet & Web Card",
-        desc: "Built for smartphone wallets with a fast browser card that works on every phone.",
-        statusGoogle: "Google Wallet: Live for Android guests",
-        statusApple: "Apple Wallet, Google Wallet and a web card",
-        statusWeb: "Web Card: Works immediately on iPhone & Android",
-      },
-      programs: {
-        title: "Stamps, Points & Happy Hour",
-        desc: "Run classic stamp cards, EGP spend points, or automatic Happy Hour 2× rewards.",
-        chips: ["Stamp cards", "Spend points", "Happy Hour 2×"],
-      },
+      blocks: [
+        {
+          id: "wallets",
+          title: "Apple Wallet, Google Wallet & Web Card",
+          desc: "Digital cards work in smartphone wallets and any mobile browser.",
+          bullets: [
+            "Apple Wallet pass ready",
+            "Google Wallet live now",
+            "Instant browser card fallback",
+          ],
+        },
+        {
+          id: "programs",
+          title: "Stamps, Points & Happy Hour",
+          desc: "Run stamp cards, spend points, or automatic 2× Happy Hour.",
+          bullets: [
+            "Stamps or spend points",
+            "Happy Hour 2× boosts",
+            "Custom reward milestones",
+          ],
+        },
+        {
+          id: "operations",
+          title: "Operations & Customer List",
+          desc: "PIN staff screen, offline mode, automated alerts, and CSV export.",
+          bullets: [
+            "PIN offline staff screen",
+            "Birthday & win-back alerts",
+            "Own your CSV list",
+          ],
+        },
+      ],
       shield: {
         badge: "Reputation",
         title: "Smart Review Shield",
@@ -125,23 +156,6 @@ export const landingCopy = {
         badLabel: "1–3 Stars",
         badAction: "Saves privately in Seal for follow-up",
       },
-      essentials: [
-        {
-          id: "staff",
-          title: "PIN-protected offline-ready staff screen",
-          desc: "Daily stamp caps and cooldowns prevent abuse; offline actions sync when reconnected.",
-        },
-        {
-          id: "automations",
-          title: "Automated reminders & win-back",
-          desc: "Birthday alerts, lapsed-member nudges, and scheduled messages with honest reach counts.",
-        },
-        {
-          id: "export",
-          title: "You own your customer list",
-          desc: "Full member history, visit counts, and birthdays exportable to CSV in one click.",
-        },
-      ],
     },
     industries: {
       eyebrow: "Industries",
@@ -312,6 +326,7 @@ export const landingCopy = {
         { id: "card", label: "كارت العميل" },
         { id: "staff", label: "شاشة الكاشير" },
         { id: "dashboard", label: "لوحة التحكم" },
+        { id: "reviews", label: "درع التقييمات" },
       ],
       card: {
         title: "كارت بهوية محلك محفوظ في موبايل العميل",
@@ -343,6 +358,16 @@ export const landingCopy = {
         ],
         previewNote: "معاينة توضيحية ببيانات مثال",
       },
+      reviews: {
+        title: "وجّه العملاء السعداء لخرائط جوجل",
+        desc: "تقييم 4–5 نجوم يفتح خرائط جوجل، والتقييم الأقل يوصلك في سرية.",
+        bullets: [
+          "التقييمات الإيجابية ترفع ترتيبك على جوجل",
+          "الشكاوى بتوصلك جوّه سيل للمتابعة",
+          "مدمج مباشرة في رحلة العميل",
+        ],
+        previewNote: "معاينة تفاعلية — اضغط على التقييم",
+      },
       liveBar: {
         badge: "تجربة حية",
         title: "جرّب كارت سيل حقيقي على موبايلك",
@@ -356,18 +381,38 @@ export const landingCopy = {
       eyebrow: "المميزات الأساسية",
       title: "مصمم عشان عميلك يرجعلك تاني.",
       subtitle: "كل الأدوات اللي بتحتاجها يومياً بدون تعقيد أو أجهزة.",
-      wallets: {
-        title: "Apple Wallet و Google Wallet وكارت ويب",
-        desc: "مبني لمحافظ الموبايل مع كارت متصفح سريع يشتغل على أي تليفون.",
-        statusGoogle: "Google Wallet: شغّال حالياً لأجهزة أندرويد",
-        statusApple: "Apple Wallet و Google Wallet وكارت ويب",
-        statusWeb: "كارت الويب: يشتغل فوراً على آيفون وأندرويد",
-      },
-      programs: {
-        title: "أختام، نقاط و Happy Hour",
-        desc: "شغّل كارت أختام أو نقاط حسب الفاتورة، أو ساعة مضاعفة (2×) تلقائية.",
-        chips: ["أختام", "نقاط حسب الفاتورة", "Happy Hour 2×"],
-      },
+      blocks: [
+        {
+          id: "wallets",
+          title: "Apple Wallet و Google Wallet وكارت ويب",
+          desc: "كروت رقمية تشتغل في محافظ الموبايل وأي متصفح.",
+          bullets: [
+            "كارت Apple Wallet جاهز",
+            "Google Wallet شغال الآن",
+            "كارت متصفح فوري للجميع",
+          ],
+        },
+        {
+          id: "programs",
+          title: "أختام، نقاط و Happy Hour",
+          desc: "شغّل أختام أو نقاط فاتورة أو ساعة مضاعفة 2×.",
+          bullets: [
+            "أختام أو نقاط فاتورة",
+            "مضاعفة Happy Hour 2×",
+            "مكافآت مخصصة لمحلك",
+          ],
+        },
+        {
+          id: "operations",
+          title: "التشغيل وبيانات عملاءك",
+          desc: "شاشة كاشير أوفلاين، تنبيهات تلقائية، وتصدير CSV كامل.",
+          bullets: [
+            "شاشة PIN تشتغل أوفلاين",
+            "رسائل أعياد ميلاد وعودة",
+            "تصدير CSV بضغطة واحدة",
+          ],
+        },
+      ],
       shield: {
         badge: "سمعة محلك",
         title: "درع التقييمات الذكي",
@@ -378,23 +423,6 @@ export const landingCopy = {
         badLabel: "1–3 نجوم",
         badAction: "توصلك رسالة خاصة جوّه سيل للمتابعة",
       },
-      essentials: [
-        {
-          id: "staff",
-          title: "شاشة كاشير بكود PIN وتشتغل أوفلاين",
-          desc: "حد يومي ووقت انتظار لمنع التلاعب، ومزامنة تلقائية لما النت يرجع.",
-        },
-        {
-          id: "automations",
-          title: "تنبيهات تلقائية ورسائل عودة",
-          desc: "تذكيرات أعياد الميلاد والعملاء اللي غابوا ورسائل مجدولة بأرقام وصول حقيقية.",
-        },
-        {
-          id: "export",
-          title: "بيانات عملائك ملكك بالكامل",
-          desc: "سجل الزيارات والأرصدة وأعياد الميلاد متاحة للتصدير CSV في أي وقت.",
-        },
-      ],
     },
     industries: {
       eyebrow: "القطاعات",

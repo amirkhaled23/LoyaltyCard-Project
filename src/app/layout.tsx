@@ -45,7 +45,7 @@ export const viewport: Viewport = {
   themeColor: "#F7F3EF",
 };
 
-const LANG_INIT_SCRIPT = `(function(){try{var p=location.pathname;var c=p.indexOf("/j/")===0||p.indexOf("/c/")===0?"stamp_card_lang":"stamp_lang";var m=document.cookie.match(new RegExp("(?:^|; )"+c+"=(ar|en)"));if(m&&m[1]==="ar"){document.documentElement.lang="ar";document.documentElement.dir="rtl";}}catch(e){}})();`;
+const LANG_INIT_SCRIPT = `(function(){try{var p=location.pathname;var c=p.indexOf("/j/")===0||p.indexOf("/c/")===0?"stamp_card_lang":"stamp_lang";var m=document.cookie.match(new RegExp("(?:^|; )"+c+"=(ar|en)"));if(!m&&c==="stamp_lang"){m=document.cookie.match(/(?:^|; )stamp_card_lang=(ar|en)/);}if(m&&m[1]==="ar"){document.documentElement.lang="ar";document.documentElement.dir="rtl";}}catch(e){}})();`;
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("seal_theme");if(!t){var m=document.cookie.match(/(?:^|; )seal_theme=(dark|light)/);if(m)t=m[1];}if(t==="dark"){document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark";}}catch(e){}})();`;
 
 export default function RootLayout({
