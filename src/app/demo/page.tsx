@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { LANG_COOKIE } from "@/lib/i18n";
 import { DemoClient } from "./DemoClient";
 
 export const dynamic = "force-dynamic";
@@ -6,7 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Seal — 30-Second Instant Demo | جهّز ديمو كارت الولاء",
   description:
-    "Build a live loyalty card, Apple Wallet notification preview, QR, and Bio Link for any café in 30 seconds.",
+    "Build a live loyalty card, Wallet notification preview, QR, and Bio Link for any café in 30 seconds.",
 };
 
 export default async function DemoPage({
@@ -22,6 +24,10 @@ export default async function DemoPage({
     lng?: string;
   }>;
 }) {
+  const cookieStore = await cookies();
+  const initialLang: "ar" | "en" =
+    cookieStore.get(LANG_COOKIE)?.value === "ar" ? "ar" : "en";
+
   const sp = await searchParams;
   const rawName = typeof sp.name === "string" ? sp.name.trim().slice(0, 60) : "";
   const rawColor =
@@ -50,10 +56,11 @@ export default async function DemoPage({
 
   return (
     <DemoClient
+      initialLang={initialLang}
       initial={{
-        name: rawName || "كافيه النور",
+        name: rawName || (initialLang === "ar" ? "كافيه النور" : "Roast & Co."),
         color: rawColor,
-        reward: rawReward || "قهوة مجانية ☕",
+        reward: rawReward || (initialLang === "ar" ? "قهوة مجانية ☕" : "Free Coffee ☕"),
         target,
         mode,
         lat: hasCoords ? String(Number(latNum.toFixed(6))) : "",

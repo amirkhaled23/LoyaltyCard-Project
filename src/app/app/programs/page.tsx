@@ -3,7 +3,7 @@ import { createClient, getViewer } from "@/lib/supabase/server";
 import { AppSubHeader } from "@/components/AppSubHeader";
 import { CardDesignForm } from "@/components/CardDesignForm";
 import { loadShopSettings } from "@/lib/shop-settings";
-import { parseHappyHour, parseSpinWheel, parseVipTiers } from "@/lib/shop-extras";
+import { parseHappyHour } from "@/lib/shop-extras";
 import { parseMode } from "@/lib/loyalty";
 import { ProgramsHub } from "./ProgramsHub";
 
@@ -43,8 +43,6 @@ export default async function ProgramsPage({
         }}
         unit={unit}
         happyHour={parseHappyHour(loaded.shop.card_messages)}
-        vip={parseVipTiers(loaded.shop.card_messages, unit)}
-        spinWheel={parseSpinWheel(loaded.shop.card_messages, unit)}
         designNode={
           <CardDesignForm
             variant="edit"

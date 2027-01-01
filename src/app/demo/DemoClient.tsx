@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { CustomerCard } from "@/components/CustomerCard";
+import { useLanguage } from "@/lib/i18n";
 import { qrSvgFor } from "@/lib/qr-svg";
 import { BUSINESS_CATEGORIES, type BusinessCategory } from "@/lib/shop-extras";
 import { nearbyDefaultMessage } from "@/lib/card-messages";
@@ -76,6 +77,7 @@ function extractDominantColor(dataUrl: string): Promise<string | null> {
 
 export function DemoClient({
   initial,
+  initialLang = "en",
 }: {
   initial: {
     name: string;
@@ -86,8 +88,10 @@ export function DemoClient({
     lat: string;
     lng: string;
   };
+  initialLang?: "ar" | "en";
 }) {
-  const [lang, setLang] = useState<"ar" | "en">("ar");
+  const { lang: ctxLang, toggleLang } = useLanguage();
+  const lang: "ar" | "en" = ctxLang || initialLang;
   const ar = lang === "ar";
   const [mapsUrl, setMapsUrl] = useState("");
   const [mapsBusy, setMapsBusy] = useState(false);
@@ -110,9 +114,9 @@ export function DemoClient({
     const origin =
       typeof window !== "undefined" ? window.location.origin : "https://seal-eg.vercel.app";
     const params = new URLSearchParams();
-    params.set("name", shopName.trim() || "كافيه النور");
+    params.set("name", shopName.trim() || (ar ? "كافيه النور" : "Roast & Co."));
     params.set("color", brandColor);
-    params.set("reward", rewardLabel.trim() || "قهوة مجانية");
+    params.set("reward", rewardLabel.trim() || (ar ? "قهوة مجانية" : "Free Coffee"));
     params.set("target", String(target));
     params.set("mode", mode);
     if (lat && lng) {
@@ -120,7 +124,7 @@ export function DemoClient({
       params.set("lng", lng);
     }
     return `${origin}/demo?${params.toString()}`;
-  }, [shopName, brandColor, rewardLabel, target, mode, lat, lng]);
+  }, [shopName, brandColor, rewardLabel, target, mode, lat, lng, ar]);
 
   const qrSvg = useMemo(() => {
     try {
@@ -220,279 +224,41 @@ export function DemoClient({
             </Link>
             <h1 className="font-display text-[24px] sm:text-[28px] font-bold text-[#1C1917]">
               {ar
-                ? "جهّز ديمو أي كافيه في 30 ثانية ⚡"
-                : "30-Second Instant Sales Demo ⚡"}
+                ? "شوف كارت محلك في 30 ثانية"
+                : "See your shop's card in 30 seconds"}
             </h1>
             <p className="text-[13.5px] text-[#57534E]">
               {ar
-                ? "حط لينك Google Maps واللوجو — وهتشوف الكارت وإشعار شاشة القفل وصفحة الـ Bio Link جاهزين تبعتهم لصاحب المحل فورًا."
-                : "Paste a Google Maps link and drop a logo to generate a live card, Wallet preview, QR, and shareable WhatsApp demo link."}
+                ? "عدّل الاسم أو اللون أو المكافأة وهتشوف المعاينة تتحدث فوراً."
+                : "Edit your shop name, color, or reward and watch the preview update instantly."}
             </p>
           </div>
           <button
             type="button"
-            onClick={() => setLang((prev) => (prev === "ar" ? "en" : "ar"))}
+            onClick={toggleLang}
             className="min-h-[40px] px-3.5 rounded-full bg-white border border-[#EAE4DC] text-[13px] font-semibold text-[#1C1917] cursor-pointer"
           >
             {ar ? "EN" : "عربي"}
           </button>
         </header>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Controls Column */}
-          <section className="lg:col-span-5 bg-white rounded-[22px] border border-[#EAE4DC] p-5 space-y-4">
-            {/* Google Maps auto-fill */}
-            <div className="rounded-[14px] bg-[#FFF8F3] border border-[#A8532A]/25 p-3.5 space-y-2">
-              <label className="block text-[13px] font-bold text-[#934621]">
-                {ar
-                  ? "1. الصق رابط Google Maps للمحل"
-                  : "1. Paste Google Maps link"}
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="url"
-                  dir="ltr"
-                  value={mapsUrl}
-                  onChange={(e) => setMapsUrl(e.target.value)}
-                  placeholder="https://maps.app.goo.gl/..."
-                  className="flex-1 min-w-0 h-[44px] px-3 rounded-[10px] border border-[#EAE4DC] bg-white text-[13px]"
-                />
-                <button
-                  type="button"
-                  disabled={mapsBusy || !mapsUrl.trim()}
-                  onClick={() => void handleResolveMaps()}
-                  className="shrink-0 h-[44px] px-4 rounded-[10px] bg-[#A8532A] hover:bg-[#934621] text-white text-[13px] font-semibold cursor-pointer disabled:opacity-60"
-                >
-                  {mapsBusy ? "…" : ar ? "اسحب" : "Fetch"}
-                </button>
-              </div>
-              {mapsStatus && (
-                <p
-                  className={`text-[12px] font-medium ${
-                    mapsStatus.ok ? "text-[#1F7A4D]" : "text-[#C0362C]"
-                  }`}
-                >
-                  {mapsStatus.text}
-                </p>
-              )}
-              {lat && lng && (
-                <p className="text-[11.5px] text-[#57534E] tabular-nums" dir="ltr">
-                  📍 {lat}, {lng}
-                </p>
-              )}
-            </div>
-
-            {/* Shop Name */}
-            <div>
-              <label className="block text-[13px] font-semibold text-[#1C1917] mb-1">
-                {ar ? "اسم المحل" : "Shop name"}
-              </label>
-              <input
-                type="text"
-                value={shopName}
-                onChange={(e) => setShopName(e.target.value)}
-                className="w-full h-[46px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px]"
-              />
-            </div>
-
-            {/* Business Category */}
-            <div>
-              <label className="block text-[13px] font-semibold text-[#1C1917] mb-1">
-                {ar ? "نوع النشاط (لإشعارات اللوكيشن)" : "Business category"}
-              </label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value as BusinessCategory)}
-                className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13.5px]"
-              >
-                {BUSINESS_CATEGORIES.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.icon} {ar ? cat.labelAr : cat.labelEn}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Logo Upload */}
-            <div>
-              <label className="block text-[13px] font-semibold text-[#1C1917] mb-1">
-                {ar
-                  ? "2. لوجو المحل (بيسحب لون البراند تلقائي 🎨)"
-                  : "2. Shop logo (auto-picks brand color 🎨)"}
-              </label>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => handleLogoUpload(e.target.files?.[0] || null)}
-                className="block w-full text-[12.5px] text-[#57534E] file:me-3 file:py-2 file:px-3.5 file:rounded-[10px] file:border file:border-[#EAE4DC] file:bg-[#FBF8F4] file:text-[12.5px] file:font-semibold file:text-[#1C1917] file:cursor-pointer"
-              />
-            </div>
-
-            {/* Brand Color */}
-            <div className="space-y-1.5">
-              <label className="block text-[13px] font-semibold text-[#1C1917]">
-                {ar ? "لون البراند" : "Brand color"}
-              </label>
-              <div className="flex flex-wrap items-center gap-2">
-                {COLOR_SWATCHES.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    aria-label={c}
-                    onClick={() => setBrandColor(c)}
-                    className={`w-8 h-8 rounded-full cursor-pointer border-2 transition-transform ${
-                      brandColor.toUpperCase() === c
-                        ? "border-[#1C1917] scale-110"
-                        : "border-white shadow-sm"
-                    }`}
-                    style={{ backgroundColor: c }}
-                  />
-                ))}
-                <input
-                  type="color"
-                  value={brandColor}
-                  onChange={(e) => setBrandColor(e.target.value)}
-                  className="w-9 h-9 rounded-[8px] border border-[#EAE4DC] cursor-pointer bg-white"
-                />
-              </div>
-            </div>
-
-            {/* Mode + Target + Reward */}
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="block text-[12.5px] font-semibold text-[#1C1917] mb-1">
-                  {ar ? "نوع الكارت" : "Card type"}
-                </label>
-                <select
-                  value={mode}
-                  onChange={(e) => {
-                    const next = e.target.value === "points" ? "points" : "stamps";
-                    setMode(next);
-                    if (next === "points") {
-                      setTarget(500);
-                      setDemoCount(150);
-                    } else {
-                      setTarget(6);
-                      setDemoCount(3);
-                    }
-                  }}
-                  className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13.5px]"
-                >
-                  <option value="stamps">{ar ? "أختام (Stamps)" : "Stamps"}</option>
-                  <option value="points">{ar ? "نقاط (Points)" : "Points"}</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-[12.5px] font-semibold text-[#1C1917] mb-1">
-                  {ar ? "الهدف" : "Target"}
-                </label>
-                <input
-                  type="number"
-                  dir="ltr"
-                  min={mode === "points" ? 20 : 2}
-                  max={mode === "points" ? 10000 : 20}
-                  value={target}
-                  onChange={(e) =>
-                    setTarget(Math.max(2, Number(e.target.value) || (mode === "points" ? 500 : 6)))
-                  }
-                  className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13.5px] tabular-nums"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-[13px] font-semibold text-[#1C1917] mb-1">
-                {ar ? "المكافأة" : "Reward"}
-              </label>
-              <input
-                type="text"
-                value={rewardLabel}
-                onChange={(e) => setRewardLabel(e.target.value)}
-                className="w-full h-[46px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px]"
-              />
-            </div>
-
-            {/* Interactive Stamp Tester */}
-            <div className="pt-2 border-t border-[#EAE4DC] flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setDemoCount((c) => Math.min(maxDemo, c + step))}
-                className="flex-1 min-h-[44px] px-4 rounded-[12px] bg-[#1C1917] text-white text-[13.5px] font-semibold cursor-pointer"
-              >
-                {ar
-                  ? mode === "points"
-                    ? "+50 نقطة تجريبية"
-                    : "+1 ختم تجريبي"
-                  : mode === "points"
-                    ? "+50 test points"
-                    : "+1 test stamp"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setDemoCount(0)}
-                className="min-h-[44px] px-4 rounded-[12px] bg-[#FBF8F4] border border-[#EAE4DC] text-[13px] font-semibold text-[#1C1917] cursor-pointer"
-              >
-                {ar ? "تصفير" : "Reset"}
-              </button>
-            </div>
-
-            {/* 1-Tap Share Bar */}
-            <div className="space-y-2 pt-2 border-t border-[#EAE4DC]">
-              <a
-                href={whatsappHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full min-h-[48px] px-4 rounded-[14px] bg-[#1F7A4D] hover:bg-[#19653F] text-white text-[14px] font-bold flex items-center justify-center gap-2 transition-colors"
-              >
-                <span>💬</span>
-                {ar
-                  ? "ابعت الديمو لصاحب المحل على واتساب"
-                  : "Send demo on WhatsApp"}
-              </a>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    void navigator.clipboard?.writeText(shareUrl);
-                    setCopiedLink(true);
-                    setTimeout(() => setCopiedLink(false), 1800);
-                  }}
-                  className="flex-1 min-h-[42px] px-3 rounded-[12px] bg-white border border-[#EAE4DC] text-[13px] font-semibold text-[#1C1917] cursor-pointer"
-                >
-                  {copiedLink
-                    ? ar
-                      ? "تم النسخ ✓"
-                      : "Copied ✓"
-                    : ar
-                      ? "نسخ رابط الديمو"
-                      : "Copy demo link"}
-                </button>
-                <Link
-                  href="/login?mode=signup"
-                  className="flex-1 min-h-[42px] px-3 rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[13px] font-semibold inline-flex items-center justify-center"
-                >
-                  {ar ? "ابدأ مجانًا →" : "Start free →"}
-                </Link>
-              </div>
-            </div>
-          </section>
-
-          {/* Live Preview Column */}
-          <section className="lg:col-span-7 space-y-4">
+        <div className="space-y-6">
+          {/* Live Preview FIRST (desktop & mobile) */}
+          <section className="space-y-4">
             {/* Preview Mode Tabs */}
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-2">
               {(
                 [
-                  ["card", ar ? "كارت الولاء الحي" : "Live Loyalty Card"],
-                  ["wallet", ar ? "إشعار Apple Wallet" : "Apple Wallet Alerts"],
-                  ["bio", ar ? "Bio Link + QR الكاشير" : "Bio Link + Counter QR"],
+                  ["card", ar ? "معاينة الكارت" : "Card Preview"],
+                  ["wallet", ar ? "معاينة تنبيهات المحفظة" : "Wallet Alerts Preview"],
+                  ["bio", ar ? "معاينة Bio Link و QR" : "Bio Link & QR Preview"],
                 ] as const
               ).map(([k, label]) => (
                 <button
                   key={k}
                   type="button"
                   onClick={() => setPreviewTab(k)}
-                  className={`min-h-[42px] px-4 rounded-[12px] text-[13px] font-semibold border cursor-pointer transition-colors ${
+                  className={`min-h-[40px] px-4 rounded-[12px] text-[13px] font-semibold border cursor-pointer transition-colors ${
                     previewTab === k
                       ? "bg-[#1C1917] text-white border-[#1C1917]"
                       : "bg-white text-[#57534E] border-[#EAE4DC]"
@@ -510,8 +276,8 @@ export function DemoClient({
                   shopName={displayName}
                   logoUrl={logoUrl}
                   brandColor={brandColor}
-                  memberName={ar ? "أحمد (تجريبي)" : "Ahmed (Demo)"}
-                  memberSince={ar ? "اليوم" : "Today"}
+                  memberName={ar ? `${displayName} — معاينة` : `${displayName} — Preview`}
+                  memberSince={ar ? "معاينة" : "Preview"}
                   stamps={mode === "stamps" ? demoCount : 0}
                   program={mode}
                   points={mode === "points" ? demoCount : 0}
@@ -576,7 +342,7 @@ export function DemoClient({
                     className="w-10 h-10 rounded-[10px] flex items-center justify-center font-bold text-white shrink-0 text-[18px]"
                     style={{ backgroundColor: "#1C1917" }}
                   >
-                    🎉
+                    +1
                   </div>
                   <div className="min-w-0 flex-1 text-start">
                     <div className="flex items-center justify-between gap-2">
@@ -588,10 +354,10 @@ export function DemoClient({
                     <p className="text-[12.5px] text-white/90 leading-snug">
                       {demoCount >= target
                         ? ar
-                          ? `مبروك يا بطل! مكافأتك جاهزة في ${displayName}: ${rewardLabel} 🎉🔥`
-                          : `Reward unlocked at ${displayName}: ${rewardLabel} 🎉`
+                          ? `مكافأتك جاهزة في ${displayName}: ${rewardLabel}`
+                          : `Reward unlocked at ${displayName}: ${rewardLabel}`
                         : ar
-                          ? `يا سلام! اتضافلك ${mode === "points" ? "نقط" : "ختم"} في ${displayName} — فاضلك ${Math.max(0, target - demoCount)} على ${rewardLabel} ☕🔥`
+                          ? `اتضافلك ${mode === "points" ? "نقط" : "ختم"} في ${displayName} — فاضلك ${Math.max(0, target - demoCount)} على ${rewardLabel}`
                           : `Earned at ${displayName} — ${Math.max(0, target - demoCount)} to go for ${rewardLabel}!`}
                     </p>
                   </div>
@@ -600,7 +366,7 @@ export function DemoClient({
             )}
 
             {previewTab === "bio" && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-[760px] mx-auto">
                 <div className="rounded-[22px] bg-[#F7F3ED] border border-[#EAE4DC] p-4 space-y-2.5">
                   <div
                     className="rounded-[16px] p-4 text-center text-white space-y-1.5"
@@ -624,22 +390,22 @@ export function DemoClient({
                     </p>
                   </div>
                   <div className="rounded-[12px] bg-white p-2.5 text-center text-[12.5px] font-bold text-[#1C1917] border border-[#EAE4DC]">
-                    {ar ? `🎁 كارت الولاء — ${rewardLabel}` : `🎁 Loyalty Card — ${rewardLabel}`}
+                    {ar ? `كارت الولاء — ${rewardLabel}` : `Loyalty Card — ${rewardLabel}`}
                   </div>
                   <div className="rounded-[12px] bg-white p-2.5 text-center text-[12.5px] font-semibold text-[#1C1917] border border-[#EAE4DC]">
-                    {ar ? "📖 المنيو" : "📖 Menu"}
-                  </div>
-                  <div className="rounded-[12px] bg-[#1F7A4D] p-2.5 text-center text-[12.5px] font-semibold text-white">
-                    {ar ? "💬 واتساب" : "💬 WhatsApp"}
+                    {ar ? "المنيو" : "Menu"}
                   </div>
                   <div className="rounded-[12px] bg-white p-2.5 text-center text-[12.5px] font-semibold text-[#1C1917] border border-[#EAE4DC]">
-                    {ar ? "📍 الموقع على الخريطة" : "📍 Directions"}
+                    {ar ? "واتساب" : "WhatsApp"}
+                  </div>
+                  <div className="rounded-[12px] bg-white p-2.5 text-center text-[12.5px] font-semibold text-[#1C1917] border border-[#EAE4DC]">
+                    {ar ? "الموقع على الخريطة" : "Directions"}
                   </div>
                 </div>
 
                 <div className="rounded-[22px] bg-white border border-[#EAE4DC] p-5 text-center flex flex-col items-center justify-center space-y-3">
                   <p className="text-[12px] font-bold uppercase tracking-wider text-[#57534E]">
-                    {ar ? "QR الكاشير الجاهز" : "Counter QR Preview"}
+                    {ar ? "معاينة QR الكاشير" : "Counter QR Preview"}
                   </p>
                   <p className="font-display text-[20px] font-bold text-[#1C1917]">
                     {displayName}
@@ -649,11 +415,245 @@ export function DemoClient({
                     dangerouslySetInnerHTML={{ __html: qrSvg }}
                   />
                   <p className="text-[11.5px] text-[#57534E]">
-                    {ar ? "امسح الكود وافتح الديمو على موبايلك" : "Scan to open this demo on a phone"}
+                    {ar ? "امسح الكود لفتح المعاينة على موبايلك" : "Scan to open this preview on a phone"}
                   </p>
                 </div>
               </div>
             )}
+
+            {/* Action / Share Bar — AFTER the card, ONE primary filled button */}
+            <div className="max-w-[520px] mx-auto pt-1 flex flex-wrap items-center justify-center gap-2.5">
+              <Link
+                href="/login?mode=signup"
+                className="min-h-[44px] px-6 rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[14px] font-semibold inline-flex items-center justify-center transition-colors"
+              >
+                {ar ? "ابدأ التجربة المجانية" : "Start free trial"}
+              </Link>
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[44px] px-4 rounded-[12px] bg-transparent border border-[#EAE4DC] hover:border-[#A8532A]/40 text-[#1C1917] text-[13.5px] font-semibold inline-flex items-center justify-center transition-colors"
+              >
+                {ar ? "أرسل الديمو عبر واتساب" : "Send demo on WhatsApp"}
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(shareUrl);
+                  setCopiedLink(true);
+                  setTimeout(() => setCopiedLink(false), 1800);
+                }}
+                className="min-h-[44px] px-4 rounded-[12px] bg-transparent border border-[#EAE4DC] hover:border-[#A8532A]/40 text-[#1C1917] text-[13.5px] font-semibold cursor-pointer transition-colors"
+              >
+                {copiedLink
+                  ? ar
+                    ? "تم النسخ ✓"
+                    : "Copied ✓"
+                  : ar
+                    ? "نسخ رابط الديمو"
+                    : "Copy demo link"}
+              </button>
+            </div>
+          </section>
+
+          {/* Controls Section BELOW the card so live updates are visible above */}
+          <section className="max-w-[760px] mx-auto bg-white rounded-[22px] border border-[#EAE4DC] p-5 sm:p-6 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Shop Name */}
+              <div>
+                <label className="block text-[13px] font-semibold text-[#1C1917] mb-1">
+                  {ar ? "اسم المحل" : "Shop name"}
+                </label>
+                <input
+                  type="text"
+                  value={shopName}
+                  onChange={(e) => setShopName(e.target.value)}
+                  className="w-full h-[46px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px]"
+                />
+              </div>
+
+              {/* Business Category */}
+              <div>
+                <label className="block text-[13px] font-semibold text-[#1C1917] mb-1">
+                  {ar ? "نوع النشاط" : "Business category"}
+                </label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value as BusinessCategory)}
+                  className="w-full h-[46px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13.5px]"
+                >
+                  {BUSINESS_CATEGORIES.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.icon} {ar ? cat.labelAr : cat.labelEn}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+              {/* Logo Upload */}
+              <div>
+                <label className="block text-[13px] font-semibold text-[#1C1917] mb-1">
+                  {ar ? "لوجو المحل (اختياري)" : "Shop logo (optional)"}
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => handleLogoUpload(e.target.files?.[0] || null)}
+                  className="block w-full text-[12.5px] text-[#57534E] file:me-3 file:py-2 file:px-3.5 file:rounded-[10px] file:border file:border-[#EAE4DC] file:bg-[#FBF8F4] file:text-[12.5px] file:font-semibold file:text-[#1C1917] file:cursor-pointer"
+                />
+              </div>
+
+              {/* Brand Color */}
+              <div className="space-y-1.5">
+                <label className="block text-[13px] font-semibold text-[#1C1917]">
+                  {ar ? "لون البراند" : "Brand color"}
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  {COLOR_SWATCHES.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      aria-label={c}
+                      onClick={() => setBrandColor(c)}
+                      className={`w-8 h-8 rounded-full cursor-pointer border-2 transition-transform ${
+                        brandColor.toUpperCase() === c
+                          ? "border-[#1C1917] scale-110"
+                          : "border-white shadow-sm"
+                      }`}
+                      style={{ backgroundColor: c }}
+                    />
+                  ))}
+                  <input
+                    type="color"
+                    value={brandColor}
+                    onChange={(e) => setBrandColor(e.target.value)}
+                    className="w-9 h-9 rounded-[8px] border border-[#EAE4DC] cursor-pointer bg-white"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Mode + Target + Reward */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-[12.5px] font-semibold text-[#1C1917] mb-1">
+                  {ar ? "نوع الكارت" : "Card type"}
+                </label>
+                <select
+                  value={mode}
+                  onChange={(e) => {
+                    const next = e.target.value === "points" ? "points" : "stamps";
+                    setMode(next);
+                    if (next === "points") {
+                      setTarget(500);
+                      setDemoCount(150);
+                    } else {
+                      setTarget(6);
+                      setDemoCount(3);
+                    }
+                  }}
+                  className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13.5px]"
+                >
+                  <option value="stamps">{ar ? "أختام (Stamps)" : "Stamps"}</option>
+                  <option value="points">{ar ? "نقاط (Points)" : "Points"}</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[12.5px] font-semibold text-[#1C1917] mb-1">
+                  {ar ? "الهدف" : "Target"}
+                </label>
+                <input
+                  type="number"
+                  dir="ltr"
+                  min={mode === "points" ? 20 : 2}
+                  max={mode === "points" ? 10000 : 20}
+                  value={target}
+                  onChange={(e) =>
+                    setTarget(Math.max(2, Number(e.target.value) || (mode === "points" ? 500 : 6)))
+                  }
+                  className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13.5px] tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-[12.5px] font-semibold text-[#1C1917] mb-1">
+                  {ar ? "المكافأة" : "Reward"}
+                </label>
+                <input
+                  type="text"
+                  value={rewardLabel}
+                  onChange={(e) => setRewardLabel(e.target.value)}
+                  className="w-full h-[44px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px]"
+                />
+              </div>
+            </div>
+
+            {/* Interactive Stamp Tester */}
+            <div className="pt-2 border-t border-[#EAE4DC] flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setDemoCount((c) => Math.min(maxDemo, c + step))}
+                className="flex-1 min-h-[42px] px-4 rounded-[12px] bg-transparent border border-[#EAE4DC] hover:border-[#A8532A]/40 text-[#A8532A] text-[13.5px] font-semibold cursor-pointer"
+              >
+                {ar
+                  ? mode === "points"
+                    ? "+50 نقطة تجريبية"
+                    : "+1 ختم تجريبي"
+                  : mode === "points"
+                    ? "+50 test points"
+                    : "+1 test stamp"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDemoCount(0)}
+                className="min-h-[42px] px-4 rounded-[12px] bg-[#FBF8F4] border border-[#EAE4DC] text-[13px] font-semibold text-[#1C1917] cursor-pointer"
+              >
+                {ar ? "تصفير" : "Reset"}
+              </button>
+            </div>
+
+            {/* Optional Google Maps auto-fill */}
+            <div className="rounded-[14px] bg-[#FBF8F4] border border-[#EAE4DC] p-3.5 space-y-2">
+              <label className="block text-[13px] font-semibold text-[#57534E]">
+                {ar
+                  ? "اختياري — الصق رابط Google Maps للمحل وهنسحب الاسم والصورة والمواعيد"
+                  : "Optional - paste your shop's Maps link and we fill the name, photo and hours"}
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="url"
+                  dir="ltr"
+                  value={mapsUrl}
+                  onChange={(e) => setMapsUrl(e.target.value)}
+                  placeholder="https://maps.app.goo.gl/..."
+                  className="flex-1 min-w-0 h-[44px] px-3 rounded-[10px] border border-[#EAE4DC] bg-white text-[13px]"
+                />
+                <button
+                  type="button"
+                  disabled={mapsBusy || !mapsUrl.trim()}
+                  onClick={() => void handleResolveMaps()}
+                  className="shrink-0 h-[44px] px-4 rounded-[10px] bg-white border border-[#EAE4DC] hover:border-[#A8532A]/40 text-[#1C1917] text-[13px] font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  {mapsBusy ? "…" : ar ? "اسحب" : "Fetch"}
+                </button>
+              </div>
+              {mapsStatus && (
+                <p
+                  className={`text-[12px] font-medium ${
+                    mapsStatus.ok ? "text-[#1F7A4D]" : "text-[#C0362C]"
+                  }`}
+                >
+                  {mapsStatus.text}
+                </p>
+              )}
+              {lat && lng && (
+                <p className="text-[11.5px] text-[#57534E] tabular-nums" dir="ltr">
+                  {lat}, {lng}
+                </p>
+              )}
+            </div>
           </section>
         </div>
       </div>

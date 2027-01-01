@@ -35,6 +35,7 @@ export function JoinCardClient({
   displayReward,
   isExpired,
   referralToken,
+  birthdayEnabled = false,
 }: {
   shop: {
     slug: string;
@@ -52,6 +53,7 @@ export function JoinCardClient({
   displayReward: string;
   isExpired: boolean;
   referralToken?: string;
+  birthdayEnabled?: boolean;
 }) {
   const { lang } = useLanguage();
   const t = copy[lang];
@@ -166,6 +168,7 @@ export function JoinCardClient({
               stampsTarget={stampsTarget}
               rewardLabel={displayReward}
               referralToken={referralToken}
+              birthdayEnabled={birthdayEnabled}
             />
           </div>
         </div>

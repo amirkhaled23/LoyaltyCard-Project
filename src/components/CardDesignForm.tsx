@@ -453,6 +453,72 @@ export function CardDesignForm({
           </code>
         </p>
       )}
+      {/* C5: Reward sits ABOVE the design block and is labelled "Reward". */}
+      <div className="pt-1 pb-4 border-b border-[#EAE4DC] space-y-3">
+        <label className="block text-[15px] font-bold text-[#1C1917]">
+          {lang === "ar" ? "المكافأة" : "Reward"}
+        </label>
+
+        {mode === "stamps" && (
+          <div>
+            <label className="block text-[14px] font-medium mb-1">
+              {t.rewardTarget}
+            </label>
+            <input
+              type="number"
+              min={2}
+              max={20}
+              value={rewardTarget}
+              onChange={(e) => setRewardTarget(Number(e.target.value))}
+              className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
+            />
+          </div>
+        )}
+
+        <div>
+          <label className="block text-[14px] font-medium mb-1">
+            {t.rewardLabel}
+          </label>
+          <input
+            ref={rewardLabelRef}
+            type="text"
+            value={rewardLabel}
+            onChange={(e) => setRewardLabel(e.target.value)}
+            className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4]"
+          />
+          <p className="mt-1 text-[12px] text-[#57534E]">{t.rewardLabelHint}</p>
+        </div>
+
+        <div className="pt-1 space-y-2">
+          <p className="text-[12px] text-[#57534E]">{t.ladderHint}</p>
+          <div className="space-y-2">
+            {tiers.map((tier, i) => (
+              <div key={i} className="flex flex-wrap items-center gap-2">
+                <input
+                  type="number"
+                  min={1}
+                  max={999}
+                  dir="ltr"
+                  value={tier.at}
+                  onChange={(e) => updateTier(i, { at: e.target.value })}
+                  placeholder={mode === "points" ? t.tierPoints : t.tierAt}
+                  aria-label={`${mode === "points" ? t.tierPoints : t.tierAt} ${i + 1}`}
+                  className="w-[92px] h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums text-[14px]"
+                />
+                <input
+                  type="text"
+                  value={tier.label}
+                  onChange={(e) => updateTier(i, { label: e.target.value })}
+                  placeholder={t.tierLabel}
+                  aria-label={`${t.tierLabel} ${i + 1}`}
+                  className="flex-1 min-w-0 h-[44px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px]"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
         {/* Logo upload + live preview */}
         <div className="space-y-2.5 pt-1">
           <label className="block text-[14px] font-medium">{t.logoSection}</label>
@@ -534,39 +600,6 @@ export function CardDesignForm({
           onChange={setBrandColor}
           label={t.brandColor}
         />
-
-        {/* A stamp card is counted in stamps, so this is the stamps target. On a
-            points shop the points target below is the one that counts, and a
-            second "stamps" field next to it only confuses. */}
-        {mode === "stamps" && (
-          <div>
-            <label className="block text-[14px] font-medium mb-1">
-              {t.rewardTarget}
-            </label>
-            <input
-              type="number"
-              min={2}
-              max={20}
-              value={rewardTarget}
-              onChange={(e) => setRewardTarget(Number(e.target.value))}
-              className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
-            />
-          </div>
-        )}
-
-        <div>
-          <label className="block text-[14px] font-medium mb-1">
-            {t.rewardLabel}
-          </label>
-          <input
-            ref={rewardLabelRef}
-            type="text"
-            value={rewardLabel}
-            onChange={(e) => setRewardLabel(e.target.value)}
-            className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4]"
-          />
-          <p className="mt-1 text-[12px] text-[#57534E]">{t.rewardLabelHint}</p>
-        </div>
 
         <div className="pt-1 space-y-2">
           <label className="block text-[14px] font-medium">
@@ -698,38 +731,6 @@ export function CardDesignForm({
               </div>
             </div>
           )}
-        </div>
-
-        <div className="pt-1 space-y-2">
-          <label className="block text-[14px] font-medium">
-            {t.ladderSection}
-          </label>
-          <p className="text-[12px] text-[#57534E]">{t.ladderHint}</p>
-          <div className="space-y-2">
-            {tiers.map((tier, i) => (
-              <div key={i} className="flex flex-wrap items-center gap-2">
-                <input
-                  type="number"
-                  min={1}
-                  max={999}
-                  dir="ltr"
-                  value={tier.at}
-                  onChange={(e) => updateTier(i, { at: e.target.value })}
-                  placeholder={mode === "points" ? t.tierPoints : t.tierAt}
-                  aria-label={`${mode === "points" ? t.tierPoints : t.tierAt} ${i + 1}`}
-                  className="w-[92px] h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums text-[14px]"
-                />
-                <input
-                  type="text"
-                  value={tier.label}
-                  onChange={(e) => updateTier(i, { label: e.target.value })}
-                  placeholder={t.tierLabel}
-                  aria-label={`${t.tierLabel} ${i + 1}`}
-                  className="flex-1 min-w-0 h-[44px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px]"
-                />
-              </div>
-            ))}
-          </div>
         </div>
       {msg && (
           <p

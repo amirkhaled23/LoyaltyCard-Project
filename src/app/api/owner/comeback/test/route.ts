@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { isGoogleWalletEnabled } from "@/lib/google-wallet";
-import { isAppleWalletEnabled } from "@/lib/apple-wallet";
-import { deliverWalletMessage } from "@/lib/wallet-notify";
+import { isAppleWalletVerified } from "@/lib/apple-wallet";
+import { appendCardLink, deliverWalletMessage } from "@/lib/wallet-notify";
 import { comebackDefaultMessage } from "@/lib/card-messages";
 import { parseBusinessCategory, parseNotificationLang } from "@/lib/shop-extras";
+import { getSiteUrl } from "@/lib/env";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -80,7 +81,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "no_shop" }, { status: 404 });
   }
 
-  if (!isGoogleWalletEnabled() && !isAppleWalletEnabled()) {
+  if (!isGoogleWalletEnabled() && !isAppleWalletVerified()) {
     return NextResponse.json({ error: "wallet_not_configured" }, { status: 503 });
   }
 
@@ -88,10 +89,11 @@ export async function POST(request: Request) {
     id: string;
     name: string | null;
     phone_last4: string | null;
+    card_token: string | null;
     last_visit_at: string | null;
     created_at: string | null;
   };
-  const fields = "id, name, phone_last4, last_visit_at, created_at";
+  const fields = "id, name, phone_last4, card_token, last_visit_at, created_at";
 
   let candidates: Candidate[] = [];
   if (parsed.data.member_id) {
@@ -154,12 +156,19 @@ export async function POST(request: Request) {
   }
 
   const member = candidates[0];
-  const days =
+  const lastVisit = member.last_visit_at || member.created_at;
+  const daysAway = lastVisit
+    ? Math.max(0, Math.floor((Date.now() - new Date(lastVisit).getTime()) / DAY_MS))
+    : null;
+  const configuredDays =
     parsed.data.days && parsed.data.days > 0
       ? parsed.data.days
       : Number(shop.comeback_days) > 0
-      ? Number(shop.comeback_days)
-      : 21;
+        ? Number(shop.comeback_days)
+        : 21;
+  // Always quote the member's actual days away instead of the configured threshold.
+  const actualDays = daysAway !== null ? daysAway : configuredDays;
+
   const notifLang = parseNotificationLang(shop.card_messages);
   const category = parseBusinessCategory(shop.card_messages);
   const template =
@@ -168,15 +177,19 @@ export async function POST(request: Request) {
     comebackDefaultMessage({
       name: member.name || "",
       shopName: shop.name || "",
-      days,
+      days: actualDays,
       lang: notifLang,
       category,
     });
-  const message = render(template, {
+  const baseMessage = render(template, {
     name: member.name || "",
     shop: shop.name || "",
-    days,
+    days: actualDays,
   });
+  const message = appendCardLink(baseMessage, member.card_token);
+  const cardUrl = member.card_token
+    ? `${getSiteUrl().replace(/\/+$/, "")}/c/${encodeURIComponent(member.card_token)}`
+    : null;
 
   const result = await deliverWalletMessage({
     memberId: member.id,
@@ -186,15 +199,13 @@ export async function POST(request: Request) {
     idempotencyKey: `comeback-test-${member.id}-${Date.now()}`,
   });
 
-  const lastVisit = member.last_visit_at || member.created_at;
-  const daysAway = lastVisit
-    ? Math.floor((Date.now() - new Date(lastVisit).getTime()) / DAY_MS)
-    : null;
-
   return NextResponse.json({
     ok: result.ok,
     status: result.status,
     error: result.error || null,
+    unreachable: result.ok ? 0 : 1,
+    unreachable_reason: result.ok ? null : result.error || "no_pass",
+    card_url: cardUrl,
     google_native: result.googleNative,
     apple_native: result.appleNative,
     notification_id: null,
@@ -204,13 +215,13 @@ export async function POST(request: Request) {
     wallet_message: result.error || null,
     member: { name: member.name, phone_last4: member.phone_last4 },
     member_id: member.id,
-    days_away: daysAway,
+    days_away: actualDays,
     message,
     pass_id_tail:
       result.appleNative && result.googleNative
         ? "apple+google"
         : result.appleNative
-        ? "apple"
-        : "google",
+          ? "apple"
+          : "google",
   });
 }

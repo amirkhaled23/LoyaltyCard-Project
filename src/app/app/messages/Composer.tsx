@@ -1,13 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
-import type { ScheduledMessageItem } from "@/lib/shop-extras";
+import {
+  nextCronRunIso,
+  type AutomationRunsState,
+  type ScheduledMessageItem,
+} from "@/lib/shop-extras";
 
 const copy = {
   en: {
     title: "Write to your members",
-    hint: "Lands on their lock screen, through the card in their wallet. {name} and {shop} are filled in for you.",
+    hint: "Lands on their lock screen, through the card in their wallet. {name} and {shop} are filled in for you, and each member's card link is included automatically.",
     placeholder: "Your coffee is waiting — 20% off today",
     chars: (n: number, max: number) => `${n}/${max}`,
     segment: "Who gets it",
@@ -16,35 +20,43 @@ const copy = {
     near: "Close to a reward",
     one: "One member",
     onePlaceholder: "Name, phone, or card link",
-    reach: (n: number) => (n === 1 ? "Reaches 1 pass" : `Reaches ${n} passes`),
-    reachOf: (n: number, total: number) => `Reaches ${n} of ${total} members`,
-    reachMatched: (n: number, matched: number, withPass: number, total: number) =>
-      `Reaches ${n} of ${matched} in this group (${withPass} of ${total} have a wallet card)`,
-    reachEmpty: "Nobody in this group right now",
-    reachEmptyWithPass: (withPass: number, total: number) =>
-      `Nobody in this group right now (${withPass} of ${total} members have a wallet card).`,
-    reachGroupNoPass: (matched: number, withPass: number, total: number) =>
-      `${matched} ${matched === 1 ? "customer is" : "customers are"} in this group, but none has a wallet card yet (${withPass} of ${total} overall do).`,
-    reachNoPass: (total: number) =>
-      `None of your ${total} members has a wallet pass yet, so there is nowhere for a message to land.`,
+    reachHonest: (deliverable: number, noPass: number) =>
+      `Deliverable now: ${deliverable} · No wallet pass: ${noPass}`,
+    reachEmpty: "No members in this group right now.",
+    reachTypeOne: "Type a member name, phone, or card link to check pass availability.",
     send: "Send",
     sending: "Sending…",
-    confirmTitle: (n: number) => `Send to all ${n} members?`,
-    confirmBody: "It goes out right away and cannot be unsent.",
-    confirmYes: "Yes, send to everyone",
+    confirmTitle: (n: number) => `Send to ${n} deliverable ${n === 1 ? "pass" : "passes"}?`,
+    confirmBody: (noPass: number) =>
+      noPass > 0
+        ? `It goes out right away and cannot be unsent. ${noPass} without a wallet pass will not receive it.`
+        : "It goes out right away and cannot be unsent.",
+    confirmYes: "Yes, send now",
     cancel: "Cancel",
-    sent: (n: number) => `Sent to ${n}`,
-    failedLine: (n: number) => `${n} failed`,
+    sent: (n: number) => `Delivered: ${n}`,
+    failedLine: (n: number) => `Failed: ${n}`,
+    unreachableLine: (n: number, details: string) =>
+      details ? `Unreachable: ${n} (${details})` : `Unreachable: ${n}`,
     emptyText: "Write the message first",
     pickMember: "Pick the member",
     notFound: "No member matched that",
     noWallet: "Wallet sending is not set up yet",
-    noPass: "That member has no wallet pass yet",
-    capped: "This batch covered the first 200 members",
+    noPass: "That member has no wallet pass yet (unreachable: 1 — no wallet pass).",
+    capped: "This batch covered the first 200 deliverable passes",
+    upcomingTitle: "Upcoming scheduled messages",
+    historyTitle: "Scheduled message history",
+    statusPending: "Pending",
+    statusSending: "Sending…",
+    statusSent: "Sent",
+    statusFailed: "Failed",
+    statusCancelled: "Cancelled",
+    lastRun: "Last run",
+    nextRun: "Next run",
+    never: "Never",
   },
   ar: {
     title: "ابعت لعملاءك",
-    hint: "الرسالة بتوصل على شاشة القفل، عن طريق الكارت في المحفظة. {name} و{shop} بيتحطوا لوحدهم.",
+    hint: "الرسالة بتوصل على شاشة القفل، عن طريق الكارت في المحفظة. {name} و{shop} بيتحطوا لوحدهم، ولينك كارت العميل بيتضاف تلقائي.",
     placeholder: "قهوتك مستنياك — خصم ٢٠٪ النهاردة",
     chars: (n: number, max: number) => `${n}/${max}`,
     segment: "مين هيوصله",
@@ -53,122 +65,226 @@ const copy = {
     near: "قريبين من المكافأة",
     one: "عميل واحد",
     onePlaceholder: "اسم، رقم موبايل، أو لينك الكارت",
-    reach: (n: number) => (n === 1 ? "هيوصل لكارت واحد" : `هيوصل لـ ${n} كارت`),
-    reachOf: (n: number, total: number) => `هيوصل لـ ${n} من ${total} عميل`,
-    reachMatched: (n: number, matched: number, withPass: number, total: number) =>
-      `هيوصل لـ ${n} من ${matched} في الفئة دي (${withPass} من ${total} عندهم كارت محفظة)`,
-    reachEmpty: "مفيش حد في المجموعة دي دلوقتي",
-    reachEmptyWithPass: (withPass: number, total: number) =>
-      `مفيش عملاء في الفئة دي دلوقتي (${withPass} من ${total} عندهم كارت محفظة).`,
-    reachGroupNoPass: (matched: number, withPass: number, total: number) =>
-      `في ${matched} ${matched === 1 ? "عميل" : "عملاء"} في الفئة دي، بس ولا واحد منهم عنده كارت محفظة لسه (${withPass} من ${total} إجمالاً عندهم).`,
-    reachNoPass: (total: number) =>
-      `مفيش ولا عميل من ${total} عنده كارت في المحفظة لسه، فمفيش مكان الرسالة توصل فيه.`,
+    reachHonest: (deliverable: number, noPass: number) =>
+      `قابل للتوصيل الآن: ${deliverable} · بدون كارت محفظة: ${noPass}`,
+    reachEmpty: "مفيش عملاء في الفئة دي دلوقتي.",
+    reachTypeOne: "اكتب اسم العميل أو رقمه أو لينك الكارت للتأكد من وجود كارت محفظة.",
     send: "ابعت",
     sending: "بنبعت…",
-    confirmTitle: (n: number) => `هتبعت لكل ${n} عميل؟`,
-    confirmBody: "الرسالة بتروح على طول ومش هينفع ترجعها.",
-    confirmYes: "أيوة، ابعت للكل",
+    confirmTitle: (n: number) => `هتبعت لـ ${n} كارت جاهز للتوصيل؟`,
+    confirmBody: (noPass: number) =>
+      noPass > 0
+        ? `الرسالة بتروح على طول ومش هينفع ترجعها. ${noPass} بدون كارت محفظة مش هتوصّلهم.`
+        : "الرسالة بتروح على طول ومش هينفع ترجعها.",
+    confirmYes: "أيوة، ابعت دلوقتي",
     cancel: "إلغاء",
-    sent: (n: number) => `اتبعتت لـ ${n}`,
-    failedLine: (n: number) => `${n} فشلوا`,
+    sent: (n: number) => `وصلت: ${n}`,
+    failedLine: (n: number) => `فشلت: ${n}`,
+    unreachableLine: (n: number, details: string) =>
+      details ? `لم تصل: ${n} (${details})` : `لم تصل: ${n}`,
     emptyText: "اكتب الرسالة الأول",
     pickMember: "اختار العميل",
     notFound: "مفيش عميل بالبيانات دي",
     noWallet: "إرسال المحفظة لسه مش متظبط",
-    noPass: "العميل ده معندوش كارت في المحفظة لسه",
-    capped: "الدفعة دي غطت أول ٢٠٠ عميل",
+    noPass: "العميل ده معندوش كارت في المحفظة لسه (لم تصل: 1 — بدون كارت محفظة).",
+    capped: "الدفعة دي غطت أول ٢٠٠ كارت جاهز",
+    upcomingTitle: "الرسائل المجدولة القادمة",
+    historyTitle: "سجل الرسائل المجدولة",
+    statusPending: "قيد الانتظار",
+    statusSending: "جاري الإرسال…",
+    statusSent: "تم الإرسال",
+    statusFailed: "فشلت",
+    statusCancelled: "ملغاة",
+    lastRun: "آخر تشغيل",
+    nextRun: "التشغيل القادم",
+    never: "لسه مشتغلش",
   },
 };
 
 type Segment = "all" | "lapsed" | "near" | "one";
 const MAX_CHARS = 180;
 
-export function Composer({ shopName }: { shopName: string }) {
+function reasonLabel(code: string, lang: "en" | "ar"): string {
+  switch (code) {
+    case "no_pass":
+      return lang === "ar" ? "بدون كارت محفظة" : "no wallet pass";
+    case "google_daily_cap":
+      return lang === "ar" ? "وصل للحد اليومي لجوجل" : "Google daily limit";
+    case "wallet_not_configured":
+      return lang === "ar" ? "المحفظة غير مفعلة" : "wallet not configured";
+    case "no_recipients":
+      return lang === "ar" ? "لا يوجد عملاء في الفئة" : "no matching recipients";
+    case "sending_timeout":
+      return lang === "ar" ? "انتهت مهلة الإرسال" : "sending timed out";
+    case "shop_not_found":
+      return lang === "ar" ? "المحل غير موجود" : "shop not found";
+    default:
+      return lang === "ar" ? code : code.replace(/_/g, " ");
+  }
+}
+
+function formatReasons(
+  reasons: Record<string, number> | undefined,
+  lang: "en" | "ar"
+): string {
+  if (!reasons) return "";
+  return Object.entries(reasons)
+    .filter(([, count]) => count > 0)
+    .map(([code, count]) => `${count} ${reasonLabel(code, lang)}`)
+    .join(" · ");
+}
+
+function formatRunTime(iso: string | undefined, lang: "en" | "ar"): string {
+  if (!iso) return copy[lang].never;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return copy[lang].never;
+  return d.toLocaleString(lang === "ar" ? "ar-EG-u-nu-latn" : "en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export function Composer({
+  shopName,
+  initialAutomationRuns,
+}: {
+  shopName: string;
+  initialAutomationRuns?: AutomationRunsState;
+}) {
   const { lang } = useLanguage();
   const t = copy[lang];
   const [text, setText] = useState("");
   const [segment, setSegment] = useState<Segment>("all");
   const [query, setQuery] = useState("");
-  const [count, setCount] = useState<number | null>(null);
-  const [total, setTotal] = useState(0);
-  const [withPass, setWithPass] = useState(0);
-  const [matched, setMatched] = useState(0);
+  const [deliverable, setDeliverable] = useState<number | null>(null);
+  const [noPass, setNoPass] = useState<number>(0);
+  const [matched, setMatched] = useState<number>(0);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [sendMode, setSendMode] = useState<"now" | "schedule">("now");
   const [scheduledAt, setScheduledAt] = useState("");
   const [scheduledItems, setScheduledItems] = useState<ScheduledMessageItem[]>([]);
+  const [automationRuns, setAutomationRuns] = useState<AutomationRunsState>(
+    initialAutomationRuns || {}
+  );
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [result, setResult] = useState<{
     ok: boolean;
-    sent?: number;
-    failed?: number;
     message: string;
   } | null>(null);
 
-  async function loadScheduled() {
+  const loadScheduled = useCallback(async () => {
     try {
-      const res = await fetch("/api/owner/messages");
+      const res = await fetch("/api/owner/messages", { cache: "no-store" });
       if (!res.ok) return;
-      const data = (await res.json()) as { items?: ScheduledMessageItem[] };
+      const data = (await res.json()) as {
+        items?: ScheduledMessageItem[];
+        automationRuns?: AutomationRunsState;
+      };
       if (Array.isArray(data.items)) {
         setScheduledItems(data.items);
+      }
+      if (data.automationRuns) {
+        setAutomationRuns(data.automationRuns);
       }
     } catch {
       // Ignore silently — composer still works without list.
     }
-  }
+  }, []);
 
   useEffect(() => {
     void loadScheduled();
-  }, []);
+  }, [loadScheduled]);
 
-  // How many passes this would reach, before anything is sent.
+  const upcomingItems = scheduledItems.filter(
+    (i) => i.status === "pending" || i.status === "sending"
+  );
+  const historyItems = scheduledItems
+    .filter(
+      (i) =>
+        i.status === "sent" || i.status === "failed" || i.status === "cancelled"
+    )
+    .slice()
+    .sort(
+      (a, b) =>
+        new Date(b.sentAt || b.scheduledFor).getTime() -
+        new Date(a.sentAt || a.scheduledFor).getTime()
+    )
+    .slice(0, 12);
+
+  // Poll every 15s while there are pending or sending items so they leave "Upcoming" immediately once processed.
+  useEffect(() => {
+    if (upcomingItems.length === 0) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void loadScheduled();
+      }
+    }, 15_000);
+    return () => clearInterval(timer);
+  }, [upcomingItems.length, loadScheduled]);
+
+  // Honest reach counter: always computed from members who actually hold a deliverable pass.
   useEffect(() => {
     let cancelled = false;
-    async function reach() {
-      if (segment === "one") {
-        setCount(null);
-        return;
-      }
-      try {
-        const res = await fetch("/api/owner/messages", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            segment,
-            text: "…",
-            dry_run: true,
-          }),
-        });
-        const data = (await res.json()) as {
-          count?: number;
-          total?: number;
-          with_pass?: number;
-          matched?: number;
-        };
-        if (!cancelled) {
-          const nextCount = typeof data.count === "number" ? data.count : 0;
-          const nextTotal = typeof data.total === "number" ? data.total : 0;
-          setCount(nextCount);
-          setTotal(nextTotal);
-          setWithPass(
-            typeof data.with_pass === "number" ? data.with_pass : nextCount
-          );
-          setMatched(
-            typeof data.matched === "number" ? data.matched : nextCount
-          );
-        }
-      } catch {
-        if (!cancelled) setCount(null);
-      }
+    const trimmedQuery = query.trim();
+
+    if (segment === "one" && !trimmedQuery) {
+      setDeliverable(null);
+      setNoPass(0);
+      setMatched(0);
+      return;
     }
-    void reach();
+
+    const timer = setTimeout(
+      async () => {
+        try {
+          const res = await fetch("/api/owner/messages", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              segment,
+              text: "…",
+              ...(segment === "one" ? { query: trimmedQuery } : {}),
+              dry_run: true,
+            }),
+          });
+          const data = (await res.json()) as {
+            count?: number;
+            deliverable?: number;
+            no_pass?: number;
+            matched?: number;
+          };
+          if (!cancelled && res.ok) {
+            const del =
+              typeof data.deliverable === "number"
+                ? data.deliverable
+                : typeof data.count === "number"
+                  ? data.count
+                  : 0;
+            const np = typeof data.no_pass === "number" ? data.no_pass : 0;
+            const m = typeof data.matched === "number" ? data.matched : del + np;
+            setDeliverable(del);
+            setNoPass(np);
+            setMatched(m);
+          }
+        } catch {
+          if (!cancelled) {
+            setDeliverable(null);
+            setNoPass(0);
+            setMatched(0);
+          }
+        }
+      },
+      segment === "one" ? 300 : 0
+    );
+
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
-  }, [segment]);
+  }, [segment, query]);
 
   async function submit(confirmed: boolean) {
     const body = text.trim();
@@ -193,7 +309,10 @@ export function Composer({ shopName }: { shopName: string }) {
         return;
       }
       const parsedDate = new Date(scheduledAt);
-      if (Number.isNaN(parsedDate.getTime()) || parsedDate.getTime() < Date.now() + 60_000) {
+      if (
+        Number.isNaN(parsedDate.getTime()) ||
+        parsedDate.getTime() < Date.now() + 60_000
+      ) {
         setResult({
           ok: false,
           message:
@@ -224,9 +343,14 @@ export function Composer({ shopName }: { shopName: string }) {
         scheduled?: boolean;
         item?: ScheduledMessageItem;
         count?: number;
+        deliverable?: number;
+        no_pass?: number;
         sent?: number;
         failed?: number;
+        unreachable?: number;
+        unreachable_reasons?: Record<string, number>;
         google_native?: number;
+        apple_native?: number;
         error?: string;
         multiple?: unknown[];
         capped?: boolean;
@@ -249,11 +373,22 @@ export function Composer({ shopName }: { shopName: string }) {
 
       if (res.status === 409 && data.needs_confirm) {
         setConfirming(true);
-        setCount(data.count ?? null);
+        setDeliverable(
+          typeof data.deliverable === "number"
+            ? data.deliverable
+            : (data.count ?? 0)
+        );
+        if (typeof data.no_pass === "number") setNoPass(data.no_pass);
         return;
       }
       if (data.multiple) {
-        setResult({ ok: false, message: t.notFound });
+        setResult({
+          ok: false,
+          message:
+            lang === "ar"
+              ? "في أكتر من عميل بنفس البيانات — اكتب الاسم كامل أو رقم الموبايل."
+              : "Multiple members matched — type a full name or phone number.",
+        });
         return;
       }
       if (!res.ok) {
@@ -273,22 +408,24 @@ export function Composer({ shopName }: { shopName: string }) {
       }
       const sentCount = data.sent ?? 0;
       const failedCount = data.failed ?? 0;
+      const unreachableCount = data.unreachable ?? 0;
+      const details = formatReasons(data.unreachable_reasons, lang);
       const instantCount = data.google_native ?? 0;
       setConfirming(false);
-      const instantSuffix =
-        instantCount > 0
-          ? lang === "ar"
-            ? " · فوري عبر Google Wallet"
-            : " · instant via Google Wallet"
-          : "";
+
+      const parts = [t.sent(sentCount)];
+      if (instantCount > 0) {
+        parts.push(
+          lang === "ar" ? "فوري عبر Google Wallet" : "instant via Google Wallet"
+        );
+      }
+      if (failedCount > 0) parts.push(t.failedLine(failedCount));
+      if (unreachableCount > 0) parts.push(t.unreachableLine(unreachableCount, details));
+      if (data.capped) parts.push(t.capped);
+
       setResult({
-        ok: failedCount === 0,
-        sent: sentCount,
-        failed: failedCount,
-        message:
-          failedCount > 0
-            ? `${t.sent(sentCount)}${instantSuffix} · ${t.failedLine(failedCount)}`
-            : `${t.sent(sentCount)}${instantSuffix}`,
+        ok: sentCount > 0 && failedCount === 0,
+        message: parts.join(" · "),
       });
     } catch {
       setResult({ ok: false, message: t.emptyText });
@@ -304,6 +441,9 @@ export function Composer({ shopName }: { shopName: string }) {
     { key: "one", label: t.one },
   ];
 
+  const scheduledLastRun = automationRuns.scheduled?.lastRunAt;
+  const scheduledNextRun = nextCronRunIso("scheduled");
+
   return (
     <section className="bg-white rounded-[16px] border border-[#EAE4DC] p-5 space-y-4">
       <div className="space-y-1.5">
@@ -313,9 +453,7 @@ export function Composer({ shopName }: { shopName: string }) {
             {lang === "ar" ? `المرسل: ${shopName}` : `From: ${shopName}`}
           </span>
         </div>
-        <p className="text-[12px] leading-relaxed text-[#57534E]">
-          {t.hint}
-        </p>
+        <p className="text-[12px] leading-relaxed text-[#57534E]">{t.hint}</p>
       </div>
 
       <div>
@@ -375,24 +513,16 @@ export function Composer({ shopName }: { shopName: string }) {
           />
         )}
 
-        <p className="mt-2 text-[12px] text-[#57534E]">
-          {segment === "one"
-            ? t.reach(1)
-            : count === null
+        <p className="mt-2 text-[12px] font-medium text-[#57534E] tabular-nums">
+          {segment === "one" && !query.trim()
+            ? t.reachTypeOne
+            : deliverable === null
               ? ""
-              : count > 0
-                ? segment === "all"
-                  ? t.reachOf(count, total)
-                  : matched > count
-                    ? t.reachMatched(count, matched, withPass, total)
-                    : t.reach(count)
-                : withPass === 0 && total > 0
-                  ? t.reachNoPass(total)
-                  : matched === 0
-                    ? withPass > 0
-                      ? t.reachEmptyWithPass(withPass, total)
-                      : t.reachEmpty
-                    : t.reachGroupNoPass(matched, withPass, total)}
+              : matched === 0 && noPass === 0
+                ? segment === "one"
+                  ? t.notFound
+                  : t.reachEmpty
+                : t.reachHonest(deliverable, noPass)}
         </p>
       </div>
 
@@ -446,14 +576,26 @@ export function Composer({ shopName }: { shopName: string }) {
             />
           </div>
         )}
+
+        <p className="text-[11.5px] text-[#57534E] tabular-nums">
+          {t.lastRun}: {formatRunTime(scheduledLastRun, lang)} · {t.nextRun}:{" "}
+          {formatRunTime(scheduledNextRun, lang)}
+        </p>
       </div>
 
       {confirming ? (
-        <div role="alertdialog" aria-labelledby="composer-confirm-title" className="rounded-[12px] border border-[#E6D3C4] bg-[#FBF1EA] p-3.5 space-y-2.5">
-          <p id="composer-confirm-title" className="text-[14px] font-semibold text-[#1C1917]">
-            {t.confirmTitle(count ?? 0)}
+        <div
+          role="alertdialog"
+          aria-labelledby="composer-confirm-title"
+          className="rounded-[12px] border border-[#E6D3C4] bg-[#FBF1EA] p-3.5 space-y-2.5"
+        >
+          <p
+            id="composer-confirm-title"
+            className="text-[14px] font-semibold text-[#1C1917]"
+          >
+            {t.confirmTitle(deliverable ?? 0)}
           </p>
-          <p className="text-[12px] text-[#57534E]">{t.confirmBody}</p>
+          <p className="text-[12px] text-[#57534E]">{t.confirmBody(noPass)}</p>
           <div className="flex gap-2">
             <button
               type="button"
@@ -500,57 +642,141 @@ export function Composer({ shopName }: { shopName: string }) {
         </p>
       )}
 
-      {scheduledItems.filter((i) => i.status === "pending").length > 0 && (
+      {upcomingItems.length > 0 && (
         <div className="pt-4 border-t border-[#EAE4DC] space-y-2.5">
           <p className="text-[12px] font-bold uppercase tracking-wide text-[#57534E]">
-            {lang === "ar" ? "الرسائل المجدولة القادمة" : "Upcoming scheduled messages"}
+            {t.upcomingTitle}
           </p>
           <div className="space-y-2">
-            {scheduledItems
-              .filter((i) => i.status === "pending")
-              .map((item) => (
+            {upcomingItems.map((item) => {
+              const isSending = item.status === "sending";
+              return (
                 <div
                   key={item.id}
                   className="rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] px-3.5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5"
                 >
-                  <div className="min-w-0 space-y-0.5">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                          isSending
+                            ? "bg-amber-100 text-amber-900"
+                            : "bg-blue-50 text-blue-800 border border-blue-200"
+                        }`}
+                      >
+                        {isSending ? t.statusSending : t.statusPending}
+                      </span>
+                      <span className="text-[12px] text-[#57534E] tabular-nums" dir="ltr">
+                        {new Date(item.scheduledFor).toLocaleString(
+                          lang === "ar" ? "ar-EG-u-nu-latn" : "en-US"
+                        )}{" "}
+                        · {item.segment}
+                      </span>
+                    </div>
                     <p className="text-[13.5px] font-medium text-[#1C1917] break-words">
                       {item.text}
                     </p>
-                    <p className="text-[12px] text-[#57534E] tabular-nums" dir="ltr">
-                      {new Date(item.scheduledFor).toLocaleString(
+                  </div>
+                  {!isSending && (
+                    <button
+                      type="button"
+                      disabled={cancellingId === item.id}
+                      onClick={async () => {
+                        setCancellingId(item.id);
+                        try {
+                          const res = await fetch(
+                            `/api/owner/messages?id=${encodeURIComponent(item.id)}`,
+                            { method: "DELETE" }
+                          );
+                          if (res.ok) {
+                            setScheduledItems((prev) =>
+                              prev.map((x) =>
+                                x.id === item.id
+                                  ? { ...x, status: "cancelled" }
+                                  : x
+                              )
+                            );
+                          }
+                        } finally {
+                          setCancellingId(null);
+                        }
+                      }}
+                      className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-semibold text-[#C0362C] shrink-0 cursor-pointer disabled:opacity-50"
+                    >
+                      {t.cancel}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {historyItems.length > 0 && (
+        <div className="pt-4 border-t border-[#EAE4DC] space-y-2.5">
+          <p className="text-[12px] font-bold uppercase tracking-wide text-[#57534E]">
+            {t.historyTitle}
+          </p>
+          <div className="space-y-2">
+            {historyItems.map((item) => {
+              const badgeCls =
+                item.status === "sent"
+                  ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                  : item.status === "failed"
+                    ? "bg-red-50 text-red-800 border border-red-200"
+                    : "bg-[#F5F2EE] text-[#57534E] border border-[#EAE4DC]";
+              const badgeText =
+                item.status === "sent"
+                  ? t.statusSent
+                  : item.status === "failed"
+                    ? t.statusFailed
+                    : t.statusCancelled;
+              const reasonsText = formatReasons(item.unreachableReasons, lang);
+              return (
+                <div
+                  key={item.id}
+                  className="rounded-[12px] border border-[#EAE4DC] bg-white px-3.5 py-3 space-y-1"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${badgeCls}`}
+                    >
+                      {badgeText}
+                    </span>
+                    <span className="text-[12px] text-[#57534E] tabular-nums" dir="ltr">
+                      {new Date(item.sentAt || item.scheduledFor).toLocaleString(
                         lang === "ar" ? "ar-EG-u-nu-latn" : "en-US"
                       )}{" "}
                       · {item.segment}
-                    </p>
+                    </span>
                   </div>
-                  <button
-                    type="button"
-                    disabled={cancellingId === item.id}
-                    onClick={async () => {
-                      setCancellingId(item.id);
-                      try {
-                        const res = await fetch(
-                          `/api/owner/messages?id=${encodeURIComponent(item.id)}`,
-                          { method: "DELETE" }
-                        );
-                        if (res.ok) {
-                          setScheduledItems((prev) =>
-                            prev.map((x) =>
-                              x.id === item.id ? { ...x, status: "cancelled" } : x
-                            )
-                          );
-                        }
-                      } finally {
-                        setCancellingId(null);
-                      }
-                    }}
-                    className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-semibold text-[#C0362C] shrink-0 cursor-pointer disabled:opacity-50"
-                  >
-                    {lang === "ar" ? "إلغاء" : "Cancel"}
-                  </button>
+                  <p className="text-[13.5px] font-medium text-[#1C1917] break-words">
+                    {item.text}
+                  </p>
+                  {item.status === "sent" && (
+                    <p className="text-[12px] text-[#57534E] tabular-nums">
+                      {t.sent(item.sentCount ?? 0)} · {t.failedLine(item.failedCount ?? 0)}
+                      {(item.unreachableCount ?? 0) > 0
+                        ? ` · ${t.unreachableLine(item.unreachableCount ?? 0, reasonsText)}`
+                        : ""}
+                    </p>
+                  )}
+                  {item.status === "failed" && (
+                    <p className="text-[12px] text-[#C0362C]">
+                      {item.error
+                        ? reasonLabel(item.error, lang)
+                        : lang === "ar"
+                          ? "تعذر الإرسال"
+                          : "Delivery failed"}
+                      {(item.unreachableCount ?? 0) > 0
+                        ? ` · ${t.unreachableLine(item.unreachableCount ?? 0, reasonsText)}`
+                        : ""}
+                    </p>
+                  )}
                 </div>
-              ))}
+              );
+            })}
           </div>
         </div>
       )}

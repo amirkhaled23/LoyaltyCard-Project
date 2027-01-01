@@ -199,6 +199,29 @@ export function WalletPassPreview({
                 borderRadius: 0,
               }}
             />
+          ) : logoUrl ? (
+            <div
+              style={{
+                width: "100%",
+                height: "100%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: bg,
+              }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={logoUrl}
+                alt={shopName}
+                style={{
+                  maxHeight: "62%",
+                  maxWidth: "56%",
+                  objectFit: "contain",
+                  display: "block",
+                }}
+              />
+            </div>
           ) : null}
         </div>
 

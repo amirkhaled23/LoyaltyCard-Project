@@ -21,12 +21,29 @@
   --shadow-card: 0 1px 2px rgba(28, 25, 23, 0.06), 0 8px 24px rgba(28, 25, 23, 0.06);
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 html,
 body {
-  background-color: #FBF8F4;
-  color: #1C1917;
+  background-color: #F7F3EF;
+  color: #24211F;
   font-size: 16px;
   line-height: 1.75;
+}
+
+/* Smooth CSS accordion helper (respects prefers-reduced-motion) */
+.accordion-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.accordion-panel[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+.accordion-panel > div {
+  overflow: hidden;
 }
 
 :focus-visible {
@@ -126,12 +143,31 @@ body {
   animation: stamp-pop 160ms ease-out forwards;
 }
 
-/* Landing-page-only scroll reveal (gated by .reveal-ready from JS so nothing
-   is ever hidden without JS and SEO/indexability stay 100%). Animates only
-   opacity and transform so there is zero layout shift. */
+/* Arabic RTL typography rules (L2 + L11): no letter-spacing in either
+   direction and generous line-height so descenders never touch the line below. */
+[dir="rtl"] h1,
+[dir="rtl"] h2 {
+  line-height: 1.35;
+  letter-spacing: 0;
+}
+
+[dir="rtl"] h1 {
+  font-size: 48px;
+}
+
+[dir="rtl"] .eyebrow {
+  letter-spacing: 0;
+}
+
+/* Landing-page-only scroll reveal: every block stays visible by default so no
+   section can ever get stuck blank on load, reload, or language switch. */
+.landing-reveal-root [data-reveal] {
+  opacity: 1;
+}
+
 .landing-reveal-root.reveal-ready [data-reveal]:not(.is-revealed) {
-  opacity: 0;
-  transform: translateY(20px);
+  opacity: 1;
+  transform: translateY(12px);
 }
 
 .landing-reveal-root.reveal-ready [data-reveal] {
@@ -208,14 +244,17 @@ html.dark body {
 }
 
 /* Surfaces */
-html.dark .bg-\[\#FBF8F4\]:not(.preserve-light):not(.preserve-light *) {
+html.dark .bg-\[\#FBF8F4\]:not(.preserve-light):not(.preserve-light *),
+html.dark .bg-\[\#F7F3EF\]:not(.preserve-light):not(.preserve-light *) {
   background-color: #12100e;
 }
-html.dark .bg-\[\#FBF8F4\]\/95:not(.preserve-light):not(.preserve-light *) {
+html.dark .bg-\[\#FBF8F4\]\/95:not(.preserve-light):not(.preserve-light *),
+html.dark .bg-\[\#F7F3EF\]\/95:not(.preserve-light):not(.preserve-light *) {
   background-color: rgba(18, 16, 14, 0.95);
 }
 html.dark .bg-\[\#FBF8F4\]\/80:not(.preserve-light):not(.preserve-light *),
-html.dark .bg-\[\#FBF8F4\]\/70:not(.preserve-light):not(.preserve-light *) {
+html.dark .bg-\[\#FBF8F4\]\/70:not(.preserve-light):not(.preserve-light *),
+html.dark .bg-\[\#F7F3EF\]\/80:not(.preserve-light):not(.preserve-light *) {
   background-color: rgba(18, 16, 14, 0.8);
 }
 
@@ -223,8 +262,9 @@ html.dark .bg-white:not(.preserve-light):not(.preserve-light *) {
   background-color: #1c1917;
 }
 html.dark .bg-white\/95:not(.preserve-light):not(.preserve-light *),
-html.dark .bg-white\/90:not(.preserve-light):not(.preserve-light *) {
-  background-color: rgba(28, 25, 23, 0.94);
+html.dark .bg-white\/90:not(.preserve-light):not(.preserve-light *),
+html.dark .bg-white\/85:not(.preserve-light):not(.preserve-light *) {
+  background-color: rgba(28, 25, 23, 0.92);
 }
 html.dark .hover\:bg-white:hover:not(.preserve-light):not(.preserve-light *),
 html.dark .hover\:bg-white\/70:hover:not(.preserve-light):not(.preserve-light *) {
@@ -242,7 +282,8 @@ html.dark .bg-\[\#F5F2EE\]:not(.preserve-light):not(.preserve-light *),
 html.dark .bg-\[\#EFEAE2\]:not(.preserve-light):not(.preserve-light *),
 html.dark .bg-\[\#F2EEE9\]:not(.preserve-light):not(.preserve-light *),
 html.dark .bg-\[\#ECE7E0\]:not(.preserve-light):not(.preserve-light *),
-html.dark .bg-\[\#FAF8F6\]:not(.preserve-light):not(.preserve-light *) {
+html.dark .bg-\[\#FAF8F6\]:not(.preserve-light):not(.preserve-light *),
+html.dark .bg-\[\#EFE8DF\]:not(.preserve-light):not(.preserve-light *) {
   background-color: #26221f;
 }
 
@@ -268,13 +309,16 @@ html.dark .bg-stone-100:not(.preserve-light):not(.preserve-light *) {
 }
 
 /* Text */
-html.dark .text-\[\#1C1917\]:not(.preserve-light):not(.preserve-light *) {
+html.dark .text-\[\#1C1917\]:not(.preserve-light):not(.preserve-light *),
+html.dark .text-\[\#24211F\]:not(.preserve-light):not(.preserve-light *) {
   color: #f5f1ec;
 }
-html.dark .hover\:text-\[\#1C1917\]:hover:not(.preserve-light):not(.preserve-light *) {
+html.dark .hover\:text-\[\#1C1917\]:hover:not(.preserve-light):not(.preserve-light *),
+html.dark .hover\:text-\[\#24211F\]:hover:not(.preserve-light):not(.preserve-light *) {
   color: #ffffff;
 }
 html.dark .text-\[\#57534E\]:not(.preserve-light):not(.preserve-light *),
+html.dark .text-\[\#5C554E\]:not(.preserve-light):not(.preserve-light *),
 html.dark .text-\[\#78533E\]:not(.preserve-light):not(.preserve-light *) {
   color: #b5ada4;
 }
@@ -296,6 +340,7 @@ html.dark .text-\[\#1F7A4D\]:not(.preserve-light):not(.preserve-light *) {
 
 /* Borders & Dividers */
 html.dark .border-\[\#EAE4DC\]:not(.preserve-light):not(.preserve-light *),
+html.dark .border-\[\#E7DFD6\]:not(.preserve-light):not(.preserve-light *),
 html.dark .border-\[\#E9E5DF\]:not(.preserve-light):not(.preserve-light *),
 html.dark .border-\[\#E5DDD2\]:not(.preserve-light):not(.preserve-light *),
 html.dark .border-\[\#F0ECE6\]:not(.preserve-light):not(.preserve-light *),
@@ -306,13 +351,15 @@ html.dark .border-stone-200:not(.preserve-light):not(.preserve-light *) {
 }
 html.dark .border-\[\#E7D4C5\]:not(.preserve-light):not(.preserve-light *),
 html.dark .border-\[\#E7C9B4\]:not(.preserve-light):not(.preserve-light *),
-html.dark .border-\[\#E0C8B5\]:not(.preserve-light):not(.preserve-light *) {
+html.dark .border-\[\#E0C8B5\]:not(.preserve-light):not(.preserve-light *),
+html.dark .border-\[\#D9B99F\]:not(.preserve-light):not(.preserve-light *) {
   border-color: #523527;
 }
 html.dark .border-amber-200:not(.preserve-light):not(.preserve-light *) {
   border-color: rgba(245, 158, 11, 0.35);
 }
 html.dark .divide-\[\#EAE4DC\] > :not(:last-child),
+html.dark .divide-\[\#E7DFD6\] > :not(:last-child),
 html.dark .divide-\[\#F0ECE6\] > :not(:last-child),
 html.dark .divide-\[\#F4F1ED\] > :not(:last-child) {
   border-color: #2f2a26;
@@ -320,13 +367,17 @@ html.dark .divide-\[\#F4F1ED\] > :not(:last-child) {
 
 /* Interactive dark-filled pills / CTAs flip to warm light in dark mode */
 html.dark button.bg-\[\#1C1917\]:not(.preserve-light):not(.preserve-light *),
-html.dark a.bg-\[\#1C1917\]:not(.preserve-light):not(.preserve-light *) {
+html.dark a.bg-\[\#1C1917\]:not(.preserve-light):not(.preserve-light *),
+html.dark button.bg-\[\#24211F\]:not(.preserve-light):not(.preserve-light *),
+html.dark a.bg-\[\#24211F\]:not(.preserve-light):not(.preserve-light *) {
   background-color: #f5f1ec;
   color: #1c1917;
   border-color: #f5f1ec;
 }
 html.dark button.bg-\[\#1C1917\]:hover:not(.preserve-light):not(.preserve-light *),
-html.dark a.bg-\[\#1C1917\]:hover:not(.preserve-light):not(.preserve-light *) {
+html.dark a.bg-\[\#1C1917\]:hover:not(.preserve-light):not(.preserve-light *),
+html.dark button.bg-\[\#24211F\]:hover:not(.preserve-light):not(.preserve-light *),
+html.dark a.bg-\[\#24211F\]:hover:not(.preserve-light):not(.preserve-light *) {
   background-color: #e5ddd2;
 }
 

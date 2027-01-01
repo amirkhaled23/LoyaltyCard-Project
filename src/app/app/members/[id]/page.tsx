@@ -90,6 +90,17 @@ function whoLabel(staffLabel: string | null, lang: "ar" | "en"): string {
   return who;
 }
 
+function formatBirthday(mmdd: string | null | undefined, lang: "ar" | "en"): string | null {
+  if (!mmdd) return null;
+  const match = String(mmdd).trim().match(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/);
+  if (!match) return null;
+  const monthIdx = Number(match[1]) - 1;
+  const day = Number(match[2]);
+  const monthsEn = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const monthsAr = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+  return lang === "ar" ? `${day} ${monthsAr[monthIdx]}` : `${monthsEn[monthIdx]} ${day}`;
+}
+
 function formatWhen(iso: string, lang: "ar" | "en"): string {
   return new Intl.DateTimeFormat(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
     day: "2-digit",
@@ -124,14 +135,44 @@ export default async function MemberDetailPage({
 
   if (!shop) redirect("/onboarding");
 
-  const { data: member } = await supabase
+  let birthdayMmDd: string | null = null;
+  const { data: fullMember, error: memberErr } = await supabase
     .from("members")
-    .select("id, name, phone, stamps, points, lifetime_stamps, card_token, created_at")
+    .select(
+      "id, name, phone, stamps, points, lifetime_stamps, card_token, created_at, birthday_mmdd"
+    )
     .eq("id", id)
     .eq("shop_id", shop.id)
     .maybeSingle();
 
+  let member = fullMember as
+    | {
+        id: string;
+        name: string;
+        phone: string;
+        stamps: number;
+        points: number | null;
+        lifetime_stamps: number | null;
+        card_token: string;
+        created_at: string;
+        birthday_mmdd?: string | null;
+      }
+    | null;
+
+  if (memberErr) {
+    const { data: fallbackMember } = await supabase
+      .from("members")
+      .select("id, name, phone, stamps, points, lifetime_stamps, card_token, created_at")
+      .eq("id", id)
+      .eq("shop_id", shop.id)
+      .maybeSingle();
+    member = fallbackMember as typeof member;
+  } else {
+    birthdayMmDd = member?.birthday_mmdd ?? null;
+  }
+
   if (!member) notFound();
+  const birthdayLabel = formatBirthday(birthdayMmDd, lang);
 
   // The shop's own unit, so a points member is never shown a stamp grid.
   const { unit, target } = shopUnit(shop);
@@ -204,15 +245,26 @@ export default async function MemberDetailPage({
             <p className="text-[14px] text-[#57534E] tabular-nums" dir="ltr">
               {displayPhone}
             </p>
+            <p className="text-[12.5px] text-[#57534E] mt-0.5">
+              {lang === "ar" ? "عيد الميلاد" : "Birthday"}:{" "}
+              <span className="font-medium text-[#1C1917]">
+                {birthdayLabel || (lang === "ar" ? "غير مسجل" : "Not set")}
+              </span>
+            </p>
           </div>
-          <a
-            href={waUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="min-h-[44px] px-4 rounded-[12px] bg-[#25D366] text-white text-[13px] font-semibold inline-flex items-center shrink-0"
-          >
-            {lang === "ar" ? "واتساب" : "WhatsApp"}
-          </a>
+          <div className="flex flex-col items-end gap-1 shrink-0">
+            <a
+              href={waUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[44px] px-4 rounded-[12px] bg-[#25D366] text-white text-[13px] font-semibold inline-flex items-center shrink-0"
+            >
+              {lang === "ar" ? "افتح في واتساب" : "Open in WhatsApp"}
+            </a>
+            <span className="text-[10.5px] text-[#57534E]">
+              {lang === "ar" ? "بتضغط إرسال بنفسك" : "You press Send in WhatsApp"}
+            </span>
+          </div>
         </div>
 
         {/* A stamp card draws its slots; a points card counts up to hundreds,

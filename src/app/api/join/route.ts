@@ -28,6 +28,7 @@ import {
   type Program,
 } from "@/lib/loyalty";
 import { parseNotificationLang, parseShopGrowth } from "@/lib/shop-extras";
+import { processMemberBirthdayIfToday, todayCairoDateParts } from "@/lib/birthday-cron";
 
 /** One named cookie out of a Cookie header, or null. */
 function readCookie(header: string | null, name: string): string | null {
@@ -216,6 +217,11 @@ export async function POST(request: Request) {
         .from("members")
         .update({ birthday_mmdd: parsed.data.birthday_mmdd })
         .eq("id", created.id);
+      if (parsed.data.birthday_mmdd === todayCairoDateParts().mmdd) {
+        after(() =>
+          processMemberBirthdayIfToday(shop.id, created.id).catch(() => {})
+        );
+      }
     } catch {
       // Migration pending — keep join working cleanly.
     }

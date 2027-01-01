@@ -168,8 +168,9 @@ function resizeCrop(
 const copy = {
   en: {
     intro:
-      "The card customers keep in their phone's wallet. Set its colours and its picture here; the shop name and the reward come from the Card page.",
-    controlsTitle: "Card design",
+      "Customize the colours and cover photo for the pass customers save in their mobile wallet, and preview both platforms below.",
+    controlsTitle: "Pass appearance",
+    stickyLabel: "Save changes",
     stickyHint: "The card follows every change here, before you save.",
     platformApple: "Apple Wallet",
     platformGoogle: "Google Wallet",
@@ -257,8 +258,9 @@ const copy = {
   },
   ar: {
     intro:
-      "ده الكارت اللي العميل بيحتفظ بيه في محفظة موبايله. ظبّط ألوانه وصورته من هنا، واسم المحل والمكافأة جايين من صفحة الكارت.",
-    controlsTitle: "تصميم الكارت",
+      "ظبّط ألوان وصورة الكارت اللي العميل بيحتفظ بيه في محفظة موبايله، وجرّبه على أبل وجوجل من تحت.",
+    controlsTitle: "مظهر الكارت",
+    stickyLabel: "حفظ التغييرات",
     stickyHint: "الكارت بيتحرك مع كل تغيير هنا، قبل الحفظ.",
     platformApple: "Apple Wallet",
     platformGoogle: "Google Wallet",
@@ -671,11 +673,19 @@ export function WalletDesignForm({
 
   return (
     <div dir={ar ? "rtl" : "ltr"}>
-      {/* One Save, in a bar that stays put: reachable at the top of the page and
-          while scrolling on a phone, instead of one here and one at the end. */}
-      <div className="sticky top-0 md:top-[47px] z-20 -mx-4 mb-4 border-b border-[#EFE9E1] bg-[#FBF8F4]/95 px-4 py-2 backdrop-blur-sm">
+      <div className="mb-4">
+        <div className="max-w-[56ch]">
+          <h2 className="font-display text-[22px] md:text-[26px] font-bold tracking-[-0.02em] text-[#1C1917]">
+            {t.controlsTitle}
+          </h2>
+          <p className="mt-1 text-[13px] leading-relaxed text-[#57534E]">{t.intro}</p>
+        </div>
+      </div>
+
+      {/* Save bar stays neatly below the heading instead of covering it. */}
+      <div className="sticky top-0 md:top-[47px] z-20 -mx-4 mb-4 border-y border-[#EFE9E1] bg-[#FBF8F4]/95 px-4 py-2 backdrop-blur-sm">
         <div className="flex items-center justify-between gap-3">
-          <span className="text-[13px] font-semibold text-[#57534E]">{t.controlsTitle}</span>
+          <span className="text-[13px] font-semibold text-[#57534E]">{t.stickyLabel}</span>
           {saveButton("px-5")}
         </div>
         {(error || saved || blocked) && (
@@ -697,15 +707,6 @@ export function WalletDesignForm({
             )}
           </div>
         )}
-      </div>
-
-      <div className="mb-5">
-        <div className="max-w-[56ch]">
-          <h2 className="font-display text-[22px] md:text-[26px] font-bold tracking-[-0.02em] text-[#1C1917]">
-            {t.controlsTitle}
-          </h2>
-          <p className="mt-1 text-[13px] leading-relaxed text-[#57534E]">{t.intro}</p>
-        </div>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] lg:items-start">
@@ -1288,51 +1289,34 @@ export function WalletDesignForm({
                 <p className="text-[12px] font-semibold text-[#1C1917]">
                   {t.testOnPhone}
                 </p>
-                {walletTest.appleHref || walletTest.googleHref ? (
-                  <>
-                    <div className="flex flex-col gap-2">
-                      {walletTest.appleHref && (
-                        <a
-                          href={walletTest.appleHref}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="min-h-[44px] w-full rounded-[12px] bg-[#1C1917] px-4 text-[13.5px] font-semibold text-white inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity"
-                        >
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                            <path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.56-1.702" />
-                          </svg>
-                          {t.testApple}
-                        </a>
-                      )}
-                      {walletTest.googleHref && (
-                        <a
-                          href={walletTest.googleHref}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="min-h-[44px] w-full rounded-[12px] border border-[#EAE4DC] bg-white px-4 text-[13.5px] font-semibold text-[#1C1917] inline-flex items-center justify-center gap-2 hover:border-[#A8532A]/40 transition-colors"
-                        >
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                            <path d="M3.5 8.5A2.5 2.5 0 0 1 6 6h11a2 2 0 0 1 2 2v1.5" />
-                            <path d="M3.5 8.5v9A2.5 2.5 0 0 0 6 20h12.5a2 2 0 0 0 2-2v-8.5" />
-                            <path d="M16.5 13.2h4v4.8h-4a2.4 2.4 0 0 1 0-4.8Z" />
-                          </svg>
-                          {t.testGoogle}
-                        </a>
-                      )}
-                    </div>
-                    {dirty && (
-                      <p className="text-[11.5px] text-[#57534E]">{t.testSaveFirst}</p>
-                    )}
-                  </>
-                ) : (
+                <div className="flex flex-col gap-2">
                   <a
-                    href={walletTest.joinHref}
+                    href={walletTest.appleHref || walletTest.joinHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="min-h-[44px] w-full rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] px-3.5 text-[12.5px] font-medium text-[#8B411F] inline-flex items-center justify-center text-center hover:border-[#A8532A]/40 transition-colors"
+                    className="min-h-[44px] w-full rounded-[12px] bg-[#1C1917] px-4 text-[13.5px] font-semibold text-white inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity"
                   >
-                    {t.testNoCustomer}
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.56-1.702" />
+                    </svg>
+                    {t.testApple}
                   </a>
+                  <a
+                    href={walletTest.googleHref || walletTest.joinHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[44px] w-full rounded-[12px] border border-[#EAE4DC] bg-white px-4 text-[13.5px] font-semibold text-[#1C1917] inline-flex items-center justify-center gap-2 hover:border-[#A8532A]/40 transition-colors"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M3.5 8.5A2.5 2.5 0 0 1 6 6h11a2 2 0 0 1 2 2v1.5" />
+                      <path d="M3.5 8.5v9A2.5 2.5 0 0 0 6 20h12.5a2 2 0 0 0 2-2v-8.5" />
+                      <path d="M16.5 13.2h4v4.8h-4a2.4 2.4 0 0 1 0-4.8Z" />
+                    </svg>
+                    {t.testGoogle}
+                  </a>
+                </div>
+                {dirty && (
+                  <p className="text-[11.5px] text-[#57534E]">{t.testSaveFirst}</p>
                 )}
               </div>
             )}

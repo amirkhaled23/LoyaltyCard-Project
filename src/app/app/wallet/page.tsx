@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { createAdminClient, createClient, getViewer } from "@/lib/supabase/server";
+import { createClient, getViewer } from "@/lib/supabase/server";
 import { AppSubHeader } from "@/components/AppSubHeader";
 import { loadShopSettings } from "@/lib/shop-settings";
 import { getViewerShop } from "@/lib/viewer-shop";
@@ -7,12 +7,11 @@ import { qrSvgFor } from "@/lib/qr-svg";
 import { getSiteUrl } from "@/lib/env";
 import {
   cardRewardLabel,
-  memberBalance,
   parseMode,
   parsePointsTarget,
 } from "@/lib/loyalty";
 import { previewCount, walletDesign } from "@/lib/wallet-card";
-import { isAppleWalletEnabled } from "@/lib/apple-wallet";
+import { isAppleWalletVerified } from "@/lib/apple-wallet";
 import { isGoogleWalletEnabled } from "@/lib/google-wallet";
 import { WalletDesignForm } from "./WalletDesignForm";
 import { CardStudioTabs } from "../programs/CardStudioTabs";
@@ -36,16 +35,8 @@ export default async function WalletCardPage() {
   const shopRow = await getViewerShop(viewer.id);
   if (!shopRow) redirect("/onboarding");
 
-  const admin = createAdminClient();
-  const [loaded, { data: sample }] = await Promise.all([
+  const [loaded] = await Promise.all([
     loadShopSettings(supabase, viewer.id),
-    admin
-      .from("members")
-      .select("card_token, name, stamps, points")
-      .eq("shop_id", shopRow.id)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
   ]);
   if (!loaded) redirect("/onboarding");
   const shop = loaded.shop;
@@ -68,20 +59,10 @@ export default async function WalletCardPage() {
       ? parsePointsTarget(shop.points_target)
       : Math.max(2, Number(shop.reward_target) || 8);
 
-  // A real member's card token and balance, so the preview matches their live
-  // card. A shop with no members yet shows a clearly labelled example instead.
-  const sampleRow = sample as {
-    card_token?: string;
-    name?: string;
-    stamps?: number | null;
-    points?: number | null;
-  } | null;
-  const isSample = !sampleRow;
-  const count = sampleRow
-    ? mode === "points"
-      ? memberBalance(sampleRow, "points")
-      : Math.min(target, memberBalance(sampleRow, "stamps"))
-    : previewCount(mode, target);
+  // Always build the preview and test pass from the shop's own current design
+  // and reward — never hijack a real/test customer's balance.
+  const isSample = true;
+  const count = previewCount(mode, target);
   const rewardLabel =
     cardRewardLabel({
       rewardLabel: shop.reward_label,
@@ -89,13 +70,11 @@ export default async function WalletCardPage() {
       count,
       target,
     }) || shop.reward_label;
-  const token = String(sampleRow?.card_token || "");
-  const memberName = String(sampleRow?.name || "Ahmed");
-  const qrValue = token
-    ? `${getSiteUrl()}/c/${token}`
-    : `${getSiteUrl()}/j/${shop.slug}`;
+  const memberName = "Preview";
+  const token = "";
+  const qrValue = `${getSiteUrl()}/j/${shop.slug}`;
 
-  const appleReady = isAppleWalletEnabled();
+  const appleReady = isAppleWalletVerified();
   const googleReady = isGoogleWalletEnabled();
 
   let qrSvg: string | null = null;
@@ -125,20 +104,18 @@ export default async function WalletCardPage() {
         preview={{
           count,
           target,
-          code: token || shop.slug,
+          code: shop.slug,
           qrSvg,
           memberName,
           isSample,
         }}
         walletTest={{
-          appleHref:
-            token && appleReady
-              ? `/api/wallet/apple/${encodeURIComponent(token)}`
-              : null,
-          googleHref:
-            token && googleReady
-              ? `/api/wallet/google/${encodeURIComponent(token)}`
-              : null,
+          appleHref: appleReady
+            ? `/j/${encodeURIComponent(shop.slug)}`
+            : null,
+          googleHref: googleReady
+            ? `/j/${encodeURIComponent(shop.slug)}`
+            : null,
           cardHref: token ? `/c/${encodeURIComponent(token)}` : null,
           joinHref: `/j/${encodeURIComponent(shop.slug)}`,
         }}

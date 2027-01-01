@@ -134,7 +134,7 @@ export interface HappyHourConfig {
 }
 
 export type ScheduledSegment = "all" | "lapsed" | "near" | "one";
-export type ScheduledStatus = "pending" | "sent" | "failed" | "cancelled";
+export type ScheduledStatus = "pending" | "sending" | "sent" | "failed" | "cancelled";
 
 export interface ScheduledMessageItem {
   id: string;
@@ -144,10 +144,27 @@ export interface ScheduledMessageItem {
   scheduledFor: string;
   status: ScheduledStatus;
   createdAt: string;
+  startedAt?: string;
   sentAt?: string;
   sentCount?: number;
   failedCount?: number;
+  unreachableCount?: number;
+  unreachableReasons?: Record<string, number>;
   error?: string;
+}
+
+export interface AutomationRunInfo {
+  lastRunAt?: string;
+  sent?: number;
+  failed?: number;
+  unreachable?: number;
+  processed?: number;
+}
+
+export interface AutomationRunsState {
+  comeback?: AutomationRunInfo;
+  birthday?: AutomationRunInfo;
+  scheduled?: AutomationRunInfo;
 }
 
 function asRecord(raw: unknown): Record<string, unknown> {
@@ -412,6 +429,16 @@ export function formatHourLabel(hour: number, lang: "en" | "ar"): string {
   return `${h12}:00 ${isPm ? "PM" : "AM"}`;
 }
 
+function parseUnreachableReasons(raw: unknown): Record<string, number> | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const n = Number(v);
+    if (Number.isFinite(n) && n > 0) out[k] = Math.round(n);
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 export function parseScheduledMessages(
   cardMessages: unknown
 ): ScheduledMessageItem[] {
@@ -433,12 +460,14 @@ export function parseScheduledMessages(
       !scheduledFor ||
       (seg !== "all" && seg !== "lapsed" && seg !== "near" && seg !== "one") ||
       (status !== "pending" &&
+        status !== "sending" &&
         status !== "sent" &&
         status !== "failed" &&
         status !== "cancelled")
     ) {
       continue;
     }
+    const unreachableReasons = parseUnreachableReasons(e.unreachableReasons);
     items.push({
       id,
       segment: seg,
@@ -448,9 +477,13 @@ export function parseScheduledMessages(
       status,
       createdAt:
         typeof e.createdAt === "string" ? e.createdAt : new Date().toISOString(),
+      startedAt: typeof e.startedAt === "string" ? e.startedAt : undefined,
       sentAt: typeof e.sentAt === "string" ? e.sentAt : undefined,
       sentCount: typeof e.sentCount === "number" ? e.sentCount : undefined,
       failedCount: typeof e.failedCount === "number" ? e.failedCount : undefined,
+      unreachableCount:
+        typeof e.unreachableCount === "number" ? e.unreachableCount : undefined,
+      ...(unreachableReasons ? { unreachableReasons } : {}),
       error: typeof e.error === "string" ? e.error : undefined,
     });
   }
@@ -458,6 +491,63 @@ export function parseScheduledMessages(
     (a, b) =>
       new Date(a.scheduledFor).getTime() - new Date(b.scheduledFor).getTime()
   );
+}
+
+function parseRunInfo(raw: unknown): AutomationRunInfo | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  const info: AutomationRunInfo = {};
+  if (typeof r.lastRunAt === "string" && r.lastRunAt.trim()) {
+    info.lastRunAt = r.lastRunAt.trim();
+  }
+  if (typeof r.sent === "number" && Number.isFinite(r.sent)) info.sent = Math.max(0, Math.round(r.sent));
+  if (typeof r.failed === "number" && Number.isFinite(r.failed)) info.failed = Math.max(0, Math.round(r.failed));
+  if (typeof r.unreachable === "number" && Number.isFinite(r.unreachable)) {
+    info.unreachable = Math.max(0, Math.round(r.unreachable));
+  }
+  if (typeof r.processed === "number" && Number.isFinite(r.processed)) {
+    info.processed = Math.max(0, Math.round(r.processed));
+  }
+  return info.lastRunAt ? info : undefined;
+}
+
+export function parseAutomationRuns(cardMessages: unknown): AutomationRunsState {
+  const root = asRecord(cardMessages);
+  const ar = asRecord(root.automationRuns);
+  const comeback = parseRunInfo(ar.comeback);
+  const birthday = parseRunInfo(ar.birthday);
+  const scheduled = parseRunInfo(ar.scheduled);
+  return {
+    ...(comeback ? { comeback } : {}),
+    ...(birthday ? { birthday } : {}),
+    ...(scheduled ? { scheduled } : {}),
+  };
+}
+
+/**
+ * Returns the next scheduled UTC run time (ISO string) matching vercel.json
+ * and the 5-minute GitHub Actions scheduled-messages trigger.
+ * - comeback & birthday run daily at 09:00 UTC.
+ * - scheduled messages run every 5 minutes.
+ */
+export function nextCronRunIso(
+  kind: "comeback" | "birthday" | "scheduled",
+  now: Date = new Date()
+): string {
+  const d = new Date(now.getTime());
+  if (kind === "scheduled") {
+    const mins = d.getUTCMinutes();
+    const nextMin = Math.floor(mins / 5) * 5 + 5;
+    d.setUTCSeconds(0, 0);
+    d.setUTCMinutes(nextMin);
+    return d.toISOString();
+  }
+  // comeback & birthday both run inside /api/cron/comeback at 09:00 UTC daily.
+  d.setUTCHours(9, 0, 0, 0);
+  if (d.getTime() <= now.getTime()) {
+    d.setUTCDate(d.getUTCDate() + 1);
+  }
+  return d.toISOString();
 }
 
 export function parseNotificationLang(cardMessages: unknown): NotificationLang {
@@ -674,6 +764,7 @@ export function mergeCardMessages(
     growth?: Partial<ShopGrowthConfig>;
     happyHour?: Partial<HappyHourConfig>;
     scheduledMessages?: ScheduledMessageItem[];
+    automationRuns?: Partial<AutomationRunsState>;
     notificationLang?: NotificationLang;
     businessCategory?: BusinessCategory;
     branches?: ShopBranch[];
@@ -850,6 +941,16 @@ export function mergeCardMessages(
   if (patch.scheduledMessages !== undefined) {
     // Keep at most 50 recent items so the JSONB column stays compact.
     root.scheduledMessages = patch.scheduledMessages.slice(-50);
+  }
+
+  if (patch.automationRuns) {
+    const prev = parseAutomationRuns(existing);
+    root.automationRuns = {
+      ...prev,
+      ...(patch.automationRuns.comeback ? { comeback: patch.automationRuns.comeback } : {}),
+      ...(patch.automationRuns.birthday ? { birthday: patch.automationRuns.birthday } : {}),
+      ...(patch.automationRuns.scheduled ? { scheduled: patch.automationRuns.scheduled } : {}),
+    };
   }
 
   if (patch.reviewShield) {

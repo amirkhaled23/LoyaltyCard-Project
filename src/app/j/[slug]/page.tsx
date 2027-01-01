@@ -19,6 +19,7 @@ import {
   parsePointsTarget,
 } from "@/lib/loyalty";
 import { textOnBrand } from "@/lib/color";
+import { parseBirthdayConfig } from "@/lib/shop-extras";
 import { JoinCardClient } from "./JoinCardClient";
 
 export const dynamic = "force-dynamic";
@@ -87,6 +88,10 @@ export default async function JoinPage({
   const logoShape = parseLogoShape(shop.logo_shape);
   const walletEnabled = isWalletConfigured();
   const mode = parseMode(shop.loyalty_mode);
+  const birthdayEnabled = parseBirthdayConfig(
+    shop.card_messages,
+    mode === "points" ? "points" : "stamps"
+  ).enabled;
   const egpPerPoint = parseEgpPerPoint(shop.egp_per_point);
   const pointsTarget = parsePointsTarget(shop.points_target);
   const brandColor = shop.brand_color || "#A8532A";
@@ -119,6 +124,7 @@ export default async function JoinPage({
         displayReward={displayReward}
         isExpired={isExpired}
         referralToken={refToken}
+        birthdayEnabled={birthdayEnabled}
       />
     </LanguageProvider>
   );

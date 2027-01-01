@@ -170,6 +170,8 @@ let cachedAccessToken: { token: string; expiresAt: number } | null = null;
 const classCache = new Map<string, number>();
 const saveUrlCache = new Map<string, { url: string; expiresAt: number }>();
 const notifyMemoryMap = new Map<string, number[]>();
+const googlePassMembersCache = new Map<string, { ids: Set<string>; expiresAt: number }>();
+const GOOGLE_PASS_MEMBERS_CACHE_TTL_MS = 30_000;
 
 async function getAccessToken(cfg: GoogleWalletConfig): Promise<string> {
   const now = Date.now();
@@ -1113,4 +1115,83 @@ export async function sendGoogleWalletMessage(params: {
     );
     return { ok: false, status: 0 };
   }
+}
+
+/**
+ * Read-only lookup returning the set of member IDs that currently have an active
+ * Google Wallet LoyaltyObject under this shop's class. Cached for 30s per shop.
+ * Returns an empty set when Google Wallet is disabled, not configured, or the
+ * class has no issued objects yet (404).
+ */
+export async function getGooglePassMemberIds(shopId: string): Promise<Set<string>> {
+  const result = new Set<string>();
+  if (!isGoogleWalletEnabled() || !shopId) return result;
+
+  const cached = googlePassMembersCache.get(shopId);
+  if (cached && cached.expiresAt > Date.now()) {
+    return new Set(cached.ids);
+  }
+
+  const cfg = getConfig();
+  if (!cfg) return result;
+
+  const classId = `${cfg.issuerId}.shop_${sanitizeWalletIdPart(shopId)}`;
+  const prefix = `${cfg.issuerId}.cust_`;
+
+  try {
+    const token = await getAccessToken(cfg);
+    let pageToken: string | null = null;
+    for (let page = 0; page < 5; page += 1) {
+      const qs = new URLSearchParams({
+        classId,
+        maxResults: "1000",
+      });
+      if (pageToken) qs.set("token", pageToken);
+      const res = await fetch(`${WALLET_API_BASE}/loyaltyObject?${qs.toString()}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      if (res.status === 404) {
+        googlePassMembersCache.set(shopId, {
+          ids: new Set(),
+          expiresAt: Date.now() + GOOGLE_PASS_MEMBERS_CACHE_TTL_MS,
+        });
+        return result;
+      }
+      if (!res.ok) {
+        console.warn(
+          `[Seal Google Wallet] getGooglePassMemberIds failed (${res.status}) for ${classId}`
+        );
+        return result;
+      }
+      const data = (await res.json()) as {
+        resources?: Array<{ id?: string; state?: string }>;
+        pagination?: { nextPageToken?: string };
+      };
+      for (const obj of data.resources || []) {
+        const state = String(obj.state || "").toUpperCase();
+        if (state === "EXPIRED" || state === "INACTIVE") continue;
+        const rawId = String(obj.id || "");
+        if (rawId.startsWith(prefix)) {
+          const memberId = rawId.slice(prefix.length);
+          if (memberId) result.add(memberId);
+        }
+      }
+      const next = data.pagination?.nextPageToken;
+      if (!next) break;
+      pageToken = next;
+    }
+
+    googlePassMembersCache.set(shopId, {
+      ids: new Set(result),
+      expiresAt: Date.now() + GOOGLE_PASS_MEMBERS_CACHE_TTL_MS,
+    });
+  } catch (err) {
+    console.warn(
+      "[Seal Google Wallet] getGooglePassMemberIds error:",
+      err instanceof Error ? err.message : String(err)
+    );
+  }
+
+  return result;
 }

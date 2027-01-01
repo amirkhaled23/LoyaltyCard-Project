@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 import { cardLine } from "@/lib/card-messages";
 import { isNearReward } from "@/lib/loyalty";
@@ -43,6 +43,33 @@ const TEMPLATES: Record<TemplateKey, { labelAr: string; labelEn: string; text: s
   },
 };
 
+async function copyTextReliable(text: string): Promise<boolean> {
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to execCommand fallback.
+    }
+  }
+  if (typeof document === "undefined") return false;
+  try {
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.top = "-9999px";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 export function MessagesClient({
   members,
   shopName,
@@ -66,6 +93,15 @@ export function MessagesClient({
   const [customEdited, setCustomEdited] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copiedCardId, setCopiedCardId] = useState<string | null>(null);
+  const copyAllTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyCardTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyAllTimerRef.current) clearTimeout(copyAllTimerRef.current);
+      if (copyCardTimerRef.current) clearTimeout(copyCardTimerRef.current);
+    };
+  }, []);
 
   const now = Date.now();
   const twentyOneDaysMs = 21 * 24 * 60 * 60 * 1000;
@@ -131,9 +167,19 @@ export function MessagesClient({
         ? `0${m.phone.slice(2)}`
         : m.phone
     );
-    await navigator.clipboard.writeText(phones.join("\n"));
+    const ok = await copyTextReliable(phones.join("\n"));
+    if (!ok) return;
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (copyAllTimerRef.current) clearTimeout(copyAllTimerRef.current);
+    copyAllTimerRef.current = setTimeout(() => setCopied(false), 2000);
+  }
+
+  async function handleCopyCard(m: MessageMember) {
+    const ok = await copyTextReliable(cardUrlFor(m));
+    if (!ok) return;
+    setCopiedCardId(m.id);
+    if (copyCardTimerRef.current) clearTimeout(copyCardTimerRef.current);
+    copyCardTimerRef.current = setTimeout(() => setCopiedCardId(null), 2000);
   }
 
   return (
@@ -146,8 +192,8 @@ export function MessagesClient({
         </h2>
         <p className="text-[13px] text-[#57534E]">
           {lang === "ar"
-            ? "مناسبة جدًا لعملاء أندرويد اللي مش بيستخدموا Google Wallet — كل رسالة فيها لينك الكارت المباشر بضغطة واحدة."
-            : "Ideal for Android customers without Google Wallet — every message can include their direct 1-tap card link."}
+            ? "بيفتح محادثة واتساب بالنص جاهز، وإنت اللي بتضغط إرسال بنفسك — مش بيتبعت تلقائي ومش بيتحسب ضمن الإشعارات المرسلة."
+            : "Opens a WhatsApp chat with the message prefilled — you press Send yourself. It is never sent automatically or counted as delivered."}
         </p>
       </div>
 
@@ -181,7 +227,11 @@ export function MessagesClient({
           <button
             type="button"
             onClick={() => void handleCopyAll()}
-            className="min-h-[44px] px-4 rounded-[12px] bg-white border border-[#EAE4DC] text-[13px] font-semibold text-[#1C1917] cursor-pointer"
+            className={`min-h-[44px] px-4 rounded-[12px] border text-[13px] font-semibold cursor-pointer transition-colors ${
+              copied
+                ? "bg-emerald-50 border-emerald-300 text-emerald-800"
+                : "bg-white border-[#EAE4DC] text-[#1C1917]"
+            }`}
           >
             {copied
               ? lang === "ar"
@@ -254,6 +304,7 @@ export function MessagesClient({
                 ? `0${m.phone.slice(2)}`
                 : m.phone;
             const ready = balance >= rewardTarget;
+            const isCopied = copiedCardId === m.id;
             return (
               <div
                 key={m.id}
@@ -283,17 +334,17 @@ export function MessagesClient({
                   {m.card_token && (
                     <button
                       type="button"
-                      onClick={() => {
-                        void navigator.clipboard?.writeText(cardUrlFor(m));
-                        setCopiedCardId(m.id);
-                        setTimeout(() => setCopiedCardId(null), 1800);
-                      }}
-                      className="min-h-[42px] px-3 rounded-[10px] bg-[#FBF8F4] border border-[#EAE4DC] text-[12.5px] font-semibold text-[#1C1917] cursor-pointer"
+                      onClick={() => void handleCopyCard(m)}
+                      className={`min-h-[42px] px-3 rounded-[10px] border text-[12.5px] font-semibold cursor-pointer transition-colors ${
+                        isCopied
+                          ? "bg-emerald-50 border-emerald-300 text-emerald-800"
+                          : "bg-[#FBF8F4] border-[#EAE4DC] text-[#1C1917]"
+                      }`}
                     >
-                      {copiedCardId === m.id
+                      {isCopied
                         ? lang === "ar"
-                          ? "اتنسخ ✓"
-                          : "Copied ✓"
+                          ? "تم النسخ ✓"
+                          : "Copied"
                         : lang === "ar"
                           ? "نسخ الكارت"
                           : "Copy card"}
@@ -305,7 +356,7 @@ export function MessagesClient({
                     rel="noopener noreferrer"
                     className="min-h-[42px] px-4 rounded-[10px] bg-[#1F7A4D] hover:bg-[#19653F] text-white text-[13px] font-semibold inline-flex items-center shrink-0 transition-colors"
                   >
-                    {lang === "ar" ? "واتساب" : "WhatsApp"}
+                    {lang === "ar" ? "افتح في واتساب" : "Open in WhatsApp"}
                   </a>
                 </div>
               </div>

@@ -55,7 +55,7 @@ const copy = {
     walletError:
       "We couldn't open your wallet pass right now. Please try again in a moment — your browser card always works.",
     walletPhoneHint:
-      "Open this link on your iPhone or Android phone to save it to Apple or Google Wallet.",
+      "Open this link on your Android phone to save it to Google Wallet.",
     addToGoogleWallet: "Add to Google Wallet",
     browserCard: "Your browser card always works, with or without the wallet",
     googleUnavailable: "Google Wallet isn't available for this shop yet",
@@ -86,7 +86,7 @@ const copy = {
     walletError:
       "مقدرناش نفتح كارت المحفظة دلوقتي. جرّب تاني بعد لحظة — كارتك في المتصفح شغال دايمًا.",
     walletPhoneHint:
-      "افتح اللينك ده من موبايلك (آيفون أو أندرويد) عشان تضيفه في Apple أو Google Wallet.",
+      "افتح اللينك ده من موبايلك (أندرويد) عشان تضيفه في Google Wallet.",
     addToGoogleWallet: "أضف إلى Google Wallet",
     browserCard: "كارتك في المتصفح شغال دايمًا، بالمحفظة أو من غيرها",
     googleUnavailable: "محفظة Google لسه مش متاحة للمحل ده",
@@ -599,9 +599,8 @@ export function CardView({
         label: "Apple Wallet",
         sameTab: true,
       });
-    } else {
-      const href = wallet.appleUrl || (wallet.configured ? walletHref("apple") : null);
-      if (href) walletActions.push({ key: "apple", href, label: "Apple Wallet" });
+    } else if (wallet.appleUrl) {
+      walletActions.push({ key: "apple", href: wallet.appleUrl, label: "Apple Wallet" });
     }
   } else if (deviceWallet === "google") {
     if (wallet.googleNativeEnabled) {

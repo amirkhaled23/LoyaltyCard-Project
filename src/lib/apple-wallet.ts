@@ -157,6 +157,17 @@ export function isAppleWalletEnabled(): boolean {
   return Boolean(getConfig());
 }
 
+/**
+ * True only when Apple Wallet is enabled AND push delivery has been verified
+ * on a real iOS device (`APPLE_WALLET_VERIFIED=true`). Keeps the unverified
+ * Apple option hidden from customers and messaging reach counts until verified.
+ */
+export function isAppleWalletVerified(): boolean {
+  if (!isAppleWalletEnabled()) return false;
+  const verified = cleanEnvValue(process.env.APPLE_WALLET_VERIFIED).toLowerCase();
+  return verified === "true" || verified === "1";
+}
+
 export function getApplePassTypeId(): string | null {
   const cfg = getConfig();
   return cfg ? cfg.passTypeId : null;

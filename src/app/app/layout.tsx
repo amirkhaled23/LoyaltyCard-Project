@@ -1,10 +1,12 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { AppNav } from "@/components/AppNav";
 import { getViewer } from "@/lib/supabase/server";
 import { getShopSubscription } from "@/lib/billing";
 import { isLockedOut } from "@/lib/subscription-gate";
 import { getViewerShop } from "@/lib/viewer-shop";
+import { triggerDueScheduledMessagesForShop } from "@/lib/scheduled-messages";
 import { LANG_COOKIE, LanguageProvider, type Language } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +33,10 @@ export default async function AppLayout({
       const shop = await getViewerShop(viewer.id);
       if (shop && isLockedOut(getShopSubscription(shop))) {
         redirect("/pay");
+      }
+      if (shop) {
+        const shopId = shop.id;
+        after(() => triggerDueScheduledMessagesForShop(shopId));
       }
     }
   }

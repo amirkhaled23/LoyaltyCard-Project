@@ -305,8 +305,24 @@ export function CustomerCard({
               style={{ width: 32, height: 32 }}
             />
           ) : (
-            <span style={{ fontSize: 21, fontWeight: 700, lineHeight: 1 }}>
-              {shopName.trim().slice(0, 1)}
+            <span
+              style={{
+                fontSize: 16,
+                fontWeight: 700,
+                lineHeight: 1,
+                letterSpacing: "0.02em",
+                textTransform: "uppercase",
+              }}
+            >
+              {(() => {
+                const words = shopName
+                  .replace(/[&.,/\\-]+/g, " ")
+                  .trim()
+                  .split(/\s+/)
+                  .filter(Boolean);
+                if (words.length >= 2) return `${words[0][0]}${words[1][0]}`.toUpperCase();
+                return (words[0] || "S").slice(0, 2).toUpperCase();
+              })()}
             </span>
           )}
         </div>

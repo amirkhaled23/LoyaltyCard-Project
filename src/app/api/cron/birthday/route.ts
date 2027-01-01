@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { isGoogleWalletEnabled } from "@/lib/google-wallet";
-import { isAppleWalletEnabled } from "@/lib/apple-wallet";
+import { isAppleWalletVerified } from "@/lib/apple-wallet";
 import { runBirthdayCron } from "@/lib/birthday-cron";
 
 export const runtime = "nodejs";
@@ -20,7 +20,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  if (!isGoogleWalletEnabled() && !isAppleWalletEnabled()) {
+  if (!isGoogleWalletEnabled() && !isAppleWalletVerified()) {
     return NextResponse.json({
       ok: false,
       reason: "wallet_not_configured",

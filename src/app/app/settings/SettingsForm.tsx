@@ -11,6 +11,7 @@ import { mapAuthError } from "@/lib/auth-errors";
 import { logoRadius, parseLogoShape, type LogoShape } from "@/lib/logo-shape";
 import {
   BUSINESS_CATEGORIES,
+  nextCronRunIso,
   parseAntiFraud,
   parseBirthdayConfig,
   parseBusinessCategory,
@@ -18,6 +19,7 @@ import {
   parseReviewShield,
   parseShopBranches,
   parseShopGrowth,
+  type AutomationRunsState,
   type BusinessCategory,
   type NotificationLang,
 } from "@/lib/shop-extras";
@@ -77,6 +79,7 @@ export function SettingsForm({
   ownerEmail,
   section = "settings",
   initialTab = "general",
+  automationRuns,
 }: {
   shop: ShopSettings;
   ownerEmail: string;
@@ -87,6 +90,7 @@ export function SettingsForm({
    */
   section?: "programs" | "settings" | "messages";
   initialTab?: SettingsTabKey;
+  automationRuns?: AutomationRunsState;
 }) {
   const router = useRouter();
   const { lang } = useLanguage();
@@ -157,6 +161,90 @@ export function SettingsForm({
   const [birthdayEnabled, setBirthdayEnabled] = useState(initialBirthday.enabled);
   const [birthdayBonus, setBirthdayBonus] = useState(String(initialBirthday.bonus));
   const [birthdayMessage, setBirthdayMessage] = useState(initialBirthday.message);
+  const [bdayTestOpen, setBdayTestOpen] = useState(false);
+  const [bdayTestQuery, setBdayTestQuery] = useState("");
+  const [bdayTestBusy, setBdayTestBusy] = useState(false);
+  const [bdayTestResult, setBdayTestResult] = useState<{
+    kind: "ok" | "error" | "multiple";
+    text?: string;
+    options?: { id: string; name: string | null; phone_last4: string | null }[];
+  } | null>(null);
+
+  async function sendBirthdayTest(memberId?: string) {
+    const query = bdayTestQuery.trim();
+    if (!memberId && !query) {
+      setBdayTestOpen(true);
+      return;
+    }
+    setBdayTestBusy(true);
+    setBdayTestResult(null);
+    try {
+      const res = await fetch("/api/owner/birthday/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query: memberId ? undefined : query,
+          member_id: memberId,
+          message: birthdayMessage.trim(),
+          bonus: birthdayBonus.trim() === "" ? 0 : Number(birthdayBonus),
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        unreachable_reason?: string | null;
+        member?: { name: string | null };
+        message?: string;
+        multiple?: { id: string; name: string | null; phone_last4: string | null }[];
+      };
+      if (data.multiple) {
+        setBdayTestResult({ kind: "multiple", options: data.multiple });
+        return;
+      }
+      if (data.ok) {
+        setBdayTestResult({
+          kind: "ok",
+          text:
+            lang === "ar"
+              ? `اتبعتت لـ ${data.member?.name || ""} — "${data.message || ""}"`
+              : `Sent to ${data.member?.name || ""} — "${data.message || ""}"`,
+        });
+        return;
+      }
+      const code = data.unreachable_reason || data.error || "failed";
+      const text =
+        code === "no_pass"
+          ? lang === "ar"
+            ? "لم تصل (1 — بدون كارت محفظة)."
+            : "Unreachable: 1 (no wallet pass)."
+          : code === "google_daily_cap"
+            ? lang === "ar"
+              ? "لم تصل (1 — وصل للحد اليومي لإشعارات Google Wallet)."
+              : "Unreachable: 1 (Google Wallet daily limit reached)."
+            : code === "not_found"
+              ? t.comebackNotFound
+              : code === "wallet_not_configured"
+                ? t.comebackScope
+                : code;
+      setBdayTestResult({ kind: "error", text });
+    } catch {
+      setBdayTestResult({ kind: "error", text: "failed" });
+    } finally {
+      setBdayTestBusy(false);
+    }
+  }
+
+  function formatAutoRun(iso: string | undefined): string {
+    if (!iso) return lang === "ar" ? "لسه مشتغلش" : "Never";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return lang === "ar" ? "لسه مشتغلش" : "Never";
+    return d.toLocaleString(lang === "ar" ? "ar-EG-u-nu-latn" : "en-US", {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }
 
   interface EditableBranch {
     id: string;
@@ -359,12 +447,18 @@ export function SettingsForm({
         .join(" · ");
       const text =
         code === "no_pass"
-          ? t.comebackNoPass
-          : code === "not_found"
-          ? t.comebackNotFound
-          : data.status === 403
-          ? `${t.comebackScope} [${detail}]`
-          : `${code || "failed"}${data.status ? ` (${data.status})` : ""}${detail ? ` [${detail}]` : ""}`;
+          ? lang === "ar"
+            ? `${t.comebackNoPass} (لم تصل: 1 — بدون كارت محفظة)`
+            : `${t.comebackNoPass} (Unreachable: 1 — no wallet pass)`
+          : code === "google_daily_cap"
+            ? lang === "ar"
+              ? "لم تصل: 1 — وصل للحد اليومي لإشعارات Google Wallet"
+              : "Unreachable: 1 — Google Wallet daily limit reached"
+            : code === "not_found"
+              ? t.comebackNotFound
+              : data.status === 403
+                ? `${t.comebackScope} [${detail}]`
+                : `${code || "failed"}${data.status ? ` (${data.status})` : ""}${detail ? ` [${detail}]` : ""}`;
       setTestResult({ kind: "error", text });
     } catch {
       setTestResult({ kind: "error", text: "failed" });
@@ -1779,6 +1873,12 @@ export function SettingsForm({
             {t.comebackSection}
           </h2>
           <p className="text-[12px] text-[#57534E]">{t.comebackHint}</p>
+          <p className="text-[11.5px] text-[#57534E] tabular-nums">
+            {lang === "ar" ? "آخر تشغيل" : "Last run"}:{" "}
+            {formatAutoRun(automationRuns?.comeback?.lastRunAt)} ·{" "}
+            {lang === "ar" ? "التشغيل القادم" : "Next run"}:{" "}
+            {formatAutoRun(nextCronRunIso("comeback"))}
+          </p>
           <label className="inline-flex min-h-[44px] items-center gap-2.5 cursor-pointer">
             <input
               type="checkbox"
@@ -1896,18 +1996,97 @@ export function SettingsForm({
                 ? "كل عميل يكتب يوم وشهر ميلاده وقت التسجيل، يوصله إشعار وهدية أوتوماتيك يوم عيد ميلاده."
                 : "Customers who add their birth day & month receive an automatic Wallet alert and bonus on their birthday."}
             </p>
+            <p className="text-[11.5px] text-[#57534E] tabular-nums pt-0.5">
+              {lang === "ar" ? "آخر تشغيل" : "Last run"}:{" "}
+              {formatAutoRun(automationRuns?.birthday?.lastRunAt)} ·{" "}
+              {lang === "ar" ? "التشغيل القادم" : "Next run"}:{" "}
+              {formatAutoRun(nextCronRunIso("birthday"))}
+            </p>
           </div>
-          <label className="inline-flex min-h-[44px] items-center gap-2.5 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={birthdayEnabled}
-              onChange={(e) => setBirthdayEnabled(e.target.checked)}
-              className="w-[18px] h-[18px] accent-[#A8532A]"
-            />
-            <span className="text-[13px] font-semibold">
-              {lang === "ar" ? "تفعيل هدية عيد الميلاد" : "Enable birthday rewards"}
-            </span>
-          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="inline-flex min-h-[44px] items-center gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={birthdayEnabled}
+                onChange={(e) => setBirthdayEnabled(e.target.checked)}
+                className="w-[18px] h-[18px] accent-[#A8532A]"
+              />
+              <span className="text-[13px] font-semibold">
+                {lang === "ar" ? "تفعيل هدية عيد الميلاد" : "Enable birthday rewards"}
+              </span>
+            </label>
+            <button
+              type="button"
+              onClick={() => setBdayTestOpen((prev) => !prev)}
+              className="min-h-[40px] px-3.5 rounded-[10px] border border-[#EAE4DC] bg-[#FBF8F4] hover:bg-[#F3EFEA] text-[12.5px] font-semibold text-[#1C1917] cursor-pointer"
+            >
+              {lang === "ar"
+                ? "ابعت تجربة لرسالة عيد الميلاد"
+                : "Send a test birthday message"}
+            </button>
+          </div>
+          {bdayTestOpen && (
+            <div className="rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] p-3 space-y-2">
+              <p className="text-[12px] text-[#57534E]">
+                {lang === "ar"
+                  ? "اكتب اسم أو رقم موبايل أو لينك كارت عميل لتجربة رسالة عيد الميلاد (مش هيضيف أختام أو نقاط)."
+                  : "Enter a member name, phone, or card link to preview the birthday Wallet alert (does not award bonus or mark sent)."}
+              </p>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  dir="auto"
+                  value={bdayTestQuery}
+                  onChange={(e) => setBdayTestQuery(e.target.value)}
+                  placeholder={t.comebackTestPlaceholder}
+                  className="w-full sm:flex-1 min-w-0 min-h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => void sendBirthdayTest()}
+                  disabled={bdayTestBusy || !bdayTestQuery.trim()}
+                  className="h-[44px] px-4 rounded-[12px] bg-[#1C1917] text-white text-[13px] font-semibold disabled:opacity-50 shrink-0 cursor-pointer"
+                >
+                  {bdayTestBusy
+                    ? lang === "ar"
+                      ? "بنبعت..."
+                      : "Sending..."
+                    : lang === "ar"
+                      ? "ابعت التجربة"
+                      : "Send test"}
+                </button>
+              </div>
+              {bdayTestResult?.kind === "multiple" && (
+                <div className="space-y-1.5">
+                  <p className="text-[12px] text-[#57534E]">{t.comebackPick}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {(bdayTestResult.options || []).map((option) => (
+                      <button
+                        key={option.id}
+                        type="button"
+                        onClick={() => void sendBirthdayTest(option.id)}
+                        className="h-9 px-3 rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-semibold cursor-pointer"
+                      >
+                        {option.name || "—"}
+                        {option.phone_last4 ? ` · ${option.phone_last4}` : ""}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {bdayTestResult && bdayTestResult.kind !== "multiple" && (
+                <p
+                  className={`text-[12px] font-medium ${
+                    bdayTestResult.kind === "ok" ? "text-emerald-700" : "text-[#C0362C]"
+                  }`}
+                  dir="auto"
+                  role="status"
+                >
+                  {bdayTestResult.text}
+                </p>
+              )}
+            </div>
+          )}
           {birthdayEnabled && (
             <>
               <div>

@@ -9,7 +9,7 @@ import { parseMode, parseProgram, parsePointsTarget } from "@/lib/loyalty";
 import { readGiftsTakenForToken } from "@/lib/gifts";
 import { CARD_LANG_COOKIE, LanguageProvider, type Language } from "@/lib/i18n";
 import { isGoogleWalletEnabled } from "@/lib/google-wallet";
-import { isAppleWalletEnabled } from "@/lib/apple-wallet";
+import { isAppleWalletVerified } from "@/lib/apple-wallet";
 import {
   parseReviewShield,
   parseShopGrowth,
@@ -209,7 +209,7 @@ export default async function CardPage({
           ? "error"
           : null;
 
-  const appleNativeEnabled = isAppleWalletEnabled();
+  const appleNativeEnabled = isAppleWalletVerified();
   const googleNativeEnabled = isGoogleWalletEnabled();
 
   return (

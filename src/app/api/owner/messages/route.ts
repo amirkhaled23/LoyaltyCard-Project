@@ -7,12 +7,19 @@ import {
   sendGoogleWalletMessage,
 } from "@/lib/google-wallet";
 import {
-  isAppleWalletEnabled,
+  isAppleWalletVerified,
   sendAppleWalletBroadcast,
 } from "@/lib/apple-wallet";
+import {
+  appendCardLink,
+  getDeliverablePassMemberIds,
+} from "@/lib/wallet-notify";
+import { processDueScheduledMessages } from "@/lib/scheduled-messages";
 import { isNearReward, memberBalance, shopUnit } from "@/lib/loyalty";
+import { getSiteUrl } from "@/lib/env";
 import {
   mergeCardMessages,
+  parseAutomationRuns,
   parseScheduledMessages,
   type ScheduledMessageItem,
 } from "@/lib/shop-extras";
@@ -37,6 +44,15 @@ const bodySchema = z.object({
   scheduled_for: z.string().trim().max(64).optional(),
 });
 
+function isMissingColumnError(err: { code?: string; message?: string } | null): boolean {
+  if (!err) return false;
+  return (
+    err.code === "42703" ||
+    err.code === "PGRST204" ||
+    /column .*(does not exist|schema cache)/i.test(err.message || "")
+  );
+}
+
 async function getOwnerShop() {
   const supabase = await createClient();
   const {
@@ -47,7 +63,9 @@ async function getOwnerShop() {
   const admin = createAdminClient();
   const { data: shop } = await admin
     .from("shops")
-    .select("id, name, reward_target, reward_label, loyalty_mode, points_target, comeback_days, card_messages")
+    .select(
+      "id, name, reward_target, reward_label, loyalty_mode, points_target, comeback_days, card_messages"
+    )
     .eq("owner_id", user.id)
     .order("created_at", { ascending: true })
     .limit(1)
@@ -56,41 +74,89 @@ async function getOwnerShop() {
   return { admin, shop };
 }
 
+function mapTableRow(r: Record<string, unknown>): ScheduledMessageItem {
+  const rawReasons = r.unreachable_reasons;
+  let unreachableReasons: Record<string, number> | undefined;
+  if (rawReasons && typeof rawReasons === "object" && !Array.isArray(rawReasons)) {
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(rawReasons as Record<string, unknown>)) {
+      const n = Number(v);
+      if (Number.isFinite(n) && n > 0) out[k] = Math.round(n);
+    }
+    if (Object.keys(out).length > 0) unreachableReasons = out;
+  }
+  return {
+    id: String(r.id),
+    segment: r.segment as ScheduledMessageItem["segment"],
+    text: String(r.text),
+    query: r.query ? String(r.query) : undefined,
+    scheduledFor: String(r.scheduled_for),
+    status: r.status as ScheduledMessageItem["status"],
+    createdAt: String(r.created_at),
+    sentAt: r.sent_at ? String(r.sent_at) : undefined,
+    sentCount: typeof r.sent_count === "number" ? r.sent_count : undefined,
+    failedCount: typeof r.failed_count === "number" ? r.failed_count : undefined,
+    unreachableCount:
+      typeof r.unreachable_count === "number" ? r.unreachable_count : undefined,
+    ...(unreachableReasons ? { unreachableReasons } : {}),
+    error: r.error ? String(r.error) : undefined,
+  };
+}
+
 export async function GET() {
   const ctx = await getOwnerShop();
   if ("error" in ctx) return ctx.error;
   const { admin, shop } = ctx;
 
+  // Safety net: process any due scheduled messages for this shop before returning list.
+  await processDueScheduledMessages({ shopId: shop.id, budgetMs: 10_000 }).catch(() => {});
+
+  // Re-read card_messages after processing so status and automationRuns are fresh.
+  const { data: freshShop } = await admin
+    .from("shops")
+    .select("card_messages")
+    .eq("id", shop.id)
+    .maybeSingle();
+  const cardMessages = freshShop?.card_messages ?? shop.card_messages;
+  const automationRuns = parseAutomationRuns(cardMessages);
+
   // Prefer dedicated scheduled_messages table when migrated; fall back to JSONB.
   try {
-    const { data, error } = await admin
+    let { data, error } = await admin
       .from("scheduled_messages")
-      .select("id, segment, text, query, scheduled_for, status, created_at, sent_at, sent_count, failed_count, error")
+      .select(
+        "id, segment, text, query, scheduled_for, status, created_at, sent_at, sent_count, failed_count, unreachable_count, unreachable_reasons, error"
+      )
       .eq("shop_id", shop.id)
-      .order("scheduled_for", { ascending: true })
+      .order("scheduled_for", { ascending: false })
       .limit(50);
+
+    if (error && isMissingColumnError(error)) {
+      const fb = await admin
+        .from("scheduled_messages")
+        .select(
+          "id, segment, text, query, scheduled_for, status, created_at, sent_at, sent_count, failed_count, error"
+        )
+        .eq("shop_id", shop.id)
+        .order("scheduled_for", { ascending: false })
+        .limit(50);
+      data = fb.data as typeof data;
+      error = fb.error;
+    }
+
     if (!error && Array.isArray(data)) {
-      const items: ScheduledMessageItem[] = data.map((r) => ({
-        id: String(r.id),
-        segment: r.segment as ScheduledMessageItem["segment"],
-        text: String(r.text),
-        query: r.query ? String(r.query) : undefined,
-        scheduledFor: String(r.scheduled_for),
-        status: r.status as ScheduledMessageItem["status"],
-        createdAt: String(r.created_at),
-        sentAt: r.sent_at ? String(r.sent_at) : undefined,
-        sentCount: typeof r.sent_count === "number" ? r.sent_count : undefined,
-        failedCount: typeof r.failed_count === "number" ? r.failed_count : undefined,
-        error: r.error ? String(r.error) : undefined,
-      }));
-      return NextResponse.json({ items, storage: "table" });
+      const items: ScheduledMessageItem[] = data.map((r) =>
+        mapTableRow(r as Record<string, unknown>)
+      );
+      return NextResponse.json({ items, automationRuns, storage: "table" });
     }
   } catch {
     // Fallback below
   }
 
   return NextResponse.json({
-    items: parseScheduledMessages(shop.card_messages),
+    items: parseScheduledMessages(cardMessages),
+    automationRuns,
     storage: "jsonb",
   });
 }
@@ -115,9 +181,6 @@ export async function DELETE(request: Request) {
       .select("id");
     if (!error && data && data.length > 0) {
       return NextResponse.json({ ok: true, id });
-    }
-    if (!error) {
-      // Table exists — check JSONB fallback too just in case.
     }
   } catch {
     // Fallback below
@@ -151,6 +214,7 @@ interface Target {
   id: string;
   name: string | null;
   phone_last4: string | null;
+  card_token: string | null;
   last_visit_at: string | null;
   created_at: string | null;
   stamps: number | null;
@@ -195,7 +259,9 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   const { data: shop } = await admin
     .from("shops")
-    .select("id, name, reward_target, reward_label, loyalty_mode, points_target, comeback_days, card_messages")
+    .select(
+      "id, name, reward_target, reward_label, loyalty_mode, points_target, comeback_days, card_messages"
+    )
     .eq("owner_id", user.id)
     .order("created_at", { ascending: true })
     .limit(1)
@@ -262,7 +328,15 @@ export async function POST(request: Request) {
   }
 
   const fields =
-    "id, name, phone_last4, last_visit_at, created_at, stamps, points";
+    "id, name, phone_last4, card_token, last_visit_at, created_at, stamps, points";
+  const walletsReady = isGoogleWalletEnabled() || isAppleWalletVerified();
+  const passSets = walletsReady
+    ? await getDeliverablePassMemberIds(shop.id)
+    : {
+        deliverable: new Set<string>(),
+        google: new Set<string>(),
+        apple: new Set<string>(),
+      };
 
   // One named member, by id or by what the owner typed.
   if (parsed.data.segment === "one") {
@@ -277,7 +351,20 @@ export async function POST(request: Request) {
       targets = (data as Target[]) || [];
     } else {
       const query = (parsed.data.query || "").trim();
-      if (!query) return NextResponse.json({ error: "no_query" }, { status: 400 });
+      if (!query) {
+        if (parsed.data.dry_run) {
+          return NextResponse.json({
+            count: 0,
+            deliverable: 0,
+            no_pass: 0,
+            total: 0,
+            with_pass: 0,
+            matched: 0,
+            sample: [],
+          });
+        }
+        return NextResponse.json({ error: "no_query" }, { status: 400 });
+      }
       const token = cardTokenFrom(query);
       if (token) {
         const { data } = await admin
@@ -309,6 +396,27 @@ export async function POST(request: Request) {
           .limit(6);
         targets = (data as Target[]) || [];
       }
+      if (parsed.data.dry_run) {
+        const deliverableCount = targets.filter((t) =>
+          passSets.deliverable.has(t.id)
+        ).length;
+        const noPassCount = Math.max(0, targets.length - deliverableCount);
+        return NextResponse.json({
+          count: deliverableCount,
+          deliverable: deliverableCount,
+          no_pass: noPassCount,
+          total: targets.length,
+          with_pass: deliverableCount,
+          matched: targets.length,
+          multiple: targets.length > 1,
+          sample: targets.slice(0, 6).map((t) => ({
+            id: t.id,
+            name: t.name,
+            phone_last4: t.phone_last4,
+            has_pass: passSets.deliverable.has(t.id),
+          })),
+        });
+      }
       if (targets.length > 1) {
         return NextResponse.json({
           multiple: targets.map((t) => ({
@@ -325,27 +433,64 @@ export async function POST(request: Request) {
     if (targets.length === 0) {
       return NextResponse.json({ error: "not_found" }, { status: 404 });
     }
-    const walletsReady = isGoogleWalletEnabled() || isAppleWalletEnabled();
+    if (parsed.data.dry_run) {
+      const deliverableTargets = targets.filter((t) =>
+        passSets.deliverable.has(t.id)
+      );
+      return NextResponse.json({
+        count: deliverableTargets.length,
+        deliverable: deliverableTargets.length,
+        no_pass: targets.length - deliverableTargets.length,
+        total: 1,
+        with_pass: deliverableTargets.length,
+        matched: 1,
+        sample: targets.slice(0, 1).map((t) => ({
+          id: t.id,
+          name: t.name,
+          phone_last4: t.phone_last4,
+          has_pass: passSets.deliverable.has(t.id),
+        })),
+      });
+    }
     if (!walletsReady) {
       return NextResponse.json(
         { error: "wallet_not_configured" },
         { status: 503 }
       );
     }
-    return send(shop, targets, parsed.data, 0, 1, 1);
+    const deliverableTargets = targets.filter((t) =>
+      passSets.deliverable.has(t.id)
+    );
+    const noPassTargets = targets.filter((t) => !passSets.deliverable.has(t.id));
+    if (deliverableTargets.length === 0) {
+      const m = noPassTargets[0];
+      const baseUrl = getSiteUrl().replace(/\/+$/, "");
+      return NextResponse.json(
+        {
+          error: "no_pass",
+          unreachable: 1,
+          unreachable_reasons: { no_pass: 1 },
+          member: {
+            name: m?.name,
+            card_url: m?.card_token ? `${baseUrl}/c/${m.card_token}` : null,
+          },
+        },
+        { status: 409 }
+      );
+    }
+    return send(shop, deliverableTargets, noPassTargets, parsed.data, 1, 1, 1);
   }
 
   // Everyone on the roster, so the UI knows both how many customers match the
-  // segment and how many can be reached by Seal's native wallets.
+  // segment and how many ACTUALLY have a deliverable wallet pass right now.
   const { data: allRows } = await admin
     .from("members")
     .select(fields)
     .eq("shop_id", shop.id);
 
-  const walletsReady = isGoogleWalletEnabled() || isAppleWalletEnabled();
   const allMembers = (allRows as Target[]) || [];
   const total = allMembers.length;
-  const withPass = walletsReady ? total : 0;
+  const withPass = allMembers.filter((m) => passSets.deliverable.has(m.id)).length;
 
   let matched = allMembers;
   if (parsed.data.segment === "lapsed") {
@@ -364,14 +509,24 @@ export async function POST(request: Request) {
     );
   }
 
-  const targets = walletsReady ? matched : [];
+  const deliverableTargets = matched.filter((m) => passSets.deliverable.has(m.id));
+  const noPassTargets = matched.filter((m) => !passSets.deliverable.has(m.id));
 
-  return send(shop, targets, parsed.data, total, withPass, matched.length);
+  return send(
+    shop,
+    deliverableTargets,
+    noPassTargets,
+    parsed.data,
+    total,
+    withPass,
+    matched.length
+  );
 }
 
 async function send(
   shop: { id: string; name: string; reward_target: number },
-  targets: Target[],
+  deliverableTargets: Target[],
+  noPassTargets: Target[],
   input: {
     segment: string;
     text: string;
@@ -382,15 +537,18 @@ async function send(
   withPass: number,
   matchedCount: number
 ) {
-  const count = targets.length;
+  const deliverableCount = deliverableTargets.length;
+  const noPassCount = noPassTargets.length;
 
   if (input.dry_run) {
     return NextResponse.json({
-      count,
+      count: deliverableCount,
+      deliverable: deliverableCount,
+      no_pass: noPassCount,
       total: totalMembers,
       with_pass: withPass,
       matched: matchedCount,
-      sample: targets.slice(0, 6).map((m) => ({
+      sample: deliverableTargets.slice(0, 6).map((m) => ({
         id: m.id,
         name: m.name,
         phone_last4: m.phone_last4,
@@ -398,25 +556,49 @@ async function send(
     });
   }
 
-  // A broadcast is never one tap: the caller has to say yes to a number first.
+  // A broadcast is never one tap: the caller has to say yes to the real deliverable count first.
   if (input.segment === "all" && !input.confirm) {
-    return NextResponse.json({ needs_confirm: true, count }, { status: 409 });
+    return NextResponse.json(
+      {
+        needs_confirm: true,
+        count: deliverableCount,
+        deliverable: deliverableCount,
+        no_pass: noPassCount,
+      },
+      { status: 409 }
+    );
   }
-  if (count === 0) return NextResponse.json({ count: 0, sent: 0, failed: 0, google_native: 0, results: [] });
-  if (!isGoogleWalletEnabled() && !isAppleWalletEnabled()) {
-    return NextResponse.json({ error: "wallet_not_configured" }, { status: 503 });
+
+  if (deliverableCount === 0) {
+    return NextResponse.json({
+      count: 0,
+      sent: 0,
+      failed: 0,
+      unreachable: noPassCount,
+      unreachable_reasons: noPassCount > 0 ? { no_pass: noPassCount } : {},
+      google_native: 0,
+      apple_native: 0,
+      results: [],
+    });
   }
 
   const gwEnabled = isGoogleWalletEnabled();
-  const apEnabled = isAppleWalletEnabled();
-  const batch = targets.slice(0, MAX_RECIPIENTS);
-  const renderedMessages = batch.map((member) => ({
-    memberId: member.id,
-    message: render(input.text, {
+  const apEnabled = isAppleWalletVerified();
+  if (!gwEnabled && !apEnabled) {
+    return NextResponse.json({ error: "wallet_not_configured" }, { status: 503 });
+  }
+
+  const batch = deliverableTargets.slice(0, MAX_RECIPIENTS);
+  const renderedMessages = batch.map((member) => {
+    const baseMsg = render(input.text, {
       name: member.name || "",
       shop: shop.name || "",
-    }),
-  }));
+    });
+    return {
+      memberId: member.id,
+      message: appendCardLink(baseMsg, member.card_token),
+    };
+  });
 
   // Multiplex all Apple Wallet pushes over one HTTP/2 TLS connection while
   // sending Google Wallet TEXT_AND_NOTIFY messages concurrently.
@@ -474,6 +656,8 @@ async function send(
   let failed = 0;
   let googleNative = 0;
   let appleNative = 0;
+  const unreachableReasons: Record<string, number> = {};
+  if (noPassCount > 0) unreachableReasons.no_pass = noPassCount;
 
   for (let idx = 0; idx < batch.length; idx++) {
     const member = batch[idx];
@@ -495,31 +679,47 @@ async function send(
       };
     } else {
       failed += 1;
+      const errKey = gwStatus === 429 ? "google_daily_cap" : gwStatus === 404 ? "no_pass" : "other";
+      unreachableReasons[errKey] = (unreachableReasons[errKey] || 0) + 1;
       results[idx] = {
         id: member.id,
         name: member.name,
         status: "failed",
         google_native: false,
         apple_native: false,
-        error: gwStatus === 429 ? "google_daily_cap" : "no_pass",
+        error: errKey,
       };
     }
   }
 
+  const unreachable = Object.values(unreachableReasons).reduce((a, b) => a + b, 0);
+
   if (input.segment === "one" && sent === 0 && results[0]?.error === "no_pass") {
+    const baseUrl = getSiteUrl().replace(/\/+$/, "");
+    const m = batch[0];
     return NextResponse.json(
-      { error: "no_pass", member: { name: targets[0]?.name } },
+      {
+        error: "no_pass",
+        unreachable: 1,
+        unreachable_reasons: { no_pass: 1 },
+        member: {
+          name: m?.name,
+          card_url: m?.card_token ? `${baseUrl}/c/${m.card_token}` : null,
+        },
+      },
       { status: 409 }
     );
   }
 
   return NextResponse.json({
-    count,
+    count: deliverableCount,
     sent,
     failed,
+    unreachable,
+    unreachable_reasons: unreachableReasons,
     google_native: googleNative,
     apple_native: appleNative,
-    capped: count > MAX_RECIPIENTS,
+    capped: deliverableCount > MAX_RECIPIENTS,
     results: results.slice(0, 60),
   });
 }

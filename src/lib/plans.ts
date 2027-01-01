@@ -34,8 +34,8 @@ export const PLAN_FEATURES: PlanFeatureRow[] = [
   { key: "members", labelEn: "Unlimited members", labelAr: "أعضاء غير محدودين" },
   {
     key: "webcard",
-    labelEn: "Apple Wallet, Google Wallet & web card",
-    labelAr: "كارت Apple وGoogle Wallet والويب",
+    labelEn: "Apple\u00A0Wallet, Google\u00A0Wallet & web card",
+    labelAr: "كارت \u2066Apple\u00A0Wallet\u2069 و\u2066Google\u00A0Wallet\u2069 والويب",
   },
   {
     key: "branding",
@@ -51,11 +51,6 @@ export const PLAN_FEATURES: PlanFeatureRow[] = [
     key: "qr",
     labelEn: "Printable A5 QR stand",
     labelAr: "ستاند QR للطباعة A5",
-  },
-  {
-    key: "messages",
-    labelEn: "WhatsApp messages to members who stopped coming",
-    labelAr: "رسائل واتساب للعملاء اللي غابوا",
   },
   {
     key: "numbers",

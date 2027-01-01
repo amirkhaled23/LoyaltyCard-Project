@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { isGoogleWalletEnabled } from "@/lib/google-wallet";
-import { isAppleWalletEnabled } from "@/lib/apple-wallet";
-import { deliverWalletMessage } from "@/lib/wallet-notify";
+import { isAppleWalletVerified } from "@/lib/apple-wallet";
+import { appendCardLink, deliverWalletMessage } from "@/lib/wallet-notify";
 import { comebackDefaultMessage } from "@/lib/card-messages";
-import { parseBusinessCategory, parseNotificationLang } from "@/lib/shop-extras";
+import {
+  mergeCardMessages,
+  parseBusinessCategory,
+  parseNotificationLang,
+} from "@/lib/shop-extras";
 import { runBirthdayCron } from "@/lib/birthday-cron";
 
 export const runtime = "nodejs";
@@ -18,16 +22,6 @@ const MAX_PER_SHOP = 60;
 const BUDGET_MS = 40_000;
 /** Recipients in flight at once: the sends are network waits, not CPU work. */
 const WORKERS = 8;
-
-const DEFAULT_LINE = (
-  name: string,
-  shop: string,
-  days: number,
-  lang: "en" | "ar"
-) =>
-  lang === "en"
-    ? `Hey ${name}, it's been ${days} days since your last visit at ${shop} — we miss you!`
-    : `${name}، بقالك ${days} يوم مجيتش ${shop}. وحشتنا، عدّي علينا قريب!`;
 
 function render(template: string, vars: { name: string; shop: string; days: number }) {
   return template
@@ -63,7 +57,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  if (!isGoogleWalletEnabled() && !isAppleWalletEnabled()) {
+  if (!isGoogleWalletEnabled() && !isAppleWalletVerified()) {
     return NextResponse.json({
       ok: false,
       reason: "wallet_not_configured",
@@ -89,17 +83,20 @@ export async function GET(request: Request) {
 
   let nudged = 0;
   let failed = 0;
+  let totalUnreachable = 0;
   const now = Date.now();
+  const runIso = new Date(now).toISOString();
 
   for (const shop of shops || []) {
     if (Date.now() - started > BUDGET_MS) break;
-    const days = Number(shop.comeback_days) > 0 ? Number(shop.comeback_days) : 21;
-    const cutoff = new Date(now - days * DAY_MS).toISOString();
+    const daysThreshold =
+      Number(shop.comeback_days) > 0 ? Number(shop.comeback_days) : 21;
+    const cutoff = new Date(now - daysThreshold * DAY_MS).toISOString();
     const cooldown = new Date(now - COOLDOWN_MS).toISOString();
 
     const { data: members } = await admin
       .from("members")
-      .select("id, name, last_visit_at, created_at, comeback_nudged_at")
+      .select("id, name, card_token, last_visit_at, created_at, comeback_nudged_at")
       .eq("shop_id", shop.id)
       .or(
         `last_visit_at.lte.${cutoff},and(last_visit_at.is.null,created_at.lte.${cutoff})`
@@ -109,16 +106,20 @@ export async function GET(request: Request) {
 
     const due = (members || []).filter((m) => {
       const last = m.last_visit_at || m.created_at;
-      if (!last || new Date(last).getTime() > now - days * DAY_MS) return false;
-      if (m.comeback_nudged_at && new Date(m.comeback_nudged_at).toISOString() > cooldown) {
+      if (!last || new Date(last).getTime() > now - daysThreshold * DAY_MS) return false;
+      if (
+        m.comeback_nudged_at &&
+        new Date(m.comeback_nudged_at).toISOString() > cooldown
+      ) {
         return false;
       }
       return true;
     });
 
-    // Eight at a time, like the other two send paths. One at a time meant a
-    // nudge took about a second and a half each, so a 40s budget covered only
-    // the first couple of dozen members and quietly left the rest for tomorrow.
+    let shopSent = 0;
+    let shopFailed = 0;
+    let shopUnreachable = 0;
+
     let cursor = 0;
     const workerCount = Math.min(WORKERS, due.length);
     const workers = Array.from({ length: workerCount }, async () => {
@@ -127,6 +128,10 @@ export async function GET(request: Request) {
         if (idx >= due.length) return;
         if (Date.now() - started > BUDGET_MS) return;
         const member = due[idx];
+        const ref = member.last_visit_at || member.created_at;
+        const actualDaysAway = ref
+          ? Math.max(0, Math.floor((now - new Date(ref).getTime()) / DAY_MS))
+          : daysThreshold;
         const notifLang = parseNotificationLang(shop.card_messages);
         const category = parseBusinessCategory(shop.card_messages);
         const template =
@@ -134,30 +139,37 @@ export async function GET(request: Request) {
           comebackDefaultMessage({
             name: member.name || "",
             shopName: shop.name || "",
-            days,
+            days: actualDaysAway,
             lang: notifLang,
             category,
           });
-        const message = render(template, {
+        const baseMessage = render(template, {
           name: member.name || "",
           shop: shop.name || "",
-          days,
+          days: actualDaysAway,
         });
+        const message = appendCardLink(baseMessage, member.card_token);
         const result = await deliverWalletMessage({
           memberId: member.id,
           shopId: shop.id,
           shopName: shop.name || "",
           message,
-          idempotencyKey: `comeback-${member.id}-${new Date(now).toISOString().slice(0, 10)}`,
+          idempotencyKey: `comeback-${member.id}-${runIso.slice(0, 10)}`,
         });
         if (result.ok) {
           nudged += 1;
+          shopSent += 1;
           await admin
             .from("members")
             .update({ comeback_nudged_at: new Date().toISOString() })
             .eq("id", member.id);
         } else {
           failed += 1;
+          shopFailed += 1;
+          if (result.error === "no_pass" || result.error === "google_daily_cap") {
+            shopUnreachable += 1;
+            totalUnreachable += 1;
+          }
           // A missing scope or a refused pass is worth seeing once, not sixty times.
           if (failed === 1) {
             console.error("[comeback] first failure:", result.status, result.error);
@@ -166,12 +178,38 @@ export async function GET(request: Request) {
       }
     });
     await Promise.all(workers);
+
+    try {
+      const { data: fresh } = await admin
+        .from("shops")
+        .select("card_messages")
+        .eq("id", shop.id)
+        .maybeSingle();
+      await admin
+        .from("shops")
+        .update({
+          card_messages: mergeCardMessages(fresh?.card_messages ?? shop.card_messages, {
+            automationRuns: {
+              comeback: {
+                lastRunAt: runIso,
+                sent: shopSent,
+                failed: shopFailed,
+                unreachable: shopUnreachable,
+              },
+            },
+          }),
+        })
+        .eq("id", shop.id);
+    } catch {
+      // Non-fatal metadata update.
+    }
   }
 
   const remainingMs = Math.max(5_000, BUDGET_MS - (Date.now() - started));
   const birthdayRes = await runBirthdayCron(remainingMs).catch(() => ({
     sent: 0,
     failed: 0,
+    unreachable: 0,
   }));
 
   return NextResponse.json({
@@ -179,7 +217,9 @@ export async function GET(request: Request) {
     shops: (shops || []).length,
     nudged,
     failed,
+    unreachable: totalUnreachable,
     birthdaysSent: birthdayRes.sent,
     birthdaysFailed: birthdayRes.failed,
+    birthdaysUnreachable: birthdayRes.unreachable ?? 0,
   });
 }

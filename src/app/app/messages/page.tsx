@@ -10,8 +10,8 @@ import { SettingsForm } from "../settings/SettingsForm";
 import { loadShopSettings } from "@/lib/shop-settings";
 import { shopUnit } from "@/lib/loyalty";
 import { getSiteUrl } from "@/lib/env";
-import { isGoogleWalletEnabled } from "@/lib/google-wallet";
-import { isAppleWalletEnabled } from "@/lib/apple-wallet";
+import { getDeliverablePassMemberIds } from "@/lib/wallet-notify";
+import { parseAutomationRuns } from "@/lib/shop-extras";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +39,7 @@ export default async function MessagesPage() {
   const shopRow = await getViewerShop(viewer.id);
   if (!shopRow) redirect("/onboarding");
 
-  const [loaded, { data: fullMembers, error: fullErr }] = await Promise.all([
+  const [loaded, { data: fullMembers, error: fullErr }, passSets] = await Promise.all([
     loadShopSettings(supabase, viewer.id),
     supabase
       .from("members")
@@ -48,9 +48,11 @@ export default async function MessagesPage() {
       )
       .eq("shop_id", shopRow.id)
       .order("last_visit_at", { ascending: false, nullsFirst: false }),
+    getDeliverablePassMemberIds(shopRow.id),
   ]);
   if (!loaded) redirect("/onboarding");
   const shop = loaded.shop;
+  const automationRuns = parseAutomationRuns(shop.card_messages);
 
   const unit = shopUnit(shop);
 
@@ -64,7 +66,6 @@ export default async function MessagesPage() {
     members = (fallbackMembers as MessageMemberRow[] | null) || [];
   }
 
-  const walletsReady = isGoogleWalletEnabled() || isAppleWalletEnabled();
   const daysThreshold =
     Number(shop.comeback_days) > 0 ? Number(shop.comeback_days) : 21;
   const now = Date.now();
@@ -86,7 +87,7 @@ export default async function MessagesPage() {
         id: m.id,
         name: m.name || "—",
         daysAway,
-        hasWalletPass: walletsReady,
+        hasWalletPass: passSets.deliverable.has(m.id),
       };
     })
     .filter((item): item is DueMemberItem => Boolean(item))
@@ -98,13 +99,16 @@ export default async function MessagesPage() {
 
       <MessagesHub
         dueCount={dueMembers.length}
-        pushNode={<Composer shopName={shop.name} />}
+        pushNode={
+          <Composer shopName={shop.name} initialAutomationRuns={automationRuns} />
+        }
         autoNode={
           <>
             <SettingsForm
               section="messages"
               shop={shop}
               ownerEmail={viewer.email || ""}
+              automationRuns={automationRuns}
             />
             <ComebackDueCard
               shopName={shop.name}
