@@ -220,7 +220,7 @@ export function LandingHero() {
             <div className="relative px-2 pb-2.5 pt-0.5">
               {/* A wallet notification: adapts title to the active platform. */}
               <div key={notifKey} className="seal-notif z-10 mb-1.5">
-                <div className="flex items-start gap-2 rounded-[14px] bg-white/95 backdrop-blur px-2.5 py-2 shadow-[0_6px_18px_rgba(0,0,0,0.35)]">
+                <div className="flex items-start gap-2 rounded-[14px] bg-white/95 backdrop-blur border border-[#EAE4DC] px-2.5 py-2 shadow-[0_6px_18px_rgba(28,25,23,0.12)]">
                   <span className="mt-0.5 w-6 h-6 rounded-[7px] bg-[#A8532A] text-white inline-flex items-center justify-center shrink-0">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <polyline points="20 6 9 17 4 12" />
@@ -396,9 +396,9 @@ export function LandingHero() {
 }
 
 /**
- * The phone itself. Apple Wallet's pass screen is dark, so the screen is dark and
- * the card floats on it; the chrome is the ellipsis and share Apple puts above a
- * pass.
+ * The phone itself: a black outer chassis framing a white light-mode Wallet
+ * screen so the loyalty card pops crisply; the chrome is the ellipsis and share
+ * Apple puts above a pass (or star/menu for Google Wallet).
  */
 function PhoneFrame({
   lang,
@@ -410,18 +410,14 @@ function PhoneFrame({
   children: React.ReactNode;
 }) {
   return (
-    <div className="relative rounded-[38px] bg-white border border-[#E5DFD6] p-[8px] shadow-[0_20px_48px_rgba(28,25,23,0.12),0_2px_10px_rgba(28,25,23,0.06)] ring-1 ring-black/[0.03]">
-      <div
-        className={`relative rounded-[30px] overflow-hidden ${
-          platform === "google" ? "bg-[#3C4043]" : "bg-[#111111]"
-        }`}
-      >
+    <div className="relative rounded-[38px] bg-[#1C1917] p-[8px] shadow-[0_20px_50px_rgba(28,25,23,0.22)] ring-1 ring-black/10">
+      <div className="relative rounded-[30px] overflow-hidden bg-white">
         {/* Status bar */}
         {/* iOS never mirrors the status bar: the clock stays left and the
             signal and battery stay right, in Arabic as in English. */}
         <div
           dir="ltr"
-          className="relative h-9 px-4 flex items-center justify-between text-white"
+          className="relative h-9 px-4 flex items-center justify-between text-[#1C1917]"
         >
           <span className="absolute left-1/2 -translate-x-1/2 top-1.5 w-[72px] h-[20px] rounded-full bg-black" />
           <span className="text-[11px] font-semibold tabular-nums">9:41</span>
@@ -439,8 +435,8 @@ function PhoneFrame({
             </svg>
             <span className="inline-flex items-center gap-0.5">
               <span className="text-[9px] font-semibold tabular-nums">80</span>
-              <span className="relative inline-block w-[18px] h-[9px] rounded-[2.5px] border border-white/60">
-                <span className="absolute inset-y-[1px] start-[1px] w-[12px] rounded-[1px] bg-white" />
+              <span className="relative inline-block w-[18px] h-[9px] rounded-[2.5px] border border-[#1C1917]/50">
+                <span className="absolute inset-y-[1px] start-[1px] w-[12px] rounded-[1px] bg-[#1C1917]" />
               </span>
             </span>
           </span>
@@ -450,7 +446,7 @@ function PhoneFrame({
         {platform === "google" ? (
           <div
             dir="ltr"
-            className={`h-8 px-3.5 flex items-center justify-between text-white/90 ${
+            className={`h-8 px-3.5 flex items-center justify-between text-[#1C1917]/80 ${
               lang === "ar" ? "flex-row-reverse" : ""
             }`}
           >
@@ -471,7 +467,7 @@ function PhoneFrame({
         ) : (
           <div
             dir="ltr"
-            className={`h-8 px-3.5 flex items-center justify-between text-white/90 ${
+            className={`h-8 px-3.5 flex items-center justify-between text-[#1C1917]/80 ${
               lang === "ar" ? "flex-row-reverse" : ""
             }`}
           >
@@ -497,7 +493,7 @@ function PhoneFrame({
 
         {/* Home indicator */}
         <div className="pt-2 pb-2 flex justify-center">
-          <span className="w-[92px] h-[4px] rounded-full bg-white/60" />
+          <span className="w-[92px] h-[4px] rounded-full bg-[#1C1917]/25" />
         </div>
       </div>
     </div>
