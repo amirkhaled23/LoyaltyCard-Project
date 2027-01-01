@@ -2,77 +2,31 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { CustomerCard } from "@/components/CustomerCard";
 import { useLanguage } from "@/lib/i18n";
 import { qrSvgFor } from "@/lib/qr-svg";
-import { BUSINESS_CATEGORIES, type BusinessCategory } from "@/lib/shop-extras";
-import { nearbyDefaultMessage } from "@/lib/card-messages";
+import { hexWithAlpha, textOnBrand } from "@/lib/color";
+import { formatMemberSince } from "@/components/CustomerCard";
+import { RewardIcon } from "@/lib/reward-icons";
 
-const COLOR_SWATCHES = [
+const COLOR_CHIPS = [
   "#A8532A",
   "#1C1917",
   "#1F4E5F",
   "#1F7A4D",
   "#6B3A2E",
-  "#7C2D12",
-  "#3730A3",
-  "#9D174D",
-];
+] as const;
 
-function extractDominantColor(dataUrl: string): Promise<string | null> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      try {
-        const canvas = document.createElement("canvas");
-        const size = 48;
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return resolve(null);
-        ctx.drawImage(img, 0, 0, size, size);
-        const { data } = ctx.getImageData(0, 0, size, size);
-        const buckets = new Map<string, { count: number; r: number; g: number; b: number }>();
-        for (let i = 0; i < data.length; i += 4) {
-          const r = data[i];
-          const g = data[i + 1];
-          const b = data[i + 2];
-          const a = data[i + 3];
-          if (a < 180) continue;
-          const max = Math.max(r, g, b);
-          const min = Math.min(r, g, b);
-          if (max > 240 && min > 235) continue; // skip white background
-          if (max < 25) continue; // skip near-black
-          const sat = max === 0 ? 0 : (max - min) / max;
-          const weight = sat > 0.18 ? 3 : 1;
-          const key = `${r >> 5}-${g >> 5}-${b >> 5}`;
-          const prev = buckets.get(key);
-          if (prev) {
-            prev.count += weight;
-            prev.r += r * weight;
-            prev.g += g * weight;
-            prev.b += b * weight;
-          } else {
-            buckets.set(key, { count: weight, r: r * weight, g: g * weight, b: b * weight });
-          }
-        }
-        let best: { count: number; r: number; g: number; b: number } | null = null;
-        for (const v of buckets.values()) {
-          if (!best || v.count > best.count) best = v;
-        }
-        if (!best || best.count === 0) return resolve(null);
-        const rr = Math.round(best.r / best.count).toString(16).padStart(2, "0");
-        const gg = Math.round(best.g / best.count).toString(16).padStart(2, "0");
-        const bb = Math.round(best.b / best.count).toString(16).padStart(2, "0");
-        resolve(`#${rr}${gg}${bb}`.toUpperCase());
-      } catch {
-        resolve(null);
-      }
-    };
-    img.onerror = () => resolve(null);
-    img.src = dataUrl;
-  });
+/** One consistent monogram rule across Card, Wallet alert, and Bio link. */
+function shopMonogram(name: string): string {
+  const words = name
+    .replace(/[&.,/\\-]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0][0]}${words[1][0]}`.toUpperCase();
+  }
+  return (words[0] || "S").slice(0, 2).toUpperCase();
 }
 
 export function DemoClient({
@@ -84,47 +38,37 @@ export function DemoClient({
     color: string;
     reward: string;
     target: number;
-    mode: "stamps" | "points";
-    lat: string;
-    lng: string;
   };
   initialLang?: "ar" | "en";
 }) {
   const { lang: ctxLang, toggleLang } = useLanguage();
   const lang: "ar" | "en" = ctxLang || initialLang;
   const ar = lang === "ar";
-  const [mapsUrl, setMapsUrl] = useState("");
-  const [mapsBusy, setMapsBusy] = useState(false);
-  const [mapsStatus, setMapsStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
   const [shopName, setShopName] = useState(initial.name);
   const [brandColor, setBrandColor] = useState(initial.color);
-  const [rewardLabel, setRewardLabel] = useState(initial.reward);
-  const [target, setTarget] = useState(initial.target);
-  const [mode, setMode] = useState<"stamps" | "points">(initial.mode);
-  const [category, setCategory] = useState<BusinessCategory>("cafe");
-  const [lat, setLat] = useState(initial.lat);
-  const [lng, setLng] = useState(initial.lng);
-  const [logoUrl, setLogoUrl] = useState<string | null>(null);
-  const [demoCount, setDemoCount] = useState(initial.mode === "points" ? 120 : 3);
   const [previewTab, setPreviewTab] = useState<"card" | "wallet" | "bio">("card");
   const [copiedLink, setCopiedLink] = useState(false);
+
+  const displayName = shopName.trim() || (ar ? "كافيه النور" : "Roast & Co.");
+  const rewardLabel = initial.reward || (ar ? "قهوة مجانية" : "Free Coffee");
+  const target = initial.target || 8;
+  const filledStamps = Math.max(1, target - 2);
+  const monogram = shopMonogram(displayName);
+  const onBrand = textOnBrand(brandColor);
+  const hairline = hexWithAlpha(onBrand, 0.16);
+  const memberSinceText = formatMemberSince(new Date(), lang);
 
   const shareUrl = useMemo(() => {
     const origin =
       typeof window !== "undefined" ? window.location.origin : "https://seal-eg.vercel.app";
     const params = new URLSearchParams();
-    params.set("name", shopName.trim() || (ar ? "كافيه النور" : "Roast & Co."));
+    params.set("name", displayName);
     params.set("color", brandColor);
-    params.set("reward", rewardLabel.trim() || (ar ? "قهوة مجانية" : "Free Coffee"));
+    params.set("reward", rewardLabel);
     params.set("target", String(target));
-    params.set("mode", mode);
-    if (lat && lng) {
-      params.set("lat", lat);
-      params.set("lng", lng);
-    }
     return `${origin}/demo?${params.toString()}`;
-  }, [shopName, brandColor, rewardLabel, target, mode, lat, lng, ar]);
+  }, [displayName, brandColor, rewardLabel, target]);
 
   const qrSvg = useMemo(() => {
     try {
@@ -134,529 +78,401 @@ export function DemoClient({
     }
   }, [shareUrl]);
 
-  async function handleResolveMaps() {
-    const raw = mapsUrl.trim();
-    if (!raw) return;
-    setMapsBusy(true);
-    setMapsStatus(null);
-    try {
-      const res = await fetch("/api/demo/resolve-maps", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: raw }),
-      });
-      const data = (await res.json()) as {
-        latitude?: number | null;
-        longitude?: number | null;
-        placeName?: string;
-        error?: string;
-      };
-      if (!res.ok) {
-        setMapsStatus({
-          ok: false,
-          text: ar
-            ? "مقدرناش نقرأ الرابط — تأكد إنه رابط Google Maps صحيح."
-            : "Could not read link — paste a valid Google Maps link.",
-        });
-        return;
-      }
-      if (data.placeName) setShopName(data.placeName);
-      if (typeof data.latitude === "number" && typeof data.longitude === "number") {
-        setLat(String(data.latitude));
-        setLng(String(data.longitude));
-      }
-      setMapsStatus({
-        ok: true,
-        text: ar
-          ? `تم تجهيز ${data.placeName || "المحل"}${
-              data.latitude ? ` · اللوكيشن اتسحب ✓` : ""
-            }`
-          : `Ready: ${data.placeName || "Shop"}${data.latitude ? " · Location loaded ✓" : ""}`,
-      });
-    } catch {
-      setMapsStatus({
-        ok: false,
-        text: ar ? "خطأ اتصال — جرّب تاني." : "Network error — try again.",
-      });
-    } finally {
-      setMapsBusy(false);
-    }
-  }
+  const slugPreview =
+    displayName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "your-shop";
 
-  function handleLogoUpload(file: File | null) {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const dataUrl = typeof reader.result === "string" ? reader.result : "";
-      if (!dataUrl) return;
-      setLogoUrl(dataUrl);
-      const color = await extractDominantColor(dataUrl);
-      if (color) setBrandColor(color);
-    };
-    reader.readAsDataURL(file);
-  }
+  const stampCols = target === 6 ? 3 : target === 10 ? 5 : 4;
 
-  const whatsappHref = `https://wa.me/?text=${encodeURIComponent(
-    ar
-      ? `دي معاينة حية لكارت الولاء الرقمي بتاع «${shopName}» على سيل (Seal) 🎁\nجرّب تختم الكارت وتشوف إشعار Apple Wallet وصفحة الـ Bio Link من موبايلك:\n${shareUrl}`
-      : `Here's a live loyalty card demo for ${shopName} on Seal 🎁\nTry stamping it and previewing Apple Wallet + Bio Link right on your phone:\n${shareUrl}`
-  )}`;
+  const renderCard = (compact = true) => (
+    <div
+      dir={ar ? "rtl" : "ltr"}
+      className="w-full max-w-[314px] mx-auto overflow-hidden flex flex-col justify-between"
+      style={{
+        background: brandColor,
+        color: onBrand,
+        borderRadius: 26,
+        boxShadow:
+          "0 12px 32px rgba(28,25,23,.18), inset 0 1px 0 rgba(255,255,255,.12)",
+      }}
+    >
+      {/* Card Header: Monogram + Shop Name + Wallet Badge */}
+      <div className="px-4 pt-3.5 pb-2.5 flex items-center gap-2.5">
+        <div
+          className="w-10 h-10 rounded-[12px] flex items-center justify-center shrink-0 font-bold text-[14px] tracking-[0.02em]"
+          style={{
+            background: hexWithAlpha(onBrand, 0.16),
+            border: `1px solid ${hexWithAlpha(onBrand, 0.12)}`,
+          }}
+        >
+          {monogram}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p
+            dir="auto"
+            style={{ unicodeBidi: "isolate" }}
+            className="text-[15px] font-bold leading-tight truncate"
+          >
+            {displayName}
+          </p>
+          <p className="text-[11px] opacity-80 leading-tight mt-0.5">
+            {ar ? `معانا من ${memberSinceText}` : `Member since ${memberSinceText}`}
+          </p>
+        </div>
+        <span
+          className="shrink-0 px-2 py-1 rounded-full text-[10px] font-semibold"
+          style={{
+            background: hexWithAlpha(onBrand, 0.14),
+            border: `1px solid ${hexWithAlpha(onBrand, 0.2)}`,
+          }}
+        >
+          {ar ? "محفظة الموبايل" : "Wallet"}
+        </span>
+      </div>
 
-  const step = mode === "points" ? 50 : 1;
-  const maxDemo = mode === "points" ? target * 2 : target;
-  const displayName = shopName.trim() || (ar ? "كافيهك هنا" : "Your Shop");
-  const slugPreview = displayName
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "") || "your-shop";
+      {/* Reward + Progress */}
+      <div
+        className="mx-4 pt-2.5 pb-3"
+        style={{ borderTop: `1px solid ${hairline}` }}
+      >
+        <div className="flex items-center justify-between gap-2 mb-1.5">
+          <span className="text-[10px] font-bold uppercase tracking-[0.1em] opacity-85">
+            {ar ? "المكافأة" : "Reward"}
+          </span>
+          <span
+            dir="ltr"
+            className="tabular-nums text-[11.5px] font-bold px-2 py-0.5 rounded-full"
+            style={{
+              background:
+                onBrand === "#FFFFFF" ? "rgba(0,0,0,0.24)" : "rgba(255,255,255,0.4)",
+            }}
+          >
+            {filledStamps} / {target}
+          </span>
+        </div>
+        <p
+          dir="auto"
+          style={{ unicodeBidi: "isolate" }}
+          className="text-[17px] font-bold leading-snug truncate mb-2.5"
+        >
+          {rewardLabel}
+        </p>
+
+        {/* Stamp Row: Earned solid vs unearned outline, reward slot same weight */}
+        <div
+          className="grid gap-2 justify-items-center"
+          style={{ gridTemplateColumns: `repeat(${stampCols}, minmax(0, 1fr))` }}
+        >
+          {Array.from({ length: target }).map((_, i) => {
+            const isFilled = i < filledStamps;
+            return (
+              <div
+                key={i}
+                className="w-full max-w-[36px] aspect-square rounded-full flex items-center justify-center"
+                style={{
+                  background: isFilled ? "#FFFFFF" : "transparent",
+                  border: isFilled
+                    ? "1.5px solid transparent"
+                    : `1.5px solid ${hexWithAlpha(onBrand, 0.38)}`,
+                }}
+              >
+                {isFilled ? (
+                  <RewardIcon id="coffee" size={16} color={brandColor} strokeWidth={2.2} />
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* QR Block: card's own padding, ~35-40% of card height */}
+      <div className="px-4 pb-4">
+        <div
+          className={`rounded-[18px] bg-white flex items-center justify-center ${
+            compact ? "py-3 px-4" : "py-4 px-4"
+          }`}
+        >
+          <div
+            className="w-[104px] h-[104px] [&>svg]:w-full [&>svg]:h-full [&>svg]:block"
+            role="img"
+            aria-label={ar ? "كود QR للديمو" : "Demo QR code"}
+            dangerouslySetInnerHTML={{ __html: qrSvg }}
+          />
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <main
       dir={ar ? "rtl" : "ltr"}
-      className="min-h-dvh bg-[#FBF8F4] px-4 py-6 sm:px-6 md:px-10"
+      className="min-h-dvh bg-[#FBF8F4] text-[#1C1917] px-4 py-5 sm:py-8"
     >
-      <div className="max-w-[1060px] mx-auto space-y-6">
-        {/* Header */}
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-0.5">
-            <Link href="/" className="text-[12px] font-bold text-[#A8532A] tracking-wide">
-              ← {ar ? "سيل · Seal" : "Seal · سيل"}
-            </Link>
-            <h1 className="font-display text-[24px] sm:text-[28px] font-bold text-[#1C1917]">
-              {ar
-                ? "شوف كارت محلك في 30 ثانية"
-                : "See your shop's card in 30 seconds"}
-            </h1>
-            <p className="text-[13.5px] text-[#57534E]">
-              {ar
-                ? "عدّل الاسم أو اللون أو المكافأة وهتشوف المعاينة تتحدث فوراً."
-                : "Edit your shop name, color, or reward and watch the preview update instantly."}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={toggleLang}
-            className="min-h-[40px] px-3.5 rounded-full bg-white border border-[#EAE4DC] text-[13px] font-semibold text-[#1C1917] cursor-pointer"
+      {/* SCREEN ONE — Single column, one left edge, one width (340px mat rail) */}
+      <div className="w-full max-w-[340px] mx-auto space-y-3.5">
+        <h1 className="font-display text-[20px] font-bold leading-[1.3] text-[#1C1917]">
+          {ar ? (
+            <>
+              شوف كارت محلك في{" "}
+              <span className="whitespace-nowrap">30 ثانية</span>
+            </>
+          ) : (
+            <>
+              See your shop&apos;s card in{" "}
+              <span className="whitespace-nowrap">30 seconds</span>
+            </>
+          )}
+        </h1>
+
+        <div>
+          <label
+            htmlFor="demo-shop-name"
+            className="block text-[13px] font-semibold text-[#1C1917] mb-1.5"
           >
-            {ar ? "EN" : "عربي"}
-          </button>
-        </header>
+            {ar ? "اسم محلك" : "Your shop name"}
+          </label>
+          <input
+            id="demo-shop-name"
+            type="text"
+            value={shopName}
+            onChange={(e) => setShopName(e.target.value)}
+            placeholder={ar ? "مثال: كافيه النور" : "e.g. Roast & Co."}
+            className="w-full h-[52px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] text-[16px] text-[#1C1917]"
+          />
+        </div>
 
-        <div className="space-y-6">
-          {/* Live Preview FIRST (desktop & mobile) */}
-          <section className="space-y-4">
-            {/* Preview Mode Tabs */}
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              {(
-                [
-                  ["card", ar ? "معاينة الكارت" : "Card Preview"],
-                  ["wallet", ar ? "معاينة تنبيهات المحفظة" : "Wallet Alerts Preview"],
-                  ["bio", ar ? "معاينة Bio Link و QR" : "Bio Link & QR Preview"],
-                ] as const
-              ).map(([k, label]) => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => setPreviewTab(k)}
-                  className={`min-h-[40px] px-4 rounded-[12px] text-[13px] font-semibold border cursor-pointer transition-colors ${
-                    previewTab === k
-                      ? "bg-[#1C1917] text-white border-[#1C1917]"
-                      : "bg-white text-[#57534E] border-[#EAE4DC]"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+        {/* Mat + Card (340px mat, 36px radius, 12px padding, 1px #EAE4DC border) */}
+        <div>
+          <p className="mb-1.5 text-center text-[12px] font-semibold text-[#78716C]">
+            {ar ? "كارت الزبون" : "Your customer card"}
+          </p>
+          <div className="w-full rounded-[36px] border border-[#EAE4DC] bg-[#F7F3ED] p-[12px] shadow-[0_8px_24px_rgba(28,25,23,.08)]">
+            {renderCard(true)}
+          </div>
+        </div>
 
-            {previewTab === "card" && (
-              <div className="max-w-[420px] mx-auto">
-                <CustomerCard
-                  lang={lang}
-                  shopName={displayName}
-                  logoUrl={logoUrl}
-                  brandColor={brandColor}
-                  memberName={ar ? `${displayName} — معاينة` : `${displayName} — Preview`}
-                  memberSince={ar ? "معاينة" : "Preview"}
-                  stamps={mode === "stamps" ? demoCount : 0}
-                  program={mode}
-                  points={mode === "points" ? demoCount : 0}
-                  rewardTarget={target}
-                  rewardLabel={rewardLabel}
-                  qrSvg={qrSvg}
-                  memberCode="1234 5678"
-                  shopAddress={lat && lng ? `${lat}, ${lng}` : ""}
-                  shopHours=""
-                />
-              </div>
-            )}
-
-            {previewTab === "wallet" && (
-              <div className="max-w-[390px] mx-auto rounded-[32px] p-5 bg-gradient-to-b from-[#1E293B] via-[#2B3648] to-[#0F172A] text-white shadow-xl space-y-4 border-[6px] border-[#0B1220]">
-                <div className="text-center pt-2 pb-4">
-                  <p className="text-[12px] text-white/70">Thu · Apple Wallet</p>
-                  <p className="text-[48px] font-light leading-none tracking-tight tabular-nums">
-                    19:45
-                  </p>
-                </div>
-
-                {/* Nearby Lock-Screen Alert */}
-                <div className="rounded-[20px] bg-white/15 backdrop-blur-md border border-white/15 p-3.5 flex items-center gap-3">
-                  {logoUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={logoUrl}
-                      alt={displayName}
-                      className="w-10 h-10 rounded-[10px] object-cover bg-white shrink-0"
-                    />
-                  ) : (
-                    <div
-                      className="w-10 h-10 rounded-[10px] flex items-center justify-center font-bold text-white shrink-0"
-                      style={{ backgroundColor: brandColor }}
-                    >
-                      {displayName.charAt(0)}
-                    </div>
-                  )}
-                  <div className="min-w-0 flex-1 text-start">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-[13px] font-bold truncate">{displayName}</p>
-                      <span className="text-[10.5px] text-white/60 shrink-0">
-                        {ar ? "قريب منك" : "Nearby"}
-                      </span>
-                    </div>
-                    <p className="text-[12.5px] text-white/90 leading-snug">
-                      {nearbyDefaultMessage({
-                        shopName: displayName,
-                        rewardLabel,
-                        ready: demoCount >= target,
-                        lang,
-                        category,
-                      })}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Stamp Banner */}
-                <div className="rounded-[20px] bg-white/15 backdrop-blur-md border border-white/15 p-3.5 flex items-center gap-3">
-                  <div
-                    className="w-10 h-10 rounded-[10px] flex items-center justify-center font-bold text-white shrink-0 text-[18px]"
-                    style={{ backgroundColor: "#1C1917" }}
-                  >
-                    +1
-                  </div>
-                  <div className="min-w-0 flex-1 text-start">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-[13px] font-bold truncate">{displayName}</p>
-                      <span className="text-[10.5px] text-white/60 shrink-0">
-                        {ar ? "الآن" : "now"}
-                      </span>
-                    </div>
-                    <p className="text-[12.5px] text-white/90 leading-snug">
-                      {demoCount >= target
-                        ? ar
-                          ? `مكافأتك جاهزة في ${displayName}: ${rewardLabel}`
-                          : `Reward unlocked at ${displayName}: ${rewardLabel}`
-                        : ar
-                          ? `اتضافلك ${mode === "points" ? "نقط" : "ختم"} في ${displayName} — فاضلك ${Math.max(0, target - demoCount)} على ${rewardLabel}`
-                          : `Earned at ${displayName} — ${Math.max(0, target - demoCount)} to go for ${rewardLabel}!`}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {previewTab === "bio" && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-[760px] mx-auto">
-                <div className="rounded-[22px] bg-[#F7F3ED] border border-[#EAE4DC] p-4 space-y-2.5">
-                  <div
-                    className="rounded-[16px] p-4 text-center text-white space-y-1.5"
-                    style={{ background: `linear-gradient(155deg, ${brandColor}, #1C1917)` }}
-                  >
-                    {logoUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={logoUrl}
-                        alt={displayName}
-                        className="mx-auto w-12 h-12 rounded-[12px] object-cover bg-white"
-                      />
-                    ) : (
-                      <div className="mx-auto w-12 h-12 rounded-[12px] bg-white/20 flex items-center justify-center font-bold text-[18px]">
-                        {displayName.charAt(0)}
-                      </div>
-                    )}
-                    <p className="font-bold text-[16px]">{displayName}</p>
-                    <p className="text-[11.5px] text-white/80 font-mono" dir="ltr">
-                      /b/{slugPreview}
-                    </p>
-                  </div>
-                  <div className="rounded-[12px] bg-white p-2.5 text-center text-[12.5px] font-bold text-[#1C1917] border border-[#EAE4DC]">
-                    {ar ? `كارت الولاء — ${rewardLabel}` : `Loyalty Card — ${rewardLabel}`}
-                  </div>
-                  <div className="rounded-[12px] bg-white p-2.5 text-center text-[12.5px] font-semibold text-[#1C1917] border border-[#EAE4DC]">
-                    {ar ? "المنيو" : "Menu"}
-                  </div>
-                  <div className="rounded-[12px] bg-white p-2.5 text-center text-[12.5px] font-semibold text-[#1C1917] border border-[#EAE4DC]">
-                    {ar ? "واتساب" : "WhatsApp"}
-                  </div>
-                  <div className="rounded-[12px] bg-white p-2.5 text-center text-[12.5px] font-semibold text-[#1C1917] border border-[#EAE4DC]">
-                    {ar ? "الموقع على الخريطة" : "Directions"}
-                  </div>
-                </div>
-
-                <div className="rounded-[22px] bg-white border border-[#EAE4DC] p-5 text-center flex flex-col items-center justify-center space-y-3">
-                  <p className="text-[12px] font-bold uppercase tracking-wider text-[#57534E]">
-                    {ar ? "معاينة QR الكاشير" : "Counter QR Preview"}
-                  </p>
-                  <p className="font-display text-[20px] font-bold text-[#1C1917]">
-                    {displayName}
-                  </p>
-                  <div
-                    className="w-[170px] aspect-square p-2.5 border border-[#EAE4DC] rounded-[12px] [&>svg]:w-full [&>svg]:h-full [&>svg]:block"
-                    dangerouslySetInnerHTML={{ __html: qrSvg }}
-                  />
-                  <p className="text-[11.5px] text-[#57534E]">
-                    {ar ? "امسح الكود لفتح المعاينة على موبايلك" : "Scan to open this preview on a phone"}
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* Action / Share Bar — AFTER the card, ONE primary filled button */}
-            <div className="max-w-[520px] mx-auto pt-1 flex flex-wrap items-center justify-center gap-2.5">
-              <Link
-                href="/login?mode=signup"
-                className="min-h-[44px] px-6 rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[14px] font-semibold inline-flex items-center justify-center transition-colors"
-              >
-                {ar ? "ابدأ التجربة المجانية" : "Start free trial"}
-              </Link>
-              <a
-                href={whatsappHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-h-[44px] px-4 rounded-[12px] bg-transparent border border-[#EAE4DC] hover:border-[#A8532A]/40 text-[#1C1917] text-[13.5px] font-semibold inline-flex items-center justify-center transition-colors"
-              >
-                {ar ? "أرسل الديمو عبر واتساب" : "Send demo on WhatsApp"}
-              </a>
+        {/* Colour chips row: 5 swatches, no labels, no hex box */}
+        <div
+          className="flex items-center justify-center gap-3 py-0.5"
+          role="group"
+          aria-label={ar ? "اختر لون الكارت" : "Choose card colour"}
+        >
+          {COLOR_CHIPS.map((c) => {
+            const active = brandColor.toUpperCase() === c;
+            return (
               <button
+                key={c}
                 type="button"
-                onClick={() => {
-                  void navigator.clipboard?.writeText(shareUrl);
-                  setCopiedLink(true);
-                  setTimeout(() => setCopiedLink(false), 1800);
-                }}
-                className="min-h-[44px] px-4 rounded-[12px] bg-transparent border border-[#EAE4DC] hover:border-[#A8532A]/40 text-[#1C1917] text-[13.5px] font-semibold cursor-pointer transition-colors"
-              >
-                {copiedLink
-                  ? ar
-                    ? "تم النسخ ✓"
-                    : "Copied ✓"
-                  : ar
-                    ? "نسخ رابط الديمو"
-                    : "Copy demo link"}
-              </button>
-            </div>
-          </section>
+                aria-label={c}
+                aria-pressed={active}
+                onClick={() => setBrandColor(c)}
+                className={`w-8 h-8 rounded-full cursor-pointer transition-transform border-2 ${
+                  active ? "border-[#1C1917] scale-110" : "border-white shadow-sm"
+                }`}
+                style={{ backgroundColor: c }}
+              />
+            );
+          })}
+        </div>
 
-          {/* Controls Section BELOW the card so live updates are visible above */}
-          <section className="max-w-[760px] mx-auto bg-white rounded-[22px] border border-[#EAE4DC] p-5 sm:p-6 space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Shop Name */}
-              <div>
-                <label className="block text-[13px] font-semibold text-[#1C1917] mb-1">
-                  {ar ? "اسم المحل" : "Shop name"}
-                </label>
-                <input
-                  type="text"
-                  value={shopName}
-                  onChange={(e) => setShopName(e.target.value)}
-                  className="w-full h-[46px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px]"
-                />
-              </div>
-
-              {/* Business Category */}
-              <div>
-                <label className="block text-[13px] font-semibold text-[#1C1917] mb-1">
-                  {ar ? "نوع النشاط" : "Business category"}
-                </label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as BusinessCategory)}
-                  className="w-full h-[46px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13.5px]"
-                >
-                  {BUSINESS_CATEGORIES.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.icon} {ar ? cat.labelAr : cat.labelEn}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
-              {/* Logo Upload */}
-              <div>
-                <label className="block text-[13px] font-semibold text-[#1C1917] mb-1">
-                  {ar ? "لوجو المحل (اختياري)" : "Shop logo (optional)"}
-                </label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => handleLogoUpload(e.target.files?.[0] || null)}
-                  className="block w-full text-[12.5px] text-[#57534E] file:me-3 file:py-2 file:px-3.5 file:rounded-[10px] file:border file:border-[#EAE4DC] file:bg-[#FBF8F4] file:text-[12.5px] file:font-semibold file:text-[#1C1917] file:cursor-pointer"
-                />
-              </div>
-
-              {/* Brand Color */}
-              <div className="space-y-1.5">
-                <label className="block text-[13px] font-semibold text-[#1C1917]">
-                  {ar ? "لون البراند" : "Brand color"}
-                </label>
-                <div className="flex flex-wrap items-center gap-2">
-                  {COLOR_SWATCHES.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      aria-label={c}
-                      onClick={() => setBrandColor(c)}
-                      className={`w-8 h-8 rounded-full cursor-pointer border-2 transition-transform ${
-                        brandColor.toUpperCase() === c
-                          ? "border-[#1C1917] scale-110"
-                          : "border-white shadow-sm"
-                      }`}
-                      style={{ backgroundColor: c }}
-                    />
-                  ))}
-                  <input
-                    type="color"
-                    value={brandColor}
-                    onChange={(e) => setBrandColor(e.target.value)}
-                    className="w-9 h-9 rounded-[8px] border border-[#EAE4DC] cursor-pointer bg-white"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Mode + Target + Reward */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-[12.5px] font-semibold text-[#1C1917] mb-1">
-                  {ar ? "نوع الكارت" : "Card type"}
-                </label>
-                <select
-                  value={mode}
-                  onChange={(e) => {
-                    const next = e.target.value === "points" ? "points" : "stamps";
-                    setMode(next);
-                    if (next === "points") {
-                      setTarget(500);
-                      setDemoCount(150);
-                    } else {
-                      setTarget(6);
-                      setDemoCount(3);
-                    }
-                  }}
-                  className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13.5px]"
-                >
-                  <option value="stamps">{ar ? "أختام (Stamps)" : "Stamps"}</option>
-                  <option value="points">{ar ? "نقاط (Points)" : "Points"}</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-[12.5px] font-semibold text-[#1C1917] mb-1">
-                  {ar ? "الهدف" : "Target"}
-                </label>
-                <input
-                  type="number"
-                  dir="ltr"
-                  min={mode === "points" ? 20 : 2}
-                  max={mode === "points" ? 10000 : 20}
-                  value={target}
-                  onChange={(e) =>
-                    setTarget(Math.max(2, Number(e.target.value) || (mode === "points" ? 500 : 6)))
-                  }
-                  className="w-full h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13.5px] tabular-nums"
-                />
-              </div>
-              <div>
-                <label className="block text-[12.5px] font-semibold text-[#1C1917] mb-1">
-                  {ar ? "المكافأة" : "Reward"}
-                </label>
-                <input
-                  type="text"
-                  value={rewardLabel}
-                  onChange={(e) => setRewardLabel(e.target.value)}
-                  className="w-full h-[44px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px]"
-                />
-              </div>
-            </div>
-
-            {/* Interactive Stamp Tester */}
-            <div className="pt-2 border-t border-[#EAE4DC] flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setDemoCount((c) => Math.min(maxDemo, c + step))}
-                className="flex-1 min-h-[42px] px-4 rounded-[12px] bg-transparent border border-[#EAE4DC] hover:border-[#A8532A]/40 text-[#A8532A] text-[13.5px] font-semibold cursor-pointer"
-              >
-                {ar
-                  ? mode === "points"
-                    ? "+50 نقطة تجريبية"
-                    : "+1 ختم تجريبي"
-                  : mode === "points"
-                    ? "+50 test points"
-                    : "+1 test stamp"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setDemoCount(0)}
-                className="min-h-[42px] px-4 rounded-[12px] bg-[#FBF8F4] border border-[#EAE4DC] text-[13px] font-semibold text-[#1C1917] cursor-pointer"
-              >
-                {ar ? "تصفير" : "Reset"}
-              </button>
-            </div>
-
-            {/* Optional Google Maps auto-fill */}
-            <div className="rounded-[14px] bg-[#FBF8F4] border border-[#EAE4DC] p-3.5 space-y-2">
-              <label className="block text-[13px] font-semibold text-[#57534E]">
-                {ar
-                  ? "اختياري — الصق رابط Google Maps للمحل وهنسحب الاسم والصورة والمواعيد"
-                  : "Optional - paste your shop's Maps link and we fill the name, photo and hours"}
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="url"
-                  dir="ltr"
-                  value={mapsUrl}
-                  onChange={(e) => setMapsUrl(e.target.value)}
-                  placeholder="https://maps.app.goo.gl/..."
-                  className="flex-1 min-w-0 h-[44px] px-3 rounded-[10px] border border-[#EAE4DC] bg-white text-[13px]"
-                />
-                <button
-                  type="button"
-                  disabled={mapsBusy || !mapsUrl.trim()}
-                  onClick={() => void handleResolveMaps()}
-                  className="shrink-0 h-[44px] px-4 rounded-[10px] bg-white border border-[#EAE4DC] hover:border-[#A8532A]/40 text-[#1C1917] text-[13px] font-semibold cursor-pointer disabled:opacity-50"
-                >
-                  {mapsBusy ? "…" : ar ? "اسحب" : "Fetch"}
-                </button>
-              </div>
-              {mapsStatus && (
-                <p
-                  className={`text-[12px] font-medium ${
-                    mapsStatus.ok ? "text-[#1F7A4D]" : "text-[#C0362C]"
-                  }`}
-                >
-                  {mapsStatus.text}
-                </p>
-              )}
-              {lat && lng && (
-                <p className="text-[11.5px] text-[#57534E] tabular-nums" dir="ltr">
-                  {lat}, {lng}
-                </p>
-              )}
-            </div>
-          </section>
+        {/* One filled button + Copy link text link */}
+        <div className="space-y-2">
+          <Link
+            href="/login?mode=signup"
+            className="w-full h-[52px] rounded-[14px] bg-[#A8532A] hover:bg-[#934621] text-white text-[16px] font-semibold inline-flex items-center justify-center transition-colors"
+          >
+            {ar ? "ابدأ التجربة المجانية" : "Start free trial"}
+          </Link>
+          <div className="text-center">
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard?.writeText(shareUrl);
+                setCopiedLink(true);
+                setTimeout(() => setCopiedLink(false), 1800);
+              }}
+              className="text-[12.5px] font-semibold text-[#78716C] hover:text-[#1C1917] underline underline-offset-4 cursor-pointer"
+            >
+              {copiedLink
+                ? ar
+                  ? "تم نسخ الرابط"
+                  : "Copied demo link"
+                : ar
+                  ? "نسخ رابط الديمو"
+                  : "Copy demo link"}
+            </button>
+          </div>
         </div>
       </div>
+
+      {/* SCREEN TWO — Below the fold: 3-part segmented control + fixed-height frame */}
+      <section className="w-full max-w-[340px] mx-auto mt-12 pt-8 border-t border-[#EAE4DC] space-y-4">
+        <div className="space-y-1">
+          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#A8532A]">
+            {ar ? "المعاينة" : "Previews"}
+          </p>
+          <h2 className="font-display text-[17px] font-bold text-[#1C1917]">
+            {ar ? "شوف تجربة العميل كاملة" : "See the full guest experience"}
+          </h2>
+        </div>
+
+        {/* 3 equal parts, full width, never wraps at 390 */}
+        <div
+          role="tablist"
+          className="grid grid-cols-3 w-full p-1 rounded-[14px] bg-white border border-[#EAE4DC]"
+        >
+          {(
+            [
+              ["card", ar ? "الكارت" : "Card"],
+              ["wallet", ar ? "تنبيه المحفظة" : "Wallet alert"],
+              ["bio", ar ? "صفحة الروابط" : "Bio link"],
+            ] as const
+          ).map(([k, label]) => {
+            const active = previewTab === k;
+            return (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setPreviewTab(k)}
+                className={`h-10 px-1 rounded-[10px] text-[12px] font-semibold whitespace-nowrap truncate transition-colors cursor-pointer ${
+                  active ? "bg-[#1C1917] text-white" : "text-[#78716C] hover:text-[#1C1917]"
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Fixed-size frame so switching tabs never changes page height */}
+        <div className="w-full h-[380px] rounded-[22px] border border-[#EAE4DC] bg-white p-6 flex items-center justify-center overflow-hidden">
+          {previewTab === "card" && (
+            <div className="w-full max-w-[290px] scale-[0.9] origin-center">
+              {renderCard(false)}
+            </div>
+          )}
+
+          {previewTab === "wallet" && (
+            <div className="w-full h-full rounded-[20px] bg-[#1C1917] text-white p-4 flex flex-col justify-between">
+              <div className="text-center pt-1">
+                <p className="text-[11px] text-white/65">Apple Wallet · Google Wallet</p>
+                <p className="text-[38px] font-light leading-none tracking-tight tabular-nums mt-1">
+                  19:45
+                </p>
+              </div>
+              <div className="space-y-2.5">
+                <div className="rounded-[14px] bg-white/12 border border-white/15 p-3 flex items-center gap-2.5">
+                  <div
+                    className="w-9 h-9 rounded-[10px] flex items-center justify-center font-bold text-[13px] shrink-0"
+                    style={{ backgroundColor: brandColor, color: onBrand }}
+                  >
+                    {monogram}
+                  </div>
+                  <div className="min-w-0 flex-1 text-start">
+                    <p
+                      dir="auto"
+                      style={{ unicodeBidi: "isolate" }}
+                      className="text-[12.5px] font-bold truncate"
+                    >
+                      {displayName}
+                    </p>
+                    <p className="text-[11.5px] text-white/85 leading-snug line-clamp-2">
+                      {ar
+                        ? `اتضافلك ختم في ${displayName} — فاضل 2 على ${rewardLabel}`
+                        : `+1 stamp at ${displayName} — 2 more for ${rewardLabel}`}
+                    </p>
+                  </div>
+                </div>
+                <div className="rounded-[14px] bg-white/12 border border-white/15 p-3 flex items-center gap-2.5">
+                  <div
+                    className="w-9 h-9 rounded-[10px] flex items-center justify-center font-bold text-[13px] shrink-0"
+                    style={{ backgroundColor: brandColor, color: onBrand }}
+                  >
+                    {monogram}
+                  </div>
+                  <div className="min-w-0 flex-1 text-start">
+                    <p
+                      dir="auto"
+                      style={{ unicodeBidi: "isolate" }}
+                      className="text-[12.5px] font-bold truncate"
+                    >
+                      {displayName}
+                    </p>
+                    <p className="text-[11.5px] text-white/85 leading-snug line-clamp-2">
+                      {ar
+                        ? `أنت قريب من ${displayName} — معاك ${filledStamps} من ${target}`
+                        : `You're near ${displayName} — ${filledStamps} of ${target} stamps ready`}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {previewTab === "bio" && (
+            <div className="w-full h-full rounded-[18px] bg-[#F7F3ED] border border-[#EAE4DC] p-3.5 flex flex-col justify-between">
+              <div
+                className="rounded-[14px] p-3.5 text-center space-y-1"
+                style={{ backgroundColor: brandColor, color: onBrand }}
+              >
+                <div
+                  className="mx-auto w-10 h-10 rounded-[10px] flex items-center justify-center font-bold text-[14px]"
+                  style={{ background: hexWithAlpha(onBrand, 0.18) }}
+                >
+                  {monogram}
+                </div>
+                <p
+                  dir="auto"
+                  style={{ unicodeBidi: "isolate" }}
+                  className="font-bold text-[15px] truncate"
+                >
+                  {displayName}
+                </p>
+                <p className="text-[11px] opacity-80 font-mono truncate" dir="ltr">
+                  /b/{slugPreview}
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <div className="rounded-[10px] bg-white p-2 text-center text-[12px] font-semibold text-[#1C1917] border border-[#EAE4DC] truncate">
+                  {ar ? `كارت الولاء — ${rewardLabel}` : `Loyalty Card — ${rewardLabel}`}
+                </div>
+                <div className="rounded-[10px] bg-white p-2 text-center text-[12px] font-semibold text-[#1C1917] border border-[#EAE4DC]">
+                  {ar ? "المنيو" : "Menu"}
+                </div>
+                <div className="rounded-[10px] bg-white p-2 text-center text-[12px] font-semibold text-[#1C1917] border border-[#EAE4DC]">
+                  {ar ? "تواصل واتساب" : "WhatsApp"}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="w-full max-w-[340px] mx-auto mt-10 pt-6 border-t border-[#EAE4DC] text-[12.5px] text-[#78716C] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-4">
+          <Link href="/terms" className="hover:text-[#1C1917]">
+            {ar ? "الشروط" : "Terms"}
+          </Link>
+          <Link href="/privacy" className="hover:text-[#1C1917]">
+            {ar ? "الخصوصية" : "Privacy"}
+          </Link>
+          <Link href="/" className="hover:text-[#1C1917]">
+            {ar ? "الرئيسية" : "Home"}
+          </Link>
+        </div>
+        <button
+          type="button"
+          onClick={toggleLang}
+          className="font-semibold text-[#1C1917] hover:text-[#A8532A] cursor-pointer"
+        >
+          {ar ? "EN" : "عربي"}
+        </button>
+      </footer>
     </main>
   );
 }

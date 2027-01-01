@@ -6,9 +6,9 @@ import { DemoClient } from "./DemoClient";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Seal — 30-Second Instant Demo | جهّز ديمو كارت الولاء",
+  title: "Seal — See your shop's card in 30 seconds",
   description:
-    "Build a live loyalty card, Wallet notification preview, QR, and Bio Link for any café in 30 seconds.",
+    "Type your shop name, pick your brand colour, and preview a live digital loyalty card, Wallet alert, and Bio link in 30 seconds.",
 };
 
 export default async function DemoPage({
@@ -19,9 +19,6 @@ export default async function DemoPage({
     color?: string;
     reward?: string;
     target?: string;
-    mode?: string;
-    lat?: string;
-    lng?: string;
   }>;
 }) {
   const cookieStore = await cookies();
@@ -35,24 +32,11 @@ export default async function DemoPage({
       ? sp.color.trim().toUpperCase()
       : "#A8532A";
   const rawReward = typeof sp.reward === "string" ? sp.reward.trim().slice(0, 60) : "";
-  const mode: "stamps" | "points" = sp.mode === "points" ? "points" : "stamps";
   const rawTarget = Number(sp.target);
   const target =
     Number.isFinite(rawTarget) && rawTarget >= 2
-      ? Math.min(mode === "points" ? 10000 : 20, Math.round(rawTarget))
-      : mode === "points"
-        ? 500
-        : 6;
-  const latNum = Number(sp.lat);
-  const lngNum = Number(sp.lng);
-  const hasCoords =
-    Number.isFinite(latNum) &&
-    Number.isFinite(lngNum) &&
-    latNum >= -90 &&
-    latNum <= 90 &&
-    lngNum >= -180 &&
-    lngNum <= 180 &&
-    !(latNum === 0 && lngNum === 0);
+      ? Math.min(10, Math.round(rawTarget))
+      : 8;
 
   return (
     <DemoClient
@@ -60,11 +44,8 @@ export default async function DemoPage({
       initial={{
         name: rawName || (initialLang === "ar" ? "كافيه النور" : "Roast & Co."),
         color: rawColor,
-        reward: rawReward || (initialLang === "ar" ? "قهوة مجانية ☕" : "Free Coffee ☕"),
+        reward: rawReward || (initialLang === "ar" ? "قهوة مجانية" : "Free Coffee"),
         target,
-        mode,
-        lat: hasCoords ? String(Number(latNum.toFixed(6))) : "",
-        lng: hasCoords ? String(Number(lngNum.toFixed(6))) : "",
       }}
     />
   );
