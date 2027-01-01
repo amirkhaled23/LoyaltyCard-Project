@@ -354,6 +354,16 @@ export function LandingHero() {
                 </button>
               ))}
             </div>
+
+            <div className="mt-1 flex flex-wrap items-center justify-center gap-1.5 text-[11.5px] text-[#57534E]">
+              <span>{lang === "ar" ? "يعمل مع" : "Works with"}</span>
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white border border-[#EAE4DC] text-[11px] font-semibold text-[#1C1917]">
+                <bdi dir="ltr">Apple Wallet</bdi>
+              </span>
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white border border-[#EAE4DC] text-[11px] font-semibold text-[#1C1917]">
+                <bdi dir="ltr">Google Wallet</bdi>
+              </span>
+            </div>
           </div>
         </div>
       </div>

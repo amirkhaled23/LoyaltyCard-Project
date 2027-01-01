@@ -1,7 +1,7 @@
 import React from "react";
 
 const LATIN_BRAND_RE =
-  /(Apple Wallet|Google Wallet|Vodafone Cash|InstaPay|Paymob|Apple|Google|WhatsApp|iPhone|Android|Revio|Seal|Wi-Fi|POS|PIN|QR|EGP|A5)/g;
+  /(Apple Wallet|Google Wallet|Google Maps|Vodafone Cash|Review Shield|Spin-to-Win|Bio Link|InstaPay|Paymob|WhatsApp|iPhone|Android|Apple|Google|Revio|Seal|Wi-Fi|POS|PIN|QR|VIP|EGP|ROI|A5)/g;
 
 /**
  * Wraps Latin brand/product terms inside Arabic sentences in a bidi isolate

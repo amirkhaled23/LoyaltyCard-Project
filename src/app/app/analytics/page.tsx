@@ -71,7 +71,7 @@ export default async function AnalyticsPage({
   const initialMetric = asMetric(params?.metric);
 
   let to = asDayKey(params?.to) || today;
-  let from = asDayKey(params?.from) || shiftKey(to, -6);
+  let from = asDayKey(params?.from) || shiftKey(to, -29);
   if (from > to) {
     const swap = from;
     from = to;
