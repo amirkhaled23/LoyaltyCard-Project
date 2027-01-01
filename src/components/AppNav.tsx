@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/lib/i18n";
+import { ThemeToggle } from "@/lib/theme";
 import { LogoutButton } from "@/components/LogoutButton";
 
 /**
@@ -158,11 +159,12 @@ export function AppNav() {
             <>
               <div
                 aria-hidden="true"
-                className="hidden md:block pointer-events-none absolute inset-y-0 w-10"
-                style={{
-                  insetInlineEnd: 0,
-                  background: `linear-gradient(${fade === "to right" ? "to left" : "to right"}, #FBF8F4, rgba(251,248,244,0))`,
-                }}
+                className={`hidden md:block pointer-events-none absolute inset-y-0 w-10 ${
+                  fade === "to right"
+                    ? "bg-gradient-to-l from-[#FBF8F4] dark:from-[#12100E] to-transparent"
+                    : "bg-gradient-to-r from-[#FBF8F4] dark:from-[#12100E] to-transparent"
+                }`}
+                style={{ insetInlineEnd: 0 }}
               />
               <button
                 type="button"
@@ -190,6 +192,7 @@ export function AppNav() {
         </div>
 
         <div className="flex items-center justify-between md:justify-end gap-2 shrink-0 pt-1.5 border-t border-[#EAE4DC]/70 md:pt-0 md:border-t-0 md:ps-3 md:border-s md:border-[#EAE4DC]">
+          <ThemeToggle compact />
           <Link
             href="/app/staff"
             className="min-h-[38px] px-3.5 rounded-full bg-[#1C1917] hover:bg-[#322C28] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { LanguageToggle, useLanguage } from "@/lib/i18n";
+import { ThemeToggle } from "@/lib/theme";
 import { SealMark } from "@/components/SealMark";
 import { LandingHero } from "@/components/LandingHero";
 import { BidiText } from "@/components/BidiText";
@@ -538,6 +539,7 @@ export function HomeClient() {
               >
                 {t.navFaq}
               </Link>
+              <ThemeToggle />
               <LanguageToggle />
               <Link
                 href="/login"
@@ -794,7 +796,7 @@ export function HomeClient() {
                 </span>
 
                 {/* Crisp high-contrast mini front card */}
-                <div className="rounded-[18px] bg-[#534733] text-white p-4 space-y-3 shadow-sm">
+                <div className="preserve-light rounded-[18px] bg-[#534733] text-white p-4 space-y-3 shadow-sm">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="w-7 h-7 rounded-[8px] bg-white/15 inline-flex items-center justify-center text-[11px] font-bold shrink-0">
@@ -825,7 +827,7 @@ export function HomeClient() {
                     <span className="text-[11.5px] text-white/80">
                       {lang === "ar" ? "مريم · كود 4021" : "Mariam · ID 4021"}
                     </span>
-                    <div className="w-12 h-12 rounded-[8px] bg-white p-1 shrink-0 [&>svg]:w-full [&>svg]:h-full" dangerouslySetInnerHTML={{ __html: demoQrSvg }} />
+                    <div className="preserve-light w-12 h-12 rounded-[8px] bg-white p-1 shrink-0 [&>svg]:w-full [&>svg]:h-full" dangerouslySetInnerHTML={{ __html: demoQrSvg }} />
                   </div>
                 </div>
 
@@ -1040,7 +1042,7 @@ export function HomeClient() {
                   <div
                     role="img"
                     aria-label={t.demoQrAlt}
-                    className="w-[172px] h-[172px] rounded-[14px] bg-white p-2 border border-[#EAE4DC] [&>svg]:w-full [&>svg]:h-full"
+                    className="preserve-light w-[172px] h-[172px] rounded-[14px] bg-white p-2 border border-[#EAE4DC] [&>svg]:w-full [&>svg]:h-full"
                     dangerouslySetInnerHTML={{ __html: demoQrSvg }}
                   />
                   <span className="text-[12.5px] font-medium text-[#57534E]">
@@ -1370,7 +1372,10 @@ export function HomeClient() {
             <p className="text-[12.5px] text-[#57534E]">
               © {new Date().getFullYear()} {t.brand}
             </p>
-            <LanguageToggle />
+            <div className="flex items-center gap-2">
+              <ThemeToggle />
+              <LanguageToggle />
+            </div>
           </div>
         </div>
       </footer>

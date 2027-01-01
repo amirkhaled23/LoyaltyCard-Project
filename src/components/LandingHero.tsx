@@ -48,6 +48,12 @@ const SHOPS = [
     target: 8,
     bg: "#534733",
     strip: "/roast-and-co-strip.jpg",
+    notifEn: (n: number, total: number, left: number) =>
+      `+1 stamp! ${n} of ${total} — ${left} more for a free coffee ☕`,
+    notifAr: (n: number, total: number, left: number) =>
+      `أهلاً يا مريم! بقى معاكِ ${n} من ${total} أختام — فاضل ${left} على قهوتك المجانية ☕`,
+    readyEn: "🎉 Reward unlocked! Show this pass for your free coffee.",
+    readyAr: "🎉 مبروك! مكافأتك جاهزة — وري الكاشير الكارت وخدي قهوتك المجانية!",
   },
   {
     id: "salon",
@@ -63,6 +69,12 @@ const SHOPS = [
     target: 6,
     bg: "#703830",
     strip: "/nakhla-salon-strip.jpg",
+    notifEn: (n: number, total: number, left: number) =>
+      `+1 stamp! ${n} of ${total} — ${left} more for a free trim ✂️`,
+    notifAr: (n: number, total: number, left: number) =>
+      `نورتنا يا يوسف! معاك ${n} من ${total} أختام — فاضل ${left} على حلاقة مجانية ✂️`,
+    readyEn: "🎉 Reward unlocked! Show this pass for your free trim.",
+    readyAr: "🎉 مبروك! مكافأتك جاهزة — وري الكاشير الكارت وخد حلاقتك المجانية!",
   },
   {
     id: "restaurant",
@@ -78,8 +90,46 @@ const SHOPS = [
     target: 10,
     bg: "#304A68",
     strip: "/zeit-zaatar-strip.jpg",
+    notifEn: (n: number, total: number, left: number) =>
+      `+1 stamp! ${n} of ${total} — ${left} more for a free mezze 🍽️`,
+    notifAr: (n: number, total: number, left: number) =>
+      `بالهنا يا هناء! معاكِ ${n} من ${total} أختام — فاضل ${left} على مزة مجانية 🍽️`,
+    readyEn: "🎉 Reward unlocked! Show this pass for your free mezze.",
+    readyAr: "🎉 مبروك! مكافأتك جاهزة — وري الكاشير الكارت وخدي المزّة المجانية!",
   },
 ] as const;
+
+function ShopBrandGlyph({ id }: { id: "coffee" | "salon" | "restaurant" }) {
+  if (id === "coffee") {
+    return (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
+        <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
+        <line x1="6" y1="2" x2="6" y2="4" />
+        <line x1="10" y1="2" x2="10" y2="4" />
+        <line x1="14" y1="2" x2="14" y2="4" />
+      </svg>
+    );
+  }
+  if (id === "salon") {
+    return (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="6" cy="6" r="3" />
+        <circle cx="6" cy="18" r="3" />
+        <line x1="20" y1="4" x2="8.12" y2="15.88" />
+        <line x1="14.47" y1="14.48" x2="20" y2="20" />
+        <line x1="8.12" y1="8.12" x2="12" y2="12" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" />
+      <path d="M7 2v20" />
+      <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
+    </svg>
+  );
+}
 
 const copy = {
   en: {
@@ -143,8 +193,17 @@ export function LandingHero() {
   const [notifKey, setNotifKey] = useState(0);
   const shop = SHOPS[active];
   const currentCount = Math.min(shop.target, shop.count + extraStamps);
+  const remaining = Math.max(0, shop.target - currentCount);
   const isReady = currentCount >= shop.target;
   const displayReward = lang === "ar" ? shop.rewardLabelAr : shop.rewardLabel;
+  const displayShopName = lang === "ar" ? shop.shopNameAr : shop.shopName;
+  const notifMessage = isReady
+    ? lang === "ar"
+      ? shop.readyAr
+      : shop.readyEn
+    : lang === "ar"
+    ? shop.notifAr(currentCount, shop.target, remaining)
+    : shop.notifEn(currentCount, shop.target, remaining);
 
   // The QR is drawn by the same encoder the pass uses, pointing to a real
   // working page on the live site.
@@ -218,29 +277,41 @@ export function LandingHero() {
         <div className="mx-auto w-full max-w-[232px] sm:max-w-[260px] md:max-w-[276px]">
           <PhoneFrame lang={lang} platform={walletPlatform}>
             <div className="relative px-2 pb-2.5 pt-0.5">
-              {/* A wallet notification: adapts title to the active platform. */}
-              <div key={notifKey} className="seal-notif z-10 mb-1.5">
-                <div className="flex items-start gap-2 rounded-[14px] bg-white/95 backdrop-blur border border-[#EAE4DC] px-2.5 py-2 shadow-[0_6px_18px_rgba(28,25,23,0.12)]">
-                  <span className="mt-0.5 w-6 h-6 rounded-[7px] bg-[#A8532A] text-white inline-flex items-center justify-center shrink-0">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-semibold text-[#1C1917] leading-tight">
-                      <bdi dir="ltr">
-                        {walletPlatform === "apple" ? "Apple Wallet" : "Google Wallet"}
-                      </bdi>
-                    </p>
-                    <p className="text-[11px] text-[#57534E] leading-tight tabular-nums">
-                      {isReady
-                        ? t.notifReady(displayReward)
-                        : t.notifBody(currentCount, shop.target)}
+              {/* Authentic Apple / Google Wallet notification banner with brand logo */}
+              <div key={notifKey} className="seal-notif z-10 mb-2">
+                <div className="flex items-start gap-2.5 rounded-[16px] bg-[#F7F7F8]/95 backdrop-blur-md border border-black/[0.07] px-2.5 py-2 shadow-[0_8px_22px_rgba(28,25,23,0.14)]">
+                  <div className="relative shrink-0 mt-0.5">
+                    <span
+                      className="w-8 h-8 rounded-[9px] text-white inline-flex items-center justify-center shadow-sm"
+                      style={{ backgroundColor: shop.bg }}
+                    >
+                      <ShopBrandGlyph id={shop.id} />
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={`absolute -bottom-1 -end-1 w-3.5 h-3.5 rounded-[4px] border border-white flex items-center justify-center shadow-sm ${
+                        walletPlatform === "google" ? "bg-[#1A73E8]" : "bg-[#1C1917]"
+                      }`}
+                    >
+                      <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="3" y="6" width="18" height="13" rx="2" />
+                        <path d="M3 10h18" />
+                      </svg>
+                    </span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-1.5">
+                      <p className="text-[11px] font-bold text-[#1C1917] leading-tight truncate">
+                        {displayShopName}
+                      </p>
+                      <span className="text-[9.5px] text-[#78716C] shrink-0">
+                        {t.notifTime}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[10px] text-[#292524] leading-[1.35] clamp-2 tabular-nums">
+                      {notifMessage}
                     </p>
                   </div>
-                  <span className="ms-auto text-[10px] text-[#57534E] shrink-0">
-                    {t.notifTime}
-                  </span>
                 </div>
               </div>
 
@@ -420,8 +491,8 @@ function PhoneFrame({
   children: React.ReactNode;
 }) {
   return (
-    <div className="relative rounded-[38px] bg-[#1C1917] p-[8px] shadow-[0_20px_50px_rgba(28,25,23,0.22)] ring-1 ring-black/10">
-      <div className="relative rounded-[30px] overflow-hidden bg-white">
+    <div className="relative rounded-[38px] bg-[#1C1917] p-[8px] shadow-[0_20px_50px_rgba(28,25,23,0.22)] ring-1 ring-black/10 dark:ring-white/15 dark:shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
+      <div className="preserve-light relative rounded-[30px] overflow-hidden bg-white">
         {/* Status bar */}
         {/* iOS never mirrors the status bar: the clock stays left and the
             signal and battery stay right, in Arabic as in English. */}

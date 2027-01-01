@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --color-paper: #FBF8F4;
@@ -195,4 +196,156 @@ body {
     margin: 0 auto !important;
     padding: 0 !important;
   }
+}
+
+/* Warm espresso-charcoal Dark Mode (excludes .preserve-light so QR codes,
+   white inner phone screens, and colored Wallet passes keep crisp contrast). */
+html.dark,
+html.dark body {
+  background-color: #12100e;
+  color: #f5f1ec;
+  color-scheme: dark;
+}
+
+/* Surfaces */
+html.dark .bg-\[\#FBF8F4\]:not(.preserve-light):not(.preserve-light *) {
+  background-color: #12100e;
+}
+html.dark .bg-\[\#FBF8F4\]\/95:not(.preserve-light):not(.preserve-light *) {
+  background-color: rgba(18, 16, 14, 0.95);
+}
+html.dark .bg-\[\#FBF8F4\]\/80:not(.preserve-light):not(.preserve-light *),
+html.dark .bg-\[\#FBF8F4\]\/70:not(.preserve-light):not(.preserve-light *) {
+  background-color: rgba(18, 16, 14, 0.8);
+}
+
+html.dark .bg-white:not(.preserve-light):not(.preserve-light *) {
+  background-color: #1c1917;
+}
+html.dark .bg-white\/95:not(.preserve-light):not(.preserve-light *),
+html.dark .bg-white\/90:not(.preserve-light):not(.preserve-light *) {
+  background-color: rgba(28, 25, 23, 0.94);
+}
+html.dark .hover\:bg-white:hover:not(.preserve-light):not(.preserve-light *),
+html.dark .hover\:bg-white\/70:hover:not(.preserve-light):not(.preserve-light *) {
+  background-color: #26221f;
+}
+html.dark .hover\:bg-\[\#FBF8F4\]\/80:hover:not(.preserve-light):not(.preserve-light *),
+html.dark .hover\:bg-\[\#FBF8F4\]\/70:hover:not(.preserve-light):not(.preserve-light *),
+html.dark .hover\:bg-\[\#F4EFE8\]:hover:not(.preserve-light):not(.preserve-light *) {
+  background-color: #2a2522;
+}
+
+html.dark .bg-\[\#F4EFE8\]:not(.preserve-light):not(.preserve-light *),
+html.dark .bg-\[\#F3EFEA\]:not(.preserve-light):not(.preserve-light *),
+html.dark .bg-\[\#F5F2EE\]:not(.preserve-light):not(.preserve-light *),
+html.dark .bg-\[\#EFEAE2\]:not(.preserve-light):not(.preserve-light *),
+html.dark .bg-\[\#F2EEE9\]:not(.preserve-light):not(.preserve-light *),
+html.dark .bg-\[\#ECE7E0\]:not(.preserve-light):not(.preserve-light *),
+html.dark .bg-\[\#FAF8F6\]:not(.preserve-light):not(.preserve-light *) {
+  background-color: #26221f;
+}
+
+html.dark .bg-\[\#FDF7F2\]:not(.preserve-light):not(.preserve-light *) {
+  background-color: #2a1d16;
+}
+
+html.dark .bg-amber-50:not(.preserve-light):not(.preserve-light *),
+html.dark .bg-amber-50\/70:not(.preserve-light):not(.preserve-light *) {
+  background-color: rgba(245, 158, 11, 0.12);
+}
+
+html.dark .bg-emerald-50:not(.preserve-light):not(.preserve-light *) {
+  background-color: rgba(16, 185, 129, 0.14);
+}
+
+html.dark .bg-red-50:not(.preserve-light):not(.preserve-light *) {
+  background-color: rgba(239, 68, 68, 0.14);
+}
+
+html.dark .bg-stone-100:not(.preserve-light):not(.preserve-light *) {
+  background-color: #292524;
+}
+
+/* Text */
+html.dark .text-\[\#1C1917\]:not(.preserve-light):not(.preserve-light *) {
+  color: #f5f1ec;
+}
+html.dark .hover\:text-\[\#1C1917\]:hover:not(.preserve-light):not(.preserve-light *) {
+  color: #ffffff;
+}
+html.dark .text-\[\#57534E\]:not(.preserve-light):not(.preserve-light *),
+html.dark .text-\[\#78533E\]:not(.preserve-light):not(.preserve-light *) {
+  color: #b5ada4;
+}
+html.dark .text-\[\#8B411F\]:not(.preserve-light):not(.preserve-light *) {
+  color: #f4b896;
+}
+html.dark .text-\[\#A8532A\]:not(.preserve-light):not(.preserve-light *) {
+  color: #e88b5b;
+}
+html.dark .text-amber-900:not(.preserve-light):not(.preserve-light *),
+html.dark .text-amber-950:not(.preserve-light):not(.preserve-light *),
+html.dark .text-amber-800:not(.preserve-light):not(.preserve-light *) {
+  color: #fcd34d;
+}
+html.dark .text-emerald-800:not(.preserve-light):not(.preserve-light *),
+html.dark .text-\[\#1F7A4D\]:not(.preserve-light):not(.preserve-light *) {
+  color: #6ee7b7;
+}
+
+/* Borders & Dividers */
+html.dark .border-\[\#EAE4DC\]:not(.preserve-light):not(.preserve-light *),
+html.dark .border-\[\#E9E5DF\]:not(.preserve-light):not(.preserve-light *),
+html.dark .border-\[\#E5DDD2\]:not(.preserve-light):not(.preserve-light *),
+html.dark .border-\[\#F0ECE6\]:not(.preserve-light):not(.preserve-light *),
+html.dark .border-\[\#F4F1ED\]:not(.preserve-light):not(.preserve-light *),
+html.dark .border-\[\#DFD8CE\]:not(.preserve-light):not(.preserve-light *),
+html.dark .border-stone-200:not(.preserve-light):not(.preserve-light *) {
+  border-color: #2f2a26;
+}
+html.dark .border-\[\#E7D4C5\]:not(.preserve-light):not(.preserve-light *),
+html.dark .border-\[\#E7C9B4\]:not(.preserve-light):not(.preserve-light *),
+html.dark .border-\[\#E0C8B5\]:not(.preserve-light):not(.preserve-light *) {
+  border-color: #523527;
+}
+html.dark .border-amber-200:not(.preserve-light):not(.preserve-light *) {
+  border-color: rgba(245, 158, 11, 0.35);
+}
+html.dark .divide-\[\#EAE4DC\] > :not(:last-child),
+html.dark .divide-\[\#F0ECE6\] > :not(:last-child),
+html.dark .divide-\[\#F4F1ED\] > :not(:last-child) {
+  border-color: #2f2a26;
+}
+
+/* Interactive dark-filled pills / CTAs flip to warm light in dark mode */
+html.dark button.bg-\[\#1C1917\]:not(.preserve-light):not(.preserve-light *),
+html.dark a.bg-\[\#1C1917\]:not(.preserve-light):not(.preserve-light *) {
+  background-color: #f5f1ec;
+  color: #1c1917;
+  border-color: #f5f1ec;
+}
+html.dark button.bg-\[\#1C1917\]:hover:not(.preserve-light):not(.preserve-light *),
+html.dark a.bg-\[\#1C1917\]:hover:not(.preserve-light):not(.preserve-light *) {
+  background-color: #e5ddd2;
+}
+
+/* Keep close CTA band rich dark espresso */
+html.dark section#close-cta {
+  background-color: #181513;
+  border-top: 1px solid #2f2a26;
+}
+
+/* Readable form inputs outside .preserve-light */
+html.dark input:not(.preserve-light):not(.preserve-light *):not(.bg-white\/10),
+html.dark select:not(.preserve-light):not(.preserve-light *):not(.bg-white\/10),
+html.dark textarea:not(.preserve-light):not(.preserve-light *):not(.bg-white\/10) {
+  background-color: #24201d;
+  color: #f5f1ec;
+  border-color: #3a332e;
+}
+
+/* Analytics SVG axis text legibility in dark mode */
+html.dark svg text[fill="#57534E"] {
+  fill: #b5ada4;
 }

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { LanguageToggle, useLanguage } from "@/lib/i18n";
+import { ThemeToggle } from "@/lib/theme";
 import { SealMark } from "@/components/SealMark";
 import { BidiText } from "@/components/BidiText";
 
@@ -145,6 +146,7 @@ export default function FaqPage() {
             >
               {t.navPricing}
             </Link>
+            <ThemeToggle />
             <LanguageToggle />
             <Link
               href="/login"
