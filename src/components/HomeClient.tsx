@@ -6,8 +6,10 @@ import { LanguageToggle, useLanguage } from "@/lib/i18n";
 import { ThemeToggle } from "@/lib/theme";
 import { SealMark } from "@/components/SealMark";
 import { LandingHero } from "@/components/LandingHero";
+import { WalletPassPreview } from "@/components/WalletPassPreview";
 import { BidiText } from "@/components/BidiText";
 import { qrSvgFor } from "@/lib/qr-svg";
+import { walletDesign } from "@/lib/wallet-card";
 
 const DEMO_CARD_PATH = "/c/R_KIsgX9t-8QFsxC";
 const DEMO_CARD_URL = "https://seal-eg.vercel.app/c/R_KIsgX9t-8QFsxC";
@@ -36,57 +38,50 @@ const copy = {
       { value: "0 EGP", label: "Hardware or POS cost" },
       { value: "Offline", label: "Cashier works if Wi-Fi drops" },
     ],
-    featuresTitle: "Everything your shop needs in one place",
+    featuresEyebrow: "Features",
+    featuresTitle: "What you get",
     featuresSub:
-      "Built for real counters — wallet passes, smart reviews, offline stamping, and clear EGP numbers.",
-    featWalletTitle: "Apple & Google Wallet + nearby alerts",
-    featWalletDesc:
-      "Customers save the card right into their phone wallet — no app to download. When they walk near any of your branches (up to 10 locations on one card), their card pops up automatically.",
-    featWalletNotifTitle: "Apple Wallet · Nearby",
-    featWalletNotifBody: "You're near your favorite café — tap to stamp!",
-    featShieldTitle: "Review Shield",
-    featShieldDesc:
-      "Automatically protect your Google Maps rating after every reward.",
-    featShieldGood: "4–5 ★ → Google Maps",
-    featShieldBad: "1–3 ★ → Private inbox",
-    featRoiTitle: "Real return in EGP",
-    featRoiDesc:
-      "Set your average ticket once and see exactly how much repeat revenue Seal brings back every month.",
-    featRoiBadge: "+142 repeat visits",
-    featRoiAmount: "≈ 21,300 EGP",
-    featFraudTitle: "Offline cashier + fraud lock",
-    featFraudDesc:
-      "Keep stamping even if the café Wi-Fi drops — syncs automatically later. Daily stamp limits and per-cashier logs stop staff abuse.",
-    featFraudTags: ["Offline sync queue", "Daily stamp lock", "Cashier log"],
-    featEngageTitle: "Growth tools built for Egypt",
-    featEngageDesc:
-      "Everything you need to bring regulars back without hiring a marketing team.",
-    featEngageTags: [
-      "WhatsApp templates",
-      "Birthday bonus",
-      "VIP Bronze / Silver / Gold",
-      "Spin-to-Win welcome",
-    ],
-    featBioTitle: "One Bio Link for your shop",
-    featBioDesc:
-      "Replace Linktree on Instagram with one branded page holding your loyalty card, menu, branches, and WhatsApp.",
-    featBioItems: ["Loyalty Card", "Menu", "Branches", "WhatsApp"],
-    anatomyTitle: "What's inside the card",
+      "All you need to run a digital loyalty card. Set up takes minutes, not weeks.",
+    bentoWalletTitle: "Apple & Google Wallet",
+    bentoWalletDesc:
+      "Cards live inside their wallet — plus nearby alerts for up to 10 branches.",
+    bentoAddApple: "Add to Apple Wallet",
+    bentoAddGoogle: "Add to Google Wallet",
+    bentoNumbersTitle: "Clear numbers in EGP",
+    bentoNumbersDesc:
+      "See returning visits and repeat sales in EGP at a glance.",
+    bentoPushBadgeTitle: "Reward ready 🎁",
+    bentoPushBadgeSub: "Tap to claim it",
+    bentoPushTitle: "Push messages",
+    bentoPushDesc: "Send deals straight to their lock screen.",
+    bentoQrPill: "Offline ready",
+    bentoQrTitle: "Offline QR scanning",
+    bentoQrDesc: "Scan from any phone — even if Wi-Fi drops.",
+    bentoDesignTitle: "Your own card design",
+    bentoDesignDesc: "Your colors, logo, cover photo, and VIP tiers.",
+    bentoShieldGood: "4–5 ★ → Google Maps",
+    bentoShieldBad: "1–3 ★ → Private inbox",
+    bentoShieldTitle: "Smart Review Shield",
+    bentoShieldDesc:
+      "Send happy guests to Google Maps, catch issues privately.",
+    anatomyTitle: "What is on the card",
     anatomySub:
-      "Progress and QR on the front; your offers, reviews, referrals, and branches on the back.",
-    frontLabel: "Front of card",
-    backLabel: "Back of card",
+      "One card lives in your customer's phone. Here is what each part does.",
+    frontLabel: "Front",
+    backLabel: "Back",
     frontCallouts: [
-      { n: "01", text: "Your shop name, logo, and brand colors" },
-      { n: "02", text: "Live stamp or points balance" },
-      { n: "03", text: "Cover photo and clear reward goal" },
-      { n: "04", text: "Scannable QR for a 1-second stamp" },
+      { n: "1", text: "Your logo & shop name." },
+      { n: "2", text: "Live stamp count — updates the second staff scan." },
+      { n: "3", text: "Your own cover photo." },
+      { n: "4", text: "Member name & reward goal." },
+      { n: "5", text: "Scannable QR code — one scan to stamp." },
     ],
     backCallouts: [
-      { n: "01", text: "Latest offer / lock-screen push message" },
-      { n: "02", text: "Google Review Shield link" },
-      { n: "03", text: "Refer a friend on WhatsApp" },
-      { n: "04", text: "Branches & tap-to-call contact" },
+      { n: "1", text: "Your latest message. Also shows on the lock screen." },
+      { n: "2", text: "A referral link to bring friends from WhatsApp." },
+      { n: "3", text: "A direct Google Maps review link." },
+      { n: "4", text: "Your branches, WhatsApp & opening hours." },
+      { n: "5", text: "Direct link to the customer's digital card." },
     ],
     howTitle: "How it works",
     howSubtitle: "Three simple steps from setup to your first loyal regular.",
@@ -192,57 +187,50 @@ const copy = {
       { value: "٠ ج.م", label: "أجهزة إضافية أو ربط POS" },
       { value: "أوفلاين", label: "شاشة الكاشير شغالة بدون نت" },
     ],
-    featuresTitle: "كل اللي محلك محتاجه في مكان واحد",
+    featuresEyebrow: "المميزات",
+    featuresTitle: "إيه اللي بتاخده مع سيل؟",
     featuresSub:
-      "مميزات مبنية مخصوص للكافيهات والمطاعم والصالونات في مصر — من غير أي تعقيد.",
-    featWalletTitle: "Apple & Google Wallet + إشعارات القرب",
-    featWalletDesc:
-      "العميل بيحفظ الكارت جوّه محفظة موبايله من غير تطبيق. وأول ما يعدّي جنب أي فرع من فروعك (لحد 10 فروع على نفس الكارت) الكارت بيطلعله تلقائي.",
-    featWalletNotifTitle: "Apple Wallet · قريب منك",
-    featWalletNotifBody: "يا باشا عدّيت جنب محلك — خش جمّع ختمك!",
-    featShieldTitle: "فلتر التقييمات الذكي (Review Shield)",
-    featShieldDesc:
-      "احمي تقييم محلك على Google Maps تلقائي بعد كل مكافأة.",
-    featShieldGood: "4–5 ★ ← Google Maps",
-    featShieldBad: "1–3 ★ ← شكوى خاصة للمالك",
-    featRoiTitle: "العائد بالجنيه المصري",
-    featRoiDesc:
-      "حط متوسط سعر الفاتورة مرة واحدة وشوف سيل جابلك كام زيارة راجعة ومبيعات إضافية كل شهر.",
-    featRoiBadge: "+142 زيارة راجعة",
-    featRoiAmount: "≈ 21,300 ج.م",
-    featFraudTitle: "كاشير أوفلاين + حماية ضد التلاعب",
-    featFraudDesc:
-      "لو النت قطع في المحل الكاشير بيكمّل ختم عادي وكله بيتزامن أول ما يرجع. مع قفل يومي وسجل لكل موظف.",
-    featFraudTags: ["تزامن أوفلاين", "قفل يومي للأختام", "سجل لكل كاشير"],
-    featEngageTitle: "أدوات ترجيع العملاء للسوق المصري",
-    featEngageDesc:
-      "كل الأدوات اللي بترجّع عميلك تاني من غير ما تحتاج تيم تسويق.",
-    featEngageTags: [
-      "قوالب WhatsApp",
-      "هدية عيد ميلاد",
-      "مستويات VIP",
-      "عجلة الحظ الترحيبية",
-    ],
-    featBioTitle: "صفحة Bio Link واحدة لمحلك",
-    featBioDesc:
-      "لينك واحد لبايو إنستجرام يجمع كارت الولاء، المنيو، الفروع، وزر WhatsApp.",
-    featBioItems: ["كارت الولاء", "المنيو", "الفروع", "WhatsApp"],
-    anatomyTitle: "إيه اللي جوّه الكارت؟",
+      "كل اللي محلك محتاجه في كارت واحد بسيط — تجهيزه بياخد دقايق مش أسابيع.",
+    bentoWalletTitle: "Apple & Google Wallet",
+    bentoWalletDesc:
+      "الكارت جوّه محفظة العميل — مع إشعارات قرب لحد 10 فروع.",
+    bentoAddApple: "Add to Apple Wallet",
+    bentoAddGoogle: "Add to Google Wallet",
+    bentoNumbersTitle: "أرقام واضحة بالجنيه",
+    bentoNumbersDesc:
+      "شوف الزيارات الراجعة ومبيعاتها بالجنيه في ثانية.",
+    bentoPushBadgeTitle: "مكافأتك جاهزة 🎁",
+    bentoPushBadgeSub: "ورّي الكاشير الكارت",
+    bentoPushTitle: "رسائل شاشة القفل",
+    bentoPushDesc: "ابعت عروضك مباشرة على شاشة القفل.",
+    bentoQrPill: "شغال أوفلاين",
+    bentoQrTitle: "سكانر شغال أوفلاين",
+    bentoQrDesc: "اختم من أي موبايل حتى لو النت قطع.",
+    bentoDesignTitle: "تصميم بهوية محلك",
+    bentoDesignDesc: "ألوانك واللوجو وصورة المحل ومستويات VIP.",
+    bentoShieldGood: "4–5 ★ ← Google Maps",
+    bentoShieldBad: "1–3 ★ ← شكوى خاصة",
+    bentoShieldTitle: "فلتر التقييمات الذكي",
+    bentoShieldDesc:
+      "عملاء 4–5 نجوم على Google Maps والشكاوى ليك في سرية.",
+    anatomyTitle: "إيه اللي على الكارت؟",
     anatomySub:
-      "وش الكارت بيوري العميل تقدّمه، والظهر فيه رسايلك وتقييماتك وفروعك.",
+      "كارت واحد جوّه موبايل عميلك — وده دور كل جزء فيه.",
     frontLabel: "وش الكارت",
     backLabel: "ظهر الكارت",
     frontCallouts: [
-      { n: "01", text: "اسم محلك واللوجو وألوان البراند" },
-      { n: "02", text: "عدّاد الأختام أو النقاط المباشر" },
-      { n: "03", text: "صورة الغلاف والهدف والمكافأة" },
-      { n: "04", text: "كود QR سريع للختم في ثانية" },
+      { n: "1", text: "اللوجو واسم محلك." },
+      { n: "2", text: "عدد الأختام — بيتحدّث لحظة المسح." },
+      { n: "3", text: "صورة الغلاف الخاصة بيك." },
+      { n: "4", text: "اسم العميل والمكافأة الجاية." },
+      { n: "5", text: "كود QR سريع للختم في ثانية." },
     ],
     backCallouts: [
-      { n: "01", text: "آخر عرض / إشعار على شاشة القفل" },
-      { n: "02", text: "رابط التقييم الذكي على Google Maps" },
-      { n: "03", text: "دعوة صديق عبر WhatsApp" },
-      { n: "04", text: "عناوين الفروع والتواصل بلمسة واحدة" },
+      { n: "1", text: "آخر رسالة ليك — بتظهر على شاشة القفل كمان." },
+      { n: "2", text: "رابط دعوة صديق على WhatsApp." },
+      { n: "3", text: "رابط تقييم مباشر على Google Maps." },
+      { n: "4", text: "الفروع، WhatsApp، ومواعيد العمل." },
+      { n: "5", text: "رابط مباشر للكارت الرقمي للعميل." },
     ],
     howTitle: "بيشتغل إزاي؟",
     howSubtitle: "٣ خطوات بسيطة من التجهيز لأول عميل دايم.",
@@ -377,6 +365,7 @@ export function HomeClient() {
     () => qrSvgFor(DEMO_CARD_URL, { margin: 1 }),
     []
   );
+  const showcaseDesign = useMemo(() => walletDesign({ brand_color: "#534733" }), []);
 
   const assistedHref = `https://wa.me/${SUPPORT_WA_DIGITS}?text=${encodeURIComponent(
     t.assistedWaText(shopLeadName)
@@ -583,258 +572,309 @@ export function HomeClient() {
           </div>
         </section>
 
-        {/* 3. Features Bento Grid */}
+        {/* 3. Visual-First Features Bento Grid */}
         <section id="features" className="py-14 md:py-20">
           <div className="max-w-5xl mx-auto px-5 md:px-8">
-            <div data-reveal style={revealStyle(0)} className="max-w-2xl mb-10">
-              <h2 className="font-display text-[28px] md:text-[36px] font-bold tracking-[-0.02em] text-[#1C1917] mb-3">
+            <div
+              data-reveal
+              style={revealStyle(0)}
+              className="text-center max-w-xl mx-auto mb-10 md:mb-12"
+            >
+              <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#A8532A] mb-2">
+                {t.featuresEyebrow}
+              </p>
+              <h2 className="font-display text-[30px] md:text-[40px] font-bold tracking-[-0.02em] text-[#1C1917] mb-2.5 leading-[1.12]">
                 {t.featuresTitle}
               </h2>
-              <p className="text-[16px] md:text-[17px] text-[#57534E] leading-[1.6]">
+              <p className="text-[15.5px] md:text-[17px] text-[#57534E]">
                 <BidiText text={t.featuresSub} lang={lang} />
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-6 gap-4">
-              {/* Wide card: Wallet + nearby alerts */}
+            {/* Top asymmetric row: Tall Wallet showcase + Right stacked column */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              {/* Tall Left Card: Real Apple & Google Wallet Pass Preview */}
               <article
                 data-reveal
                 style={revealStyle(1)}
-                className="md:col-span-4 bg-white rounded-[22px] border border-[#EAE4DC] p-6 flex flex-col justify-between gap-5"
+                className="lg:col-span-6 bg-white rounded-[24px] border border-[#EAE4DC] p-5 sm:p-6 flex flex-col justify-between gap-5 shadow-[0_1px_2px_rgba(28,25,23,0.03)]"
               >
-                <div className="space-y-2">
-                  <h3 className="font-display text-[19px] font-bold text-[#1C1917]">
-                    <BidiText text={t.featWalletTitle} lang={lang} />
-                  </h3>
-                  <p className="text-[14.5px] text-[#57534E] leading-[1.65] max-w-[56ch]">
-                    <BidiText text={t.featWalletDesc} lang={lang} />
-                  </p>
-                </div>
-                <div className="rounded-[16px] bg-[#FBF8F4] border border-[#EAE4DC] p-3.5 flex items-center gap-3">
-                  <span className="w-9 h-9 rounded-[10px] bg-[#A8532A] text-white inline-flex items-center justify-center shrink-0">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z" />
-                      <circle cx="12" cy="11" r="2.2" />
-                    </svg>
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-[12px] font-bold text-[#1C1917] leading-tight">
-                      <BidiText text={t.featWalletNotifTitle} lang={lang} />
-                    </p>
-                    <p className="text-[13px] text-[#57534E] leading-snug mt-0.5">
-                      {t.featWalletNotifBody}
-                    </p>
-                  </div>
-                </div>
-              </article>
-
-              {/* Review Shield */}
-              <article
-                data-reveal
-                style={revealStyle(2)}
-                className="md:col-span-2 bg-white rounded-[22px] border border-[#EAE4DC] p-6 flex flex-col justify-between gap-4"
-              >
-                <div className="space-y-2">
-                  <h3 className="font-display text-[19px] font-bold text-[#1C1917]">
-                    <BidiText text={t.featShieldTitle} lang={lang} />
-                  </h3>
-                  <p className="text-[14px] text-[#57534E] leading-[1.6]">
-                    <BidiText text={t.featShieldDesc} lang={lang} />
-                  </p>
-                </div>
-                <div className="space-y-2">
-                  <div className="px-3 py-2 rounded-[11px] bg-[#FDF7F2] border border-[#E7C9B4] text-[12.5px] font-semibold text-[#8B411F]">
-                    <BidiText text={t.featShieldGood} lang={lang} />
-                  </div>
-                  <div className="px-3 py-2 rounded-[11px] bg-[#FBF8F4] border border-[#EAE4DC] text-[12.5px] font-semibold text-[#57534E]">
-                    <BidiText text={t.featShieldBad} lang={lang} />
-                  </div>
-                </div>
-              </article>
-
-              {/* EGP ROI */}
-              <article
-                data-reveal
-                style={revealStyle(3)}
-                className="md:col-span-3 bg-white rounded-[22px] border border-[#EAE4DC] p-6 flex flex-col justify-between gap-4"
-              >
-                <div className="space-y-2">
-                  <h3 className="font-display text-[19px] font-bold text-[#1C1917]">
-                    <BidiText text={t.featRoiTitle} lang={lang} />
-                  </h3>
-                  <p className="text-[14.5px] text-[#57534E] leading-[1.6]">
-                    <BidiText text={t.featRoiDesc} lang={lang} />
-                  </p>
-                </div>
-                <div className="rounded-[14px] bg-[#FBF8F4] border border-[#EAE4DC] px-4 py-3 flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-[12px] font-medium text-[#57534E]">
-                      {t.featRoiBadge}
-                    </p>
-                    <p className="font-display text-[20px] font-bold text-[#1C1917] tabular-nums">
-                      {t.featRoiAmount}
-                    </p>
-                  </div>
-                  <svg width="96" height="36" viewBox="0 0 96 36" fill="none" aria-hidden="true" className="shrink-0">
-                    <path
-                      d="M2 30L18 25L34 27L50 17L66 19L82 9L94 4"
-                      stroke="#A8532A"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
+                <div className="rounded-[18px] bg-[#F4EFE8] border border-[#EAE4DC] px-4 py-6 flex items-center justify-center">
+                  <div className="preserve-light w-full max-w-[230px]">
+                    <WalletPassPreview
+                      shopName={lang === "ar" ? "روست آند كو" : "Roast & Co."}
+                      logoUrl={null}
+                      stripUrl="/roast-and-co-strip.jpg"
+                      memberName={lang === "ar" ? "مريم" : "Mariam"}
+                      rewardLabel={lang === "ar" ? "قهوة مجانية" : "Free coffee"}
+                      count={6}
+                      target={8}
+                      mode="stamps"
+                      bg={showcaseDesign.bg}
+                      fg={showcaseDesign.fg}
+                      labelColor={showcaseDesign.label}
+                      qrSvg={demoQrSvg}
+                      lang={lang}
+                      code="4021 8837 1190"
                     />
-                    <circle cx="94" cy="4" r="3" fill="#A8532A" />
-                  </svg>
+                  </div>
                 </div>
-              </article>
-
-              {/* Offline cashier + fraud lock */}
-              <article
-                data-reveal
-                style={revealStyle(4)}
-                className="md:col-span-3 bg-white rounded-[22px] border border-[#EAE4DC] p-6 flex flex-col justify-between gap-4"
-              >
-                <div className="space-y-2">
-                  <h3 className="font-display text-[19px] font-bold text-[#1C1917]">
-                    {t.featFraudTitle}
-                  </h3>
-                  <p className="text-[14.5px] text-[#57534E] leading-[1.6]">
-                    <BidiText text={t.featFraudDesc} lang={lang} />
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {t.featFraudTags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="px-3 py-1.5 rounded-full bg-[#FBF8F4] border border-[#EAE4DC] text-[12px] font-semibold text-[#1C1917]"
-                    >
-                      {tag}
+                <div className="space-y-3">
+                  <div>
+                    <h3 className="font-display text-[19px] font-bold text-[#1C1917]">
+                      <bdi dir="ltr">{t.bentoWalletTitle}</bdi>
+                    </h3>
+                    <p className="text-[14px] text-[#57534E] mt-1 leading-[1.55]">
+                      <BidiText text={t.bentoWalletDesc} lang={lang} />
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="preserve-light inline-flex items-center gap-2 px-3 py-1.5 rounded-[10px] bg-[#1C1917] text-white text-[11.5px] font-semibold ring-1 ring-white/20">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <rect x="3" y="6" width="18" height="13" rx="2.5" />
+                        <path d="M3 10h18" />
+                      </svg>
+                      <bdi dir="ltr">{t.bentoAddApple}</bdi>
                     </span>
-                  ))}
+                    <span className="preserve-light inline-flex items-center gap-2 px-3 py-1.5 rounded-[10px] bg-[#1C1917] text-white text-[11.5px] font-semibold ring-1 ring-white/20">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <rect x="3" y="5" width="18" height="14" rx="2.5" />
+                        <path d="M3 10h18M8 15h4" />
+                      </svg>
+                      <bdi dir="ltr">{t.bentoAddGoogle}</bdi>
+                    </span>
+                  </div>
                 </div>
               </article>
 
-              {/* Engagement suite */}
+              {/* Right Stacked Column */}
+              <div className="lg:col-span-6 flex flex-col gap-4">
+                {/* Wide Chart Card */}
+                <article
+                  data-reveal
+                  style={revealStyle(2)}
+                  className="bg-white rounded-[24px] border border-[#EAE4DC] p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-[0_1px_2px_rgba(28,25,23,0.03)]"
+                >
+                  <div className="w-full overflow-hidden rounded-[14px] bg-[#FBF8F4] border border-[#EAE4DC]/80 pt-3">
+                    <svg
+                      viewBox="0 0 360 92"
+                      className="w-full h-[96px] block"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                    >
+                      <defs>
+                        <linearGradient id="sealChartGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#A8532A" stopOpacity="0.24" />
+                          <stop offset="100%" stopColor="#A8532A" stopOpacity="0" />
+                        </linearGradient>
+                      </defs>
+                      <path
+                        d="M0 78 C42 74, 72 52, 112 56 C152 60, 182 36, 226 38 C270 40, 304 16, 360 12 L360 92 L0 92 Z"
+                        fill="url(#sealChartGrad)"
+                      />
+                      <path
+                        d="M0 78 C42 74, 72 52, 112 56 C152 60, 182 36, 226 38 C270 40, 304 16, 360 12"
+                        fill="none"
+                        stroke="#A8532A"
+                        strokeWidth="2.8"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </div>
+                  <div>
+                    <h3 className="font-display text-[18px] font-bold text-[#1C1917]">
+                      <BidiText text={t.bentoNumbersTitle} lang={lang} />
+                    </h3>
+                    <p className="text-[14px] text-[#57534E] mt-1">
+                      <BidiText text={t.bentoNumbersDesc} lang={lang} />
+                    </p>
+                  </div>
+                </article>
+
+                {/* Split Mini Row */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
+                  {/* Push messages */}
+                  <article
+                    data-reveal
+                    style={revealStyle(3)}
+                    className="bg-white rounded-[24px] border border-[#EAE4DC] p-5 flex flex-col justify-between gap-5 shadow-[0_1px_2px_rgba(28,25,23,0.03)]"
+                  >
+                    <div className="rounded-[14px] bg-[#F4EFE8] border border-[#EAE4DC] px-3 py-2.5 flex items-center gap-2.5">
+                      <span className="w-8 h-8 rounded-[10px] bg-white border border-[#EAE4DC] text-[#A8532A] inline-flex items-center justify-center shrink-0">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                          <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+                        </svg>
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[12px] font-bold text-[#1C1917] leading-tight">
+                          {t.bentoPushBadgeTitle}
+                        </p>
+                        <p className="text-[11px] text-[#57534E] leading-tight mt-0.5">
+                          {t.bentoPushBadgeSub}
+                        </p>
+                      </div>
+                    </div>
+                    <div>
+                      <h3 className="font-display text-[17px] font-bold text-[#1C1917]">
+                        {t.bentoPushTitle}
+                      </h3>
+                      <p className="text-[13.5px] text-[#57534E] mt-1 leading-[1.5]">
+                        {t.bentoPushDesc}
+                      </p>
+                    </div>
+                  </article>
+
+                  {/* Offline QR scanning */}
+                  <article
+                    data-reveal
+                    style={revealStyle(4)}
+                    className="bg-white rounded-[24px] border border-[#EAE4DC] p-5 flex flex-col justify-between gap-5 shadow-[0_1px_2px_rgba(28,25,23,0.03)]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="w-11 h-11 rounded-[14px] bg-[#A8532A]/10 text-[#A8532A] inline-flex items-center justify-center shrink-0">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <rect x="3" y="3" width="7" height="7" rx="1" />
+                          <rect x="14" y="3" width="7" height="7" rx="1" />
+                          <rect x="3" y="14" width="7" height="7" rx="1" />
+                          <path d="M14 14h3v3h-3zM20 14v3M14 20h7" />
+                        </svg>
+                      </span>
+                      <span className="px-2.5 py-1 rounded-full bg-[#FDF7F2] border border-[#E7C9B4] text-[11px] font-semibold text-[#8B411F] whitespace-nowrap">
+                        {t.bentoQrPill}
+                      </span>
+                    </div>
+                    <div>
+                      <h3 className="font-display text-[17px] font-bold text-[#1C1917]">
+                        <BidiText text={t.bentoQrTitle} lang={lang} />
+                      </h3>
+                      <p className="text-[13.5px] text-[#57534E] mt-1 leading-[1.5]">
+                        <BidiText text={t.bentoQrDesc} lang={lang} />
+                      </p>
+                    </div>
+                  </article>
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom 2-column row */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+              {/* Your own card design */}
               <article
                 data-reveal
                 style={revealStyle(5)}
-                className="md:col-span-3 bg-white rounded-[22px] border border-[#EAE4DC] p-6 flex flex-col justify-between gap-4"
+                className="bg-white rounded-[24px] border border-[#EAE4DC] p-5 sm:p-6 flex flex-col justify-between gap-5 shadow-[0_1px_2px_rgba(28,25,23,0.03)]"
               >
-                <div className="space-y-2">
-                  <h3 className="font-display text-[19px] font-bold text-[#1C1917]">
-                    {t.featEngageTitle}
-                  </h3>
-                  <p className="text-[14.5px] text-[#57534E] leading-[1.6]">
-                    {t.featEngageDesc}
-                  </p>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {["#534733", "#A8532A", "#703830", "#304A68", "#1F7A4D"].map(
+                    (swatch) => (
+                      <span
+                        key={swatch}
+                        className="w-10 h-10 rounded-full border border-black/10 shadow-sm shrink-0"
+                        style={{ backgroundColor: swatch }}
+                        aria-hidden="true"
+                      />
+                    )
+                  )}
+                  <span
+                    aria-hidden="true"
+                    className="w-10 h-10 rounded-full border-2 border-dashed border-[#D6CEC3] text-[#57534E] inline-flex items-center justify-center text-[18px] font-medium shrink-0"
+                  >
+                    +
+                  </span>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  {t.featEngageTags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="px-3 py-1.5 rounded-full bg-[#FDF7F2] border border-[#E7C9B4] text-[12px] font-semibold text-[#8B411F]"
-                    >
-                      <BidiText text={tag} lang={lang} />
-                    </span>
-                  ))}
+                <div>
+                  <h3 className="font-display text-[18px] font-bold text-[#1C1917]">
+                    {t.bentoDesignTitle}
+                  </h3>
+                  <p className="text-[14px] text-[#57534E] mt-1">
+                    <BidiText text={t.bentoDesignDesc} lang={lang} />
+                  </p>
                 </div>
               </article>
 
-              {/* Bio Link */}
+              {/* Smart Review Shield */}
               <article
                 data-reveal
                 style={revealStyle(6)}
-                className="md:col-span-3 bg-white rounded-[22px] border border-[#EAE4DC] p-6 flex flex-col justify-between gap-4"
+                className="bg-white rounded-[24px] border border-[#EAE4DC] p-5 sm:p-6 flex flex-col justify-between gap-5 shadow-[0_1px_2px_rgba(28,25,23,0.03)]"
               >
-                <div className="space-y-2">
-                  <h3 className="font-display text-[19px] font-bold text-[#1C1917]">
-                    <BidiText text={t.featBioTitle} lang={lang} />
-                  </h3>
-                  <p className="text-[14.5px] text-[#57534E] leading-[1.6]">
-                    <BidiText text={t.featBioDesc} lang={lang} />
-                  </p>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="px-3.5 py-2 rounded-[12px] bg-[#FDF7F2] border border-[#E7C9B4] text-[12.5px] font-semibold text-[#8B411F]">
+                    <BidiText text={t.bentoShieldGood} lang={lang} />
+                  </span>
+                  <span className="px-3.5 py-2 rounded-[12px] bg-[#F4EFE8] border border-[#EAE4DC] text-[12.5px] font-semibold text-[#57534E]">
+                    <BidiText text={t.bentoShieldBad} lang={lang} />
+                  </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {t.featBioItems.map((item) => (
-                    <span
-                      key={item}
-                      className="px-3 py-2 rounded-[10px] bg-[#FBF8F4] border border-[#EAE4DC] text-[12.5px] font-semibold text-[#1C1917] text-center"
-                    >
-                      <BidiText text={item} lang={lang} />
-                    </span>
-                  ))}
+                <div>
+                  <h3 className="font-display text-[18px] font-bold text-[#1C1917]">
+                    <BidiText text={t.bentoShieldTitle} lang={lang} />
+                  </h3>
+                  <p className="text-[14px] text-[#57534E] mt-1">
+                    <BidiText text={t.bentoShieldDesc} lang={lang} />
+                  </p>
                 </div>
               </article>
             </div>
           </div>
         </section>
 
-        {/* 4. Card Anatomy (Front & Back) */}
+        {/* 4. Card Anatomy (Floating Front & Back with Numbered Pins) */}
         <section
           id="card-anatomy"
           className="bg-white border-y border-[#EAE4DC] py-14 md:py-20"
         >
           <div className="max-w-5xl mx-auto px-5 md:px-8">
-            <div data-reveal style={revealStyle(0)} className="max-w-2xl mb-10">
-              <h2 className="font-display text-[28px] md:text-[36px] font-bold tracking-[-0.02em] text-[#1C1917] mb-3">
+            <div
+              data-reveal
+              style={revealStyle(0)}
+              className="text-center max-w-xl mx-auto mb-12"
+            >
+              <h2 className="font-display text-[30px] md:text-[38px] font-bold tracking-[-0.02em] text-[#1C1917] mb-2.5">
                 {t.anatomyTitle}
               </h2>
-              <p className="text-[16px] md:text-[17px] text-[#57534E] leading-[1.6]">
+              <p className="text-[15.5px] md:text-[17px] text-[#57534E]">
                 {t.anatomySub}
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Front of card */}
-              <div
-                data-reveal
-                style={revealStyle(1)}
-                className="rounded-[22px] bg-[#FBF8F4] border border-[#EAE4DC] p-6 space-y-5"
-              >
-                <span className="inline-flex px-3 py-1 rounded-full bg-white border border-[#EAE4DC] text-[12px] font-bold text-[#1C1917]">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-10 max-w-4xl mx-auto items-start">
+              {/* Front column */}
+              <div data-reveal style={revealStyle(1)} className="flex flex-col items-center">
+                <p className="text-[13px] font-semibold text-[#57534E] mb-4">
                   {t.frontLabel}
-                </span>
-
-                {/* Crisp high-contrast mini front card */}
-                <div className="preserve-light rounded-[18px] bg-[#534733] text-white p-4 space-y-3 shadow-sm">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-7 h-7 rounded-[8px] bg-white/15 inline-flex items-center justify-center text-[11px] font-bold shrink-0">
-                        01
-                      </span>
-                      <span className="font-bold text-[14px] truncate">
-                        {lang === "ar" ? "روست آند كو" : "Roast & Co."}
-                      </span>
-                    </div>
-                    <div className="text-end shrink-0">
-                      <span className="block text-[10px] text-white/75 uppercase">
-                        {lang === "ar" ? "الأختام" : "STAMPS"}
-                      </span>
-                      <span className="font-bold text-[15px] tabular-nums" dir="ltr">
-                        6 / 8
-                      </span>
-                    </div>
+                </p>
+                <div className="relative mx-auto w-full max-w-[316px] px-5">
+                  <div className="preserve-light rounded-[18px] shadow-[0_18px_40px_-20px_rgba(28,25,23,0.45)] overflow-hidden">
+                    <WalletPassPreview
+                      shopName={lang === "ar" ? "روست آند كو" : "Roast & Co."}
+                      logoUrl={null}
+                      stripUrl="/roast-and-co-strip.jpg"
+                      memberName={lang === "ar" ? "مريم" : "Mariam"}
+                      rewardLabel={lang === "ar" ? "قهوة مجانية" : "Free coffee"}
+                      count={6}
+                      target={8}
+                      mode="stamps"
+                      bg={showcaseDesign.bg}
+                      fg={showcaseDesign.fg}
+                      labelColor={showcaseDesign.label}
+                      qrSvg={demoQrSvg}
+                      lang={lang}
+                      code="4021 8837 1190"
+                    />
                   </div>
-                  <div className="h-16 rounded-[10px] bg-white/10 border border-white/15 px-3 flex items-center justify-between text-[12px]">
-                    <span className="font-medium text-white/90">
-                      {lang === "ar" ? "المكافأة: قهوة مجانية" : "Reward: Free coffee"}
-                    </span>
-                    <span className="w-5 h-5 rounded-full bg-[#A8532A] text-white inline-flex items-center justify-center text-[10px] font-bold shrink-0">
-                      03
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-[11.5px] text-white/80">
-                      {lang === "ar" ? "مريم · كود 4021" : "Mariam · ID 4021"}
-                    </span>
-                    <div className="preserve-light w-12 h-12 rounded-[8px] bg-white p-1 shrink-0 [&>svg]:w-full [&>svg]:h-full" dangerouslySetInnerHTML={{ __html: demoQrSvg }} />
-                  </div>
+                  <span aria-hidden="true" className="absolute top-[5%] start-1 z-10 w-6 h-6 rounded-full bg-[#A8532A] text-white text-[11px] font-bold ring-2 ring-white shadow-md inline-flex items-center justify-center tabular-nums">1</span>
+                  <span aria-hidden="true" className="absolute top-[5%] end-1 z-10 w-6 h-6 rounded-full bg-[#A8532A] text-white text-[11px] font-bold ring-2 ring-white shadow-md inline-flex items-center justify-center tabular-nums">2</span>
+                  <span aria-hidden="true" className="absolute top-[30%] start-1 z-10 w-6 h-6 rounded-full bg-[#A8532A] text-white text-[11px] font-bold ring-2 ring-white shadow-md inline-flex items-center justify-center tabular-nums">3</span>
+                  <span aria-hidden="true" className="absolute top-[57%] start-1 z-10 w-6 h-6 rounded-full bg-[#A8532A] text-white text-[11px] font-bold ring-2 ring-white shadow-md inline-flex items-center justify-center tabular-nums">4</span>
+                  <span aria-hidden="true" className="absolute top-[79%] end-1 z-10 w-6 h-6 rounded-full bg-[#A8532A] text-white text-[11px] font-bold ring-2 ring-white shadow-md inline-flex items-center justify-center tabular-nums">5</span>
                 </div>
 
-                <ol className="space-y-2.5">
+                <ol className="w-full max-w-[316px] mx-auto mt-6 space-y-2.5 px-5">
                   {t.frontCallouts.map((c) => (
-                    <li key={c.n} className="flex items-center gap-2.5 text-[13.5px] text-[#57534E]">
-                      <span className="w-6 h-6 rounded-full bg-[#A8532A]/10 text-[#A8532A] text-[11px] font-bold inline-flex items-center justify-center shrink-0 tabular-nums">
+                    <li key={c.n} className="flex items-start gap-2.5 text-[13px] text-[#57534E] leading-[1.45]">
+                      <span className="mt-0.5 w-5 h-5 rounded-full bg-[#A8532A]/12 text-[#A8532A] text-[10.5px] font-bold inline-flex items-center justify-center shrink-0 tabular-nums">
                         {c.n}
                       </span>
                       <span>
@@ -845,69 +885,77 @@ export function HomeClient() {
                 </ol>
               </div>
 
-              {/* Back of card */}
-              <div
-                data-reveal
-                style={revealStyle(2)}
-                className="rounded-[22px] bg-[#FBF8F4] border border-[#EAE4DC] p-6 space-y-5"
-              >
-                <span className="inline-flex px-3 py-1 rounded-full bg-white border border-[#EAE4DC] text-[12px] font-bold text-[#1C1917]">
+              {/* Back column (authentic dark iOS Apple Wallet back-of-pass) */}
+              <div data-reveal style={revealStyle(2)} className="flex flex-col items-center">
+                <p className="text-[13px] font-semibold text-[#57534E] mb-4">
                   {t.backLabel}
-                </span>
-
-                {/* Clean light-mode Apple Wallet back-of-pass mockup */}
-                <div className="rounded-[18px] bg-white border border-[#EAE4DC] divide-y divide-[#F0ECE6] overflow-hidden shadow-sm">
-                  <div className="px-4 py-3 flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-[10.5px] font-bold uppercase tracking-wide text-[#57534E]">
-                        {lang === "ar" ? "آخر عرض" : "LATEST MESSAGE"}
+                </p>
+                <div className="relative mx-auto w-full max-w-[316px] px-5">
+                  <div className="preserve-light rounded-[18px] bg-[#1C1C1E] text-white shadow-[0_18px_40px_-20px_rgba(28,25,23,0.45)] overflow-hidden flex flex-col divide-y divide-white/10">
+                    <div className="px-4 py-3 flex items-center justify-between gap-2">
+                      <span className="text-[13px] font-bold text-white truncate">
+                        {lang === "ar" ? "روست آند كو" : "Roast & Co."}
+                      </span>
+                      <span className="text-[12.5px] font-semibold text-[#60A5FA] shrink-0">
+                        {lang === "ar" ? "تم" : "Done"}
+                      </span>
+                    </div>
+                    <div className="px-4 py-3">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-white/55">
+                        {lang === "ar" ? "آخر رسالة" : "LATEST MESSAGE"}
                       </p>
-                      <p className="text-[13px] font-medium text-[#1C1917] mt-0.5">
+                      <p className="text-[12.5px] text-white/95 mt-0.5 leading-snug">
                         {lang === "ar"
-                          ? "قهوة النهاردة بخصم 20% لحد 6 مساءً"
-                          : "20% off any coffee until 6 PM today"}
+                          ? "نورتنا! فاضل ختمان على قهوتك المجانية."
+                          : "Thanks for visiting! 2 more stamps for a free coffee."}
                       </p>
                     </div>
-                    <span className="w-5 h-5 rounded-full bg-[#A8532A]/10 text-[#A8532A] text-[10px] font-bold inline-flex items-center justify-center shrink-0">
-                      01
-                    </span>
+                    <div className="px-4 py-2.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-white/55">
+                        {lang === "ar" ? "ادعو صديق" : "INVITE A FRIEND"}
+                      </p>
+                      <p className="text-[12px] text-[#60A5FA] mt-0.5 truncate" dir="ltr">
+                        seal-eg.vercel.app/j/roast?ref=...
+                      </p>
+                    </div>
+                    <div className="px-4 py-2.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-white/55">
+                        {lang === "ar" ? "قيّمنا على جوجل" : "RATE US ON GOOGLE"}
+                      </p>
+                      <p className="text-[12px] text-[#60A5FA] mt-0.5 truncate" dir="ltr">
+                        maps.google.com/review/...
+                      </p>
+                    </div>
+                    <div className="px-4 py-2.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-white/55">
+                        {lang === "ar" ? "واتساب والمواعيد" : "WHATSAPP & HOURS"}
+                      </p>
+                      <p className="text-[12px] text-white/85 mt-0.5">
+                        {lang === "ar"
+                          ? "المعادي، القاهرة · يوميًا ٨ ص – ١٢ ص"
+                          : "Maadi, Cairo · Daily 8 AM – 12 AM"}
+                      </p>
+                    </div>
+                    <div className="px-4 py-2.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-white/55">
+                        {lang === "ar" ? "الكارت الرقمي" : "DIGITAL CARD"}
+                      </p>
+                      <p className="text-[12px] text-white/75 mt-0.5 truncate" dir="ltr">
+                        seal-eg.vercel.app/c/...
+                      </p>
+                    </div>
                   </div>
-                  <div className="px-4 py-3 flex items-center justify-between gap-3">
-                    <p className="text-[13px] font-medium text-[#1C1917]">
-                      <BidiText
-                        text={lang === "ar" ? "قيّم تجربتك على Google Maps" : "Rate us on Google Maps"}
-                        lang={lang}
-                      />
-                    </p>
-                    <span className="w-5 h-5 rounded-full bg-[#A8532A]/10 text-[#A8532A] text-[10px] font-bold inline-flex items-center justify-center shrink-0">
-                      02
-                    </span>
-                  </div>
-                  <div className="px-4 py-3 flex items-center justify-between gap-3">
-                    <p className="text-[13px] font-medium text-[#1C1917]">
-                      <BidiText
-                        text={lang === "ar" ? "ابعت الكارت لصاحبك على WhatsApp" : "Refer a friend on WhatsApp"}
-                        lang={lang}
-                      />
-                    </p>
-                    <span className="w-5 h-5 rounded-full bg-[#A8532A]/10 text-[#A8532A] text-[10px] font-bold inline-flex items-center justify-center shrink-0">
-                      03
-                    </span>
-                  </div>
-                  <div className="px-4 py-3 flex items-center justify-between gap-3">
-                    <p className="text-[13px] font-medium text-[#1C1917]">
-                      {lang === "ar" ? "الفروع والتواصل المباشر" : "Branches & tap to call"}
-                    </p>
-                    <span className="w-5 h-5 rounded-full bg-[#A8532A]/10 text-[#A8532A] text-[10px] font-bold inline-flex items-center justify-center shrink-0">
-                      04
-                    </span>
-                  </div>
+                  <span aria-hidden="true" className="absolute top-[20%] end-1 z-10 w-6 h-6 rounded-full bg-[#A8532A] text-white text-[11px] font-bold ring-2 ring-white shadow-md inline-flex items-center justify-center tabular-nums">1</span>
+                  <span aria-hidden="true" className="absolute top-[39%] end-1 z-10 w-6 h-6 rounded-full bg-[#A8532A] text-white text-[11px] font-bold ring-2 ring-white shadow-md inline-flex items-center justify-center tabular-nums">2</span>
+                  <span aria-hidden="true" className="absolute top-[55%] end-1 z-10 w-6 h-6 rounded-full bg-[#A8532A] text-white text-[11px] font-bold ring-2 ring-white shadow-md inline-flex items-center justify-center tabular-nums">3</span>
+                  <span aria-hidden="true" className="absolute top-[71%] end-1 z-10 w-6 h-6 rounded-full bg-[#A8532A] text-white text-[11px] font-bold ring-2 ring-white shadow-md inline-flex items-center justify-center tabular-nums">4</span>
+                  <span aria-hidden="true" className="absolute top-[87%] end-1 z-10 w-6 h-6 rounded-full bg-[#A8532A] text-white text-[11px] font-bold ring-2 ring-white shadow-md inline-flex items-center justify-center tabular-nums">5</span>
                 </div>
 
-                <ol className="space-y-2.5">
+                <ol className="w-full max-w-[316px] mx-auto mt-6 space-y-2.5 px-5">
                   {t.backCallouts.map((c) => (
-                    <li key={c.n} className="flex items-center gap-2.5 text-[13.5px] text-[#57534E]">
-                      <span className="w-6 h-6 rounded-full bg-[#A8532A]/10 text-[#A8532A] text-[11px] font-bold inline-flex items-center justify-center shrink-0 tabular-nums">
+                    <li key={c.n} className="flex items-start gap-2.5 text-[13px] text-[#57534E] leading-[1.45]">
+                      <span className="mt-0.5 w-5 h-5 rounded-full bg-[#A8532A]/12 text-[#A8532A] text-[10.5px] font-bold inline-flex items-center justify-center shrink-0 tabular-nums">
                         {c.n}
                       </span>
                       <span>
