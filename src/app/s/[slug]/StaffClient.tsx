@@ -1,12 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
-// jsqr is only needed once the camera or a photo is actually used. Loading it
-// with the screen put ~40 KB of decoder in front of every barista's first tap.
-async function decodeQr(imageData: ImageData) {
-  const { default: jsQR } = await import("jsqr");
-  return jsQR(imageData.data, imageData.width, imageData.height);
-}
+import {
+  configureCameraTrack,
+  decodePhotoFile,
+  decodeVideoFrameWithJsQr,
+  openRearCameraStream,
+  setTrackTorch,
+  setTrackZoom,
+  type CameraZoomRange,
+  type JsQrFn,
+} from "@/lib/qr-scanner";
 import { StampGrid } from "@/components/StampGrid";
 import { LanguageToggle, useLanguage, type Language } from "@/lib/i18n";
 import { Celebration } from "@/components/Celebration";
@@ -64,9 +68,12 @@ const copy: Record<
     useReward: string;
     addStamp: string;
     photoCard: string;
+    cameraFailed: string;
     cameraDenied: string;
     scanNoCard: string;
     scanJoinCode: string;
+    scanHint: string;
+    flashLabel: string;
     namePlaceholder: string;
     save: string;
     undoIn: (sec: number) => string;
@@ -80,7 +87,6 @@ const copy: Record<
     rewardNotReady: string;
     undoRedeemFailed: string;
     rewardUndone: (n: number, target: number) => string;
-    cameraFailed: string;
     goalToast: string;
     amountLabel: string;
     amountPlaceholder: string;
@@ -156,6 +162,8 @@ const copy: Record<
     scanNoCard: "That isn't a member's card. Point the camera at the QR on their card.",
     scanJoinCode:
       "That's the shop's own join code, not a member's card. Ask the customer to open their card.",
+    scanHint: "Hold the phone ~25 cm away and center the QR inside the box.",
+    flashLabel: "Flash",
     goalToast: "Reward ready — hand it over when they ask",
     amountLabel: "Amount spent (EGP)",
     amountPlaceholder: "150",
@@ -232,6 +240,8 @@ const copy: Record<
     cameraDenied: "الكاميرا مقفولة. اسمح بيها من إعدادات المتصفح، أو صوّر الكارت.",
     scanNoCard: "ده مش كارت عميل. وجّه الكاميرا على الـ QR اللي على كارته.",
     scanJoinCode: "ده كود تسجيل المحل، مش كارت عميل. اطلب من الزبون يفتح كارته.",
+    scanHint: "امسك الموبايل على مسافة مريحة وحط الـ QR جوه المربع.",
+    flashLabel: "فلاش",
     goalToast: "مكافأة جاهزة — سلّمها للزبون",
     amountLabel: "المبلغ المدفوع (بالجنيه)",
     amountPlaceholder: "١٥٠",
@@ -343,6 +353,10 @@ export function StaffClient({
   } | null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scannerError, setScannerError] = useState<string | null>(null);
+  const [zoomRange, setZoomRange] = useState<CameraZoomRange | null>(null);
+  const [zoomLevel, setZoomLevel] = useState(1);
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newPhone, setNewPhone] = useState("");
@@ -356,6 +370,10 @@ export function StaffClient({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const pinInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const trackRef = useRef<MediaStreamTrack | null>(null);
+  const torchOnRef = useRef(false);
+  const lookupBusyRef = useRef(false);
+  const lastBadRawRef = useRef<{ value: string; at: number } | null>(null);
   const scanFailCount = useRef(0);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -1099,77 +1117,121 @@ export function StaffClient({
 
   async function handleTokenLookup(raw: string): Promise<boolean> {
     const text = raw.trim();
+    if (!text) return false;
+    if (lookupBusyRef.current) return false;
+    const now = Date.now();
+    if (
+      lastBadRawRef.current &&
+      lastBadRawRef.current.value === text &&
+      now - lastBadRawRef.current.at < 1500
+    ) {
+      return false;
+    }
+
     // A member's card QR is the card URL; a wallet pass carries the same URL.
     const match = text.match(/\/c\/([A-Za-z0-9_-]+)/);
     // The poster on the counter is the shop's join code. Scanning it used to
     // look up a "member" with a whole URL as the token, fail twice, and then
     // blame the camera.
     if (!match && /\/j\/|\/s\//.test(text)) {
+      lastBadRawRef.current = { value: text, at: now };
       setScannerError(t.scanJoinCode);
       return false;
     }
     const token = match ? match[1] : /^[A-Za-z0-9_-]{8,}$/.test(text) ? text : "";
     if (!token) {
+      lastBadRawRef.current = { value: text, at: now };
       setScannerError(t.scanNoCard);
       return false;
     }
 
+    lookupBusyRef.current = true;
     try {
-      if (navigator.onLine) {
-        const res = await fetch(
-          `/api/staff/search?token=${encodeURIComponent(token)}`
-        );
-        if (res.ok) {
-          const data = (await res.json()) as { members: CachedMember[] };
-          if (data.members.length > 0) {
-            setScannerOpen(false);
-            openMember(data.members[0]);
-            return true;
+      try {
+        if (navigator.onLine) {
+          const res = await fetch(
+            `/api/staff/search?token=${encodeURIComponent(token)}`
+          );
+          if (res.ok) {
+            const data = (await res.json()) as { members: CachedMember[] };
+            if (data.members.length > 0) {
+              lastBadRawRef.current = null;
+              navigator.vibrate?.(40);
+              setScannerError(null);
+              setScannerOpen(false);
+              openMember(data.members[0]);
+              return true;
+            }
           }
         }
+      } catch {
+        // Offline fallback below
       }
-    } catch {
-      // Offline fallback below
-    }
 
-    // Offline QR lookup straight from IndexedDB customer cache.
-    try {
-      const cached = await getMembersCache();
-      const hit = cached.find((m) => m.card_token === token);
-      if (hit) {
-        setScannerOpen(false);
-        openMember(hit);
-        return true;
+      // Offline QR lookup straight from IndexedDB customer cache.
+      try {
+        const cached = await getMembersCache();
+        const hit = cached.find((m) => m.card_token === token);
+        if (hit) {
+          lastBadRawRef.current = null;
+          navigator.vibrate?.(40);
+          setScannerError(null);
+          setScannerOpen(false);
+          openMember(hit);
+          return true;
+        }
+      } catch {
+        // Ignore IDB errors
       }
-    } catch {
-      // Ignore IDB errors
+      lastBadRawRef.current = { value: text, at: Date.now() };
+      scanFailCount.current += 1;
+      if (scanFailCount.current >= 2) {
+        setScannerError(t.scanNoCard);
+      }
+      return false;
+    } finally {
+      lookupBusyRef.current = false;
     }
-    scanFailCount.current += 1;
-    if (scanFailCount.current >= 2) {
-      setScannerError(t.scanNoCard);
-    }
-    return false;
   }
 
   // Camera scanner effect
   useEffect(() => {
     if (!scannerOpen) return;
     let stream: MediaStream | null = null;
-    let rafId = 0;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
     let active = true;
+    let currentTrack: MediaStreamTrack | null = null;
+    torchOnRef.current = false;
+    scanFailCount.current = 0;
+    lastBadRawRef.current = null;
+    lookupBusyRef.current = false;
+    setZoomRange(null);
+    setZoomLevel(1);
+    setTorchSupported(false);
+    setTorchOn(false);
+
+    const schedule = (fn: () => void, delayMs = 90) => {
+      if (!active) return;
+      timerId = setTimeout(fn, delayMs);
+    };
 
     const startCamera = async () => {
       try {
-        // The back camera is what we want, but asking for it as a hard
-        // requirement makes the whole call fail on phones that will not say
-        // which camera they have. Ask nicely, then take anything.
-        try {
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: "environment" } },
-          });
-        } catch {
-          stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        stream = await openRearCameraStream();
+        if (!active) {
+          stream.getTracks().forEach((tr) => tr.stop());
+          return;
         }
+
+        const config = await configureCameraTrack(stream);
+        currentTrack = config.track;
+        trackRef.current = config.track;
+        if (active) {
+          setZoomRange(config.zoomRange);
+          setZoomLevel(config.initialZoom);
+          setTorchSupported(config.torchSupported);
+        }
+
         if (videoRef.current && active) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play();
@@ -1185,53 +1247,63 @@ export function StaffClient({
           }
         ).BarcodeDetector;
 
-        // Build the detector defensively: a browser can expose the constructor
-        // and still refuse the format, and that used to take the camera down
-        // with it instead of falling back to the software decoder.
-        let detector: { detect: (src: HTMLVideoElement) => Promise<Array<{ rawValue: string }>> } | null = null;
+        // Restrict to qr_code only for speed, and verify one dry call succeeds
+        // before trusting the native detector over the multi-pass jsQR loop.
+        let detector: {
+          detect: (src: HTMLVideoElement) => Promise<Array<{ rawValue: string }>>;
+        } | null = null;
         if (BarcodeDetectorCtor && videoRef.current) {
           try {
-            detector = new BarcodeDetectorCtor({
-              formats: ["qr_code", "pdf417", "aztec", "code_128", "data_matrix"],
-            });
+            const candidate = new BarcodeDetectorCtor({ formats: ["qr_code"] });
+            await candidate.detect(videoRef.current);
+            detector = candidate;
           } catch {
             detector = null;
           }
         }
+
         if (detector && videoRef.current) {
-          const tick = async () => {
+          const tickNative = async () => {
             if (!active || !videoRef.current) return;
-            try {
-              const codes = await detector.detect(videoRef.current);
-              if (codes.length > 0 && codes[0].rawValue) {
-                // A code we cannot use is not the end of the scan: keep the
-                // camera live so the next card in front of it still works.
-                if (await handleTokenLookup(codes[0].rawValue)) return;
+            const v = videoRef.current;
+            if (v.readyState >= v.HAVE_CURRENT_DATA && v.videoWidth > 0) {
+              try {
+                const codes = await detector!.detect(v);
+                if (codes.length > 0 && codes[0].rawValue) {
+                  if (await handleTokenLookup(codes[0].rawValue)) return;
+                }
+              } catch {
+                // Ignore transient frame error
               }
-            } catch {
-              // Ignore frame error
             }
-            rafId = requestAnimationFrame(() => void tick());
+            schedule(() => void tickNative(), 90);
           };
-          rafId = requestAnimationFrame(() => void tick());
+          schedule(() => void tickNative(), 60);
         } else if (videoRef.current) {
+          // Load jsQR once per scanner open instead of dynamic-importing on every frame.
+          const { default: jsQR } = await import("jsqr");
+          if (!active || !videoRef.current) return;
           const canvas = document.createElement("canvas");
           const ctx = canvas.getContext("2d", { willReadFrequently: true });
+          if (!ctx) return;
+          const jsQrFn = jsQR as unknown as JsQrFn;
+          let passIndex = 0;
+
           const tickJsQr = async () => {
-            if (!active || !videoRef.current || !ctx) return;
+            if (!active || !videoRef.current) return;
             const v = videoRef.current;
-            if (v.readyState === v.HAVE_ENOUGH_DATA && v.videoWidth > 0) {
-              const scale = Math.min(1, 480 / v.videoWidth);
-              canvas.width = Math.round(v.videoWidth * scale);
-              canvas.height = Math.round(v.videoHeight * scale);
-              ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
-              const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-              const code = await decodeQr(imageData);
-              if (code?.data && (await handleTokenLookup(code.data))) return;
+            if (v.readyState >= v.HAVE_CURRENT_DATA && v.videoWidth > 0) {
+              try {
+                const raw = decodeVideoFrameWithJsQr(v, canvas, ctx, jsQrFn, passIndex);
+                passIndex = (passIndex + 1) % 3;
+                if (raw && (await handleTokenLookup(raw))) return;
+              } catch {
+                // Ignore transient frame error
+              }
             }
-            rafId = requestAnimationFrame(() => void tickJsQr());
+            schedule(() => void tickJsQr(), 90);
           };
-          rafId = requestAnimationFrame(tickJsQr);
+          schedule(() => void tickJsQr(), 60);
         }
       } catch (err) {
         // Keep the sheet open: the photo fallback lives in it, and closing it
@@ -1246,34 +1318,41 @@ export function StaffClient({
     void startCamera();
     return () => {
       active = false;
-      cancelAnimationFrame(rafId);
-      stream?.getTracks().forEach((t) => t.stop());
+      if (timerId !== null) clearTimeout(timerId);
+      if (currentTrack && torchOnRef.current) {
+        void setTrackTorch(currentTrack, false);
+        torchOnRef.current = false;
+      }
+      trackRef.current = null;
+      stream?.getTracks().forEach((tr) => tr.stop());
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scannerOpen]);
 
-  function handleFallbackPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleFallbackPhoto(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
-    const img = new Image();
-    img.onload = async () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = img.width;
-      canvas.height = img.height;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      ctx.drawImage(img, 0, 0);
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const code = await decodeQr(imageData);
-      if (code?.data) {
-        void handleTokenLookup(code.data);
-      } else {
-        setScannerOpen(false);
-        setScannerError(t.cameraFailed);
-        searchInputRef.current?.focus();
-      }
-    };
-    img.src = URL.createObjectURL(file);
+    const raw = await decodePhotoFile(file);
+    if (raw) {
+      await handleTokenLookup(raw);
+    } else {
+      setScannerError(t.scanNoCard);
+    }
+  }
+
+  async function handleZoomSelect(nextZoom: number) {
+    const ok = await setTrackZoom(trackRef.current, nextZoom);
+    if (ok) setZoomLevel(nextZoom);
+  }
+
+  async function handleTorchToggle() {
+    const next = !torchOn;
+    const ok = await setTrackTorch(trackRef.current, next);
+    if (ok) {
+      torchOnRef.current = next;
+      setTorchOn(next);
+    }
   }
 
   async function handleAddMember(e: React.FormEvent) {
@@ -2066,12 +2145,89 @@ export function StaffClient({
                 </svg>
               </button>
             </div>
-            <video
-              ref={videoRef}
-              className="w-full aspect-square rounded-[16px] bg-black object-cover"
-              playsInline
-              muted
-            />
+            <div className="relative w-full aspect-square rounded-[16px] bg-black overflow-hidden">
+              <video
+                ref={videoRef}
+                className="w-full h-full object-cover"
+                playsInline
+                muted
+              />
+              {/* Subtle viewfinder reticle matching the center ROI crop */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 flex items-center justify-center"
+              >
+                <div className="relative w-[62%] h-[62%]">
+                  <span className="absolute top-0 left-0 w-7 h-7 border-t-[3px] border-l-[3px] border-white rounded-tl-[10px]" />
+                  <span className="absolute top-0 right-0 w-7 h-7 border-t-[3px] border-r-[3px] border-white rounded-tr-[10px]" />
+                  <span className="absolute bottom-0 left-0 w-7 h-7 border-b-[3px] border-l-[3px] border-white rounded-bl-[10px]" />
+                  <span className="absolute bottom-0 right-0 w-7 h-7 border-b-[3px] border-r-[3px] border-white rounded-br-[10px]" />
+                </div>
+              </div>
+              {(() => {
+                const zoomStops = zoomRange
+                  ? [1, 1.5, 2].filter(
+                      (z) => z >= zoomRange.min - 0.01 && z <= zoomRange.max + 0.01
+                    )
+                  : [];
+                const showZoom = zoomStops.length > 1;
+                if (!showZoom && !torchSupported) return null;
+                return (
+                  <div className="absolute inset-x-0 bottom-3 flex items-center justify-center gap-2 px-3">
+                    {showZoom && (
+                      <div
+                        dir="ltr"
+                        className="inline-flex items-center gap-0.5 rounded-full bg-black/60 backdrop-blur-sm p-1"
+                      >
+                        {zoomStops.map((z) => {
+                          const active = Math.abs(zoomLevel - z) < 0.2;
+                          return (
+                            <button
+                              key={z}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => void handleZoomSelect(z)}
+                              className={`min-h-[32px] px-2.5 rounded-full text-[12px] font-semibold tabular-nums transition-colors cursor-pointer ${
+                                active
+                                  ? "bg-white text-[#1C1917]"
+                                  : "text-white/90 hover:text-white"
+                              }`}
+                            >
+                              {z}×
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {torchSupported && (
+                      <button
+                        type="button"
+                        aria-pressed={torchOn}
+                        onClick={() => void handleTorchToggle()}
+                        className={`min-h-[40px] px-3.5 rounded-full text-[12.5px] font-semibold backdrop-blur-sm transition-colors cursor-pointer ${
+                          torchOn
+                            ? "bg-white text-[#1C1917]"
+                            : "bg-black/60 text-white hover:bg-black/75"
+                        }`}
+                      >
+                        {t.flashLabel}
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+            <p className="text-[12.5px] text-center text-[#57534E]">
+              {t.scanHint}
+            </p>
+            {scannerError && (
+              <p
+                role="alert"
+                className="text-[13px] text-[#C0362C] bg-red-50 border border-red-200 rounded-[12px] px-3 py-2 text-center"
+              >
+                {scannerError}
+              </p>
+            )}
             <label className="w-full h-[52px] rounded-[16px] border border-[#EAE4DC] flex items-center justify-center text-[15px] font-medium text-[#1C1917] cursor-pointer">
               {t.photoCard}
               <input

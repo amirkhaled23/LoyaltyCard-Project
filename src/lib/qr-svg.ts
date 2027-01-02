@@ -7,9 +7,16 @@ import QRCode from "qrcode";
  */
 export function qrSvgFor(
   value: string,
-  options?: { dark?: string; light?: string; margin?: number }
+  options?: {
+    dark?: string;
+    light?: string;
+    margin?: number;
+    ecc?: "L" | "M" | "Q" | "H";
+  }
 ): string {
-  const qr = QRCode.create(value, { errorCorrectionLevel: "M" });
+  const qr = QRCode.create(value, {
+    errorCorrectionLevel: options?.ecc ?? "M",
+  });
   const size = qr.modules.size;
   const data = qr.modules.data;
   const margin = options?.margin ?? 0;

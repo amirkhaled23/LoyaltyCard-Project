@@ -193,8 +193,9 @@ export default async function CardPage({
   assertCleanUrl(cardUrl);
   const qrSvg = qrSvgFor(cardUrl, {
     margin: 0,
-    dark: "#1C1917",
+    dark: "#000000",
     light: "#FFFFFF",
+    ecc: "L",
   });
 
   // A wallet the pass cannot be added to yet says so, once, instead of
