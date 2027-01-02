@@ -24,20 +24,16 @@ export function LandingNavbar() {
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  useEffect(() => {
     let raf = 0;
-    const computeActive = () => {
+    const compute = () => {
       raf = 0;
-      const offset = Math.round((window.innerHeight || 800) * 0.32);
       const scrollY = window.scrollY || 0;
+      const nextScrolled = scrollY > 12;
+      setScrolled((prev) => (prev === nextScrolled ? prev : nextScrolled));
+
+      const offset = Math.round((window.innerHeight || 800) * 0.32);
       if (scrollY < 160) {
-        setActiveId("");
+        setActiveId((prev) => (prev === "" ? prev : ""));
         return;
       }
       const docHeight = document.documentElement.scrollHeight;
@@ -58,13 +54,13 @@ export function LandingNavbar() {
           current = "faq";
         }
       }
-      setActiveId(current);
+      setActiveId((prev) => (prev === current ? prev : current));
     };
     const onScroll = () => {
       if (raf) return;
-      raf = window.requestAnimationFrame(computeActive);
+      raf = window.requestAnimationFrame(compute);
     };
-    computeActive();
+    compute();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
     return () => {

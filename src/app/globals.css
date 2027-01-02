@@ -177,6 +177,7 @@ body {
 .landing-reveal-root.reveal-ready [data-reveal]:not(.is-revealed) {
   opacity: 1;
   transform: translateY(12px);
+  will-change: transform;
 }
 
 .landing-reveal-root.reveal-ready [data-reveal] {
@@ -184,7 +185,11 @@ body {
     opacity 520ms cubic-bezier(0.22, 1, 0.36, 1),
     transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
   transition-delay: calc(var(--reveal-i, 0) * 80ms);
-  will-change: opacity, transform;
+}
+
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 600px;
 }
 
 .landing-reveal-root.reveal-ready [data-reveal].is-revealed {

@@ -9,6 +9,7 @@ import {
   pt,
   GOOGLE_GEOMETRY as G,
   GOOGLE_HERO_ASPECT,
+  STRIP_ASPECT,
   googleCardText,
 } from "@/lib/wallet-card";
 import { CardScaler } from "@/components/CardScaler";
@@ -32,6 +33,10 @@ export interface GooglePassPreviewProps {
   logoCircleBg?: string;
   /** Which language the field labels are written in. */
   lang?: "en" | "ar";
+  /** Eagerly load the hero image for above-the-fold previews. */
+  priority?: boolean;
+  /** Optional rendered width hint so SSR/first paint matches without flash. */
+  initialWidthPx?: number;
 }
 
 /**
@@ -56,6 +61,8 @@ export function GooglePassPreview({
   code,
   logoCircleBg,
   lang = "en",
+  priority = false,
+  initialWidthPx,
 }: GooglePassPreviewProps) {
   const text = googleCardText({
     mode,
@@ -74,14 +81,15 @@ export function GooglePassPreview({
   useEffect(() => {
     const el = bandRef.current;
     if (el && el.complete && el.naturalWidth && el.naturalHeight) {
-      setAspect(el.naturalWidth / el.naturalHeight);
+      const next = el.naturalWidth / el.naturalHeight;
+      setAspect(Math.abs(next - STRIP_ASPECT) >= 0.02 ? next : 0);
     } else {
       setAspect(0);
     }
   }, [stripUrl]);
 
   return (
-    <CardScaler widthPt={G.widthPt} heightPt={G.heightPt}>
+    <CardScaler widthPt={G.widthPt} heightPt={G.heightPt} initialWidthPx={initialWidthPx}>
       <div
         dir={lang === "ar" ? "rtl" : "ltr"}
         style={{
@@ -312,12 +320,16 @@ export function GooglePassPreview({
               ref={bandRef}
               src={stripUrl}
               alt=""
-              loading="lazy"
-              decoding="async"
+              loading={priority ? "eager" : "lazy"}
+              decoding={priority ? "sync" : "async"}
+              fetchPriority={priority ? "high" : "auto"}
               onLoad={(e) => {
                 const el = e.currentTarget;
                 if (el.naturalWidth && el.naturalHeight) {
-                  setAspect(el.naturalWidth / el.naturalHeight);
+                  const next = el.naturalWidth / el.naturalHeight;
+                  if (Math.abs(next - STRIP_ASPECT) >= 0.02) {
+                    setAspect(next);
+                  }
                 }
               }}
               style={cropBandStyle(stripCrop, aspect, GOOGLE_HERO_ASPECT)}

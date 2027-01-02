@@ -20,23 +20,32 @@ const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffec
 export function CardScaler({
   widthPt,
   heightPt,
+  initialWidthPx,
   className,
   style,
   children,
 }: {
   widthPt: number;
   heightPt: number;
+  /** Optional hint used during SSR / first paint so the card is visible at 0ms. */
+  initialWidthPx?: number;
   className?: string;
   style?: CSSProperties;
   children: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(0);
+  const [scale, setScale] = useState(
+    () => (initialWidthPx ?? Math.round(widthPt * 0.72)) / widthPt
+  );
 
   useIsomorphicLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const measure = () => setScale(el.clientWidth / widthPt);
+    const measure = () => {
+      if (el.clientWidth <= 0) return;
+      const next = el.clientWidth / widthPt;
+      setScale((prev) => (Math.abs(next - prev) > 0.001 ? next : prev));
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
@@ -64,9 +73,6 @@ export function CardScaler({
           height: `${heightPt}px`,
           transform: `scale(${scale})`,
           transformOrigin: "top left",
-          // Nothing is shown until the first measurement lands, so the card
-          // never flashes at full size inside a small container.
-          visibility: scale ? "visible" : "hidden",
         }}
       >
         {children}

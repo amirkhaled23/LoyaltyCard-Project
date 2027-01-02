@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/lib/i18n";
 import { qrSvgFor } from "@/lib/qr-svg";
@@ -163,15 +163,33 @@ export function DemoClient({
     }
   }, [shareUrl]);
 
+  // Warm the non-active industry cover photos on idle so switching is instant
+  // without competing with the initial demo card render.
+  useEffect(() => {
+    const urls = DEMO_INDUSTRIES.filter((item) => item.id !== industry).map(
+      (item) => item.strip
+    );
+    const load = () => {
+      for (const url of urls) {
+        const img = new window.Image();
+        img.src = url;
+      }
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === "function") {
+      const id = w.requestIdleCallback(load, { timeout: 1200 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(load, 150);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <div dir={ar ? "rtl" : "ltr"} className="min-h-dvh bg-[#F7F3EF] text-[#1C1917]">
-      {/* Preload curated industry cover photos so switching is instant */}
-      <div className="hidden" aria-hidden="true">
-        {DEMO_INDUSTRIES.map((item) => (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img key={item.id} src={item.strip} alt="" />
-        ))}
-      </div>
 
       {/* Clean Top Bar */}
       <header className="border-b border-[#E7DFD6] bg-white/85 backdrop-blur-sm">
@@ -491,6 +509,8 @@ export function DemoClient({
                     qrSvg={qrSvg}
                     lang={lang}
                     code="4021 8837 1190"
+                    priority
+                    initialWidthPx={310}
                   />
                 </div>
               )}
@@ -533,6 +553,8 @@ export function DemoClient({
                     qrSvg={qrSvg}
                     code="4021 8837 1190"
                     lang={lang}
+                    priority
+                    initialWidthPx={310}
                   />
                 </div>
               )}

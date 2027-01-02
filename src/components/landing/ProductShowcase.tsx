@@ -128,6 +128,7 @@ export function ProductShowcase() {
                     qrSvg={qrSvg}
                     lang={lang}
                     code="4021 8837 1190"
+                    initialWidthPx={242}
                   />
                 </div>
                 <div className="w-full max-w-[228px] rounded-[24px] bg-[#24211F] text-white p-5 space-y-3 shadow-[0_14px_30px_rgba(36,33,31,0.16)]">

@@ -129,7 +129,8 @@ export function HomeClient({
         ? closeEl.getBoundingClientRect().top < window.innerHeight &&
           closeEl.getBoundingClientRect().bottom > 0
         : false;
-      setCtaOffscreen(heroPast && !closeVisible);
+      const nextShow = heroPast && !closeVisible;
+      setCtaOffscreen((prev) => (prev === nextShow ? prev : nextShow));
     };
     const onScroll = () => {
       if (frame) return;
@@ -164,26 +165,40 @@ export function HomeClient({
         <LandingHero />
 
         {/* 2 — How It Works (3 visual steps) */}
-        <HowItWorksSection />
+        <div className="cv-auto">
+          <HowItWorksSection />
+        </div>
 
         {/* 3 — Product Preview + Live Demo QR */}
-        <ProductShowcase />
+        <div className="cv-auto">
+          <ProductShowcase />
+        </div>
 
         {/* 4 — Key Features */}
-        <FeaturesSection
-          googleWalletActive={googleWalletActive}
-          appleWalletActive={appleWalletActive}
-        />
+        <div className="cv-auto">
+          <FeaturesSection
+            googleWalletActive={googleWalletActive}
+            appleWalletActive={appleWalletActive}
+          />
+        </div>
 
         {/* 5 — Industries */}
-        <IndustriesSection />
+        <div className="cv-auto">
+          <IndustriesSection />
+        </div>
 
         {/* 6 — Pricing */}
-        <PricingSection />
+        <div className="cv-auto">
+          <PricingSection />
+        </div>
 
         {/* 7 — FAQ + Final CTA */}
-        <FaqSection />
-        <FinalCtaSection />
+        <div className="cv-auto">
+          <FaqSection />
+        </div>
+        <div className="cv-auto">
+          <FinalCtaSection />
+        </div>
       </main>
 
       {/* Sticky mobile CTA bar */}

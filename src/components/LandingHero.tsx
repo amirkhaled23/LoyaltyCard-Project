@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/lib/i18n";
 import { WalletPassPreview } from "@/components/WalletPassPreview";
@@ -177,17 +177,32 @@ export function LandingHero() {
     () => qrSvgFor("https://seal-eg.vercel.app/c/R_KIsgX9t-8QFsxC", { margin: 1 }),
     []
   );
-  const design = walletDesign({ brand_color: shop.bg });
+  const design = useMemo(() => walletDesign({ brand_color: shop.bg }), [shop.bg]);
+
+  // Warm the secondary industry strips during idle time so switching Café /
+  // Salon / Restaurant is instant without competing with the hero LCP fetch.
+  useEffect(() => {
+    const urls = SHOPS.slice(1).map((s) => s.strip);
+    const load = () => {
+      for (const url of urls) {
+        const img = new window.Image();
+        img.src = url;
+      }
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === "function") {
+      const id = w.requestIdleCallback(load, { timeout: 1200 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(load, 150);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   return (
     <section className="relative overflow-x-clip border-b border-[#E7DFD6]">
-      {/* Preload all 3 hero strip photos so switching Café / Salon / Restaurant is instant */}
-      <div className="hidden" aria-hidden="true">
-        {SHOPS.map((s) => (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img key={s.id} src={s.strip} alt="" />
-        ))}
-      </div>
       <div className="max-w-[1152px] mx-auto px-5 md:px-8 pt-8 pb-12 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
         {/* Left Copy Column */}
         <div className="lg:col-span-6 space-y-6">
@@ -313,6 +328,8 @@ export function LandingHero() {
                     qrSvg={qrSvg}
                     lang={lang}
                     code="4021 8837 1190"
+                    priority
+                    initialWidthPx={270}
                   />
                 ) : (
                   <div className="py-1">
@@ -329,6 +346,8 @@ export function LandingHero() {
                       qrSvg={qrSvg}
                       code="4021 8837 1190"
                       lang={lang}
+                      priority
+                      initialWidthPx={270}
                     />
                   </div>
                 )}
