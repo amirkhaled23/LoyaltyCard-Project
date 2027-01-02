@@ -44,8 +44,21 @@ export function DemoClient({
   const [rewardLabel, setRewardLabel] = useState(initial.reward);
   const [target, setTarget] = useState(initial.target || 8);
   const [stamps, setStamps] = useState(Math.max(1, (initial.target || 8) - 2));
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [walletMode, setWalletMode] = useState<"web" | "apple" | "google">("web");
   const [copiedLink, setCopiedLink] = useState(false);
+
+  function handlePhotoUpload(file: File | null) {
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setLogoUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  }
 
   const displayName = shopName.trim() || (ar ? "كافيه النور" : "Roast & Co.");
   const cleanReward = rewardLabel.trim() || (ar ? "قهوة مجانية" : "Free Coffee");
@@ -195,29 +208,64 @@ export function DemoClient({
               </div>
 
               {/* Brand Colour Chips */}
-              <div>
-                <span className="block text-[14px] font-semibold text-[#1C1917] mb-2">
-                  {ar ? "3. لون الكارت" : "3. Card colour"}
-                </span>
-                <div className="flex flex-wrap items-center gap-3">
-                  {COLOR_CHIPS.map((c) => {
-                    const active = brandColor.toUpperCase() === c;
-                    return (
-                      <button
-                        key={c}
-                        type="button"
-                        aria-label={c}
-                        aria-pressed={active}
-                        onClick={() => setBrandColor(c)}
-                        className={`w-9 h-9 rounded-full cursor-pointer transition-transform border-2 ${
-                          active
-                            ? "border-[#1C1917] scale-110"
-                            : "border-white shadow-sm hover:scale-105"
-                        }`}
-                        style={{ backgroundColor: c }}
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <span className="block text-[14px] font-semibold text-[#1C1917] mb-2">
+                    {ar ? "3. لون الكارت" : "3. Card colour"}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-3">
+                    {COLOR_CHIPS.map((c) => {
+                      const active = brandColor.toUpperCase() === c;
+                      return (
+                        <button
+                          key={c}
+                          type="button"
+                          aria-label={c}
+                          aria-pressed={active}
+                          onClick={() => setBrandColor(c)}
+                          className={`w-9 h-9 rounded-full cursor-pointer transition-transform border-2 ${
+                            active
+                              ? "border-[#1C1917] scale-110"
+                              : "border-white shadow-sm hover:scale-105"
+                          }`}
+                          style={{ backgroundColor: c }}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Optional Photo / Logo Upload (styled button, no raw native file input) */}
+                <div>
+                  <span className="block text-[14px] font-semibold text-[#1C1917] mb-2">
+                    {ar ? "4. صورة / لوجو (اختياري)" : "4. Photo / Logo (optional)"}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <label className="inline-flex items-center justify-center h-9 px-3.5 rounded-[10px] border border-[#E7DFD6] bg-[#F7F3EF] hover:border-[#A8532A]/45 text-[13px] font-semibold text-[#1C1917] cursor-pointer transition-colors">
+                      {logoUrl
+                        ? ar
+                          ? "تغيير الصورة"
+                          : "Change photo"
+                        : ar
+                          ? "رفع صورة"
+                          : "Upload photo"}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={(e) => handlePhotoUpload(e.target.files?.[0] || null)}
+                        className="sr-only"
                       />
-                    );
-                  })}
+                    </label>
+                    {logoUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setLogoUrl(null)}
+                        className="h-9 px-2.5 text-[12.5px] font-semibold text-[#78716C] hover:text-[#1C1917] cursor-pointer"
+                      >
+                        {ar ? "حذف" : "Remove"}
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -302,7 +350,7 @@ export function DemoClient({
                 <CustomerCard
                   lang={lang}
                   shopName={displayName}
-                  logoUrl={null}
+                  logoUrl={logoUrl}
                   brandColor={brandColor}
                   memberName={ar ? "مريم أحمد" : "Mariam Ahmed"}
                   memberSince={formatMemberSince(new Date(), lang)}
@@ -318,12 +366,21 @@ export function DemoClient({
                 <div className="rounded-[26px] bg-[#F4F1ED] p-3 space-y-3">
                   {/* Live Wallet Notification */}
                   <div className="rounded-[14px] bg-white border border-[#E7DFD6] p-2.5 flex items-center gap-2.5 shadow-sm">
-                    <div
-                      className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[12px] font-bold shrink-0"
-                      style={{ backgroundColor: brandColor, color: onBrand }}
-                    >
-                      {displayName.slice(0, 1).toUpperCase()}
-                    </div>
+                    {logoUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={logoUrl}
+                        alt={displayName}
+                        className="w-8 h-8 rounded-[8px] object-cover shrink-0"
+                      />
+                    ) : (
+                      <div
+                        className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[12px] font-bold shrink-0"
+                        style={{ backgroundColor: brandColor, color: onBrand }}
+                      >
+                        {displayName.slice(0, 1).toUpperCase()}
+                      </div>
+                    )}
                     <div className="min-w-0 flex-1 text-start">
                       <p dir="auto" className="text-[12px] font-bold text-[#1C1917] truncate">
                         {displayName}
@@ -342,8 +399,8 @@ export function DemoClient({
 
                   <WalletPassPreview
                     shopName={displayName}
-                    logoUrl={null}
-                    stripUrl={null}
+                    logoUrl={logoUrl}
+                    stripUrl={logoUrl}
                     memberName={ar ? "مريم" : "Mariam"}
                     rewardLabel={cleanReward}
                     count={filledCount}
@@ -362,12 +419,21 @@ export function DemoClient({
               {walletMode === "google" && (
                 <div className="rounded-[26px] bg-white p-3 space-y-3">
                   <div className="rounded-[14px] bg-[#F7F3EF] border border-[#E7DFD6] p-2.5 flex items-center gap-2.5">
-                    <div
-                      className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[12px] font-bold shrink-0"
-                      style={{ backgroundColor: brandColor, color: onBrand }}
-                    >
-                      {displayName.slice(0, 1).toUpperCase()}
-                    </div>
+                    {logoUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={logoUrl}
+                        alt={displayName}
+                        className="w-8 h-8 rounded-[8px] object-cover shrink-0"
+                      />
+                    ) : (
+                      <div
+                        className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[12px] font-bold shrink-0"
+                        style={{ backgroundColor: brandColor, color: onBrand }}
+                      >
+                        {displayName.slice(0, 1).toUpperCase()}
+                      </div>
+                    )}
                     <div className="min-w-0 flex-1 text-start">
                       <p dir="auto" className="text-[12px] font-bold text-[#1C1917] truncate">
                         {displayName}
@@ -386,8 +452,8 @@ export function DemoClient({
 
                   <GooglePassPreview
                     shopName={displayName}
-                    logoUrl={null}
-                    stripUrl={null}
+                    logoUrl={logoUrl}
+                    stripUrl={logoUrl}
                     memberName={ar ? "مريم" : "Mariam"}
                     rewardLabel={cleanReward}
                     count={filledCount}
@@ -402,8 +468,8 @@ export function DemoClient({
               )}
             </div>
 
-            {/* Interactive +1 Stamp button */}
-            <div className="w-full max-w-[360px] mx-auto">
+            {/* Interactive +1 Stamp + Download Custom Card to Phone */}
+            <div className="w-full max-w-[360px] mx-auto space-y-2">
               <button
                 type="button"
                 onClick={() =>
@@ -419,6 +485,31 @@ export function DemoClient({
                     ? "+ جرّب إضافة ختم على الكارت"
                     : "+ Try adding a stamp"}
               </button>
+
+              <div className="grid grid-cols-2 gap-2">
+                <a
+                  href={`/api/demo/apple-pass?name=${encodeURIComponent(
+                    displayName
+                  )}&color=${encodeURIComponent(
+                    brandColor
+                  )}&reward=${encodeURIComponent(
+                    cleanReward
+                  )}&target=${target}&stamps=${filledCount}`}
+                  className="h-10 px-3 rounded-[12px] bg-[#1C1917] hover:bg-black text-white text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                >
+                  <AppleWalletIcon className="w-[15px] h-[13px] shrink-0" />
+                  <span>{ar ? "نزّل على Apple Wallet" : "Add to Apple Wallet"}</span>
+                </a>
+                <a
+                  href="/api/wallet/google/R_KIsgX9t-8QFsxC"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="h-10 px-3 rounded-[12px] border border-[#E7DFD6] bg-white hover:border-[#A8532A]/45 text-[#1C1917] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                >
+                  <GoogleWalletIcon className="w-[15px] h-[13px] shrink-0" />
+                  <span>{ar ? "جرّب Google Wallet" : "Try Google Wallet"}</span>
+                </a>
+              </div>
             </div>
           </div>
         </div>
