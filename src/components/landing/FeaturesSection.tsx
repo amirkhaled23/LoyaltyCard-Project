@@ -69,7 +69,7 @@ export function FeaturesSection(_props: {
               key={block.id}
               data-reveal
               style={{ ["--reveal-i" as string]: idx } as React.CSSProperties}
-              className="group rounded-[24px] bg-[#F7F3EF] border border-[#E7DFD6] p-6 flex flex-col justify-between gap-5 transition-all duration-300 ease-out hover:-translate-y-1.5 hover:border-[#A8532A]/45 hover:shadow-[0_14px_32px_rgba(36,33,31,0.08)]"
+              className="group rounded-[24px] bg-[#F7F3EF] border border-[#E7DFD6] p-7 md:p-8 flex flex-col justify-between gap-6 transition-all duration-300 ease-out hover:-translate-y-1.5 hover:border-[#A8532A]/45 hover:shadow-[0_14px_32px_rgba(36,33,31,0.08)]"
             >
               <div className="space-y-3.5">
                 <div className="flex items-center justify-between gap-2">

@@ -33,10 +33,10 @@ export function HowItWorksSection() {
               key={step.id}
               data-reveal
               style={{ ["--reveal-i" as string]: idx } as React.CSSProperties}
-              className="rounded-[24px] bg-[#F7F3EF] border border-[#E7DFD6] p-5 md:p-6 flex flex-col gap-5 transition-all duration-300 ease-out hover:-translate-y-1 hover:border-[#A8532A]/40 hover:shadow-[0_12px_28px_rgba(36,33,31,0.06)]"
+              className="rounded-[24px] bg-[#F7F3EF] border border-[#E7DFD6] p-6 md:p-7 flex flex-col gap-6 transition-all duration-300 ease-out hover:-translate-y-1.5 hover:border-[#A8532A]/45 hover:shadow-[0_14px_32px_rgba(36,33,31,0.08)]"
             >
               {/* Visual Mini-Preview */}
-              <div className="preserve-light h-[112px] rounded-[12px] bg-white border border-[#E7DFD6] flex items-center justify-center px-4">
+              <div className="preserve-light h-[132px] rounded-[14px] bg-white border border-[#E7DFD6] flex items-center justify-center px-4">
                 {step.id === "join" && (
                   <div className="flex items-center gap-4">
                     <div
