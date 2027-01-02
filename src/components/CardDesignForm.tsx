@@ -128,12 +128,12 @@ export function CardDesignForm({
   const [shapeOpen, setShapeOpen] = useState(false);
   const [tiers, setTiers] = useState<{ at: string; label: string }[]>(() => {
     // Whatever is stored - objects, [stamps, label] pairs, strings, nulls -
-    // becomes three editable rows. A shape we cannot read becomes an empty row.
+    // becomes up to 6 dynamic editable rows (matching API & card display caps).
     const raw: unknown = shop.reward_tiers;
     const list = Array.isArray(raw) ? raw : [];
     const rows: { at: string; label: string }[] = [];
     for (const item of list) {
-      if (rows.length >= 3) break;
+      if (rows.length >= 6) break;
       if (Array.isArray(item)) {
         const at = Number(item[0]);
         const label = text(item[1]);
@@ -151,7 +151,6 @@ export function CardDesignForm({
         }
       }
     }
-    while (rows.length < 3) rows.push({ at: "", label: "" });
     return rows;
   });
   const [migrationPending, setMigrationPending] = useState(false);
@@ -326,6 +325,14 @@ export function CardDesignForm({
     );
   }
 
+  function addTier() {
+    setTiers((prev) => (prev.length >= 6 ? prev : [...prev, { at: "", label: "" }]));
+  }
+
+  function removeTier(index: number) {
+    setTiers((prev) => prev.filter((_, i) => i !== index));
+  }
+
   // Create mode: the page owns the submit, so every edit is reported up. The
   // callback lives in a ref so a new closure from the parent does not re-fire.
   const onChangeRef = useRef(onChange);
@@ -378,7 +385,8 @@ export function CardDesignForm({
     const cleanTiers = tiers
       .map((tier) => ({ at: Number(tier.at), label: tier.label.trim() }))
       .filter((tier) => Number.isFinite(tier.at) && tier.at > 0)
-      .sort((a, b) => a.at - b.at);
+      .sort((a, b) => a.at - b.at)
+      .slice(0, 6);
 
     setSaving(true);
     try {
@@ -449,74 +457,9 @@ export function CardDesignForm({
           </code>
         </p>
       )}
-      {/* C5: Reward sits ABOVE the design block and is labelled "Reward". */}
-      <div className="pt-1 pb-4 border-b border-[#EAE4DC] space-y-3">
-        <label className="block text-[15px] font-bold text-[#1C1917]">
-          {lang === "ar" ? "المكافأة" : "Reward"}
-        </label>
-
-        {mode === "stamps" && (
-          <div>
-            <label className="block text-[14px] font-medium mb-1">
-              {t.rewardTarget}
-            </label>
-            <input
-              type="number"
-              min={2}
-              max={20}
-              value={rewardTarget}
-              onChange={(e) => setRewardTarget(Number(e.target.value))}
-              className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
-            />
-          </div>
-        )}
-
-        <div>
-          <label className="block text-[14px] font-medium mb-1">
-            {t.rewardLabel}
-          </label>
-          <input
-            ref={rewardLabelRef}
-            type="text"
-            value={rewardLabel}
-            onChange={(e) => setRewardLabel(e.target.value)}
-            className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4]"
-          />
-          <p className="mt-1 text-[12px] text-[#57534E]">{t.rewardLabelHint}</p>
-        </div>
-
-        <div className="pt-1 space-y-2">
-          <p className="text-[12px] text-[#57534E]">{t.ladderHint}</p>
-          <div className="space-y-2">
-            {tiers.map((tier, i) => (
-              <div key={i} className="flex flex-wrap items-center gap-2">
-                <input
-                  type="number"
-                  min={1}
-                  max={999}
-                  dir="ltr"
-                  value={tier.at}
-                  onChange={(e) => updateTier(i, { at: e.target.value })}
-                  placeholder={mode === "points" ? t.tierPoints : t.tierAt}
-                  aria-label={`${mode === "points" ? t.tierPoints : t.tierAt} ${i + 1}`}
-                  className="w-[92px] h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums text-[14px]"
-                />
-                <input
-                  type="text"
-                  value={tier.label}
-                  onChange={(e) => updateTier(i, { label: e.target.value })}
-                  placeholder={t.tierLabel}
-                  aria-label={`${t.tierLabel} ${i + 1}`}
-                  className="flex-1 min-w-0 h-[44px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px]"
-                />
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-        {/* Logo upload + live preview */}
-        <div className="space-y-2.5 pt-1">
+      {/* Section 1: Logo, Shop name & Brand color (top of the card) */}
+      <div className="space-y-4 pt-1">
+        <div className="space-y-2.5">
           <label className="block text-[14px] font-medium">{t.logoSection}</label>
           <div className="flex items-center gap-4">
             {logoUrl ? (
@@ -585,8 +528,11 @@ export function CardDesignForm({
           onChange={setBrandColor}
           label={t.brandColor}
         />
+      </div>
 
-        <div className="pt-1 space-y-2">
+      {/* Section 2: How members earn (middle of the card) */}
+      <div className="pt-4 border-t border-[#EAE4DC] space-y-3">
+        <div className="space-y-2">
           <label className="block text-[14px] font-medium">
             {t.loyaltySection}
           </label>
@@ -616,107 +562,197 @@ export function CardDesignForm({
               );
             })}
           </div>
-          {/* A stamp card has circles to draw in; a points card has none, so the
-              control only exists in stamps mode. */}
-          {mode === "stamps" && (
-          <div className="pt-2 space-y-1.5">
-            <label className="block text-[13px] font-medium text-[#57534E]">
-              {t.stampShape}
-            </label>
-            <button
-              type="button"
-              onClick={() => setShapeOpen((open) => !open)}
-              aria-expanded={shapeOpen}
-              aria-label={t.stampShape}
-              className="w-full h-[44px] px-3.5 rounded-[12px] border bg-[#FBF8F4] flex items-center justify-between gap-2"
-              style={{ borderColor: shapeOpen ? brandColor : "#EAE4DC" }}
-            >
-              <span className="flex items-center gap-2 min-w-0">
-                <RewardIcon id={stampShape} size={18} color={brandColor} />
-                <span className="text-[14px] text-[#1C1917] truncate">
-                  {(() => {
-                    const icon = REWARD_ICONS.find((item) => item.id === stampShape);
-                    if (!icon) return t.stampShape;
-                    return lang === "ar" ? icon.labelAr : icon.label;
-                  })()}
+        </div>
+
+        {mode === "stamps" ? (
+          <div className="space-y-3 pt-1">
+            <div>
+              <label className="block text-[14px] font-medium mb-1">
+                {t.rewardTarget}
+              </label>
+              <input
+                type="number"
+                min={2}
+                max={20}
+                value={rewardTarget}
+                onChange={(e) => setRewardTarget(Number(e.target.value))}
+                className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-[13px] font-medium text-[#57534E]">
+                {t.stampShape}
+              </label>
+              <button
+                type="button"
+                onClick={() => setShapeOpen((open) => !open)}
+                aria-expanded={shapeOpen}
+                aria-label={t.stampShape}
+                className="w-full h-[44px] px-3.5 rounded-[12px] border bg-[#FBF8F4] flex items-center justify-between gap-2"
+                style={{ borderColor: shapeOpen ? brandColor : "#EAE4DC" }}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <RewardIcon id={stampShape} size={18} color={brandColor} />
+                  <span className="text-[14px] text-[#1C1917] truncate">
+                    {(() => {
+                      const icon = REWARD_ICONS.find((item) => item.id === stampShape);
+                      if (!icon) return t.stampShape;
+                      return lang === "ar" ? icon.labelAr : icon.label;
+                    })()}
+                  </span>
                 </span>
+                <span className="text-[11px] text-[#57534E]" aria-hidden="true">
+                  {shapeOpen ? "▲" : "▼"}
+                </span>
+              </button>
+              {shapeOpen && (
+                <div className="mt-2 grid grid-cols-7 gap-1.5 rounded-[12px] border border-[#EAE4DC] bg-white p-2">
+                  {REWARD_ICONS.map((icon) => {
+                    const active = stampShape === icon.id;
+                    return (
+                      <button
+                        key={icon.id}
+                        type="button"
+                        title={lang === "ar" ? icon.labelAr : icon.label}
+                        aria-label={lang === "ar" ? icon.labelAr : icon.label}
+                        aria-pressed={active}
+                        onClick={() => {
+                          setStampShape(icon.id);
+                          setShapeOpen(false);
+                        }}
+                        className="h-9 rounded-[8px] border flex items-center justify-center"
+                        style={{
+                          borderColor: active ? brandColor : "#EAE4DC",
+                          backgroundColor: active ? "#FBF8F4" : "#FFFFFF",
+                        }}
+                      >
+                        <RewardIcon
+                          id={icon.id}
+                          size={16}
+                          color={active ? brandColor : "#57534E"}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 pt-1">
+            <div>
+              <label className="block text-[13px] font-medium mb-1">
+                {t.egpPerPoint}
+              </label>
+              <input
+                type="number"
+                min={1}
+                step="1"
+                dir="ltr"
+                value={egpPerPoint}
+                onChange={(e) => setEgpPerPoint(e.target.value)}
+                className="w-full h-[46px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
+              />
+              <p className="mt-1 text-[12px] text-[#57534E]">
+                {t.egpPerPointHint}
+              </p>
+            </div>
+            <div>
+              <label className="block text-[13px] font-medium mb-1">
+                {t.pointsTarget}
+              </label>
+              <input
+                type="number"
+                min={10}
+                step="10"
+                dir="ltr"
+                value={pointsTarget}
+                onChange={(e) => setPointsTarget(e.target.value)}
+                className="w-full h-[46px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
+              />
+              <p className="mt-1 text-[12px] text-[#57534E]">
+                {t.pointsTargetHint}
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Section 3: Reward & dynamic Reward ladder (lower section of the card) */}
+      <div className="pt-4 border-t border-[#EAE4DC] space-y-3">
+        <div>
+          <label className="block text-[14px] font-medium mb-1">
+            {t.rewardLabel}
+          </label>
+          <input
+            ref={rewardLabelRef}
+            type="text"
+            value={rewardLabel}
+            onChange={(e) => setRewardLabel(e.target.value)}
+            className="w-full h-[50px] px-4 rounded-[14px] border border-[#EAE4DC] bg-[#FBF8F4]"
+          />
+          <p className="mt-1 text-[12px] text-[#57534E]">{t.rewardLabelHint}</p>
+        </div>
+
+        <div className="pt-1 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <label className="text-[14px] font-medium text-[#1C1917]">
+                {t.ladderSection}
+              </label>
+              <span className="text-[12px] text-[#57534E] tabular-nums">
+                {tiers.length}/6
               </span>
-              <span className="text-[11px] text-[#57534E]" aria-hidden="true">
-                {shapeOpen ? "▲" : "▼"}
-              </span>
-            </button>
-            {shapeOpen && (
-              <div className="mt-2 grid grid-cols-7 gap-1.5 rounded-[12px] border border-[#EAE4DC] bg-white p-2">
-                {REWARD_ICONS.map((icon) => {
-                  const active = stampShape === icon.id;
-                  return (
-                    <button
-                      key={icon.id}
-                      type="button"
-                      title={lang === "ar" ? icon.labelAr : icon.label}
-                      aria-label={lang === "ar" ? icon.labelAr : icon.label}
-                      aria-pressed={active}
-                      onClick={() => {
-                        setStampShape(icon.id);
-                        setShapeOpen(false);
-                      }}
-                      className="h-9 rounded-[8px] border flex items-center justify-center"
-                      style={{
-                        borderColor: active ? brandColor : "#EAE4DC",
-                        backgroundColor: active ? "#FBF8F4" : "#FFFFFF",
-                      }}
-                    >
-                      <RewardIcon
-                        id={icon.id}
-                        size={16}
-                        color={active ? brandColor : "#57534E"}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
+            </div>
+            {tiers.length < 6 && (
+              <button
+                type="button"
+                onClick={addTier}
+                className="inline-flex items-center justify-center min-h-[36px] px-3 rounded-[10px] border border-[#EAE4DC] bg-[#FBF8F4] hover:border-[#A8532A]/40 text-[12.5px] font-semibold text-[#1C1917] cursor-pointer"
+              >
+                {lang === "ar" ? "+ إضافة مكافأة" : "+ Add reward"}
+              </button>
             )}
           </div>
-          )}
-          {mode !== "stamps" && (
-            <div className="grid grid-cols-2 gap-3 pt-1">
-              <div>
-                <label className="block text-[13px] font-medium mb-1">
-                  {t.egpPerPoint}
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  step="1"
-                  dir="ltr"
-                  value={egpPerPoint}
-                  onChange={(e) => setEgpPerPoint(e.target.value)}
-                  className="w-full h-[46px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
-                />
-                <p className="mt-1 text-[12px] text-[#57534E]">
-                  {t.egpPerPointHint}
-                </p>
-              </div>
-              <div>
-                <label className="block text-[13px] font-medium mb-1">
-                  {t.pointsTarget}
-                </label>
-                <input
-                  type="number"
-                  min={10}
-                  step="10"
-                  dir="ltr"
-                  value={pointsTarget}
-                  onChange={(e) => setPointsTarget(e.target.value)}
-                  className="w-full h-[46px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums"
-                />
-                <p className="mt-1 text-[12px] text-[#57534E]">
-                  {t.pointsTargetHint}
-                </p>
-              </div>
+          <p className="text-[12px] text-[#57534E]">{t.ladderHint}</p>
+          {tiers.length > 0 && (
+            <div className="space-y-2">
+              {tiers.map((tier, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={1}
+                    max={999}
+                    dir="ltr"
+                    value={tier.at}
+                    onChange={(e) => updateTier(i, { at: e.target.value })}
+                    placeholder={mode === "points" ? t.tierPoints : t.tierAt}
+                    aria-label={`${mode === "points" ? t.tierPoints : t.tierAt} ${i + 1}`}
+                    className="w-[84px] sm:w-[92px] shrink-0 h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] tabular-nums text-[14px]"
+                  />
+                  <input
+                    type="text"
+                    value={tier.label}
+                    onChange={(e) => updateTier(i, { label: e.target.value })}
+                    placeholder={t.tierLabel}
+                    aria-label={`${t.tierLabel} ${i + 1}`}
+                    className="flex-1 min-w-0 h-[44px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeTier(i)}
+                    aria-label={lang === "ar" ? `حذف المكافأة ${i + 1}` : `Remove reward ${i + 1}`}
+                    className="w-[40px] h-[44px] shrink-0 rounded-[12px] border border-[#EAE4DC] bg-white hover:bg-red-50 hover:border-red-200 text-[#57534E] hover:text-[#C0362C] text-[18px] leading-none flex items-center justify-center cursor-pointer transition-colors"
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
             </div>
           )}
         </div>
+      </div>
       {msg && (
           <p
             className={`text-[13px] font-medium ${
