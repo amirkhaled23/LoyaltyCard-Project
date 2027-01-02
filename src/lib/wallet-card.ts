@@ -136,7 +136,7 @@ export function stripCropFrom(shop: WalletDesignRow): StripCrop {
     return {
       left: clampSpan(rawX, 0),
       top: clampSpan(rawY, 0),
-      width: Math.min(400, Math.max(4, Math.round(rawW * 100) / 100)),
+      width: Math.min(1000, Math.max(4, Math.round(rawW * 100) / 100)),
     };
   }
   // The old framing: cover fit, then zoomed about the focus point. The visible
@@ -156,7 +156,7 @@ export function stripCropFrom(shop: WalletDesignRow): StripCrop {
 function clampSpan(value: unknown, fallback: number): number {
   const n = Number(value);
   if (!Number.isFinite(n)) return fallback;
-  return Math.min(400, Math.max(-400, Math.round(n * 100) / 100));
+  return Math.min(1000, Math.max(-1000, Math.round(n * 100) / 100));
 }
 
 function clampPercent(value: unknown, fallback: number): number {
@@ -232,6 +232,48 @@ export function cropBandStyle(crop: StripCrop, aspect: number, boxAspect: number
   const imgH = (imgW * ai) / af;
   const cx = imgX + imgW / 2;
   const cy = imgY + imgH / 2;
+
+  // Whole-picture ("contain") mode: when the owner zoomed out so the entire
+  // photo fits inside the strip frame, show all of it centred on the card
+  // background colour instead of slicing edges off.
+  if (
+    imgW >= 0.995 &&
+    imgH >= 0.995 &&
+    Math.abs(cx - 0.5) <= 0.02 &&
+    Math.abs(cy - 0.5) <= 0.02
+  ) {
+    const widthPct = ai >= ab ? 100 : (ai / ab) * 100;
+    const heightPct = ai >= ab ? (ab / ai) * 100 : 100;
+    return {
+      position: "absolute" as const,
+      left: `${(100 - widthPct) / 2}%`,
+      top: `${(100 - heightPct) / 2}%`,
+      width: `${widthPct}%`,
+      height: `${heightPct}%`,
+      maxWidth: "none" as const,
+      maxHeight: "none" as const,
+      display: "block" as const,
+      objectFit: "fill" as const,
+    };
+  }
+
+  // Partially zoomed-out window: keep the chosen crop window inside the band
+  // without distorting its aspect ratio or forcing full-bleed cover cropping.
+  if (imgW > 1.005 || imgH > 1.005) {
+    const widthPct = Math.min(100 / imgW, (100 / imgH) * (ai / ab));
+    const heightPct = widthPct * (ab / ai);
+    return {
+      position: "absolute" as const,
+      left: `${50 - cx * widthPct}%`,
+      top: `${50 - cy * heightPct}%`,
+      width: `${widthPct}%`,
+      height: `${heightPct}%`,
+      maxWidth: "none" as const,
+      maxHeight: "none" as const,
+      display: "block" as const,
+      objectFit: "fill" as const,
+    };
+  }
 
   // For a very wide band (like Google's 5:1 hero strip), if the image is
   // portrait/square or the crop window is wider than the image itself, forcing

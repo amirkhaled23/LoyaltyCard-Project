@@ -8,7 +8,7 @@ const ALLOWED_TYPES: Record<string, string> = {
   "image/svg+xml": "svg",
 };
 
-const MAX_BYTES = 2 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024;
 const BUCKET_NAME = "shop-logos";
 
 export async function POST(request: Request) {
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
 
   if (file.size > MAX_BYTES) {
     return NextResponse.json(
-      { error: "Image must be smaller than 2 MB" },
+      { error: "Image must be smaller than 4 MB" },
       { status: 400 }
     );
   }

@@ -33,9 +33,9 @@ const bodySchema = z.object({
   // The window can be bigger than the picture (a shop showing a whole picture
   // whose shape is not the card's), so these are not clamped to 0-100. The
   // small end still accepts the old zoom values so nothing else breaks.
-  strip_focus_x: z.coerce.number().min(-400).max(400).optional(),
-  strip_focus_y: z.coerce.number().min(-400).max(400).optional(),
-  strip_zoom: z.coerce.number().min(0.4).max(400).optional(),
+  strip_focus_x: z.coerce.number().min(-1000).max(1000).optional(),
+  strip_focus_y: z.coerce.number().min(-1000).max(1000).optional(),
+  strip_zoom: z.coerce.number().min(0.4).max(1000).optional(),
 });
 
 function isMissingColumn(error: { code?: string; message?: string }): boolean {

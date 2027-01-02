@@ -9,6 +9,7 @@ import { CARD_ACCENT_PRESETS, CARD_BG_PRESETS } from "@/lib/brand-presets";
 import { contrastRatio, textOnBrand } from "@/lib/color";
 import { cardColorFromFile, cardColorFromUrl } from "@/lib/strip-color";
 import { detectLogoCircleBg } from "@/lib/logo-circle";
+import { prepareImageForUpload } from "@/lib/prepare-image-upload";
 import { cropBandStyle, FULL_STRIP, GOOGLE_HERO_ASPECT, STRIP_ASPECT, type StripCrop } from "@/lib/wallet-card";
 import { useLanguage } from "@/lib/i18n";
 
@@ -98,14 +99,23 @@ function frameToCrop(p: StripCrop, ai: number) {
   };
 }
 
-/** Keep any crop window strictly inside the image ([0, 1] x [0, 1]). */
+/**
+ * Keep any crop window inside valid bounds — from a tight zoomed-in crop up to
+ * the full "contain" window where the whole image fits inside the strip frame
+ * with card-colour margins on the sides or top/bottom.
+ */
 function clampCrop(c: { x: number; y: number; w: number }, ai: number) {
-  const maxW = Math.min(1, STRIP_ASPECT / ai);
-  const minW = Math.min(maxW, Math.max(0.05, maxW * 0.12));
-  const w = Math.min(maxW, Math.max(minW, c.w));
+  const coverW = Math.min(1, STRIP_ASPECT / ai);
+  const containW = Math.max(1, STRIP_ASPECT / ai);
+  const minW = Math.min(coverW, Math.max(0.05, coverW * 0.12));
+  const w = Math.min(containW, Math.max(minW, c.w));
   const h = (w * ai) / STRIP_ASPECT;
-  const x = Math.min(Math.max(0, 1 - w), Math.max(0, c.x));
-  const y = Math.min(Math.max(0, 1 - h), Math.max(0, c.y));
+  const minX = Math.min(0, 1 - w);
+  const maxX = Math.max(0, 1 - w);
+  const minY = Math.min(0, 1 - h);
+  const maxY = Math.max(0, 1 - h);
+  const x = Math.min(maxX, Math.max(minX, c.x));
+  const y = Math.min(maxY, Math.max(minY, c.y));
   return { x, y, w };
 }
 
@@ -206,14 +216,17 @@ const copy = {
       "The whole picture is here. Drag the corners to choose how much of it shows, and drag inside the box to choose which part. What is inside the box is what the card shows.",
     cropBox: "What the card shows",
     cropWhole: "Fit the whole picture",
+    wholeBadge: "Whole picture",
+    wholeHint: "The entire picture fits inside the card on your card colour. Drag the slider right or pick \"Crop part of image\" to zoom in and crop.",
+    zoomWhole: "Full",
     frameGoogle: "Google shows this part",
     frameInsetTitle: "What each card shows",
-    frameReset: "Reset framing",
+    frameReset: "Crop part of image",
     stripUpload: "Upload a picture",
     stripReplace: "Replace the picture",
     stripRemove: "Remove the picture",
     stripUploading: "Uploading…",
-    stripFailed: "The image did not upload. Try a PNG or JPG under 2 MB.",
+    stripFailed: "Could not upload this image. Try a JPG, PNG, or WebP photo.",
     stripUsing: "Using the image you uploaded.",
     stripGenerated: "No picture uploaded — the strip stays empty on the card colour.",
     save: "Save",
@@ -249,7 +262,7 @@ const copy = {
     walletLogoAuto: "Auto-fitted from your main card logo.",
     walletLogoPreview: "How Google shows it",
     walletLogoUploading: "Uploading…",
-    walletLogoFailed: "The logo did not upload. Try a PNG or JPG under 2 MB.",
+    walletLogoFailed: "Could not upload this logo. Try a JPG, PNG, WebP, or SVG file.",
     testOnPhone: "Test on your phone",
     testApple: "Add to Apple Wallet",
     testGoogle: "Add to Google Wallet",
@@ -295,14 +308,17 @@ const copy = {
       "دي الصورة كلها. اسحب الأركان تختار قد إيه منها يبان، واسحب جوّه المربع تختار أنهي جزء. اللي جوّه المربع هو اللي هيبان على الكارت.",
     cropBox: "اللي هيبان على الكارت",
     cropWhole: "الصورة كلها",
+    wholeBadge: "الصورة كلها",
+    wholeHint: "الصورة كاملة ظاهرة جوه الكارت على لون خلفيتك. اسحب المؤشر يمين أو اختار \"قص جزء من الصورة\" لو عايز تقص جزء منها.",
+    zoomWhole: "كاملة",
     frameGoogle: "جوجل بيوري الجزء ده",
     frameInsetTitle: "الكارت بيوري إيه",
-    frameReset: "رجّع التأطير",
+    frameReset: "قص جزء من الصورة",
     stripUpload: "ارفع صورة",
     stripReplace: "غيّر الصورة",
     stripRemove: "شيل الصورة",
     stripUploading: "بنرفع…",
-    stripFailed: "الصورة ما اترفعتش. جرّب PNG أو JPG أقل من ٢ ميجا.",
+    stripFailed: "الصورة ما اترفعتش. جرّب صورة JPG أو PNG أو WebP.",
     stripUsing: "بنستخدم الصورة اللي رفعتها.",
     stripGenerated: "مفيش صورة مرفوعة — الشريط بيفضل فاضي على لون الكارت.",
     save: "حفظ",
@@ -338,7 +354,7 @@ const copy = {
     walletLogoAuto: "متظبط أوتوماتيك من لوجو الكارت الأساسي.",
     walletLogoPreview: "ده شكله في جوجل",
     walletLogoUploading: "بنرفع…",
-    walletLogoFailed: "اللوجو ما اترفعش. جرّب PNG أو JPG أقل من ٢ ميجا.",
+    walletLogoFailed: "اللوجو ما اترفعش. جرّب ملف JPG أو PNG أو WebP أو SVG.",
     testOnPhone: "جرّبه على موبايلك",
     testApple: "أضف إلى Apple Wallet",
     testGoogle: "أضف إلى Google Wallet",
@@ -390,11 +406,15 @@ export function WalletDesignForm({
     x: number;
     y: number;
     rect: { l: number; t: number; w: number };
+    startCrop?: { x: number; y: number; w: number };
   } | null>(null);
   // The picture's own shape, until it loads, is assumed to be the frame's.
   const ai = nat ? nat.w / nat.h : STRIP_ASPECT;
-  // The widest window this picture can give without running off its edges.
-  const maxCropW = Math.min(1, STRIP_ASPECT / ai);
+  // The widest window inside the picture (cover mode) vs. the window that shows
+  // the entire picture centred inside the strip frame (contain / whole mode).
+  const coverCropW = Math.min(1, STRIP_ASPECT / ai);
+  const containCropW = Math.max(1, STRIP_ASPECT / ai);
+  const isWholeMode = Boolean(crop && crop.w > coverCropW + 0.005);
   // What the card will read: percentages of its strip frame.
   const cropNow: StripCrop = crop ? cropToFrame(crop, ai) : initial.stripCrop ?? FULL_STRIP;
   // Which wallet the preview shows. Apple first, because its card is the one
@@ -457,16 +477,15 @@ export function WalletDesignForm({
     setUploadError(null);
     setSavedKind(null);
 
-    const allowedTypes = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
-    if (!allowedTypes.includes(file.type) || file.size > 2 * 1024 * 1024) {
-      setUploadError(t.stripFailed);
-      return;
-    }
-
     setUploading(true);
     try {
+      const prepared = await prepareImageForUpload(file, {
+        maxDimension: 2000,
+        maxBytes: Math.floor(1.8 * 1024 * 1024),
+        allowSvg: false,
+      });
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", prepared);
       const res = await fetch("/api/owner/logo", { method: "POST", body: form });
       let data: { url?: string; error?: string } = {};
       try {
@@ -486,7 +505,7 @@ export function WalletDesignForm({
       setStripUrl(data.url);
 
       // Update the card background from the uploaded picture once the upload succeeds.
-      const derived = await cardColorFromFile(file);
+      const derived = await cardColorFromFile(prepared);
       if (derived) {
         setPhotoColor(derived);
         setBg(derived);
@@ -503,19 +522,19 @@ export function WalletDesignForm({
     setLogoUploadError(null);
     setSavedKind(null);
 
-    const allowedTypes = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
-    if (!allowedTypes.includes(file.type) || file.size > 2 * 1024 * 1024) {
-      setLogoUploadError(t.walletLogoFailed);
-      return;
-    }
-
-    // Immediate local preview before upload finishes.
-    void detectLogoCircleBg(file, bg).then((resolved) => setLogoCircleBg(resolved));
-
     setUploadingLogo(true);
     try {
+      const prepared = await prepareImageForUpload(file, {
+        maxDimension: 1024,
+        maxBytes: Math.floor(1.8 * 1024 * 1024),
+        allowSvg: true,
+      });
+
+      // Immediate local preview before upload finishes.
+      void detectLogoCircleBg(prepared, bg).then((resolved) => setLogoCircleBg(resolved));
+
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", prepared);
       const res = await fetch("/api/owner/logo", { method: "POST", body: form });
       let data: { url?: string; error?: string } = {};
       try {
@@ -639,6 +658,7 @@ export function WalletDesignForm({
       x: e.clientX,
       y: e.clientY,
       rect: { l: crop.x * r.width, t: crop.y * r.height, w: crop.w * r.width },
+      startCrop: { ...crop },
     };
     stage.setPointerCapture(e.pointerId);
   }
@@ -649,8 +669,26 @@ export function WalletDesignForm({
     if (!d || !stage) return;
     const r = stage.getBoundingClientRect();
     if (!r.width || !r.height) return;
+    if (d.mode === "pan" && d.startCrop) {
+      const h = (d.startCrop.w * ai) / STRIP_ASPECT;
+      const dx = e.clientX - d.x;
+      const dy = e.clientY - d.y;
+      setCrop(
+        clampCrop(
+          {
+            x: d.startCrop.x - (dx / r.width) * d.startCrop.w,
+            y: d.startCrop.y - (dy / r.height) * h,
+            w: d.startCrop.w,
+          },
+          ai
+        )
+      );
+      setSavedKind(null);
+      return;
+    }
     const next = resizeCrop(d.rect, d.mode, e.clientX - d.x, e.clientY - d.y, r.width, r.height);
     setCrop({ x: next.l / r.width, y: next.t / r.height, w: next.w / r.width });
+    setSavedKind(null);
   }
 
   function endDrag() {
@@ -659,16 +697,18 @@ export function WalletDesignForm({
 
   function resetCrop() {
     setCrop(clampCrop(frameToCrop(FULL_STRIP, ai), ai));
+    setSavedKind(null);
   }
 
   /**
-   * The largest centred window that fits completely inside the picture, so the
-   * selection box never extends outside the photo's edges.
+   * Zoom all the way out so the entire image fits inside the 375 × 144 strip
+   * frame without cropping or distortion, using the card colour for any margins.
    */
   function fitWholePicture() {
-    const w = Math.min(1, STRIP_ASPECT / ai);
+    const w = Math.max(1, STRIP_ASPECT / ai);
     const h = (w * ai) / STRIP_ASPECT;
     setCrop(clampCrop({ x: (1 - w) / 2, y: (1 - h) / 2, w }, ai));
+    setSavedKind(null);
   }
 
   return (
@@ -883,138 +923,196 @@ export function WalletDesignForm({
                     everything outside it is dimmed so there is nothing to
                     interpret. */}
                 <div className="flex justify-center rounded-[12px] border border-[#EAE4DC] bg-[#F4EFE8] p-2">
-                  <div
-                    ref={stageRef}
-                    className="relative touch-none select-none overflow-hidden rounded-[8px]"
-                    onPointerMove={onStageMove}
-                    onPointerUp={endDrag}
-                    onPointerCancel={endDrag}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      ref={photoRef}
-                      src={stripUrl}
-                      alt=""
-                      draggable={false}
-                      className="block max-h-[300px] w-auto max-w-full"
-                      onLoad={(e) => {
-                        const el = e.currentTarget;
-                        if (!el.naturalWidth || !el.naturalHeight) return;
-                        const next = { w: el.naturalWidth, h: el.naturalHeight };
-                        setNat(next);
-                        setCrop(
-                          (c) =>
-                            c ??
-                            clampCrop(
-                              frameToCrop(cropNow, next.w / next.h),
-                              next.w / next.h
-                            )
-                        );
+                  {isWholeMode ? (
+                    <div
+                      ref={stageRef}
+                      className={`relative aspect-[375/144] w-full max-w-[460px] touch-none select-none overflow-hidden rounded-[8px] border border-white/60 ${
+                        crop && crop.w < containCropW - 0.01 ? "cursor-grab active:cursor-grabbing" : ""
+                      }`}
+                      style={{ backgroundColor: bg }}
+                      onPointerDown={(e) => {
+                        if (crop && crop.w < containCropW - 0.01) beginDrag(e, "pan");
                       }}
-                    />
-                    {crop && (
-                      <>
-                        {(() => {
-                          const h = (crop.w * ai) / STRIP_ASPECT;
-                          const top = Math.max(0, crop.y);
-                          const bottom = Math.max(0, 1 - crop.y - h);
-                          const midTop = Math.max(0, Math.min(1, crop.y));
-                          const midH = Math.max(0, Math.min(1 - midTop, h));
-                          const left = Math.max(0, crop.x);
-                          const right = Math.max(0, 1 - crop.x - crop.w);
-                          const shade = "rgba(15,15,15,0.55)";
-                          return (
-                            <>
-                              <span className="pointer-events-none absolute inset-x-0 top-0" style={{ height: `${top * 100}%`, background: shade }} />
-                              <span className="pointer-events-none absolute inset-x-0 bottom-0" style={{ height: `${bottom * 100}%`, background: shade }} />
-                              <span className="pointer-events-none absolute" style={{ top: `${midTop * 100}%`, height: `${midH * 100}%`, left: 0, width: `${left * 100}%`, background: shade }} />
-                              <span className="pointer-events-none absolute" style={{ top: `${midTop * 100}%`, height: `${midH * 100}%`, right: 0, width: `${right * 100}%`, background: shade }} />
-                            </>
+                      onPointerMove={onStageMove}
+                      onPointerUp={endDrag}
+                      onPointerCancel={endDrag}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        ref={photoRef}
+                        src={stripUrl}
+                        alt=""
+                        draggable={false}
+                        style={cropBandStyle(cropNow, ai, STRIP_ASPECT)}
+                        onLoad={(e) => {
+                          const el = e.currentTarget;
+                          if (!el.naturalWidth || !el.naturalHeight) return;
+                          const next = { w: el.naturalWidth, h: el.naturalHeight };
+                          setNat(next);
+                          setCrop(
+                            (c) =>
+                              c ??
+                              clampCrop(
+                                frameToCrop(cropNow, next.w / next.h),
+                                next.w / next.h
+                              )
                           );
-                        })()}
-                      <div
-                        className="absolute box-border cursor-move border-2 border-white"
-                        style={{
-                          left: `${crop.x * 100}%`,
-                          top: `${crop.y * 100}%`,
-                          width: `${crop.w * 100}%`,
-                          // The height comes from the width through the card's
-                          // own shape, not from a percentage of the picture's
-                          // box: a percentage of a parent whose height is set by
-                          // a max-height gives a different shape for a portrait
-                          // picture than for a landscape one, which is how the
-                          // box ended up 1.2:1 on a real screen.
-                          aspectRatio: `${STRIP_ASPECT}`,
                         }}
-                        onPointerDown={(e) => beginDrag(e, "move")}
-                      >
-                        <span className="pointer-events-none absolute top-1.5 start-1.5 whitespace-nowrap rounded-[6px] bg-[#1C1917]/80 px-2 py-[3px] text-[10.5px] font-medium text-white">
-                          {t.cropBox}
-                        </span>
-                        {CROP_HANDLES.map((h) => (
-                          <span
-                            key={h.mode}
-                            role="presentation"
-                            onPointerDown={(e) => beginDrag(e, h.mode)}
-                            className={`absolute rounded-[3px] border border-[#1C1917] bg-white ${h.cls}`}
-                            style={{ width: 12, height: 12, ...h.pos }}
-                          />
-                        ))}
-                      </div>
-                      </>
-                    )}
-                  </div>
+                      />
+                      <span className="pointer-events-none absolute top-1.5 start-1.5 whitespace-nowrap rounded-[6px] bg-[#1C1917]/80 px-2 py-[3px] text-[10.5px] font-medium text-white">
+                        {t.wholeBadge}
+                      </span>
+                    </div>
+                  ) : (
+                    <div
+                      ref={stageRef}
+                      className="relative touch-none select-none overflow-hidden rounded-[8px]"
+                      onPointerMove={onStageMove}
+                      onPointerUp={endDrag}
+                      onPointerCancel={endDrag}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        ref={photoRef}
+                        src={stripUrl}
+                        alt=""
+                        draggable={false}
+                        className="block max-h-[300px] w-auto max-w-full"
+                        onLoad={(e) => {
+                          const el = e.currentTarget;
+                          if (!el.naturalWidth || !el.naturalHeight) return;
+                          const next = { w: el.naturalWidth, h: el.naturalHeight };
+                          setNat(next);
+                          setCrop(
+                            (c) =>
+                              c ??
+                              clampCrop(
+                                frameToCrop(cropNow, next.w / next.h),
+                                next.w / next.h
+                              )
+                          );
+                        }}
+                      />
+                      {crop && (
+                        <>
+                          {(() => {
+                            const h = (crop.w * ai) / STRIP_ASPECT;
+                            const top = Math.max(0, crop.y);
+                            const bottom = Math.max(0, 1 - crop.y - h);
+                            const midTop = Math.max(0, Math.min(1, crop.y));
+                            const midH = Math.max(0, Math.min(1 - midTop, h));
+                            const left = Math.max(0, crop.x);
+                            const right = Math.max(0, 1 - crop.x - crop.w);
+                            const shade = "rgba(15,15,15,0.55)";
+                            return (
+                              <>
+                                <span className="pointer-events-none absolute inset-x-0 top-0" style={{ height: `${top * 100}%`, background: shade }} />
+                                <span className="pointer-events-none absolute inset-x-0 bottom-0" style={{ height: `${bottom * 100}%`, background: shade }} />
+                                <span className="pointer-events-none absolute" style={{ top: `${midTop * 100}%`, height: `${midH * 100}%`, left: 0, width: `${left * 100}%`, background: shade }} />
+                                <span className="pointer-events-none absolute" style={{ top: `${midTop * 100}%`, height: `${midH * 100}%`, right: 0, width: `${right * 100}%`, background: shade }} />
+                              </>
+                            );
+                          })()}
+                          <div
+                            className="absolute box-border cursor-move border-2 border-white"
+                            style={{
+                              left: `${crop.x * 100}%`,
+                              top: `${crop.y * 100}%`,
+                              width: `${crop.w * 100}%`,
+                              aspectRatio: `${STRIP_ASPECT}`,
+                            }}
+                            onPointerDown={(e) => beginDrag(e, "move")}
+                          >
+                            <span className="pointer-events-none absolute top-1.5 start-1.5 whitespace-nowrap rounded-[6px] bg-[#1C1917]/80 px-2 py-[3px] text-[10.5px] font-medium text-white">
+                              {t.cropBox}
+                            </span>
+                            {CROP_HANDLES.map((h) => (
+                              <span
+                                key={h.mode}
+                                role="presentation"
+                                onPointerDown={(e) => beginDrag(e, h.mode)}
+                                className={`absolute rounded-[3px] border border-[#1C1917] bg-white ${h.cls}`}
+                                style={{ width: 12, height: 12, ...h.pos }}
+                              />
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
                 </div>
-                <p className="mt-2 text-[12px] leading-relaxed text-[#57534E]">{t.cropHint}</p>
-                {crop && (
-                  <label className="mt-2 flex items-center gap-3 text-[12px] text-[#57534E]">
-                    <span className="shrink-0 font-medium">{t.frameZoom}</span>
-                    <input
-                      type="range"
-                      min={1}
-                      max={4}
-                      step={0.05}
-                      value={Math.min(4, Math.max(1, maxCropW / Math.max(0.05, crop.w)))}
-                      onChange={(e) => {
-                        const zoom = Number(e.target.value);
-                        const hNow = (crop.w * ai) / STRIP_ASPECT;
-                        const cx = crop.x + crop.w / 2;
-                        const cy = crop.y + hNow / 2;
-                        const nextW = maxCropW / zoom;
-                        const nextH = (nextW * ai) / STRIP_ASPECT;
-                        setCrop(
-                          clampCrop(
-                            { x: cx - nextW / 2, y: cy - nextH / 2, w: nextW },
-                            ai
-                          )
-                        );
-                        setSavedKind(null);
-                      }}
-                      className="h-2 flex-1 cursor-pointer accent-[#A8532A]"
-                    />
-                    <span className="w-[42px] shrink-0 text-end tabular-nums text-[#57534E]">
-                      <bdi dir="ltr">{Math.round((maxCropW / Math.max(0.05, crop.w)) * 100)}%</bdi>
-                    </span>
-                  </label>
-                )}
+                <p className="mt-2 text-[12px] leading-relaxed text-[#57534E]">
+                  {isWholeMode ? t.wholeHint : t.cropHint}
+                </p>
+                {crop && (() => {
+                  const hasContainSlack = containCropW > coverCropW + 0.01;
+                  const minZoom = hasContainSlack ? coverCropW / containCropW : 1;
+                  const rawZoom = coverCropW / Math.max(0.05, crop.w);
+                  const sliderValue = Math.min(4, Math.max(minZoom, rawZoom));
+                  const atWhole = hasContainSlack && rawZoom <= minZoom + 0.015;
+                  return (
+                    <label className="mt-2 flex items-center gap-3 text-[12px] text-[#57534E]">
+                      <span className="shrink-0 font-medium">{t.frameZoom}</span>
+                      <input
+                        type="range"
+                        min={minZoom}
+                        max={4}
+                        step={0.02}
+                        value={sliderValue}
+                        onChange={(e) => {
+                          const zoom = Number(e.target.value);
+                          if (hasContainSlack && zoom <= minZoom + 0.01) {
+                            fitWholePicture();
+                            return;
+                          }
+                          const hNow = (crop.w * ai) / STRIP_ASPECT;
+                          const cx = crop.x + crop.w / 2;
+                          const cy = crop.y + hNow / 2;
+                          const nextW = coverCropW / zoom;
+                          const nextH = (nextW * ai) / STRIP_ASPECT;
+                          setCrop(
+                            clampCrop(
+                              { x: cx - nextW / 2, y: cy - nextH / 2, w: nextW },
+                              ai
+                            )
+                          );
+                          setSavedKind(null);
+                        }}
+                        className="h-2 flex-1 cursor-pointer accent-[#A8532A]"
+                      />
+                      <span className="w-[46px] shrink-0 text-end tabular-nums text-[#57534E]">
+                        {atWhole ? (
+                          <span>{t.zoomWhole}</span>
+                        ) : (
+                          <bdi dir="ltr">{Math.round(rawZoom * 100)}%</bdi>
+                        )}
+                      </span>
+                    </label>
+                  );
+                })()}
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={fitWholePicture}
-                    className="min-h-[44px] rounded-[10px] border border-[#EAE4DC] bg-white px-3.5 text-[12px] font-medium text-[#1C1917] cursor-pointer"
+                    className={`min-h-[44px] rounded-[10px] border px-3.5 text-[12px] font-medium cursor-pointer transition-colors ${
+                      isWholeMode
+                        ? "border-[#A8532A] bg-[#FBF3EE] text-[#A8532A]"
+                        : "border-[#EAE4DC] bg-white text-[#1C1917]"
+                    }`}
                   >
                     {t.cropWhole}
                   </button>
                   <button
                     type="button"
                     onClick={resetCrop}
-                    className="min-h-[44px] rounded-[10px] border border-[#EAE4DC] bg-white px-3.5 text-[12px] font-medium text-[#1C1917] cursor-pointer"
+                    className={`min-h-[44px] rounded-[10px] border px-3.5 text-[12px] font-medium cursor-pointer transition-colors ${
+                      !isWholeMode
+                        ? "border-[#A8532A] bg-[#FBF3EE] text-[#A8532A]"
+                        : "border-[#EAE4DC] bg-white text-[#1C1917]"
+                    }`}
                   >
                     {t.frameReset}
                   </button>
-                  <span className="text-[11.5px] tabular-nums text-[#57534E]">
-                    <bdi dir="ltr">{Math.round((cropNow.width / 100) * 100)}%</bdi>
-                  </span>
                 </div>
               </div>
             ) : (
@@ -1056,7 +1154,7 @@ export function WalletDesignForm({
               <input
                 ref={fileRef}
                 type="file"
-                accept="image/png,image/jpeg,image/webp"
+                accept="image/*"
                 className="sr-only"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
@@ -1143,7 +1241,7 @@ export function WalletDesignForm({
               <input
                 ref={logoFileRef}
                 type="file"
-                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                accept="image/*"
                 className="sr-only"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
