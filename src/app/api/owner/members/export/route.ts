@@ -4,10 +4,11 @@ import { memberBalance, shopUnit } from "@/lib/loyalty";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** One cell, safe for Excel and for anyone opening it in a text editor. */
+/** One cell, safe for Excel (neutralizes CSV formula injection) and text editors. */
 function cell(value: unknown): string {
-  const text = value === null || value === undefined ? "" : String(value);
-  return `"${text.replace(/"/g, '""')}"`;
+  const raw = value === null || value === undefined ? "" : String(value);
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
 }
 
 /**

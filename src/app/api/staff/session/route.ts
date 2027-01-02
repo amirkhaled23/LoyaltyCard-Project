@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { createAdminClient } from "@/lib/supabase/server";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import {
   createStaffSessionToken,
   STAFF_COOKIE_NAME,
@@ -27,8 +27,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "كود الموظف غلط" }, { status: 400 });
   }
 
+  const ip = getClientIp(request);
   const rl = checkRateLimit(
-    `staff-pin:${parsed.data.slug ?? "global"}`,
+    `staff-pin:${parsed.data.slug ?? "global"}:${ip}`,
     5,
     10 * 60 * 1000
   );

@@ -237,6 +237,18 @@ export async function markInvoicePaid(
   // grant a period nobody asked to buy.
   if (invoice.status === "void") return { ok: false, error: "invoice_void" };
 
+  // Atomic compare-and-set: only transition from draft/sent to paid once so
+  // concurrent Paymob callback + return requests can never double-extend.
+  const { data: transitioned, error: markError } = await admin
+    .from("invoices")
+    .update({ status: "paid", paid_at: new Date(nowMs).toISOString() })
+    .eq("id", invoice.id)
+    .in("status", ["draft", "sent"])
+    .select("id")
+    .maybeSingle();
+  if (markError) return { ok: false, error: "mark_failed" };
+  if (!transitioned) return { ok: true, alreadyPaid: true };
+
   const { data: shop } = await admin
     .from("shops")
     .select("id, paid_until")
@@ -247,12 +259,6 @@ export async function markInvoicePaid(
   const startMs = Math.max(nowMs, paidUntilMs);
   const days = invoice.plan_id === "yearly" ? 365 : 30;
   const paidUntil = new Date(startMs + days * DAY_MS).toISOString();
-
-  const { error: markError } = await admin
-    .from("invoices")
-    .update({ status: "paid", paid_at: new Date(nowMs).toISOString() })
-    .eq("id", invoice.id);
-  if (markError) return { ok: false, error: "mark_failed" };
 
   const { error: shopError } = await admin
     .from("shops")

@@ -79,6 +79,19 @@ export async function POST(request: Request) {
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());
+  if (ext === "svg") {
+    const svgText = buffer.toString("utf8");
+    if (
+      /<\s*script\b|on[a-z]+\s*=|javascript:|<\s*foreignObject\b|<\s*iframe\b|<\s*object\b|<\s*embed\b/i.test(
+        svgText
+      )
+    ) {
+      return NextResponse.json(
+        { error: "SVG contains disallowed active content" },
+        { status: 400 }
+      );
+    }
+  }
   const folder = shop?.id ?? `drafts/${user.id}`;
   const filePath = `${folder}/${Date.now()}.${ext}`;
 
