@@ -104,6 +104,45 @@ export default function OnboardingPage() {
   useEffect(() => {
     const raw = new URLSearchParams(window.location.search).get("plan");
     if (raw === "monthly" || raw === "yearly") setPlan(raw);
+
+    let cancelled = false;
+    const applyBrand = (rawBrand: string | null | undefined) => {
+      const clean = rawBrand?.trim();
+      if (!clean || cancelled) return;
+      setName((prev) => {
+        if (prev.trim()) return prev;
+        setSlug((s) => (s.trim() ? s : slugify(clean)));
+        return clean;
+      });
+    };
+
+    try {
+      const stored = sessionStorage.getItem("seal_signup_brand");
+      if (stored) {
+        applyBrand(stored);
+        sessionStorage.removeItem("seal_signup_brand");
+        return;
+      }
+    } catch {
+      // ignore storage errors
+    }
+
+    void import("@/lib/supabase/client")
+      .then(({ createClient }) => createClient().auth.getUser())
+      .then(({ data }) => {
+        const metaBrand = (data?.user?.user_metadata as { brand_name?: unknown } | undefined)
+          ?.brand_name;
+        if (typeof metaBrand === "string") {
+          applyBrand(metaBrand);
+        }
+      })
+      .catch(() => {
+        // ignore prefill errors
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function handleSubmit(e: React.FormEvent) {
