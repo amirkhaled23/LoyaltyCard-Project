@@ -7,7 +7,7 @@ import { WalletPassPreview } from "@/components/WalletPassPreview";
 import { BidiText } from "@/components/BidiText";
 import { qrSvgFor } from "@/lib/qr-svg";
 import { walletDesign } from "@/lib/wallet-card";
-import { DEMO_CARD_URL, landingCopy } from "./copy";
+import { DEMO_CARD_PATH, DEMO_CARD_URL, landingCopy } from "./copy";
 
 type ShowcaseTab = "card" | "staff" | "dashboard";
 
@@ -103,17 +103,9 @@ export function ProductShowcase() {
                 </li>
               ))}
             </ul>
-            <div className="pt-2 border-t border-[#E7DFD6] flex items-center justify-between gap-3">
-              <p className="text-[12px] leading-[18px] text-[#78716C]">
-                {current.previewNote}
-              </p>
-              <Link
-                href="/demo"
-                className="text-[13px] font-semibold text-[#A8532A] hover:text-[#934621] whitespace-nowrap"
-              >
-                {ar ? "جرّب باسم محلك ←" : "Try with your shop →"}
-              </Link>
-            </div>
+            <p className="text-[12px] leading-[18px] text-[#78716C] pt-2 border-t border-[#E7DFD6]">
+              {current.previewNote}
+            </p>
           </div>
 
           {/* Visual Side */}
@@ -362,6 +354,45 @@ export function ProductShowcase() {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+
+        {/* Restored Live Demo Strip */}
+        <div
+          data-reveal
+          className="rounded-[24px] border border-[#E7DFD6] bg-white p-5 md:p-6 flex flex-col sm:flex-row items-center justify-between gap-5"
+        >
+          <div className="flex items-center gap-4 text-center sm:text-start">
+            <div
+              className="preserve-light hidden sm:block w-[68px] h-[68px] rounded-[12px] border border-[#E7DFD6] p-1 bg-white overflow-hidden shrink-0"
+              role="img"
+              aria-label={t.liveBar.qrCaption}
+              dangerouslySetInnerHTML={{ __html: qrSvg }}
+            />
+            <div className="space-y-1">
+              <p className="eyebrow text-[#A8532A]">{t.liveBar.badge}</p>
+              <h3 className="font-display text-[22px] leading-[28px] tracking-[-0.01em] font-bold text-[#24211F]">
+                {t.liveBar.title}
+              </h3>
+              <p className="text-[14px] leading-[22px] text-[#5C554E]">
+                {t.liveBar.desc}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-3 shrink-0 w-full sm:w-auto">
+            <Link
+              href={DEMO_CARD_PATH}
+              className="flex-1 sm:flex-none inline-flex items-center justify-center h-12 px-6 rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[15px] font-semibold transition-colors whitespace-nowrap"
+            >
+              {t.liveBar.instantDemo}
+            </Link>
+            <Link
+              href="/demo"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center h-12 px-6 rounded-[12px] bg-[#F7F3EF] border border-[#E7DFD6] hover:border-[#A8532A]/40 text-[#24211F] text-[15px] font-semibold transition-colors whitespace-nowrap"
+            >
+              {t.liveBar.openCard}
+            </Link>
           </div>
         </div>
       </div>
