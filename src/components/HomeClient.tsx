@@ -35,7 +35,8 @@ export function HomeClient({
         : "Seal — Turn Every Visit Into a Reason to Come Back";
   }, [lang]);
 
-  // Lightweight scroll reveal: IntersectionObserver + CSS transitions.
+  // Staggered scroll reveal: IntersectionObserver + viewport-only scroll sweep
+  // so blocks animate in one by one without ever getting stuck invisible.
   useEffect(() => {
     const root = landingRef.current;
     if (!root) return;
@@ -49,13 +50,30 @@ export function HomeClient({
     const targets = Array.from(root.querySelectorAll<HTMLElement>("[data-reveal]"));
     if (targets.length === 0) return;
 
+    const doneTimers: number[] = [];
+    const markRevealed = (el: HTMLElement, instant = false) => {
+      if (el.classList.contains("is-revealed") || el.classList.contains("seal-notif")) {
+        return;
+      }
+      el.classList.add("is-revealed");
+      if (instant) {
+        el.classList.add("is-revealed-instant", "reveal-done");
+        return;
+      }
+      const timer = window.setTimeout(() => {
+        el.classList.add("reveal-done");
+      }, 950);
+      doneTimers.push(timer);
+    };
+
     const vh = window.innerHeight || 800;
     const toObserve: HTMLElement[] = [];
 
     for (const el of targets) {
+      if (el.classList.contains("is-revealed")) continue;
       const rect = el.getBoundingClientRect();
-      if (rect.top < vh * 0.95 && rect.bottom > 0) {
-        el.classList.add("is-revealed", "is-revealed-instant");
+      if (rect.top < vh * 0.96) {
+        markRevealed(el, true);
       } else {
         toObserve.push(el);
       }
@@ -67,51 +85,58 @@ export function HomeClient({
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting || entry.boundingClientRect.top < window.innerHeight * 0.95) {
-            entry.target.classList.add("is-revealed");
-            observer.unobserve(entry.target);
+          const el = entry.target as HTMLElement;
+          if (entry.isIntersecting || entry.boundingClientRect.top < (window.innerHeight || 800) * 0.96) {
+            markRevealed(el);
+            observer.unobserve(el);
           }
         }
       },
-      { threshold: 0.1 }
+      { threshold: 0.05, rootMargin: "0px 0px -32px 0px" }
     );
 
     for (const el of toObserve) observer.observe(el);
 
-    let scrollRaf = 0;
-    const revealPassed = () => {
-      scrollRaf = 0;
-      const limit = (window.innerHeight || 800) * 0.95;
+    const revealVisible = (factor = 0.96) => {
+      const limit = (window.innerHeight || 800) * factor;
       for (const el of toObserve) {
         if (el.classList.contains("is-revealed")) continue;
         if (el.getBoundingClientRect().top < limit) {
-          el.classList.add("is-revealed");
+          markRevealed(el);
           observer.unobserve(el);
         }
       }
     };
-    const onScrollReveal = () => {
-      if (scrollRaf) return;
-      scrollRaf = window.requestAnimationFrame(revealPassed);
-    };
-    window.addEventListener("scroll", onScrollReveal, { passive: true });
 
-    // Hard 600ms safety fallback so no section can stay hidden on load, reload,
-    // or language switch even if IntersectionObserver never fires. Only sets
-    // opacity/transform on [data-reveal] blocks; never disables animations.
-    const fallbackTimer = window.setTimeout(() => {
-      for (const el of targets) {
-        if (el.classList.contains("seal-notif")) continue;
-        el.classList.add("is-revealed");
-        el.style.opacity = "1";
+    let scrollRaf = 0;
+    let settleTimer = 0;
+    const onScrollReveal = () => {
+      if (!scrollRaf) {
+        scrollRaf = window.requestAnimationFrame(() => {
+          scrollRaf = 0;
+          revealVisible(0.96);
+        });
       }
-      observer.disconnect();
-    }, 600);
+      if (settleTimer) window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(() => revealVisible(1.05), 250);
+    };
+
+    window.addEventListener("scroll", onScrollReveal, { passive: true });
+    window.addEventListener("resize", onScrollReveal, { passive: true });
+    window.addEventListener("hashchange", onScrollReveal);
+
+    // Viewport-only safety sweep on load so nothing on screen can stay hidden,
+    // without prematurely revealing sections still below the fold.
+    const loadSweepTimer = window.setTimeout(() => revealVisible(1.05), 600);
 
     return () => {
-      window.clearTimeout(fallbackTimer);
+      window.clearTimeout(loadSweepTimer);
+      if (settleTimer) window.clearTimeout(settleTimer);
       if (scrollRaf) window.cancelAnimationFrame(scrollRaf);
+      for (const timer of doneTimers) window.clearTimeout(timer);
       window.removeEventListener("scroll", onScrollReveal);
+      window.removeEventListener("resize", onScrollReveal);
+      window.removeEventListener("hashchange", onScrollReveal);
       observer.disconnect();
     };
   }, [lang]);
@@ -165,40 +190,26 @@ export function HomeClient({
         <LandingHero />
 
         {/* 2 — How It Works (3 visual steps) */}
-        <div className="cv-auto">
-          <HowItWorksSection />
-        </div>
+        <HowItWorksSection />
 
         {/* 3 — Product Preview + Live Demo QR */}
-        <div className="cv-auto">
-          <ProductShowcase />
-        </div>
+        <ProductShowcase />
 
         {/* 4 — Key Features */}
-        <div className="cv-auto">
-          <FeaturesSection
-            googleWalletActive={googleWalletActive}
-            appleWalletActive={appleWalletActive}
-          />
-        </div>
+        <FeaturesSection
+          googleWalletActive={googleWalletActive}
+          appleWalletActive={appleWalletActive}
+        />
 
         {/* 5 — Industries */}
-        <div className="cv-auto">
-          <IndustriesSection />
-        </div>
+        <IndustriesSection />
 
         {/* 6 — Pricing */}
-        <div className="cv-auto">
-          <PricingSection />
-        </div>
+        <PricingSection />
 
         {/* 7 — FAQ + Final CTA */}
-        <div className="cv-auto">
-          <FaqSection />
-        </div>
-        <div className="cv-auto">
-          <FinalCtaSection />
-        </div>
+        <FaqSection />
+        <FinalCtaSection />
       </main>
 
       {/* Sticky mobile CTA bar */}
