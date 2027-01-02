@@ -339,6 +339,7 @@ export function StaffClient({
     memberName: string;
     key: string;
     secondsLeft: number;
+    isPoints?: boolean;
   } | null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scannerError, setScannerError] = useState<string | null>(null);
@@ -1028,16 +1029,15 @@ export function StaffClient({
       );
       setSelected(null);
       setQuery("");
-      // Undo restores stamps; a points card has no undo yet, so it is not
-      // offered rather than offered and wrong.
-      if (!onPointsCard(target)) {
-        setUndoState({
-          memberId: target.id,
-          memberName: target.name,
-          key: uuid,
-          secondsLeft: 30,
-        });
-      }
+      // Offer undo for both stamp and points redemptions using the exact
+      // recorded redemption event delta.
+      setUndoState({
+        memberId: target.id,
+        memberName: target.name,
+        key: uuid,
+        secondsLeft: 30,
+        isPoints: onPointsCard(target),
+      });
       showToast(
         typeof data.points === "number"
           ? t.done(data.points, data.points_target ?? shop.pointsTarget)
@@ -1064,8 +1064,26 @@ export function StaffClient({
           idempotencyKey: state.key,
         }),
       });
-      const data = (await res.json()) as { stamps?: number; error?: string };
-      if (!res.ok || typeof data.stamps !== "number") {
+      const data = (await res.json()) as {
+        stamps?: number;
+        points?: number;
+        points_target?: number;
+        reward_target?: number;
+        error?: string;
+      };
+      if (!res.ok) {
+        showToast(data.error || t.undoRedeemFailed, "error");
+        return;
+      }
+      if (state.isPoints && typeof data.points === "number") {
+        const restoredPts = data.points;
+        setMembers((prev) =>
+          prev.map((m) => (m.id === state.memberId ? { ...m, points: restoredPts } : m))
+        );
+        showToast(t.rewardUndone(restoredPts, data.points_target ?? shop.pointsTarget));
+        return;
+      }
+      if (typeof data.stamps !== "number") {
         showToast(t.undoRedeemFailed, "error");
         return;
       }
@@ -1073,7 +1091,7 @@ export function StaffClient({
       setMembers((prev) =>
         prev.map((m) => (m.id === state.memberId ? { ...m, stamps: restored } : m))
       );
-      showToast(t.rewardUndone(restored, shop.rewardTarget));
+      showToast(t.rewardUndone(restored, data.reward_target ?? shop.rewardTarget));
     } catch {
       showToast(t.network, "error");
     }

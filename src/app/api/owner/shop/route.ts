@@ -129,17 +129,17 @@ function missingColumnName(error: {
 
 const updateShopSchema = z.object({
   id: z.string().uuid(),
-  name: z.string().trim().min(2).max(80),
+  name: z.string().trim().min(2).max(80).optional(),
   slug: z
     .string()
     .trim()
     .toLowerCase()
     .regex(/^[a-z0-9-]{3,40}$/)
     .optional(),
-  brand_color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  brand_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   logo_url: z.string().trim().url().optional().or(z.literal("")),
-  reward_target: z.coerce.number().int().min(2).max(20),
-  reward_label: z.string().trim().min(2).max(80),
+  reward_target: z.coerce.number().int().min(2).max(20).optional(),
+  reward_label: z.string().trim().min(2).max(80).optional(),
   location_message: z.string().trim().max(200).optional().or(z.literal("")),
   hours: z.string().trim().max(200).optional().or(z.literal("")),
   staff_pin: z.string().trim().min(4).max(12).optional().or(z.literal("")),
@@ -287,30 +287,28 @@ export async function PATCH(request: Request) {
     .select("loyalty_mode")
     .eq("id", parsed.data.id)
     .maybeSingle();
-  const { data: pointsBefore } = await adminReader
-    .from("shops")
-    .select("points_target")
-    .eq("id", parsed.data.id)
-    .maybeSingle();
   const previousMode = parseMode(before?.loyalty_mode) === "points" ? "points" : "stamps";
   const nextMode =
     parsed.data.loyalty_mode === "points" || parsed.data.loyalty_mode === "stamps"
       ? parsed.data.loyalty_mode
       : previousMode;
-  // The target this save is about to store, used to redraw every pass in the
-  // unit the shop earns in after this request.
-  const pointsTargetStored = Math.max(
-    1,
-    Number(parsed.data.points_target ?? pointsBefore?.points_target) || 500
-  );
 
-  const updates: Record<string, unknown> = {
-    name: parsed.data.name,
-    brand_color: parsed.data.brand_color,
-    logo_url: parsed.data.logo_url || null,
-    reward_target: parsed.data.reward_target,
-    reward_label: parsed.data.reward_label,
-  };
+  const updates: Record<string, unknown> = {};
+  if (parsed.data.name !== undefined) {
+    updates.name = parsed.data.name;
+  }
+  if (parsed.data.brand_color !== undefined) {
+    updates.brand_color = parsed.data.brand_color;
+  }
+  if (parsed.data.logo_url !== undefined) {
+    updates.logo_url = parsed.data.logo_url || null;
+  }
+  if (parsed.data.reward_target !== undefined) {
+    updates.reward_target = parsed.data.reward_target;
+  }
+  if (parsed.data.reward_label !== undefined) {
+    updates.reward_label = parsed.data.reward_label;
+  }
 
   // Only when the caller sends it: the same form is used on Programs and
   // Messages, and a save from there must not wipe the address or hours.
@@ -489,6 +487,14 @@ export async function PATCH(request: Request) {
       },
       { status: 403 }
     );
+  }
+
+  if (Object.keys(updates).length === 0) {
+    return NextResponse.json({
+      ok: true,
+      migration_pending: false,
+      missing_columns: [],
+    });
   }
 
   let { data: savedRows, error } = await writer

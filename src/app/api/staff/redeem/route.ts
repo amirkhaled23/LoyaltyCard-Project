@@ -79,6 +79,33 @@ export async function POST(request: Request) {
       );
     }
 
+    // Claim the redemption idempotently BEFORE zeroing the balance, recording
+    // the exact deducted points (`-current`) so undo can restore the exact sum.
+    const claimKey = `points-redeem:${parsed.data.idempotencyKey}`;
+    const { error: claimError } = await admin.from("stamp_events").insert({
+      shop_id: session.shopId,
+      member_id: member.id,
+      kind: "redeem",
+      delta: -current,
+      idempotency_key: claimKey,
+      staff_label: staffLabel,
+    });
+
+    if (claimError && claimError.code !== "23505") {
+      console.error("[points] redeem claim failed:", claimError.message);
+      return NextResponse.json({ error: "حصلت مشكلة، جرّب تاني" }, { status: 500 });
+    }
+    if (claimError) {
+      return NextResponse.json({
+        stamps: 0,
+        points: current,
+        points_target: pointsTarget,
+        applied: false,
+        duplicate: true,
+        reward_target: shopRow.reward_target,
+      });
+    }
+
     // The reward at the target ends the cycle: it is handed over and the card
     // starts again from zero. That reset is also what re-arms the gifts along
     // the way, so the member begins the next run with every rung open.
@@ -90,6 +117,7 @@ export async function POST(request: Request) {
       .eq("shop_id", session.shopId);
 
     if (pointsError) {
+      await admin.from("stamp_events").delete().eq("idempotency_key", claimKey);
       console.error("[points] redeem failed:", pointsError.message);
       return NextResponse.json({ error: "حصلت مشكلة، جرّب تاني" }, { status: 500 });
     }
@@ -138,18 +166,6 @@ export async function POST(request: Request) {
         }).catch(() => {})
       );
     }
-
-    // The event log is what the card reads to know the cycle restarted, and it
-    // is also where the member's own history comes from; a points redemption
-    // belongs in it exactly like a stamp one.
-    await admin.from("stamp_events").insert({
-      shop_id: session.shopId,
-      member_id: member.id,
-      kind: "redeem",
-      delta: -pointsTarget,
-      idempotency_key: `points-redeem:${parsed.data.idempotencyKey}`,
-      staff_label: staffLabel,
-    });
 
     after(() => Promise.allSettled(bgTasks));
 

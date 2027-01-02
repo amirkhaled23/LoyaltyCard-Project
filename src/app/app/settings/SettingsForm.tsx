@@ -855,24 +855,25 @@ export function SettingsForm({
       .replace(/^-|-$/g, "");
     if (cleanSlug !== slug) setSlug(cleanSlug);
 
-    if (cleanName.length < 2) {
+    if (showPrograms && cleanName.length < 2) {
       setShopMsg({ ok: false, text: t.errName });
       return;
     }
-    if (!/^[a-z0-9-]{3,40}$/.test(cleanSlug)) {
+    if (showSettings && !/^[a-z0-9-]{3,40}$/.test(cleanSlug)) {
       setShopMsg({ ok: false, text: t.errSlugFormat });
       revealField(slugRef.current);
       return;
     }
     // The one field with no check of its own: emptying it used to come back as
     // a generic "check your data" with nothing said about this field.
-    if (rewardLabel.trim().length < 2) {
+    if (showPrograms && rewardLabel.trim().length < 2) {
       setShopMsg({ ok: false, text: t.errRewardLabel });
       return;
     }
 
-    // Nothing on this page changes the card type, and a switch made on the card
-    // page leaves every member's balance alone, so there is nothing to convert.
+    // Nothing on /app/settings or /app/messages owns the card design, so each
+    // section only sends the fields it renders and never silently reverts the
+    // card from stale loaded state.
 
     // A row with a count and no text is still the owner's intent: keep it and
     // let the card show the reward name on that rung.
@@ -883,117 +884,122 @@ export function SettingsForm({
 
     setSaving(true);
     try {
+      const payload: Record<string, unknown> = {
+        id: shop.id,
+        ...(showPrograms
+          ? {
+              name: cleanName,
+              brand_color: brandColor,
+              logo_url: logoUrl.trim(),
+              reward_target: rewardTarget,
+              reward_label: rewardLabel.trim(),
+              reward_tiers: cleanTiers,
+              stamp_shape: isRewardIcon(stampShape) ? stampShape : DEFAULT_REWARD_ICON,
+              logo_shape: logoShape,
+              loyalty_mode: mode,
+              egp_per_point:
+                egpPerPoint.trim() === "" ? 10 : Number(egpPerPoint),
+              points_target:
+                pointsTarget.trim() === "" ? 500 : Number(pointsTarget),
+            }
+          : {}),
+        ...(showMessages
+          ? {
+              comeback_enabled: comebackEnabled,
+              comeback_days: comebackDays.trim() === "" ? 21 : Number(comebackDays),
+              comeback_message: comebackMessage.trim(),
+              birthday: {
+                enabled: birthdayEnabled,
+                bonus: Math.max(
+                  0,
+                  Math.min(
+                    mode === "points" ? 500 : 10,
+                    Math.round(Number(birthdayBonus) || 0)
+                  )
+                ),
+                message: birthdayMessage.trim(),
+              },
+            }
+          : {}),
+        ...(showSettings
+          ? {
+              slug: cleanSlug,
+              location_message: shopAddress.trim(),
+              hours: shopHours.trim(),
+              ...(staffPin.trim() ? { staff_pin: staffPin.trim() } : {}),
+              notificationLang,
+              businessCategory,
+              antiFraud: {
+                enabled: antiFraudEnabled,
+                maxPerDay: Math.max(
+                  0,
+                  Math.min(20, Math.round(Number(antiFraudMaxPerDay) || 0))
+                ),
+                cooldownMinutes: Math.max(
+                  0,
+                  Math.min(1440, Math.round(Number(antiFraudCooldown) || 0))
+                ),
+              },
+              branches: branches
+                .filter(
+                  (b) =>
+                    b.latitude.trim() !== "" &&
+                    b.longitude.trim() !== "" &&
+                    Number.isFinite(Number(b.latitude)) &&
+                    Number.isFinite(Number(b.longitude)) &&
+                    !(Number(b.latitude) === 0 && Number(b.longitude) === 0)
+                )
+                .slice(0, 10)
+                .map((b, i) => ({
+                  id: b.id || `b_${i + 1}`,
+                  name: b.name.trim() || `Branch ${i + 1}`,
+                  latitude: Number(b.latitude),
+                  longitude: Number(b.longitude),
+                  radiusMeters: Math.max(
+                    50,
+                    Math.min(1000, Math.round(Number(b.radiusMeters) || 150))
+                  ),
+                  nearbyMessage: b.nearbyMessage.trim(),
+                })),
+              latitude:
+                branches[0]?.latitude.trim() && Number.isFinite(Number(branches[0].latitude))
+                  ? Number(branches[0].latitude)
+                  : null,
+              longitude:
+                branches[0]?.longitude.trim() && Number.isFinite(Number(branches[0].longitude))
+                  ? Number(branches[0].longitude)
+                  : null,
+              radius_meters:
+                branches[0]?.radiusMeters.trim() &&
+                Number.isFinite(Number(branches[0].radiusMeters))
+                  ? Math.max(50, Math.min(1000, Math.round(Number(branches[0].radiusMeters))))
+                  : 150,
+              reviewShield: {
+                enabled: reviewShieldEnabled,
+              },
+              growth: {
+                googleReviewUrl: googleReviewUrl.trim(),
+                shopPhone: shopPhone.trim(),
+                instagramUrl: instagramUrl.trim(),
+                menuUrl: menuUrl.trim(),
+                referralEnabled,
+                referralBonus:
+                  Math.max(
+                    1,
+                    Math.min(
+                      mode === "points" ? 500 : 5,
+                      Math.round(Number(referralBonus) || 1)
+                    )
+                  ),
+                nearbyMessage: (branches[0]?.nearbyMessage || nearbyMessage).trim(),
+              },
+            }
+          : {}),
+      };
       const res = await fetch("/api/owner/shop", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: shop.id,
-          name: cleanName,
-          slug: cleanSlug,
-          brand_color: brandColor,
-          logo_url: logoUrl.trim(),
-          reward_target: rewardTarget,
-          reward_label: rewardLabel.trim(),
-          location_message: shopAddress.trim(),
-          hours: shopHours.trim(),
-          staff_pin: staffPin.trim(),
-          reward_tiers: cleanTiers,
-          stamp_shape: isRewardIcon(stampShape) ? stampShape : DEFAULT_REWARD_ICON,
-          logo_shape: logoShape,
-          loyalty_mode: mode,
-          egp_per_point:
-            egpPerPoint.trim() === "" ? 10 : Number(egpPerPoint),
-          points_target:
-            pointsTarget.trim() === "" ? 500 : Number(pointsTarget),
-          comeback_enabled: comebackEnabled,
-          comeback_days: comebackDays.trim() === "" ? 21 : Number(comebackDays),
-          comeback_message: comebackMessage.trim(),
-          ...(showMessages
-            ? {
-                birthday: {
-                  enabled: birthdayEnabled,
-                  bonus: Math.max(
-                    0,
-                    Math.min(
-                      mode === "points" ? 500 : 10,
-                      Math.round(Number(birthdayBonus) || 0)
-                    )
-                  ),
-                  message: birthdayMessage.trim(),
-                },
-              }
-            : {}),
-          ...(showSettings
-            ? {
-                notificationLang,
-                businessCategory,
-                antiFraud: {
-                  enabled: antiFraudEnabled,
-                  maxPerDay: Math.max(
-                    0,
-                    Math.min(20, Math.round(Number(antiFraudMaxPerDay) || 0))
-                  ),
-                  cooldownMinutes: Math.max(
-                    0,
-                    Math.min(1440, Math.round(Number(antiFraudCooldown) || 0))
-                  ),
-                },
-                branches: branches
-                  .filter(
-                    (b) =>
-                      b.latitude.trim() !== "" &&
-                      b.longitude.trim() !== "" &&
-                      Number.isFinite(Number(b.latitude)) &&
-                      Number.isFinite(Number(b.longitude)) &&
-                      !(Number(b.latitude) === 0 && Number(b.longitude) === 0)
-                  )
-                  .slice(0, 10)
-                  .map((b, i) => ({
-                    id: b.id || `b_${i + 1}`,
-                    name: b.name.trim() || `Branch ${i + 1}`,
-                    latitude: Number(b.latitude),
-                    longitude: Number(b.longitude),
-                    radiusMeters: Math.max(
-                      50,
-                      Math.min(1000, Math.round(Number(b.radiusMeters) || 150))
-                    ),
-                    nearbyMessage: b.nearbyMessage.trim(),
-                  })),
-                latitude:
-                  branches[0]?.latitude.trim() && Number.isFinite(Number(branches[0].latitude))
-                    ? Number(branches[0].latitude)
-                    : null,
-                longitude:
-                  branches[0]?.longitude.trim() && Number.isFinite(Number(branches[0].longitude))
-                    ? Number(branches[0].longitude)
-                    : null,
-                radius_meters:
-                  branches[0]?.radiusMeters.trim() &&
-                  Number.isFinite(Number(branches[0].radiusMeters))
-                    ? Math.max(50, Math.min(1000, Math.round(Number(branches[0].radiusMeters))))
-                    : 150,
-                reviewShield: {
-                  enabled: reviewShieldEnabled,
-                },
-                growth: {
-                  googleReviewUrl: googleReviewUrl.trim(),
-                  shopPhone: shopPhone.trim(),
-                  instagramUrl: instagramUrl.trim(),
-                  menuUrl: menuUrl.trim(),
-                  referralEnabled,
-                  referralBonus:
-                    Math.max(
-                      1,
-                      Math.min(
-                        mode === "points" ? 500 : 5,
-                        Math.round(Number(referralBonus) || 1)
-                      )
-                    ),
-                  nearbyMessage: (branches[0]?.nearbyMessage || nearbyMessage).trim(),
-                },
-              }
-            : {}),
-        }),
+        body: JSON.stringify(payload),
       });
       const data = (await res.json()) as {
         code?: string;

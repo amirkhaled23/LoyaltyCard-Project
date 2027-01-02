@@ -33,14 +33,10 @@ export const copy = {
     egpPerPoint: "Pounds per point (EGP)",
     egpPerPointHint: "At 10, every 10 EGP spent earns 1 point.",
     modeSwitchTitle: "Switching the card type",
-    modeSwitchHint: (count: number, toLabel: string) =>
-      `${count} members move to the ${toLabel} card. Their progress is converted by the same ratio the shop already uses, so nobody loses what they earned.`,
-    modeSwitchSample: (from: number, to: number, unit: string) =>
-      `${from} becomes ${to} ${unit}`,
+    modeSwitchHint: (toLabel: string) =>
+      `Existing members are NOT converted to ${toLabel}. They start at 0 on the new card type while their previous balance stays saved in case you switch back.`,
     modeSwitchCancel: "Cancel",
     modeSwitchConfirm: "Switch and save",
-    modeSwitchDone: (count: number) =>
-      `${count} members moved to the new card type, and the ladder was converted with them.`,
     pointsTarget: "Points for a reward",
     pointsTargetHint: "How many points a member needs before the reward is theirs.",
     locationSection: "Shop location",
@@ -149,14 +145,10 @@ export const copy = {
     egpPerPoint: "كام جنيه للنقطة",
     egpPerPointHint: "لو ١٠، كل ١٠ جنيه تبقى نقطة.",
     modeSwitchTitle: "تغيير نوع الكارت",
-    modeSwitchHint: (count: number, toLabel: string) =>
-      `${count} عميل هينقلوا لكارت ${toLabel}. تقدّمهم بيتحوّل بنفس النسبة اللي المحل شغّال بيها، فمحدش بيخسر اللي كسبه.`,
-    modeSwitchSample: (from: number, to: number, unit: string) =>
-      `${from} تبقى ${to} ${unit}`,
+    modeSwitchHint: (toLabel: string) =>
+      `أرصدة العملاء الحاليين مش بتتحوّل تلقائياً إلى ${toLabel}. كل عميل هيبدأ من 0 في النوع الجديد، ورصيده القديم هيفضل محفوظ لو رجّعت النوع تاني.`,
     modeSwitchCancel: "إلغاء",
     modeSwitchConfirm: "غيّر واحفظ",
-    modeSwitchDone: (count: number) =>
-      `${count} عميل اتنقلوا لنوع الكارت الجديد، واللادر اتحوّل معاهم.`,
     pointsTarget: "كام نقطة للمكافأة",
     pointsTargetHint: "عدد النقاط اللي الزبون محتاجها قبل ما المكافأة تبقى ليه.",
     locationSection: "مكان المحل",

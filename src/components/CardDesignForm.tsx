@@ -108,9 +108,11 @@ export function CardDesignForm({
   const [rewardLabel, setRewardLabel] = useState(text(shop.reward_label));
   // Two shapes only. A shop that was ever stored as "both" opens on stamps, and
   // keeps serving whichever card each member already joined.
-  const [mode, setMode] = useState<"stamps" | "points">(() =>
-    text(shop.loyalty_mode).trim().toLowerCase() === "points" ? "points" : "stamps"
-  );
+  const initialMode: "stamps" | "points" =
+    text(shop.loyalty_mode).trim().toLowerCase() === "points" ? "points" : "stamps";
+  const [savedMode, setSavedMode] = useState<"stamps" | "points">(initialMode);
+  const [mode, setMode] = useState<"stamps" | "points">(initialMode);
+  const [modeConfirmOpen, setModeConfirmOpen] = useState(false);
   const [egpPerPoint, setEgpPerPoint] = useState(
     shop.egp_per_point === null || shop.egp_per_point === undefined
       ? "10"
@@ -323,6 +325,7 @@ export function CardDesignForm({
         : Math.max(2, Number(rewardTarget) || 8);
     setTiers((prev) => convertTierRows(prev, fromTarget, toTarget, next));
     setMode(next);
+    if (next === savedMode) setModeConfirmOpen(false);
   }
 
   function updateTier(index: number, patch: Partial<{ at: string; label: string }>) {
@@ -367,8 +370,7 @@ export function CardDesignForm({
     tiers,
   ]);
 
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
+  async function performSave() {
     if (!editing || !shop.id) return;
     setMsg(null);
     const cleanName = name.trim();
@@ -377,19 +379,12 @@ export function CardDesignForm({
       revealField(nameRef.current);
       return;
     }
-    // The one field with no check of its own: emptying it used to come back as
-    // a generic "check your data" with nothing said about this field.
     if (rewardLabel.trim().length < 2) {
       setMsg({ ok: false, text: t.errRewardLabel });
       revealField(rewardLabelRef.current);
       return;
     }
 
-    // A switch changes how members earn and what the target is. Their balances
-    // stay exactly as they are, so there is no conversion to preview here.
-
-    // A row with a count and no text is still the owner's intent: keep it and
-    // let the card show the reward name on that rung.
     const cleanTiers = tiers
       .map((tier) => ({ at: Number(tier.at), label: tier.label.trim() }))
       .filter((tier) => Number.isFinite(tier.at) && tier.at > 0)
@@ -428,6 +423,8 @@ export function CardDesignForm({
         });
         return;
       }
+      setSavedMode(mode);
+      setModeConfirmOpen(false);
       setMigrationPending(Boolean(data.migration_pending));
       setMissingColumns(Array.isArray(data.missing_columns) ? data.missing_columns : []);
       setMsg({
@@ -441,6 +438,16 @@ export function CardDesignForm({
     } finally {
       setSaving(false);
     }
+  }
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editing || !shop.id) return;
+    if (mode !== savedMode && !modeConfirmOpen) {
+      setModeConfirmOpen(true);
+      return;
+    }
+    await performSave();
   }
 
   const fields = (
@@ -742,7 +749,47 @@ export function CardDesignForm({
             {msg.text}
           </p>
       )}
-      {editing && (
+      {editing && modeConfirmOpen && mode !== savedMode && (
+        <div
+          role="alertdialog"
+          aria-labelledby="mode-switch-confirm-title"
+          className="rounded-[14px] border border-amber-300 bg-amber-50 p-4 space-y-3"
+        >
+          <div className="space-y-1">
+            <h3
+              id="mode-switch-confirm-title"
+              className="text-[14px] font-bold text-amber-950"
+            >
+              {t.modeSwitchTitle}
+            </h3>
+            <p className="text-[13px] leading-relaxed text-amber-900">
+              {t.modeSwitchHint(mode === "points" ? t.modePoints : t.modeStamps)}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void performSave()}
+              className="h-10 px-4 rounded-[10px] bg-[#A8532A] hover:bg-[#934621] text-white text-[13px] font-semibold cursor-pointer disabled:opacity-60"
+            >
+              {saving ? t.saving : t.modeSwitchConfirm}
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => {
+                setMode(savedMode);
+                setModeConfirmOpen(false);
+              }}
+              className="h-10 px-4 rounded-[10px] border border-amber-300 bg-white text-[13px] font-semibold text-[#1C1917] cursor-pointer disabled:opacity-60"
+            >
+              {t.modeSwitchCancel}
+            </button>
+          </div>
+        </div>
+      )}
+      {editing && !modeConfirmOpen && (
         <button
           type="submit"
           disabled={saving || uploadingLogo}
