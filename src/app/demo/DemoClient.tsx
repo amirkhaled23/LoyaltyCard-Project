@@ -45,17 +45,43 @@ export function DemoClient({
   const [target, setTarget] = useState(initial.target || 8);
   const [stamps, setStamps] = useState(Math.max(1, (initial.target || 8) - 2));
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [uploadErr, setUploadErr] = useState<string | null>(null);
   const [walletMode, setWalletMode] = useState<"web" | "apple" | "google">("web");
   const [copiedLink, setCopiedLink] = useState(false);
 
   function handlePhotoUpload(file: File | null) {
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) return;
+    setUploadErr(null);
     const reader = new FileReader();
+    reader.onerror = () => {
+      setUploadErr(ar ? "تعذر قراءة الصورة" : "Could not read image");
+    };
     reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setLogoUrl(reader.result);
-      }
+      const rawUrl = typeof reader.result === "string" ? reader.result : "";
+      if (!rawUrl) return;
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxSide = 720;
+          const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+          const w = Math.max(1, Math.round((img.width || maxSide) * scale));
+          const h = Math.max(1, Math.round((img.height || maxSide) * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, w, h);
+            setLogoUrl(canvas.toDataURL("image/jpeg", 0.88));
+            return;
+          }
+        } catch {
+          // Fall back to raw data URL if canvas resize fails.
+        }
+        setLogoUrl(rawUrl);
+      };
+      img.onerror = () => setLogoUrl(rawUrl);
+      img.src = rawUrl;
     };
     reader.readAsDataURL(file);
   }
@@ -251,21 +277,30 @@ export function DemoClient({
                           : "Upload photo"}
                       <input
                         type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        onChange={(e) => handlePhotoUpload(e.target.files?.[0] || null)}
+                        accept="image/*"
+                        onChange={(e) => {
+                          handlePhotoUpload(e.target.files?.[0] || null);
+                          e.target.value = "";
+                        }}
                         className="sr-only"
                       />
                     </label>
                     {logoUrl && (
                       <button
                         type="button"
-                        onClick={() => setLogoUrl(null)}
+                        onClick={() => {
+                          setLogoUrl(null);
+                          setUploadErr(null);
+                        }}
                         className="h-9 px-2.5 text-[12.5px] font-semibold text-[#78716C] hover:text-[#1C1917] cursor-pointer"
                       >
                         {ar ? "حذف" : "Remove"}
                       </button>
                     )}
                   </div>
+                  {uploadErr && (
+                    <p className="mt-1 text-[12px] text-[#C0362C]">{uploadErr}</p>
+                  )}
                 </div>
               </div>
 
@@ -400,6 +435,7 @@ export function DemoClient({
                   <WalletPassPreview
                     shopName={displayName}
                     logoUrl={logoUrl}
+                    logoFit="cover"
                     stripUrl={logoUrl}
                     memberName={ar ? "مريم" : "Mariam"}
                     rewardLabel={cleanReward}
