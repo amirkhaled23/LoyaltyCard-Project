@@ -34,12 +34,12 @@ export function FinalCtaSection() {
           >
             {t.primary}
           </Link>
-          <a
-            href="#product"
+          <Link
+            href="/demo"
             className="w-full sm:w-auto inline-flex items-center justify-center h-11 md:h-12 px-6 rounded-[12px] border border-white/25 bg-white/8 hover:bg-white/14 text-white text-[15px] font-semibold transition-colors"
           >
             {t.secondary}
-          </a>
+          </Link>
         </div>
 
         <p className="pt-2 text-[14px] leading-[22px] text-white/70">

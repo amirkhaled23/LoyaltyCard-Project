@@ -7,7 +7,7 @@ import { WalletPassPreview } from "@/components/WalletPassPreview";
 import { BidiText } from "@/components/BidiText";
 import { qrSvgFor } from "@/lib/qr-svg";
 import { walletDesign } from "@/lib/wallet-card";
-import { DEMO_CARD_PATH, DEMO_CARD_URL, landingCopy } from "./copy";
+import { DEMO_CARD_URL, landingCopy } from "./copy";
 
 type ShowcaseTab = "card" | "staff" | "dashboard";
 
@@ -382,14 +382,8 @@ export function ProductShowcase() {
 
           <div className="flex flex-wrap items-center justify-center gap-3 shrink-0 w-full sm:w-auto">
             <Link
-              href={DEMO_CARD_PATH}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center h-12 px-6 rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[15px] font-semibold transition-colors whitespace-nowrap"
-            >
-              {t.liveBar.instantDemo}
-            </Link>
-            <Link
               href="/demo"
-              className="flex-1 sm:flex-none inline-flex items-center justify-center h-12 px-6 rounded-[12px] bg-[#F7F3EF] border border-[#E7DFD6] hover:border-[#A8532A]/40 text-[#24211F] text-[15px] font-semibold transition-colors whitespace-nowrap"
+              className="w-full sm:w-auto inline-flex items-center justify-center h-12 px-7 rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[15px] font-semibold transition-colors whitespace-nowrap"
             >
               {t.liveBar.openCard}
             </Link>

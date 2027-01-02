@@ -216,12 +216,12 @@ export function LandingHero() {
             >
               {t.primary}
             </Link>
-            <a
-              href="#product"
+            <Link
+              href="/demo"
               className="w-full sm:w-auto inline-flex items-center justify-center h-11 md:h-12 px-6 rounded-[12px] bg-transparent md:bg-white border border-[#E7DFD6] hover:border-[#A8532A]/45 text-[#24211F] text-[15px] font-semibold transition-colors"
             >
               {t.secondary}
-            </a>
+            </Link>
           </div>
 
           <p className="text-[14px] leading-[22px] text-[#5C554E]">
