@@ -617,8 +617,8 @@ export default function LoginPage() {
       dir={ar ? "rtl" : "ltr"}
       className="min-h-dvh lg:grid lg:grid-cols-[minmax(0,45%)_minmax(0,55%)] bg-[#FBF8F4] lg:bg-white"
     >
-      {/* Left warm espresso showcase panel (desktop only) */}
-      <aside className="hidden lg:flex flex-col justify-between bg-[#1F1B18] text-[#FBF8F4] p-10 xl:p-14 relative overflow-hidden">
+      {/* Left warm espresso showcase panel (desktop only — pinned to viewport height) */}
+      <aside className="hidden lg:flex lg:sticky lg:top-0 lg:h-dvh flex-col justify-between bg-[#1F1B18] text-[#FBF8F4] px-10 py-7 xl:px-12 xl:py-9 relative overflow-hidden">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
@@ -637,15 +637,15 @@ export default function LoginPage() {
           </Link>
         </div>
 
-        <div className="relative z-10 space-y-7 my-10 max-w-[440px]">
-          <div className="space-y-4">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#D9B99F]/25 bg-white/6 px-3.5 py-1.5 text-[12px] font-medium text-[#E8CDB5]">
+        <div className="relative z-10 space-y-5 my-auto py-4 max-w-[440px]">
+          <div className="space-y-3">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#D9B99F]/25 bg-white/6 px-3.5 py-1 text-[12px] font-medium text-[#E8CDB5]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#C96B3D]" aria-hidden="true" />
               {showcaseBadge}
             </span>
 
             <h2
-              className={`font-display text-[36px] xl:text-[42px] font-bold text-[#FBF8F4] ${
+              className={`font-display text-[32px] xl:text-[38px] font-bold text-[#FBF8F4] ${
                 ar ? "leading-[1.32] tracking-normal" : "leading-[1.1] tracking-[-0.025em]"
               }`}
             >
@@ -653,7 +653,7 @@ export default function LoginPage() {
               <span className="text-[#E08A5E]">{showcaseAccent}</span>
             </h2>
 
-            <p className="text-[15px] leading-relaxed text-[#D8CEC4]">
+            <p className="text-[14.5px] leading-relaxed text-[#D8CEC4]">
               {showcaseLead}
             </p>
           </div>
@@ -661,7 +661,7 @@ export default function LoginPage() {
           {/* Live mini Seal loyalty card preview */}
           <div
             aria-hidden="true"
-            className="max-w-[348px] rounded-[20px] border border-white/12 bg-gradient-to-br from-[#2B2420] to-[#1A1614] p-4 shadow-[0_24px_60px_rgba(0,0,0,0.4)] space-y-3.5"
+            className="max-w-[348px] rounded-[20px] border border-white/12 bg-gradient-to-br from-[#2B2420] to-[#1A1614] p-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.4)] space-y-3"
           >
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -727,9 +727,9 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <ul className="space-y-2.5 pt-1">
+          <ul className="space-y-2 pt-0.5">
             {t.showcaseFeatures.map((feat) => (
-              <li key={feat} className="flex items-center gap-3 text-[14px] text-[#E6DDD4]">
+              <li key={feat} className="flex items-center gap-3 text-[13.5px] text-[#E6DDD4]">
                 <span
                   aria-hidden="true"
                   className="h-5 w-5 shrink-0 rounded-full bg-[#A8532A]/25 border border-[#C96B3D]/45 text-[#E8A582] inline-flex items-center justify-center"
@@ -1112,11 +1112,11 @@ export default function LoginPage() {
                           {t.selectedPlanLabel}
                         </span>
                         <span className="font-semibold text-[#1C1917] tabular-nums">
-                          {ar ? selectedPlanSpec.nameAr : selectedPlanSpec.nameEn}
-                          {" · "}
                           {selectedPlanSpec.priceEgp === 0
-                            ? t.freeTrialShort
-                            : `${selectedPlanSpec.priceEgp} ${t.currencyShort}`}
+                            ? ar
+                              ? "تجربة مجانية 14 يوم · بدون بطاقة"
+                              : "14-day free trial · No card needed"
+                            : `${ar ? selectedPlanSpec.nameAr : selectedPlanSpec.nameEn} · ${selectedPlanSpec.priceEgp} ${t.currencyShort}`}
                         </span>
                       </div>
                       <Link
