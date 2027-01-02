@@ -26,7 +26,7 @@ const SHOPS = [
     rewardLabelAr: "قهوة مجانية",
     count: 6,
     target: 8,
-    bg: "#534733",
+    bg: "#2A1E1A",
     strip: "/roast-and-co-strip.jpg",
     notifEn: (n: number, total: number, left: number) =>
       `+1 stamp! ${n} of ${total} — ${left} more for a free coffee.`,
@@ -47,7 +47,7 @@ const SHOPS = [
     rewardLabelAr: "حلاقة مجانية",
     count: 4,
     target: 6,
-    bg: "#703830",
+    bg: "#1F3A3D",
     strip: "/nakhla-salon-strip.jpg",
     notifEn: (n: number, total: number, left: number) =>
       `+1 stamp! ${n} of ${total} — ${left} more for a free trim.`,
@@ -68,7 +68,7 @@ const SHOPS = [
     rewardLabelAr: "مزة مجانية",
     count: 7,
     target: 10,
-    bg: "#304A68",
+    bg: "#1E334D",
     strip: "/zeit-zaatar-strip.jpg",
     notifEn: (n: number, total: number, left: number) =>
       `+1 stamp! ${n} of ${total} — ${left} more for a free mezze.`,
@@ -215,12 +215,6 @@ export function LandingHero() {
             >
               {t.secondary}
             </a>
-            <Link
-              href="/demo"
-              className="inline-flex items-center justify-center h-11 px-2 text-[14px] leading-[22px] font-semibold text-[#A8532A] hover:text-[#934621] underline underline-offset-4 transition-colors"
-            >
-              {t.shopDemo}
-            </Link>
           </div>
 
           <p className="text-[14px] leading-[22px] text-[#5C554E]">
