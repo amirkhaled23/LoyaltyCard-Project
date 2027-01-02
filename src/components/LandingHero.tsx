@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/lib/i18n";
 import { WalletPassPreview } from "@/components/WalletPassPreview";
@@ -158,6 +158,25 @@ export function LandingHero() {
   const [walletPlatform, setWalletPlatform] = useState<"apple" | "google">("apple");
   const [extraStamps, setExtraStamps] = useState(0);
   const [notifKey, setNotifKey] = useState(0);
+  const tiltRef = useRef<HTMLDivElement | null>(null);
+
+  function handlePhonePointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.pointerType !== "mouse" || !tiltRef.current) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nx = (e.clientX - rect.left) / rect.width - 0.5;
+    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+    const rotY = (nx * 7).toFixed(2);
+    const rotX = (-ny * 7).toFixed(2);
+    tiltRef.current.style.setProperty("--tilt-x", `${rotX}deg`);
+    tiltRef.current.style.setProperty("--tilt-y", `${rotY}deg`);
+  }
+
+  function handlePhonePointerLeave() {
+    if (!tiltRef.current) return;
+    tiltRef.current.style.setProperty("--tilt-x", "0deg");
+    tiltRef.current.style.setProperty("--tilt-y", "0deg");
+  }
 
   const shop = SHOPS[active];
   const currentCount = Math.min(shop.target, shop.count + extraStamps);
@@ -277,82 +296,103 @@ export function LandingHero() {
               ))}
             </div>
 
+            {/* Interactive stage: warm ambient halo + float + subtle 3D tilt + breathing shadow */}
             <div
-              aria-hidden="true"
-              className="absolute -inset-x-5 -inset-y-3 rounded-[24px] bg-white border border-[#E7DFD6] -z-10"
-            />
+              className="relative"
+              style={{ perspective: "1100px" }}
+              onPointerMove={handlePhonePointerMove}
+              onPointerLeave={handlePhonePointerLeave}
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-2 inset-y-8 -z-10 rounded-full bg-[#A8532A]/[0.16] dark:bg-[#A8532A]/[0.24] blur-3xl"
+              />
 
-            <PhoneFrame lang={lang} platform={walletPlatform}>
-              <div className="px-2.5 pb-2.5 pt-0.5 space-y-2 transition-opacity duration-200">
-                {/* Notification banner with restored seal-drop animation */}
-                <div
-                  key={notifKey}
-                  className="seal-notif z-10 rounded-[12px] bg-[#F7F3EF] border border-[#E7DFD6] px-2.5 py-2 shadow-[0_4px_12px_rgba(36,33,31,0.08)]"
-                >
-                  <div className="flex items-start gap-2.5">
-                    <span
-                      className="w-8 h-8 rounded-[12px] text-white inline-flex items-center justify-center shrink-0 mt-0.5"
-                      style={{ backgroundColor: shop.bg }}
-                    >
-                      <ShopBrandGlyph id={shop.id} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <p className="text-[12px] leading-[16px] font-bold text-[#24211F] truncate">
-                          {displayShopName}
-                        </p>
-                        <span className="text-[11px] text-[#78716C] shrink-0">
-                          {t.notifTime}
-                        </span>
+              <div className="seal-phone-float">
+                <div ref={tiltRef} className="seal-phone-tilt">
+                  <PhoneFrame lang={lang} platform={walletPlatform}>
+                    <div className="px-2.5 pb-2.5 pt-0.5 space-y-2 transition-opacity duration-200">
+                      {/* Notification banner with restored seal-drop animation */}
+                      <div
+                        key={notifKey}
+                        className="seal-notif z-10 rounded-[12px] bg-[#F7F3EF] border border-[#E7DFD6] px-2.5 py-2 shadow-[0_4px_12px_rgba(36,33,31,0.08)]"
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <span
+                            className="w-8 h-8 rounded-[12px] text-white inline-flex items-center justify-center shrink-0 mt-0.5"
+                            style={{ backgroundColor: shop.bg }}
+                          >
+                            <ShopBrandGlyph id={shop.id} />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-baseline justify-between gap-2">
+                              <p className="text-[12px] leading-[16px] font-bold text-[#24211F] truncate">
+                                {displayShopName}
+                              </p>
+                              <span className="text-[11px] text-[#78716C] shrink-0">
+                                {t.notifTime}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-[#3A3531] leading-[1.35] tabular-nums">
+                              {notifMessage}
+                            </p>
+                          </div>
+                        </div>
                       </div>
-                      <p className="mt-0.5 text-[11px] text-[#3A3531] leading-[1.35] tabular-nums">
-                        {notifMessage}
-                      </p>
-                    </div>
-                  </div>
-                </div>
 
-                {walletPlatform === "apple" ? (
-                  <WalletPassPreview
-                    shopName={displayShopName}
-                    logoUrl={null}
-                    stripUrl={shop.strip}
-                    memberName={lang === "ar" ? shop.memberNameAr : shop.memberName}
-                    rewardLabel={displayReward}
-                    count={currentCount}
-                    target={shop.target}
-                    mode="stamps"
-                    bg={design.bg}
-                    fg={design.fg}
-                    labelColor={design.label}
-                    qrSvg={qrSvg}
-                    lang={lang}
-                    code="4021 8837 1190"
-                    priority
-                    initialWidthPx={270}
-                  />
-                ) : (
-                  <div className="py-1">
-                    <GooglePassPreview
-                      shopName={displayShopName}
-                      logoUrl={null}
-                      stripUrl={shop.strip}
-                      memberName={lang === "ar" ? shop.memberNameAr : shop.memberName}
-                      rewardLabel={displayReward}
-                      count={currentCount}
-                      target={shop.target}
-                      mode="stamps"
-                      bg={design.bg}
-                      qrSvg={qrSvg}
-                      code="4021 8837 1190"
-                      lang={lang}
-                      priority
-                      initialWidthPx={270}
-                    />
-                  </div>
-                )}
+                      {walletPlatform === "apple" ? (
+                        <div className="rounded-[18px] shadow-[0_10px_24px_-10px_rgba(36,33,31,0.38)]">
+                          <WalletPassPreview
+                            shopName={displayShopName}
+                            logoUrl={null}
+                            stripUrl={shop.strip}
+                            memberName={lang === "ar" ? shop.memberNameAr : shop.memberName}
+                            rewardLabel={displayReward}
+                            count={currentCount}
+                            target={shop.target}
+                            mode="stamps"
+                            bg={design.bg}
+                            fg={design.fg}
+                            labelColor={design.label}
+                            qrSvg={qrSvg}
+                            lang={lang}
+                            code="4021 8837 1190"
+                            priority
+                            initialWidthPx={270}
+                          />
+                        </div>
+                      ) : (
+                        <div className="py-1">
+                          <div className="rounded-[18px] shadow-[0_10px_24px_-10px_rgba(36,33,31,0.28)]">
+                            <GooglePassPreview
+                              shopName={displayShopName}
+                              logoUrl={null}
+                              stripUrl={shop.strip}
+                              memberName={lang === "ar" ? shop.memberNameAr : shop.memberName}
+                              rewardLabel={displayReward}
+                              count={currentCount}
+                              target={shop.target}
+                              mode="stamps"
+                              bg={design.bg}
+                              qrSvg={qrSvg}
+                              code="4021 8837 1190"
+                              lang={lang}
+                              priority
+                              initialWidthPx={270}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </PhoneFrame>
+                </div>
               </div>
-            </PhoneFrame>
+
+              <div
+                aria-hidden="true"
+                className="seal-phone-shadow pointer-events-none mx-auto mt-3 h-4 w-[76%] rounded-full bg-[#24211F]/[0.18] dark:bg-black/50 blur-md"
+              />
+            </div>
 
             {/* Controls underneath mockup */}
             <div className="mt-4 flex flex-col items-center gap-2.5">
@@ -459,10 +499,50 @@ export function LandingHero() {
             opacity: 0;
           }
         }
+        .seal-phone-float {
+          animation: seal-phone-float 6s ease-in-out infinite;
+          will-change: transform;
+        }
+        .seal-phone-tilt {
+          transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+          transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+          transform-style: preserve-3d;
+          will-change: transform;
+        }
+        .seal-phone-shadow {
+          animation: seal-shadow-breathe 6s ease-in-out infinite;
+          will-change: transform, opacity;
+        }
+        @keyframes seal-phone-float {
+          0%, 100% {
+            transform: translate3d(0, 0, 0);
+          }
+          50% {
+            transform: translate3d(0, -9px, 0);
+          }
+        }
+        @keyframes seal-shadow-breathe {
+          0%, 100% {
+            transform: scaleX(1);
+            opacity: 0.9;
+          }
+          50% {
+            transform: scaleX(0.88);
+            opacity: 0.55;
+          }
+        }
         @media (prefers-reduced-motion: reduce) {
           .seal-notif {
             display: none;
             animation: none;
+          }
+          .seal-phone-float,
+          .seal-phone-shadow {
+            animation: none;
+          }
+          .seal-phone-tilt {
+            transform: none;
+            transition: none;
           }
         }
       `}</style>
@@ -481,9 +561,26 @@ function PhoneFrame({
 }) {
   const isApple = platform === "apple";
   return (
-    <div className="relative rounded-[34px] bg-[#24211F] p-[8px] shadow-[0_22px_50px_rgba(36,33,31,0.18)] ring-1 ring-black/10 dark:ring-white/15">
+    <div className="relative rounded-[40px] bg-[#1A1715] p-[9px] shadow-[0_30px_68px_-16px_rgba(36,33,31,0.34),0_12px_26px_-10px_rgba(36,33,31,0.22),inset_0_1px_0_rgba(255,255,255,0.18)] ring-1 ring-[#3A332E]/70 dark:ring-white/15">
+      {/* Sculpted side hardware buttons */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -left-[3px] top-[78px] h-5 w-[3px] rounded-l-[2px] bg-[#2F2A26]"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -left-[3px] top-[112px] h-9 w-[3px] rounded-l-[2px] bg-[#2F2A26]"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -left-[3px] top-[156px] h-9 w-[3px] rounded-l-[2px] bg-[#2F2A26]"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-[3px] top-[124px] h-14 w-[3px] rounded-r-[2px] bg-[#2F2A26]"
+      />
       <div
-        className={`preserve-light relative rounded-[26px] overflow-hidden transition-colors duration-200 ${
+        className={`preserve-light relative rounded-[31px] overflow-hidden transition-colors duration-200 ${
           isApple ? "bg-[#F4F1ED]" : "bg-white"
         }`}
       >
