@@ -63,9 +63,13 @@ export function FeaturesSection(
                 {block.bullets.map((bullet) => (
                   <li
                     key={bullet}
-                    className="flex items-center gap-2 text-[14px] leading-[22px] font-medium text-[#24211F]"
+                    className="flex items-center gap-2.5 text-[14px] leading-[22px] font-medium text-[#24211F]"
                   >
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#A8532A] shrink-0" aria-hidden="true" />
+                    <span className="w-5 h-5 rounded-full bg-[#A8532A]/12 text-[#A8532A] inline-flex items-center justify-center shrink-0">
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    </span>
                     <BidiText text={bullet} lang={lang} />
                   </li>
                 ))}

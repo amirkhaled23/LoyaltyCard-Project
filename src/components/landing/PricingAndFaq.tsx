@@ -16,14 +16,14 @@ export function PricingSection() {
   return (
     <section id="pricing" className="py-16 md:py-[88px] bg-[#F7F3EF]">
       <div className="max-w-[1152px] mx-auto px-5 md:px-8">
-        <div data-reveal className="mb-10">
+        <div data-reveal className="text-center max-w-[672px] mx-auto mb-10">
           <p className="eyebrow mb-2">
             {t.eyebrow}
           </p>
-          <h2 className="font-display max-w-[672px] text-[30px] md:text-[40px] font-bold tracking-[-0.025em] leading-[1.1] text-[#24211F]">
+          <h2 className="font-display text-[30px] md:text-[40px] font-bold tracking-[-0.025em] leading-[1.1] text-[#24211F]">
             {t.title}
           </h2>
-          <p className="mt-2.5 max-w-[576px] text-[16px] leading-[26px] text-[#5C554E]">
+          <p className="mt-2.5 max-w-[576px] mx-auto text-[16px] leading-[26px] text-[#5C554E]">
             {t.subtitle}
           </p>
 
@@ -124,7 +124,7 @@ export function PricingSection() {
         </div>
 
         {/* One cancel line under the card */}
-        <p className="mt-4 text-[14px] leading-[22px] text-[#5C554E]">
+        <p className="mt-4 text-center text-[14px] leading-[22px] text-[#5C554E]">
           {isYearly ? t.yearlyBreakdown : t.monthlyNote} {t.billingNote}
         </p>
       </div>
@@ -140,21 +140,21 @@ export function FaqSection() {
   return (
     <section id="faq" className="py-16 md:py-[88px] bg-white border-t border-[#E7DFD6]">
       <div className="max-w-[1152px] mx-auto px-5 md:px-8">
-        <div data-reveal className="mb-10">
+        <div data-reveal className="text-center max-w-[672px] mx-auto mb-10">
           <p className="eyebrow mb-2">
             {t.eyebrow}
           </p>
-          <h2 className="font-display max-w-[672px] text-[30px] md:text-[40px] font-bold tracking-[-0.025em] leading-[1.1] text-[#24211F]">
+          <h2 className="font-display text-[30px] md:text-[40px] font-bold tracking-[-0.025em] leading-[1.1] text-[#24211F]">
             {t.title}
           </h2>
-          <p className="mt-2.5 max-w-[576px] text-[16px] leading-[26px] text-[#5C554E]">
+          <p className="mt-2.5 max-w-[576px] mx-auto text-[16px] leading-[26px] text-[#5C554E]">
             {t.subtitle}
           </p>
         </div>
 
         <div
           data-reveal
-          className="max-w-[720px] rounded-[24px] border border-[#E7DFD6] divide-y divide-[#E7DFD6] overflow-hidden bg-white"
+          className="max-w-[760px] mx-auto rounded-[24px] border border-[#E7DFD6] divide-y divide-[#E7DFD6] overflow-hidden bg-white"
         >
           {t.items.map((item, idx) => {
             const isOpen = openIdx === idx;
@@ -200,7 +200,7 @@ export function FaqSection() {
           })}
         </div>
 
-        <div className="mt-8">
+        <div className="mt-8 text-center">
           <Link
             href="/faq"
             className="inline-flex items-center gap-1.5 text-[14px] leading-[22px] font-semibold text-[#A8532A] hover:text-[#934621] transition-colors"

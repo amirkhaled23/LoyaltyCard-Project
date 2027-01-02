@@ -19,15 +19,15 @@ export function FinalCtaSection() {
       id="close-cta"
       className="py-16 md:py-[88px] bg-[#24211F] text-white"
     >
-      <div className="max-w-[1152px] mx-auto px-5 md:px-8 space-y-5">
-        <h2 className="font-display max-w-[672px] text-[30px] md:text-[40px] font-bold tracking-[-0.025em] leading-[1.1] text-white">
+      <div className="max-w-[1152px] mx-auto px-5 md:px-8 text-center space-y-5">
+        <h2 className="font-display max-w-[672px] mx-auto text-[30px] md:text-[40px] font-bold tracking-[-0.025em] leading-[1.1] text-white">
           {t.title}
         </h2>
-        <p className="max-w-[576px] text-[16px] text-white/75 leading-[26px]">
+        <p className="max-w-[576px] mx-auto text-[16px] text-white/75 leading-[26px]">
           {t.desc}
         </p>
 
-        <div className="pt-2 flex flex-col sm:flex-row items-center gap-3">
+        <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
           <Link
             href="/login?mode=signup"
             className="w-full sm:w-auto inline-flex items-center justify-center h-11 md:h-12 px-6 rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[15px] font-semibold shadow-[0_6px_20px_rgba(168,83,42,0.35)] transition-colors"

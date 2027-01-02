@@ -62,13 +62,13 @@ export function HowItWorksSection() {
                       <span>{ar ? "روست آند كو" : "Roast & Co."}</span>
                       <span className="tabular-nums text-[#24211F]" dir="ltr">6 / 8</span>
                     </div>
-                    <div className="grid grid-cols-4 gap-2">
+                    <div className="grid grid-cols-4 gap-2 justify-items-center">
                       {Array.from({ length: 8 }, (_, i) => {
                         const filled = i < 6;
                         return (
                           <span
                             key={i}
-                            className={`h-7 rounded-full flex items-center justify-center text-[12px] leading-[18px] font-bold ${
+                            className={`w-7 h-7 rounded-full flex items-center justify-center text-[12px] leading-[18px] font-bold ${
                               filled
                                 ? "bg-[#A8532A] text-white"
                                 : "bg-[#F7F3EF] border border-[#E7DFD6] text-[#9A9086]"

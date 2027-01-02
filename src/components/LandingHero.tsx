@@ -3,12 +3,15 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/lib/i18n";
+import { WalletPassPreview } from "@/components/WalletPassPreview";
+import { GooglePassPreview } from "@/components/GooglePassPreview";
 import { BidiText } from "@/components/BidiText";
 import {
   AppleWalletIcon,
   GoogleWalletIcon,
 } from "@/components/landing/WalletBrandIcons";
 import { qrSvgFor } from "@/lib/qr-svg";
+import { walletDesign } from "@/lib/wallet-card";
 
 const SHOPS = [
   {
@@ -17,14 +20,14 @@ const SHOPS = [
     ar: "كافيه",
     shopName: "Roast & Co.",
     shopNameAr: "روست آند كو",
-    monogram: "R",
     memberName: "Mariam",
     memberNameAr: "مريم",
     rewardLabel: "Free coffee",
     rewardLabelAr: "قهوة مجانية",
     count: 6,
     target: 8,
-    bg: "#24211F",
+    bg: "#534733",
+    strip: "/roast-and-co-strip.jpg",
     notifEn: (n: number, total: number, left: number) =>
       `+1 stamp! ${n} of ${total} — ${left} more for a free coffee.`,
     notifAr: (n: number, total: number, left: number) =>
@@ -38,14 +41,14 @@ const SHOPS = [
     ar: "صالون",
     shopName: "Nakhla Salon",
     shopNameAr: "صالون نخلة",
-    monogram: "N",
     memberName: "Youssef",
     memberNameAr: "يوسف",
     rewardLabel: "Free trim",
     rewardLabelAr: "حلاقة مجانية",
     count: 4,
     target: 6,
-    bg: "#24211F",
+    bg: "#703830",
+    strip: "/nakhla-salon-strip.jpg",
     notifEn: (n: number, total: number, left: number) =>
       `+1 stamp! ${n} of ${total} — ${left} more for a free trim.`,
     notifAr: (n: number, total: number, left: number) =>
@@ -59,14 +62,14 @@ const SHOPS = [
     ar: "مطعم",
     shopName: "Zeit & Zaatar",
     shopNameAr: "زيت وزعتر",
-    monogram: "Z",
     memberName: "Hana",
     memberNameAr: "هناء",
     rewardLabel: "Free mezze",
     rewardLabelAr: "مزة مجانية",
     count: 7,
     target: 10,
-    bg: "#24211F",
+    bg: "#304A68",
+    strip: "/zeit-zaatar-strip.jpg",
     notifEn: (n: number, total: number, left: number) =>
       `+1 stamp! ${n} of ${total} — ${left} more for a free mezze.`,
     notifAr: (n: number, total: number, left: number) =>
@@ -174,10 +177,11 @@ export function LandingHero() {
     () => qrSvgFor("https://seal-eg.vercel.app/c/R_KIsgX9t-8QFsxC", { margin: 1 }),
     []
   );
+  const design = walletDesign({ brand_color: shop.bg });
 
   return (
     <section className="relative overflow-x-clip border-b border-[#E7DFD6]">
-      <div className="max-w-[1152px] mx-auto px-5 md:px-8 pt-8 pb-12 lg:pt-[72px] lg:pb-[88px] grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+      <div className="max-w-[1152px] mx-auto px-5 md:px-8 pt-8 pb-12 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
         {/* Left Copy Column */}
         <div className="lg:col-span-6 space-y-6">
           <h1
@@ -292,87 +296,43 @@ export function LandingHero() {
                   </div>
                 </div>
 
-                {/* L17: Hero Loyalty Card (#24211F, 22px stamp dots, 72px QR) */}
-                <div
-                  dir={lang === "ar" ? "rtl" : "ltr"}
-                  className="rounded-[24px] bg-[#24211F] text-white p-4 space-y-3.5 shadow-[0_14px_30px_rgba(36,33,31,0.22)]"
-                >
-                  {/* Header: Monogram + Shop Name | Counter */}
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-8 h-8 rounded-[12px] bg-[#A8532A] text-white text-[14px] font-bold inline-flex items-center justify-center shrink-0">
-                        {shop.monogram}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-[14px] leading-[18px] font-bold text-white truncate">
-                          {displayShopName}
-                        </p>
-                        <p className="text-[11px] leading-[14px] text-[#E3C6A8]">
-                          {walletPlatform === "apple" ? t.appleWallet : t.googleWallet}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="text-end shrink-0">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-white/62">
-                        {lang === "ar" ? "الأختام" : "Stamps"}
-                      </p>
-                      <p className="text-[16px] font-bold tabular-nums leading-tight" dir="ltr">
-                        {currentCount} <span className="text-white/55">/</span> {shop.target}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* 8 Stamp Dots (22px, filled #A8532A, empty 1px rgba(255,255,255,0.25) ring) */}
-                  <div className="space-y-2 pt-1 border-t border-white/10">
-                    <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      {Array.from({ length: shop.target }, (_, idx) => {
-                        const filled = idx < currentCount;
-                        return (
-                          <span
-                            key={idx}
-                            aria-hidden="true"
-                            className={`w-[22px] h-[22px] rounded-full inline-flex items-center justify-center text-[11px] font-bold transition-colors ${
-                              filled
-                                ? "bg-[#A8532A] text-white"
-                                : "border border-white/25 text-white/40"
-                            }`}
-                          >
-                            {filled ? "✓" : ""}
-                          </span>
-                        );
-                      })}
-                    </div>
-                    <div className="flex items-center justify-between gap-2 text-[12px] leading-[18px]">
-                      <span className="text-white/62">
-                        {lang === "ar" ? "المكافأة" : "Reward"}
-                      </span>
-                      <span className="font-semibold text-[#E3C6A8] truncate">
-                        {displayReward}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Bottom-aligned 72x72 QR + 11px caption */}
-                  <div className="pt-1 border-t border-white/10 flex items-end justify-between gap-3">
-                    <div className="space-y-0.5 min-w-0">
-                      <p className="text-[11px] uppercase tracking-[0.04em] text-white/62">
-                        {lang === "ar" ? "العميل" : "Member"}
-                      </p>
-                      <p className="text-[13px] font-semibold text-white truncate">
-                        {lang === "ar" ? shop.memberNameAr : shop.memberName}
-                      </p>
-                      <p className="text-[11px] text-white/62">
-                        {lang === "ar" ? "امسح الكود عند الكاشير" : "Scan at counter"}
-                      </p>
-                    </div>
-                    <div
-                      className="w-[72px] h-[72px] rounded-[12px] bg-white p-1.5 shrink-0 overflow-hidden"
-                      role="img"
-                      aria-label={lang === "ar" ? "كود QR" : "QR code"}
-                      dangerouslySetInnerHTML={{ __html: qrSvg }}
+                {walletPlatform === "apple" ? (
+                  <WalletPassPreview
+                    key={`apple-${shop.id}`}
+                    shopName={displayShopName}
+                    logoUrl={null}
+                    stripUrl={shop.strip}
+                    memberName={lang === "ar" ? shop.memberNameAr : shop.memberName}
+                    rewardLabel={displayReward}
+                    count={currentCount}
+                    target={shop.target}
+                    mode="stamps"
+                    bg={design.bg}
+                    fg={design.fg}
+                    labelColor={design.label}
+                    qrSvg={qrSvg}
+                    lang={lang}
+                    code="4021 8837 1190"
+                  />
+                ) : (
+                  <div className="py-1">
+                    <GooglePassPreview
+                      key={`google-${shop.id}`}
+                      shopName={displayShopName}
+                      logoUrl={null}
+                      stripUrl={shop.strip}
+                      memberName={lang === "ar" ? shop.memberNameAr : shop.memberName}
+                      rewardLabel={displayReward}
+                      count={currentCount}
+                      target={shop.target}
+                      mode="stamps"
+                      bg={design.bg}
+                      qrSvg={qrSvg}
+                      code="4021 8837 1190"
+                      lang={lang}
                     />
                   </div>
-                </div>
+                )}
               </div>
             </PhoneFrame>
 
@@ -503,9 +463,9 @@ function PhoneFrame({
 }) {
   const isApple = platform === "apple";
   return (
-    <div className="relative max-h-[560px] lg:max-h-none overflow-hidden rounded-[24px] bg-[#24211F] p-[8px] shadow-[0_22px_50px_rgba(36,33,31,0.18)] ring-1 ring-black/10 dark:ring-white/15">
+    <div className="relative rounded-[34px] bg-[#24211F] p-[8px] shadow-[0_22px_50px_rgba(36,33,31,0.18)] ring-1 ring-black/10 dark:ring-white/15">
       <div
-        className={`preserve-light relative rounded-[24px] overflow-hidden transition-colors duration-200 ${
+        className={`preserve-light relative rounded-[26px] overflow-hidden transition-colors duration-200 ${
           isApple ? "bg-[#F4F1ED]" : "bg-white"
         }`}
       >
