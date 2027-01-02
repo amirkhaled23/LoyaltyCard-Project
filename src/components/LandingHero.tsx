@@ -181,6 +181,13 @@ export function LandingHero() {
 
   return (
     <section className="relative overflow-x-clip border-b border-[#E7DFD6]">
+      {/* Preload all 3 hero strip photos so switching Café / Salon / Restaurant is instant */}
+      <div className="hidden" aria-hidden="true">
+        {SHOPS.map((s) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img key={s.id} src={s.strip} alt="" />
+        ))}
+      </div>
       <div className="max-w-[1152px] mx-auto px-5 md:px-8 pt-8 pb-12 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
         {/* Left Copy Column */}
         <div className="lg:col-span-6 space-y-6">
@@ -292,7 +299,6 @@ export function LandingHero() {
 
                 {walletPlatform === "apple" ? (
                   <WalletPassPreview
-                    key={`apple-${shop.id}`}
                     shopName={displayShopName}
                     logoUrl={null}
                     stripUrl={shop.strip}
@@ -311,7 +317,6 @@ export function LandingHero() {
                 ) : (
                   <div className="py-1">
                     <GooglePassPreview
-                      key={`google-${shop.id}`}
                       shopName={displayShopName}
                       logoUrl={null}
                       stripUrl={shop.strip}

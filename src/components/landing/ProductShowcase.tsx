@@ -103,9 +103,17 @@ export function ProductShowcase() {
                 </li>
               ))}
             </ul>
-            <p className="text-[12px] leading-[18px] text-[#78716C] pt-2 border-t border-[#E7DFD6]">
-              {current.previewNote}
-            </p>
+            <div className="pt-2 border-t border-[#E7DFD6] flex items-center justify-between gap-3">
+              <p className="text-[12px] leading-[18px] text-[#78716C]">
+                {current.previewNote}
+              </p>
+              <Link
+                href="/demo"
+                className="text-[13px] font-semibold text-[#A8532A] hover:text-[#934621] whitespace-nowrap"
+              >
+                {ar ? "جرّب باسم محلك ←" : "Try with your shop →"}
+              </Link>
+            </div>
           </div>
 
           {/* Visual Side */}
@@ -355,31 +363,6 @@ export function ProductShowcase() {
               </div>
             )}
           </div>
-        </div>
-
-        {/* Simplified Single-Goal Demo Strip */}
-        <div
-          data-reveal
-          className="rounded-[24px] border border-[#E7DFD6] bg-white p-6 md:p-7 flex flex-col sm:flex-row items-center justify-between gap-5"
-        >
-          <div className="space-y-1 text-center sm:text-start">
-            <p className="eyebrow text-[#A8532A]">{t.liveBar.badge}</p>
-            <h3 className="font-display text-[22px] leading-[28px] tracking-[-0.01em] font-bold text-[#24211F]">
-              {t.liveBar.title}
-            </h3>
-            <p className="text-[14px] leading-[22px] text-[#5C554E]">
-              {ar
-                ? "اكتب اسم محلك واختار اللون وهتشوف كارتك الحقيقي فوراً بدون تسجيل."
-                : "Type your shop name and pick your colour to preview your own card in seconds."}
-            </p>
-          </div>
-
-          <Link
-            href="/demo"
-            className="w-full sm:w-auto inline-flex items-center justify-center h-12 px-7 rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[15px] font-semibold transition-colors whitespace-nowrap shrink-0"
-          >
-            {t.liveBar.openCard}
-          </Link>
         </div>
       </div>
     </section>
