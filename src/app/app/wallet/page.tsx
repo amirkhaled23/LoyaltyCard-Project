@@ -11,7 +11,7 @@ import {
   parsePointsTarget,
 } from "@/lib/loyalty";
 import { previewCount, walletDesign } from "@/lib/wallet-card";
-import { isAppleWalletVerified } from "@/lib/apple-wallet";
+import { isAppleWalletEnabled } from "@/lib/apple-wallet";
 import { isGoogleWalletEnabled } from "@/lib/google-wallet";
 import { WalletDesignForm } from "./WalletDesignForm";
 import { CardStudioTabs } from "../programs/CardStudioTabs";
@@ -74,7 +74,7 @@ export default async function WalletCardPage() {
   const token = "";
   const qrValue = `${getSiteUrl()}/j/${shop.slug}`;
 
-  const appleReady = isAppleWalletVerified();
+  const appleReady = isAppleWalletEnabled();
   const googleReady = isGoogleWalletEnabled();
 
   let qrSvg: string | null = null;

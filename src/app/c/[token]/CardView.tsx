@@ -53,6 +53,7 @@ const copy = {
       "We couldn't open your wallet pass right now. Please try again in a moment — your browser card always works.",
     walletPhoneHint:
       "Open this link on your Android phone to save it to Google Wallet.",
+    addToAppleWallet: "Add to Apple Wallet",
     addToGoogleWallet: "Add to Google Wallet",
     browserCard: "Your browser card always works, with or without the wallet",
     googleUnavailable: "Google Wallet isn't available for this shop yet",
@@ -84,6 +85,7 @@ const copy = {
       "مقدرناش نفتح كارت المحفظة دلوقتي. جرّب تاني بعد لحظة — كارتك في المتصفح شغال دايمًا.",
     walletPhoneHint:
       "افتح اللينك ده من موبايلك (أندرويد) عشان تضيفه في Google Wallet.",
+    addToAppleWallet: "أضف إلى Apple Wallet",
     addToGoogleWallet: "أضف إلى Google Wallet",
     browserCard: "كارتك في المتصفح شغال دايمًا، بالمحفظة أو من غيرها",
     googleUnavailable: "محفظة Google لسه مش متاحة للمحل ده",
@@ -563,11 +565,11 @@ export function CardView({
       walletActions.push({
         key: "apple",
         href: appleNativeHref,
-        label: "Apple Wallet",
+        label: t.addToAppleWallet,
         sameTab: true,
       });
     } else if (wallet.appleUrl) {
-      walletActions.push({ key: "apple", href: wallet.appleUrl, label: "Apple Wallet" });
+      walletActions.push({ key: "apple", href: wallet.appleUrl, label: t.addToAppleWallet });
     }
   } else if (deviceWallet === "google") {
     if (wallet.googleNativeEnabled) {
@@ -578,14 +580,24 @@ export function CardView({
       });
     } else {
       const href = wallet.googleUrl || (wallet.configured ? walletHref("google") : null);
-      if (href) walletActions.push({ key: "google", href, label: "Google Wallet" });
+      if (href) walletActions.push({ key: "google", href, label: t.addToGoogleWallet });
     }
-  } else if (deviceChecked && wallet.googleNativeEnabled) {
-    walletActions.push({
-      key: "google",
-      href: googleNativeHref,
-      label: t.addToGoogleWallet,
-    });
+  } else if (deviceChecked) {
+    if (wallet.appleNativeEnabled) {
+      walletActions.push({
+        key: "apple",
+        href: appleNativeHref,
+        label: t.addToAppleWallet,
+        sameTab: true,
+      });
+    }
+    if (wallet.googleNativeEnabled) {
+      walletActions.push({
+        key: "google",
+        href: googleNativeHref,
+        label: t.addToGoogleWallet,
+      });
+    }
   }
   // One line under the row, at most: the reason a wallet is missing beats a
   // generic reassurance.
@@ -720,31 +732,6 @@ export function CardView({
           <ShareGlyph />
           {t.homeScreen}
         </button>
-
-        {/* Save card link on WhatsApp (especially useful for Android users without Google Wallet) */}
-        <a
-          href={`https://wa.me/?text=${encodeURIComponent(
-            lang === "ar"
-              ? `كارت الولاء بتاعي في ${state.shop_name} 🎁:\n${
-                  typeof window !== "undefined"
-                    ? `${window.location.origin}/c/${token}`
-                    : `https://seal-eg.vercel.app/c/${token}`
-                }`
-              : `My loyalty card at ${state.shop_name} 🎁:\n${
-                  typeof window !== "undefined"
-                    ? `${window.location.origin}/c/${token}`
-                    : `https://seal-eg.vercel.app/c/${token}`
-                }`
-          )}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="w-full mt-1.5 min-h-[44px] px-4 rounded-[12px] border border-[#1F7A4D]/30 bg-[#1F7A4D]/8 hover:bg-[#1F7A4D]/12 text-[#175B3A] text-[13px] font-semibold flex items-center justify-center gap-2 transition-colors"
-        >
-          <span aria-hidden="true">💬</span>
-          {lang === "ar"
-            ? "احفظ لينك كارتك على واتساب"
-            : "Save your card link on WhatsApp"}
-        </a>
 
         {/* Back-of-card: Google Maps Review, WhatsApp Referral, Shop Info */}
         {(() => {
