@@ -244,7 +244,6 @@ export default function OnboardingPage() {
             reward_label: card.rewardLabel.trim(),
             reward_tiers: cleanTiers,
             stamp_shape: card.stampShape,
-            logo_shape: card.logoShape,
             loyalty_mode: card.mode,
             egp_per_point:
               card.egpPerPoint.trim() === "" ? 10 : Number(card.egpPerPoint),

@@ -17,12 +17,6 @@ export function ProgramsHub({
   designNode: ReactNode;
   shop: {
     id: string;
-    name: string;
-    slug: string;
-    brand_color: string;
-    logo_url: string | null;
-    reward_target: number;
-    reward_label: string;
   };
   unit: "stamps" | "points";
   happyHour: HappyHourConfig;

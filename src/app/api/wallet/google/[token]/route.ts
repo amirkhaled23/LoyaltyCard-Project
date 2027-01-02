@@ -61,10 +61,6 @@ export async function GET(
         slug: String(shopRow.slug),
         brand_color: shopRow.brand_color ? String(shopRow.brand_color) : null,
         logo_url: shopRow.logo_url ? String(shopRow.logo_url) : null,
-        wallet_logo_url: (shopRow as { wallet_logo_url?: string | null })
-          .wallet_logo_url
-          ? String((shopRow as { wallet_logo_url?: string | null }).wallet_logo_url)
-          : null,
         wallet_bg_color: shopRow.wallet_bg_color
           ? String(shopRow.wallet_bg_color)
           : null,

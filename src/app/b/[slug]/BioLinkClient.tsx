@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { logoRadius, parseLogoShape } from "@/lib/logo-shape";
 import {
   cleanWhatsappDigits,
   type ShopBranch,
@@ -22,7 +21,6 @@ export function BioLinkClient({
     slug: string;
     brand_color: string;
     logo_url: string | null;
-    logo_shape?: string | null;
     reward_label: string;
     hours?: string | null;
     address?: string | null;
@@ -39,7 +37,7 @@ export function BioLinkClient({
     ? shop.brand_color
     : "#A8532A";
   const waDigits = cleanWhatsappDigits(growth.shopPhone);
-  const radius = logoRadius(parseLogoShape(shop.logo_shape), 72);
+  const radius = 20;
   const initial = (shop.name || "?").trim().charAt(0);
 
   const rewardSub = ar

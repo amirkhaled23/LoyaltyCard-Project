@@ -6,14 +6,12 @@ import { useLanguage } from "@/lib/i18n";
 export function QrActions({
   joinUrl,
   staffUrl,
-  bioUrl,
   shopName,
   pngUrl,
   fileName,
 }: {
   joinUrl: string;
   staffUrl: string;
-  bioUrl?: string;
   shopName: string;
   pngUrl: string;
   fileName: string;
@@ -21,7 +19,6 @@ export function QrActions({
   const { lang } = useLanguage();
   const [copiedJoin, setCopiedJoin] = useState(false);
   const [copiedStaff, setCopiedStaff] = useState(false);
-  const [copiedBio, setCopiedBio] = useState(false);
   const [shared, setShared] = useState(false);
 
   async function copyText(text: string, onDone: (v: boolean) => void) {
@@ -115,43 +112,6 @@ export function QrActions({
             : "Copy staff link"}
         </button>
       </div>
-      {bioUrl && (
-        <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-[12px] bg-[#FFF8F3] border border-[#A8532A]/25">
-          <div className="min-w-0">
-            <p className="text-[12px] font-semibold text-[#934621]">
-              {lang === "ar"
-                ? "رابط صفحة الـ Bio Link للإنستجرام"
-                : "Instagram Bio Link page"}
-            </p>
-            <p className="text-[12.5px] font-mono text-[#1C1917] truncate" dir="ltr">
-              {bioUrl}
-            </p>
-          </div>
-          <div className="flex gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => void copyText(bioUrl, setCopiedBio)}
-              className="min-h-[40px] px-3 rounded-[10px] bg-white border border-[#EAE4DC] text-[12.5px] font-semibold text-[#1C1917] cursor-pointer hover:bg-[#FBF8F4]"
-            >
-              {copiedBio
-                ? lang === "ar"
-                  ? "اتنسخ ✓"
-                  : "Copied ✓"
-                : lang === "ar"
-                  ? "نسخ"
-                  : "Copy"}
-            </button>
-            <a
-              href={bioUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="min-h-[40px] px-3 rounded-[10px] bg-[#A8532A] text-white text-[12.5px] font-semibold inline-flex items-center"
-            >
-              {lang === "ar" ? "معاينة" : "Open"}
-            </a>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

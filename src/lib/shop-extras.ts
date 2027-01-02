@@ -64,24 +64,6 @@ export interface BirthdayConfig {
   bonus: number;
 }
 
-export type VipTierLevel = "bronze" | "silver" | "gold";
-
-export interface VipTiersConfig {
-  enabled: boolean;
-  silverAt: number;
-  goldAt: number;
-  silverPerk: string;
-  goldPerk: string;
-}
-
-export interface VipTierStatus {
-  level: VipTierLevel;
-  labelAr: string;
-  labelEn: string;
-  perk: string;
-  colors: { bg: string; fg: string; label: string } | null;
-}
-
 export interface ShopGrowthConfig {
   googleReviewUrl: string;
   shopPhone: string;
@@ -90,8 +72,6 @@ export interface ShopGrowthConfig {
   referralEnabled: boolean;
   /** Bonus stamps or points awarded to the referrer when a friend joins. */
   referralBonus: number;
-  /** Optional custom lock-screen message shown when customer is near the shop. */
-  nearbyMessage: string;
 }
 
 export interface ReviewShieldConfig {
@@ -107,21 +87,6 @@ export interface PrivateFeedbackItem {
   comment: string;
   createdAt: string;
   resolved?: boolean;
-}
-
-export type SpinSliceType = "bonus" | "perk" | "none";
-
-export interface SpinWheelSlice {
-  id: string;
-  label: string;
-  type: SpinSliceType;
-  amount: number;
-  color?: string;
-}
-
-export interface SpinWheelConfig {
-  enabled: boolean;
-  slices: SpinWheelSlice[];
 }
 
 export interface HappyHourConfig {
@@ -219,8 +184,6 @@ export function parseShopGrowth(
     menuUrl: cleanHttpsUrl(g.menuUrl),
     referralEnabled: Boolean(g.referralEnabled),
     referralBonus,
-    nearbyMessage:
-      typeof g.nearbyMessage === "string" ? g.nearbyMessage.trim().slice(0, 140) : "",
   };
 }
 
@@ -270,105 +233,6 @@ export function parsePrivateFeedback(cardMessages: unknown): PrivateFeedbackItem
         new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     )
     .slice(0, 100);
-}
-
-export function parseRoiAvgCheckEgp(
-  cardMessages: unknown,
-  stampValueEgp?: number | string | null
-): number {
-  const root = asRecord(cardMessages);
-  const fromJson = Number(root.roiAvgCheckEgp);
-  if (Number.isFinite(fromJson) && fromJson >= 10) {
-    return Math.min(50000, Math.round(fromJson));
-  }
-  const fromCol = stampValueEgp != null ? Number(stampValueEgp) : NaN;
-  if (Number.isFinite(fromCol) && fromCol >= 10) {
-    return Math.min(50000, Math.round(fromCol));
-  }
-  return 150;
-}
-
-const DEFAULT_SLICE_COLORS = [
-  "#A8532A",
-  "#262C36",
-  "#C98963",
-  "#1F7A4D",
-  "#8C3F1E",
-  "#4A5568",
-  "#B5653B",
-  "#1C1917",
-];
-
-export function defaultSpinSlices(
-  defaultUnit: "stamps" | "points" = "stamps"
-): SpinWheelSlice[] {
-  if (defaultUnit === "points") {
-    return [
-      { id: "s1", label: "+15 نقطة هدية 🎉", type: "bonus", amount: 15, color: DEFAULT_SLICE_COLORS[0] },
-      { id: "s2", label: "حظ أوفر المرة الجاية ☕", type: "none", amount: 0, color: DEFAULT_SLICE_COLORS[1] },
-      { id: "s3", label: "+30 نقطة هدية 🔥", type: "bonus", amount: 30, color: DEFAULT_SLICE_COLORS[2] },
-      { id: "s4", label: "خصم 10% على طلبك الجاي 🎁", type: "perk", amount: 0, color: DEFAULT_SLICE_COLORS[3] },
-      { id: "s5", label: "+10 نقط هدية ⭐", type: "bonus", amount: 10, color: DEFAULT_SLICE_COLORS[4] },
-      { id: "s6", label: "إضافة مجانية على مشروبك ✨", type: "perk", amount: 0, color: DEFAULT_SLICE_COLORS[5] },
-    ];
-  }
-  return [
-    { id: "s1", label: "+1 ختم هدية 🎉", type: "bonus", amount: 1, color: DEFAULT_SLICE_COLORS[0] },
-    { id: "s2", label: "حظ أوفر المرة الجاية ☕", type: "none", amount: 0, color: DEFAULT_SLICE_COLORS[1] },
-    { id: "s3", label: "+2 أختام هدية 🔥", type: "bonus", amount: 2, color: DEFAULT_SLICE_COLORS[2] },
-    { id: "s4", label: "خصم 10% على طلبك الجاي 🎁", type: "perk", amount: 0, color: DEFAULT_SLICE_COLORS[3] },
-    { id: "s5", label: "+1 ختم هدية ⭐", type: "bonus", amount: 1, color: DEFAULT_SLICE_COLORS[4] },
-    { id: "s6", label: "إضافة مجانية على مشروبك ✨", type: "perk", amount: 0, color: DEFAULT_SLICE_COLORS[5] },
-  ];
-}
-
-function normalizeSpinSlices(
-  rawList: unknown,
-  defaultUnit: "stamps" | "points"
-): SpinWheelSlice[] {
-  const maxBonus = defaultUnit === "points" ? 200 : 5;
-  if (!Array.isArray(rawList)) return defaultSpinSlices(defaultUnit);
-  const slices: SpinWheelSlice[] = [];
-  for (let i = 0; i < rawList.length && slices.length < 8; i += 1) {
-    const e = asRecord(rawList[i]);
-    const label = typeof e.label === "string" ? e.label.trim().slice(0, 60) : "";
-    if (!label) continue;
-    const type: SpinSliceType =
-      e.type === "bonus" || e.type === "perk" || e.type === "none"
-        ? e.type
-        : "perk";
-    const rawAmt = Number(e.amount);
-    const amount =
-      type === "bonus" && Number.isFinite(rawAmt) && rawAmt >= 1
-        ? Math.min(maxBonus, Math.round(rawAmt))
-        : type === "bonus"
-          ? defaultUnit === "points"
-            ? 10
-            : 1
-          : 0;
-    const color =
-      typeof e.color === "string" && /^#[0-9a-fA-F]{6}$/.test(e.color.trim())
-        ? e.color.trim()
-        : DEFAULT_SLICE_COLORS[slices.length % DEFAULT_SLICE_COLORS.length];
-    const id =
-      typeof e.id === "string" && e.id.trim()
-        ? e.id.trim().slice(0, 32)
-        : `s_${slices.length + 1}`;
-    slices.push({ id, label, type, amount, color });
-  }
-  return slices.length >= 2 ? slices : defaultSpinSlices(defaultUnit);
-}
-
-export function parseSpinWheel(
-  cardMessages: unknown,
-  defaultUnit: "stamps" | "points" = "stamps"
-): SpinWheelConfig {
-  const root = asRecord(cardMessages);
-  const sw = asRecord(root.spinWheel);
-  return {
-    enabled: Boolean(sw.enabled),
-    slices: normalizeSpinSlices(sw.slices, defaultUnit),
-  };
 }
 
 function clampHour(raw: unknown, fallback: number): number {
@@ -586,7 +450,6 @@ export function parseShopBranches(shop: {
   card_messages?: unknown;
   latitude?: number | string | null;
   longitude?: number | string | null;
-  radius_meters?: number | string | null;
   name?: string | null;
 }): ShopBranch[] {
   const root = asRecord(shop.card_messages);
@@ -625,15 +488,13 @@ export function parseShopBranches(shop: {
   const lat = shop.latitude != null ? Number(shop.latitude) : NaN;
   const lng = shop.longitude != null ? Number(shop.longitude) : NaN;
   if (!isValidLatLng(lat, lng)) return [];
-  const growth = parseShopGrowth(shop.card_messages);
   return [
     {
       id: "main",
       name: (shop.name || "Main Branch").trim().slice(0, 60) || "Main Branch",
       latitude: lat,
       longitude: lng,
-      radiusMeters: clampRadius(shop.radius_meters, 150),
-      ...(growth.nearbyMessage ? { nearbyMessage: growth.nearbyMessage } : {}),
+      radiusMeters: 150,
     },
   ];
 }
@@ -673,69 +534,6 @@ export function parseBirthdayConfig(
   };
 }
 
-export function parseVipTiers(
-  cardMessages: unknown,
-  defaultUnit: "stamps" | "points" = "stamps"
-): VipTiersConfig {
-  const root = asRecord(cardMessages);
-  const v = asRecord(root.vip);
-  const defaultSilver = defaultUnit === "points" ? 200 : 10;
-  const defaultGold = defaultUnit === "points" ? 500 : 25;
-  const rawSilver = Number(v.silverAt);
-  const rawGold = Number(v.goldAt);
-  const silverAt =
-    Number.isFinite(rawSilver) && rawSilver >= 1
-      ? Math.min(100000, Math.round(rawSilver))
-      : defaultSilver;
-  const goldAtBase =
-    Number.isFinite(rawGold) && rawGold >= 2
-      ? Math.min(1000000, Math.round(rawGold))
-      : defaultGold;
-  const goldAt = goldAtBase > silverAt ? goldAtBase : silverAt + (defaultUnit === "points" ? 100 : 5);
-  return {
-    enabled: Boolean(v.enabled),
-    silverAt,
-    goldAt,
-    silverPerk:
-      typeof v.silverPerk === "string" ? v.silverPerk.trim().slice(0, 100) : "",
-    goldPerk:
-      typeof v.goldPerk === "string" ? v.goldPerk.trim().slice(0, 100) : "",
-  };
-}
-
-export function resolveVipTier(
-  cfg: VipTiersConfig,
-  lifetimeCount: number
-): VipTierStatus | null {
-  if (!cfg.enabled) return null;
-  const total = Math.max(0, Math.round(Number(lifetimeCount) || 0));
-  if (total >= cfg.goldAt) {
-    return {
-      level: "gold",
-      labelAr: "VIP ذهبي 👑",
-      labelEn: "Gold VIP 👑",
-      perk: cfg.goldPerk,
-      colors: { bg: "#1A150E", fg: "#F7D98C", label: "#D4AF37" },
-    };
-  }
-  if (total >= cfg.silverAt) {
-    return {
-      level: "silver",
-      labelAr: "VIP فضي ⭐",
-      labelEn: "Silver VIP ⭐",
-      perk: cfg.silverPerk,
-      colors: { bg: "#262C36", fg: "#F3F6FA", label: "#B8C4D4" },
-    };
-  }
-  return {
-    level: "bronze",
-    labelAr: "برونزي",
-    labelEn: "Bronze",
-    perk: "",
-    colors: null,
-  };
-}
-
 const BRANCH_SEP = " · ";
 
 export function formatStaffBranch(staff: string, branch?: string | null): string {
@@ -770,11 +568,8 @@ export function mergeCardMessages(
     branches?: ShopBranch[];
     antiFraud?: Partial<AntiFraudConfig>;
     birthday?: Partial<BirthdayConfig>;
-    vip?: Partial<VipTiersConfig>;
     reviewShield?: Partial<ReviewShieldConfig>;
     privateFeedback?: PrivateFeedbackItem[];
-    roiAvgCheckEgp?: number;
-    spinWheel?: Partial<SpinWheelConfig>;
   },
   defaultUnit: "stamps" | "points" = "stamps"
 ): Record<string, unknown> {
@@ -848,35 +643,6 @@ export function mergeCardMessages(
     };
   }
 
-  if (patch.vip) {
-    const prev = parseVipTiers(existing, defaultUnit);
-    const silverAt =
-      patch.vip.silverAt !== undefined
-        ? Math.max(1, Math.min(100000, Math.round(Number(patch.vip.silverAt) || prev.silverAt)))
-        : prev.silverAt;
-    const goldRaw =
-      patch.vip.goldAt !== undefined
-        ? Math.max(2, Math.min(1000000, Math.round(Number(patch.vip.goldAt) || prev.goldAt)))
-        : prev.goldAt;
-    root.vip = {
-      enabled:
-        patch.vip.enabled !== undefined ? Boolean(patch.vip.enabled) : prev.enabled,
-      silverAt,
-      goldAt:
-        goldRaw > silverAt
-          ? goldRaw
-          : silverAt + (defaultUnit === "points" ? 100 : 5),
-      silverPerk:
-        patch.vip.silverPerk !== undefined
-          ? String(patch.vip.silverPerk).trim().slice(0, 100)
-          : prev.silverPerk,
-      goldPerk:
-        patch.vip.goldPerk !== undefined
-          ? String(patch.vip.goldPerk).trim().slice(0, 100)
-          : prev.goldPerk,
-    };
-  }
-
   if (patch.growth) {
     const prev = parseShopGrowth(existing, defaultUnit);
     root.growth = {
@@ -912,10 +678,6 @@ export function mergeCardMessages(
               )
             )
           : prev.referralBonus,
-      nearbyMessage:
-        patch.growth.nearbyMessage !== undefined
-          ? String(patch.growth.nearbyMessage).trim().slice(0, 140)
-          : prev.nearbyMessage,
     };
   }
 
@@ -966,27 +728,6 @@ export function mergeCardMessages(
   if (patch.privateFeedback !== undefined) {
     // Keep at most 100 recent private feedback entries.
     root.privateFeedback = patch.privateFeedback.slice(0, 100);
-  }
-
-  if (patch.roiAvgCheckEgp !== undefined) {
-    const val = Number(patch.roiAvgCheckEgp);
-    if (Number.isFinite(val) && val >= 10) {
-      root.roiAvgCheckEgp = Math.min(50000, Math.round(val));
-    }
-  }
-
-  if (patch.spinWheel) {
-    const prev = parseSpinWheel(existing, defaultUnit);
-    root.spinWheel = {
-      enabled:
-        patch.spinWheel.enabled !== undefined
-          ? Boolean(patch.spinWheel.enabled)
-          : prev.enabled,
-      slices:
-        patch.spinWheel.slices !== undefined
-          ? normalizeSpinSlices(patch.spinWheel.slices, defaultUnit)
-          : prev.slices,
-    };
   }
 
   return root;

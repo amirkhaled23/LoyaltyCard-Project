@@ -11,8 +11,8 @@ interface JoinFormProps {
   slug: string;
   brandColor: string;
   walletEnabled: boolean;
-  /** stamps, points, or both - and when both, the member picks below. */
-  mode: "stamps" | "points" | "both";
+  /** stamps or points. */
+  mode: "stamps" | "points";
   egpPerPoint: number;
   pointsTarget: number;
   stampsTarget: number;
@@ -40,11 +40,6 @@ const copy: Record<
     alreadyTitle: string;
     alreadyBody: string;
     consent: string;
-    cardTypeLabel: string;
-    stampsCard: string;
-    pointsCard: string;
-    stampsCardHint: (n: number, label: string) => string;
-    pointsCardHint: (rate: number, target: number, label: string) => string;
   }
 > = {
   en: {
@@ -65,12 +60,6 @@ const copy: Record<
     alreadyBody:
       "Your card is still yours. Open it from Apple or Google Wallet, or show your mobile number to staff at the counter to reopen it.",
     consent: "By joining, this shop keeps your name, number and visits. Details in",
-    cardTypeLabel: "Which card do you want?",
-    stampsCard: "Stamp card",
-    pointsCard: "Points card",
-    stampsCardHint: (n, label) => `${n} visits and ${label} is yours.`,
-    pointsCardHint: (rate, target, label) =>
-      `1 point for every ${rate} EGP. ${target} points and ${label} is yours.`,
   },
   ar: {
     nameLabel: "اسمك",
@@ -90,12 +79,6 @@ const copy: Record<
     alreadyBody:
       "كارتك زي ما هو. افتحه من محفظة Apple أو Google، أو قول رقم موبايلك للموظف عند الكاشير يفتحهولك.",
     consent: "بالتسجيل، المحل ده بيحتفظ باسمك ورقمك وزياراتك. التفاصيل في",
-    cardTypeLabel: "عايز أنهي كارت؟",
-    stampsCard: "كارت الأختام",
-    pointsCard: "كارت النقاط",
-    stampsCardHint: (n, label) => `${n} زيارة و${label} يبقى ليك.`,
-    pointsCardHint: (rate, target, label) =>
-      `نقطة كل ${rate} جنيه. ${target} نقطة و${label} يبقى ليك.`,
   },
 };
 
@@ -118,10 +101,8 @@ export function JoinForm({
   const [phone, setPhone] = useState("");
   const [birthDay, setBirthDay] = useState("");
   const [birthMonth, setBirthMonth] = useState("");
-  // Only used when the shop offers both cards.
-  const [picked, setPicked] = useState<"stamps" | "points">("stamps");
-  // The card type is settled here once, outside the submit.
-  const cardProgram: "stamps" | "points" = mode === "both" ? picked : mode;
+  // The card type is settled by the shop.
+  const cardProgram: "stamps" | "points" = mode;
   const [loading, setLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{
     name?: string;
@@ -259,42 +240,6 @@ export function JoinForm({
             : "Invited by a friend — join to send them a bonus!"}
         </p>
       )}
-      {mode === "both" && (
-        <div className="space-y-2">
-          <span className="block text-[14px] font-medium text-[#1C1917]">
-            {t.cardTypeLabel}
-          </span>
-          <div className="grid grid-cols-2 gap-2">
-            {(["stamps", "points"] as const).map((option) => {
-              const active = picked === option;
-              return (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => setPicked(option)}
-                  aria-pressed={active}
-                  className="text-right rounded-[16px] border p-3 transition-colors"
-                  style={{
-                    borderColor: active ? brandColor : "#EAE4DC",
-                    backgroundColor: active ? "#FBF8F4" : "#FFFFFF",
-                    boxShadow: active ? `inset 0 0 0 1px ${brandColor}` : undefined,
-                  }}
-                >
-                  <span className="block text-[15px] font-semibold text-[#1C1917]">
-                    {option === "stamps" ? t.stampsCard : t.pointsCard}
-                  </span>
-                  <span className="block text-[12px] leading-snug text-[#57534E] mt-1">
-                    {option === "stamps"
-                      ? t.stampsCardHint(stampsTarget, rewardLabel)
-                      : t.pointsCardHint(egpPerPoint, pointsTarget, rewardLabel)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
       <div>
         <label
           htmlFor="join-name"

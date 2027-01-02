@@ -1,14 +1,13 @@
 /**
  * Two ways to earn the same reward: a stamp per visit, or a point for every few
- * pounds. A shop picks one, or offers both and lets the member choose.
+ * pounds. A shop picks one.
  */
-export type LoyaltyMode = "stamps" | "points" | "both";
+export type LoyaltyMode = "stamps" | "points";
 export type Program = "stamps" | "points";
 
 export function parseMode(raw: unknown): LoyaltyMode {
   const value = String(raw ?? "").trim().toLowerCase();
   if (value === "points") return "points";
-  if (value === "both") return "both";
   return "stamps";
 }
 
@@ -163,15 +162,14 @@ export function convertTierRows(
 }
 
 /**
- * The program a member sees. The shop decides it, and a shop still stored as
- * "both" lets the member's own choice break the tie.
+ * The program a member sees. The shop decides it.
  */
 export function resolveProgram(
   shopModeRaw: unknown,
-  memberProgramRaw: unknown
+  _memberProgramRaw?: unknown
 ): Program {
-  const mode = parseMode(shopModeRaw);
-  return mode === "both" ? parseProgram(memberProgramRaw) : mode;
+  void _memberProgramRaw;
+  return parseMode(shopModeRaw);
 }
 
 /**

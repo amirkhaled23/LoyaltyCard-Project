@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 import { LanguageToggle, useLanguage } from "@/lib/i18n";
-import { logoRadius, type LogoShape } from "@/lib/logo-shape";
 import { JoinForm } from "./JoinForm";
 
 const copy = {
@@ -26,7 +25,6 @@ export function JoinCardClient({
   shop,
   brandColor,
   onBrand,
-  logoShape,
   walletEnabled,
   mode,
   egpPerPoint,
@@ -44,9 +42,8 @@ export function JoinCardClient({
   };
   brandColor: string;
   onBrand: string;
-  logoShape: LogoShape;
   walletEnabled: boolean;
-  mode: "stamps" | "points" | "both";
+  mode: "stamps" | "points";
   egpPerPoint: number;
   pointsTarget: number;
   stampsTarget: number;
@@ -112,7 +109,7 @@ export function JoinCardClient({
                   style={{
                     width: 56,
                     height: 56,
-                    borderRadius: logoRadius(logoShape, 56),
+                    borderRadius: 16,
                   }}
                 />
               ) : (
@@ -121,7 +118,7 @@ export function JoinCardClient({
                   style={{
                     width: 56,
                     height: 56,
-                    borderRadius: logoRadius(logoShape, 56),
+                    borderRadius: 16,
                     backgroundColor: brandColor,
                     color: onBrand,
                     fontSize: 24,

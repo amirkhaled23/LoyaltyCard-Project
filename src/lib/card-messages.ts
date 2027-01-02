@@ -504,16 +504,3 @@ export function birthdayDefaultMessage(opts: {
   }
   return `كل سنة وإنت طيب يا ${name || "جميل"}! 🎂🎉 عيد ميلادك علينا في ${opts.shopName}${opts.bonusText ? ` — ${opts.bonusText}` : ""} تعالى احتفل معانا! ${accent}`;
 }
-
-export function vipUpgradeMessage(opts: {
-  shopName: string;
-  tierLabel: string;
-  perk?: string;
-  lang?: "ar" | "en";
-}): string {
-  const lang = opts.lang === "en" ? "en" : "ar";
-  if (lang === "en") {
-    return `Level up! 👑 You reached ${opts.tierLabel} at ${opts.shopName}!${opts.perk ? ` Perk: ${opts.perk} ✨` : ""}`;
-  }
-  return `يا جامد! 👑 اترقّيت رسمي لمستوى ${opts.tierLabel} في ${opts.shopName}!${opts.perk ? ` ميزتك: ${opts.perk} 🔥` : ""}`;
-}

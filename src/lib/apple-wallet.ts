@@ -37,8 +37,6 @@ import {
   parseNotificationLang,
   parseShopBranches,
   parseShopGrowth,
-  parseVipTiers,
-  resolveVipTier,
 } from "./shop-extras";
 import {
   nearbyDefaultMessage,
@@ -58,7 +56,6 @@ export interface AppleWalletShop {
   slug: string;
   brand_color?: string | null;
   logo_url?: string | null;
-  wallet_logo_url?: string | null;
   wallet_bg_color?: string | null;
   wallet_fg_color?: string | null;
   wallet_label_color?: string | null;
@@ -73,7 +70,6 @@ export interface AppleWalletShop {
   points_target?: number | null;
   latitude?: number | string | null;
   longitude?: number | string | null;
-  radius_meters?: number | string | null;
   hours?: string | null;
   address?: string | null;
   location_message?: string | null;
@@ -423,9 +419,6 @@ export function buildApplePassJson(params: {
   const phoneCode = memberCodeFromPhone(member.phone);
   const growth = parseShopGrowth(shop.card_messages, program);
   const notifLang = parseNotificationLang(shop.card_messages);
-  const vipCfg = parseVipTiers(shop.card_messages, program);
-  const lifetimeCount = Math.max(count, Number(member.lifetime_stamps ?? 0) || 0);
-  const vipStatus = resolveVipTier(vipCfg, lifetimeCount);
   const waDigits = cleanWhatsappDigits(growth.shopPhone);
   const shopAddress = (shop.address || shop.location_message || "").trim();
   const shopHours = (shop.hours || "").trim();
@@ -451,14 +444,6 @@ export function buildApplePassJson(params: {
       changeMessage: "%@",
     },
   ];
-
-  if (vipStatus && vipStatus.perk) {
-    backFields.push({
-      key: "vipPerk",
-      label: notifLang === "ar" ? "ميزة الـ VIP" : "VIP PERK",
-      value: vipStatus.perk,
-    });
-  }
 
   if (growth.googleReviewUrl) {
     backFields.push({
@@ -515,9 +500,9 @@ export function buildApplePassJson(params: {
     value: cardUrl,
   });
 
-  const effectiveBg = vipStatus?.colors?.bg ?? design.bg;
-  const effectiveFg = vipStatus?.colors?.fg ?? design.fg;
-  const effectiveLabel = vipStatus?.colors?.label ?? design.label;
+  const effectiveBg = design.bg;
+  const effectiveFg = design.fg;
+  const effectiveLabel = design.label;
 
   const secondaryFields: Record<string, unknown>[] = [
     {
@@ -531,13 +516,6 @@ export function buildApplePassJson(params: {
       value: member.name || "Member",
     },
   ];
-  if (vipStatus && vipStatus.level !== "bronze") {
-    secondaryFields.push({
-      key: "vip",
-      label: "VIP",
-      value: notifLang === "ar" ? vipStatus.labelAr : vipStatus.labelEn,
-    });
-  }
 
   const passJson: Record<string, unknown> = {
     formatVersion: 1,
@@ -588,7 +566,6 @@ export function buildApplePassJson(params: {
       longitude: b.longitude,
       relevantText:
         b.nearbyMessage ||
-        growth.nearbyMessage ||
         nearbyDefaultMessage({
           shopName: shop.name,
           rewardLabel,
@@ -620,25 +597,15 @@ export async function generateApplePass(params: {
 
   const publicOrigin = getPublicSiteUrl();
   const design = walletDesign(params.shop);
-  const program = resolveProgram(params.shop.loyalty_mode, params.member.program);
-  const count =
-    program === "points"
-      ? Math.max(0, Math.round(Number(params.member.points ?? 0) || 0))
-      : Math.max(0, Math.round(Number(params.member.stamps ?? 0) || 0));
-  const vipStatus = resolveVipTier(
-    parseVipTiers(params.shop.card_messages, program),
-    Math.max(count, Number(params.member.lifetime_stamps ?? 0) || 0)
-  );
-  const effectiveBg = vipStatus?.colors?.bg ?? design.bg;
+  const effectiveBg = design.bg;
   const passJson = buildApplePassJson(params);
   const passJsonBuf = Buffer.from(JSON.stringify(passJson), "utf8");
 
   const files = new Map<string, Buffer>();
   files.set("pass.json", passJsonBuf);
 
-  const customLogoUrl = (params.shop.wallet_logo_url || params.shop.logo_url || "").trim();
+  const customLogoUrl = (params.shop.logo_url || "").trim();
   const designFingerprint = [
-    params.shop.wallet_logo_url || "",
     params.shop.logo_url || "",
     params.shop.wallet_strip_url || "",
     String(params.shop.strip_focus_x ?? ""),
@@ -949,7 +916,6 @@ function normalizeShopRow(raw: Record<string, unknown>): AppleWalletShop {
     slug: String(raw.slug ?? ""),
     brand_color: raw.brand_color ? String(raw.brand_color) : null,
     logo_url: raw.logo_url ? String(raw.logo_url) : null,
-    wallet_logo_url: raw.wallet_logo_url ? String(raw.wallet_logo_url) : null,
     wallet_bg_color: raw.wallet_bg_color ? String(raw.wallet_bg_color) : null,
     wallet_fg_color: raw.wallet_fg_color ? String(raw.wallet_fg_color) : null,
     wallet_label_color: raw.wallet_label_color ? String(raw.wallet_label_color) : null,
@@ -964,7 +930,6 @@ function normalizeShopRow(raw: Record<string, unknown>): AppleWalletShop {
     points_target: raw.points_target != null ? Number(raw.points_target) : null,
     latitude: raw.latitude != null ? Number(raw.latitude) : null,
     longitude: raw.longitude != null ? Number(raw.longitude) : null,
-    radius_meters: raw.radius_meters != null ? Number(raw.radius_meters) : null,
     hours: raw.hours ? String(raw.hours) : null,
     address: raw.address ? String(raw.address) : null,
     location_message: raw.location_message ? String(raw.location_message) : null,

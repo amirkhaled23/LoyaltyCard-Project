@@ -137,16 +137,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "المحل ده مش موجود" }, { status: 404 });
   }
 
-  // The shop decides what it offers; when it offers both, the member picks.
+  // The shop decides what it offers.
   // Its own query: a database without the points migration is a stamp shop.
   const { data: modeRow } = await admin
     .from("shops")
     .select("loyalty_mode")
     .eq("id", shop.id)
     .maybeSingle();
-  const mode = parseMode(modeRow?.loyalty_mode);
-  const program: Program =
-    mode === "both" ? parseProgram(parsed.data.program) : mode;
+  const program: Program = parseMode(modeRow?.loyalty_mode);
 
   // Is this number already a member here?
   const { data: existingMember } = await admin
@@ -241,7 +239,7 @@ export async function POST(request: Request) {
         .maybeSingle();
       const growth = parseShopGrowth(
         shopExtras?.card_messages,
-        mode === "points" ? "points" : "stamps"
+        program === "points" ? "points" : "stamps"
       );
       const notifLang = parseNotificationLang(shopExtras?.card_messages);
       if (growth.referralEnabled && growth.referralBonus > 0) {
@@ -259,7 +257,7 @@ export async function POST(request: Request) {
             .eq("member_id", referrer.id)
             .eq("staff_label", "referral");
           if ((priorRefs ?? 0) < 20) {
-            const refProgram = resolveProgram(mode, referrer.program);
+            const refProgram = resolveProgram(program, referrer.program);
             const pointsTarget = parsePointsTarget(shopExtras?.points_target);
             if (refProgram === "points") {
               const prevPts = Math.max(0, Number(referrer.points ?? 0) || 0);
@@ -307,7 +305,7 @@ export async function POST(request: Request) {
                       reward_target: shop.reward_target,
                       reward_label: shop.reward_label,
                       reward_tiers: shopExtras?.reward_tiers,
-                      loyalty_mode: mode,
+                      loyalty_mode: program,
                       points_target: pointsTarget,
                       latitude: shopExtras?.latitude ?? null,
                       longitude: shopExtras?.longitude ?? null,
@@ -383,7 +381,7 @@ export async function POST(request: Request) {
                       reward_target: shop.reward_target,
                       reward_label: shop.reward_label,
                       reward_tiers: shopExtras?.reward_tiers,
-                      loyalty_mode: mode,
+                      loyalty_mode: program,
                       points_target: pointsTarget,
                       latitude: shopExtras?.latitude ?? null,
                       longitude: shopExtras?.longitude ?? null,

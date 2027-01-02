@@ -155,13 +155,11 @@ const updateShopSchema = z.object({
     .optional(),
   latitude: z.number().min(-90).max(90).nullable().optional(),
   longitude: z.number().min(-180).max(180).nullable().optional(),
-  radius_meters: z.coerce.number().int().min(50).max(20000).nullable().optional(),
   comeback_enabled: z.boolean().optional(),
   comeback_days: z.coerce.number().int().min(7).max(120).optional(),
   comeback_message: z.string().trim().max(300).optional().or(z.literal("")),
   stamp_shape: z.string().trim().max(24).optional(),
-  logo_shape: z.enum(["square", "rounded", "circle"]).optional(),
-  loyalty_mode: z.enum(["stamps", "points", "both"]).optional(),
+  loyalty_mode: z.enum(["stamps", "points"]).optional(),
   egp_per_point: z.coerce.number().min(1).max(10000).optional(),
   points_target: z.coerce.number().int().min(10).max(1000000).optional(),
   growth: z
@@ -172,7 +170,6 @@ const updateShopSchema = z.object({
       menuUrl: z.string().trim().max(300).optional().or(z.literal("")),
       referralEnabled: z.boolean().optional(),
       referralBonus: z.coerce.number().int().min(1).max(500).optional(),
-      nearbyMessage: z.string().trim().max(140).optional().or(z.literal("")),
     })
     .optional(),
   happyHour: z
@@ -222,36 +219,9 @@ const updateShopSchema = z.object({
       bonus: z.coerce.number().int().min(0).max(500).optional(),
     })
     .optional(),
-  vip: z
-    .object({
-      enabled: z.boolean().optional(),
-      silverAt: z.coerce.number().int().min(1).max(100000).optional(),
-      goldAt: z.coerce.number().int().min(2).max(1000000).optional(),
-      silverPerk: z.string().trim().max(100).optional().or(z.literal("")),
-      goldPerk: z.string().trim().max(100).optional().or(z.literal("")),
-    })
-    .optional(),
   reviewShield: z
     .object({
       enabled: z.boolean().optional(),
-    })
-    .optional(),
-  roiAvgCheckEgp: z.coerce.number().min(10).max(50000).optional(),
-  spinWheel: z
-    .object({
-      enabled: z.boolean().optional(),
-      slices: z
-        .array(
-          z.object({
-            id: z.string().max(32).optional(),
-            label: z.string().trim().max(60),
-            type: z.enum(["bonus", "perk", "none"]),
-            amount: z.coerce.number().int().min(0).max(200).optional(),
-            color: z.string().max(16).optional(),
-          })
-        )
-        .max(8)
-        .optional(),
     })
     .optional(),
 });
@@ -339,9 +309,6 @@ export async function PATCH(request: Request) {
   if (parsed.data.longitude !== undefined) {
     updates.longitude = parsed.data.longitude;
   }
-  if (parsed.data.radius_meters !== undefined) {
-    updates.radius_meters = parsed.data.radius_meters;
-  }
   if (parsed.data.comeback_enabled !== undefined) {
     updates.comeback_enabled = parsed.data.comeback_enabled;
   }
@@ -354,9 +321,6 @@ export async function PATCH(request: Request) {
   if (parsed.data.stamp_shape !== undefined) {
     updates.stamp_shape = parsed.data.stamp_shape;
   }
-  if (parsed.data.logo_shape !== undefined) {
-    updates.logo_shape = parsed.data.logo_shape;
-  }
   if (parsed.data.loyalty_mode !== undefined) {
     updates.loyalty_mode = parsed.data.loyalty_mode;
   }
@@ -365,9 +329,6 @@ export async function PATCH(request: Request) {
   }
   if (parsed.data.points_target !== undefined) {
     updates.points_target = parsed.data.points_target;
-  }
-  if (parsed.data.roiAvgCheckEgp !== undefined) {
-    updates.stamp_value_egp = Math.round(parsed.data.roiAvgCheckEgp);
   }
 
   let normalizedBranches:
@@ -397,7 +358,6 @@ export async function PATCH(request: Request) {
     if (normalizedBranches.length > 0) {
       updates.latitude = normalizedBranches[0].latitude;
       updates.longitude = normalizedBranches[0].longitude;
-      updates.radius_meters = normalizedBranches[0].radiusMeters;
     } else {
       updates.latitude = null;
       updates.longitude = null;
@@ -413,10 +373,7 @@ export async function PATCH(request: Request) {
     normalizedBranches !== undefined ||
     parsed.data.antiFraud ||
     parsed.data.birthday ||
-    parsed.data.vip ||
-    parsed.data.reviewShield ||
-    parsed.data.roiAvgCheckEgp !== undefined ||
-    parsed.data.spinWheel
+    parsed.data.reviewShield
   ) {
     const { data: existingExtras } = await adminReader
       .from("shops")
@@ -433,21 +390,7 @@ export async function PATCH(request: Request) {
         branches: normalizedBranches,
         antiFraud: parsed.data.antiFraud,
         birthday: parsed.data.birthday,
-        vip: parsed.data.vip,
         reviewShield: parsed.data.reviewShield,
-        roiAvgCheckEgp: parsed.data.roiAvgCheckEgp,
-        spinWheel: parsed.data.spinWheel
-          ? {
-              enabled: parsed.data.spinWheel.enabled,
-              slices: parsed.data.spinWheel.slices?.map((s, i) => ({
-                id: s.id || `s_${i + 1}`,
-                label: s.label,
-                type: s.type,
-                amount: s.amount ?? 0,
-                color: s.color,
-              })),
-            }
-          : undefined,
       },
       nextMode
     );
@@ -528,16 +471,13 @@ export async function PATCH(request: Request) {
       delete updates.reward_tiers;
       delete updates.latitude;
       delete updates.longitude;
-      delete updates.radius_meters;
       delete updates.comeback_enabled;
       delete updates.comeback_days;
       delete updates.comeback_message;
       delete updates.stamp_shape;
-      delete updates.logo_shape;
       delete updates.loyalty_mode;
       delete updates.egp_per_point;
       delete updates.points_target;
-      delete updates.stamp_value_egp;
     }
     ({ data: savedRows, error } = await writer
       .from("shops")
@@ -583,9 +523,6 @@ export async function PATCH(request: Request) {
           slug: String(freshShop.slug),
           brand_color: freshShop.brand_color ? String(freshShop.brand_color) : null,
           logo_url: freshShop.logo_url ? String(freshShop.logo_url) : null,
-          wallet_logo_url: freshShop.wallet_logo_url
-            ? String(freshShop.wallet_logo_url)
-            : null,
           wallet_bg_color: freshShop.wallet_bg_color
             ? String(freshShop.wallet_bg_color)
             : null,

@@ -34,12 +34,6 @@ export default async function ProgramsPage({
         initialTab={initialTab}
         shop={{
           id: loaded.shop.id,
-          name: loaded.shop.name,
-          slug: loaded.shop.slug,
-          brand_color: loaded.shop.brand_color,
-          logo_url: loaded.shop.logo_url,
-          reward_target: loaded.shop.reward_target,
-          reward_label: loaded.shop.reward_label,
         }}
         unit={unit}
         happyHour={parseHappyHour(loaded.shop.card_messages)}

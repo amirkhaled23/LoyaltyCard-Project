@@ -6,9 +6,7 @@ import { revealField } from "@/lib/reveal";
 import { ShopSettingsTabs, type SettingsTabKey } from "./ShopSettingsTabs";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/lib/i18n";
-import { LogoutButton } from "@/components/LogoutButton";
 import { mapAuthError } from "@/lib/auth-errors";
-import { logoRadius, parseLogoShape, type LogoShape } from "@/lib/logo-shape";
 import {
   BUSINESS_CATEGORIES,
   nextCronRunIso,
@@ -49,10 +47,8 @@ interface ShopSettings {
   hours?: string | null;
   reward_tiers?: unknown;
   stamp_shape?: string | null;
-  logo_shape?: string | null;
   latitude?: number | string | null;
   longitude?: number | string | null;
-  radius_meters?: number | string | null;
   comeback_enabled?: boolean | null;
   comeback_days?: number | string | null;
   comeback_message?: string | null;
@@ -141,7 +137,6 @@ export function SettingsForm({
     card_messages: shop.card_messages,
     latitude: shop.latitude,
     longitude: shop.longitude,
-    radius_meters: shop.radius_meters,
     name: shop.name,
   });
 
@@ -274,7 +269,7 @@ export function SettingsForm({
             latitude: "",
             longitude: "",
             radiusMeters: "150",
-            nearbyMessage: initialGrowth.nearbyMessage || "",
+            nearbyMessage: "",
             mapsInput: "",
           },
         ]
@@ -291,7 +286,6 @@ export function SettingsForm({
   const [bioCopied, setBioCopied] = useState(false);
   const [referralEnabled, setReferralEnabled] = useState(initialGrowth.referralEnabled);
   const [referralBonus, setReferralBonus] = useState(String(initialGrowth.referralBonus));
-  const [nearbyMessage, setNearbyMessage] = useState(initialGrowth.nearbyMessage);
   const [latitude, setLatitude] = useState(
     shop.latitude !== null && shop.latitude !== undefined && Number.isFinite(Number(shop.latitude))
       ? String(shop.latitude)
@@ -301,13 +295,6 @@ export function SettingsForm({
     shop.longitude !== null && shop.longitude !== undefined && Number.isFinite(Number(shop.longitude))
       ? String(shop.longitude)
       : ""
-  );
-  const [radiusMeters, setRadiusMeters] = useState(
-    shop.radius_meters !== null &&
-      shop.radius_meters !== undefined &&
-      Number.isFinite(Number(shop.radius_meters))
-      ? String(Math.round(Number(shop.radius_meters)))
-      : "150"
   );
   const [mapsInput, setMapsInput] = useState("");
   const [locBusy, setLocBusy] = useState(false);
@@ -323,6 +310,7 @@ export function SettingsForm({
   const [comebackMessage, setComebackMessage] = useState(
     shop.comeback_message ? String(shop.comeback_message) : ""
   );
+  const [comebackTestOpen, setComebackTestOpen] = useState(false);
   const [testQuery, setTestQuery] = useState("");
   const [testBusy, setTestBusy] = useState(false);
   const [testResult, setTestResult] = useState<{
@@ -488,11 +476,6 @@ export function SettingsForm({
   // circle is drawn.
   const [stampShape, setStampShape] = useState(() =>
     isRewardIcon(shop.stamp_shape) ? String(shop.stamp_shape) : DEFAULT_REWARD_ICON
-  );
-  // The outline the owner picked for the logo, at the crop step. It travels
-  // with the logo to every surface.
-  const [logoShape, setLogoShape] = useState<LogoShape>(() =>
-    parseLogoShape(shop.logo_shape)
   );
   const [tiers, setTiers] = useState<{ at: string; label: string }[]>(() => {
     // Whatever is stored - objects, [stamps, label] pairs, strings, nulls -
@@ -895,7 +878,6 @@ export function SettingsForm({
               reward_label: rewardLabel.trim(),
               reward_tiers: cleanTiers,
               stamp_shape: isRewardIcon(stampShape) ? stampShape : DEFAULT_REWARD_ICON,
-              logo_shape: logoShape,
               loyalty_mode: mode,
               egp_per_point:
                 egpPerPoint.trim() === "" ? 10 : Number(egpPerPoint),
@@ -969,11 +951,6 @@ export function SettingsForm({
                 branches[0]?.longitude.trim() && Number.isFinite(Number(branches[0].longitude))
                   ? Number(branches[0].longitude)
                   : null,
-              radius_meters:
-                branches[0]?.radiusMeters.trim() &&
-                Number.isFinite(Number(branches[0].radiusMeters))
-                  ? Math.max(50, Math.min(1000, Math.round(Number(branches[0].radiusMeters))))
-                  : 150,
               reviewShield: {
                 enabled: reviewShieldEnabled,
               },
@@ -991,7 +968,6 @@ export function SettingsForm({
                       Math.round(Number(referralBonus) || 1)
                     )
                   ),
-                nearbyMessage: (branches[0]?.nearbyMessage || nearbyMessage).trim(),
               },
             }
           : {}),
@@ -1238,8 +1214,8 @@ export function SettingsForm({
               </h3>
               <p className="text-[12.5px] text-[#57534E]">
                 {lang === "ar"
-                  ? "اللغة المستخدمة في إشعارات الختم والمكافأة واللوكيشن وعيد الميلاد والـ VIP."
-                  : "Language for automatic stamp, reward, nearby, birthday, and VIP Wallet alerts."}
+                  ? "اللغة المستخدمة في إشعارات الختم والمكافأة واللوكيشن وعيد الميلاد."
+                  : "Language for automatic stamp, reward, nearby, and birthday Wallet alerts."}
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1493,35 +1469,16 @@ export function SettingsForm({
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        dir="ltr"
-                        value={branch.latitude}
-                        onChange={(e) =>
-                          updateBranch(idx, { latitude: e.target.value })
-                        }
-                        placeholder="Lat: 30.293100"
-                        className="w-full h-[40px] px-3 rounded-[10px] border border-[#EAE4DC] bg-[#FBF8F4] text-[12.5px] tabular-nums"
-                      />
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        dir="ltr"
-                        value={branch.longitude}
-                        onChange={(e) =>
-                          updateBranch(idx, { longitude: e.target.value })
-                        }
-                        placeholder="Lng: 31.741800"
-                        className="w-full h-[40px] px-3 rounded-[10px] border border-[#EAE4DC] bg-[#FBF8F4] text-[12.5px] tabular-nums"
-                      />
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <label className="text-[12.5px] font-medium text-[#57534E] shrink-0">
+                        {lang === "ar" ? "نطاق إشعار القرب:" : "Nearby alert radius:"}
+                      </label>
                       <select
                         value={branch.radiusMeters}
                         onChange={(e) =>
                           updateBranch(idx, { radiusMeters: e.target.value })
                         }
-                        className="w-full h-[40px] px-3 rounded-[10px] border border-[#EAE4DC] bg-[#FBF8F4] text-[12.5px]"
+                        className="w-full sm:w-[200px] h-[40px] px-3 rounded-[10px] border border-[#EAE4DC] bg-[#FBF8F4] text-[12.5px]"
                       >
                         <option value="100">{lang === "ar" ? "100 متر" : "100 m"}</option>
                         <option value="150">{lang === "ar" ? "150 متر (موصى به)" : "150 m (Rec)"}</option>
@@ -1885,15 +1842,90 @@ export function SettingsForm({
             {lang === "ar" ? "التشغيل القادم" : "Next run"}:{" "}
             {formatAutoRun(nextCronRunIso("comeback"))}
           </p>
-          <label className="inline-flex min-h-[44px] items-center gap-2.5 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={comebackEnabled}
-              onChange={(e) => setComebackEnabled(e.target.checked)}
-              className="w-[18px] h-[18px] accent-[#A8532A]"
-            />
-            <span className="text-[13px] font-semibold">{t.comebackToggle}</span>
-          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="inline-flex min-h-[44px] items-center gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={comebackEnabled}
+                onChange={(e) => setComebackEnabled(e.target.checked)}
+                className="w-[18px] h-[18px] accent-[#A8532A]"
+              />
+              <span className="text-[13px] font-semibold">{t.comebackToggle}</span>
+            </label>
+            <button
+              type="button"
+              onClick={() => setComebackTestOpen((prev) => !prev)}
+              className="min-h-[40px] px-3.5 rounded-[10px] border border-[#EAE4DC] bg-[#FBF8F4] hover:bg-[#F3EFEA] text-[12.5px] font-semibold text-[#1C1917] cursor-pointer"
+            >
+              {lang === "ar" ? "إرسال تجربة" : "Send a test"}
+            </button>
+          </div>
+          {comebackTestOpen && (
+            <div className="rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] p-3 space-y-2">
+              <p className="text-[12px] text-[#57534E]">{t.comebackTestHint}</p>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  dir="auto"
+                  value={testQuery}
+                  onChange={(e) => setTestQuery(e.target.value)}
+                  placeholder={t.comebackTestPlaceholder}
+                  className="w-full sm:flex-1 min-w-0 min-h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => void sendTest()}
+                  disabled={testBusy || !testQuery.trim()}
+                  className="h-[44px] px-4 rounded-[12px] bg-[#1C1917] text-white text-[13px] font-semibold disabled:opacity-50 shrink-0 cursor-pointer"
+                >
+                  {testBusy ? t.comebackSending : lang === "ar" ? "ابعت التجربة" : "Send test"}
+                </button>
+              </div>
+              {testResult?.kind === "multiple" && (
+                <div className="space-y-1.5">
+                  <p className="text-[12px] text-[#57534E]">{t.comebackPick}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {(testResult.options || []).map((option) => (
+                      <button
+                        key={option.id}
+                        type="button"
+                        onClick={() => void sendTest(option.id)}
+                        className="h-9 px-3 rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-semibold cursor-pointer"
+                      >
+                        {option.name || "—"}
+                        {option.phone_last4 ? ` · ${option.phone_last4}` : ""}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {testResult && testResult.kind !== "multiple" && (
+                <p
+                  className={`text-[12px] font-medium ${
+                    testResult.kind === "ok" ? "text-emerald-700" : "text-[#C0362C]"
+                  }`}
+                  dir="auto"
+                  role="status"
+                >
+                  {testResult.text}
+                </p>
+              )}
+              {testResult?.kind === "ok" &&
+                delivery &&
+                (delivery.apple?.status === "FAILED" ||
+                  delivery.google?.status === "FAILED") && (
+                  <p className="text-[12px] font-medium text-[#C0362C]" dir="auto">
+                    {t.deliveryFailed}
+                    {delivery.apple?.status === "FAILED" && delivery.apple?.error
+                      ? ` · Apple: ${delivery.apple.error}`
+                      : ""}
+                    {delivery.google?.status === "FAILED" && delivery.google?.error
+                      ? ` · Google: ${delivery.google.error}`
+                      : ""}
+                  </p>
+                )}
+            </div>
+          )}
           <div>
             <label className="block text-[12px] text-[#57534E] mb-1">
               {t.comebackDays}
@@ -1920,72 +1952,6 @@ export function SettingsForm({
               className="w-full min-w-0 px-3.5 py-2.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[14px] leading-6 resize-y"
             />
             <p className="mt-1 text-[12px] text-[#57534E]">{t.comebackMessageHint}</p>
-          </div>
-          <div className="pt-1 space-y-1.5">
-            <label className="block text-[12px] text-[#57534E]">
-              {t.comebackTestHint}
-            </label>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="text"
-                dir="auto"
-                value={testQuery}
-                onChange={(e) => setTestQuery(e.target.value)}
-                placeholder={t.comebackTestPlaceholder}
-                className="w-full sm:flex-1 min-w-0 min-h-[44px] px-3 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4]"
-              />
-              <button
-                type="button"
-                onClick={() => void sendTest()}
-                disabled={testBusy || !testQuery.trim()}
-                className="h-[44px] px-4 rounded-[12px] bg-[#1C1917] text-white text-[13px] font-semibold disabled:opacity-50 shrink-0"
-              >
-                {testBusy ? t.comebackSending : t.comebackTest}
-              </button>
-            </div>
-            {testResult?.kind === "multiple" && (
-              <div className="space-y-1.5">
-                <p className="text-[12px] text-[#57534E]">{t.comebackPick}</p>
-                <div className="flex flex-wrap gap-2">
-                  {(testResult.options || []).map((option) => (
-                    <button
-                      key={option.id}
-                      type="button"
-                      onClick={() => void sendTest(option.id)}
-                      className="h-9 px-3 rounded-[10px] border border-[#EAE4DC] bg-white text-[13px] font-semibold"
-                    >
-                      {option.name || "—"}
-                      {option.phone_last4 ? ` · ${option.phone_last4}` : ""}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            {testResult && testResult.kind !== "multiple" && (
-              <p
-                className={`text-[12px] font-medium ${
-                  testResult.kind === "ok" ? "text-[#1C1917]" : "text-[#C0362C]"
-                }`}
-                dir="auto"
-                role="status"
-              >
-                {testResult.text}
-              </p>
-            )}
-            {testResult?.kind === "ok" &&
-              delivery &&
-              (delivery.apple?.status === "FAILED" ||
-                delivery.google?.status === "FAILED") && (
-                <p className="text-[12px] font-medium text-[#C0362C]" dir="auto">
-                  {t.deliveryFailed}
-                  {delivery.apple?.status === "FAILED" && delivery.apple?.error
-                    ? ` · Apple: ${delivery.apple.error}`
-                    : ""}
-                  {delivery.google?.status === "FAILED" && delivery.google?.error
-                    ? ` · Google: ${delivery.google.error}`
-                    : ""}
-                </p>
-              )}
           </div>
         </div>
 
@@ -2026,9 +1992,7 @@ export function SettingsForm({
               onClick={() => setBdayTestOpen((prev) => !prev)}
               className="min-h-[40px] px-3.5 rounded-[10px] border border-[#EAE4DC] bg-[#FBF8F4] hover:bg-[#F3EFEA] text-[12.5px] font-semibold text-[#1C1917] cursor-pointer"
             >
-              {lang === "ar"
-                ? "ابعت تجربة لرسالة عيد الميلاد"
-                : "Send a test birthday message"}
+              {lang === "ar" ? "إرسال تجربة" : "Send a test"}
             </button>
           </div>
           {bdayTestOpen && (
@@ -2192,12 +2156,9 @@ export function SettingsForm({
 
       {/* Owner Account */}
       <section className="bg-white rounded-[22px] p-6 border border-[#EAE4DC] space-y-6">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="font-display text-[17px] font-bold text-[#1C1917]">
-            {t.accountSection}
-          </h2>
-          <LogoutButton />
-        </div>
+        <h2 className="font-display text-[17px] font-bold text-[#1C1917]">
+          {t.accountSection}
+        </h2>
 
         <form onSubmit={handleUpdateEmail} noValidate className="space-y-3">
           <div>

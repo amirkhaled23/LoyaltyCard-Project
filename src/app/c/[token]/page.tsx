@@ -5,7 +5,7 @@ import { qrSvgFor } from "@/lib/qr-svg";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getSiteUrl, getMissingEnvVars } from "@/lib/env";
 import { assertCleanUrl } from "@/lib/links";
-import { parseMode, parseProgram, parsePointsTarget } from "@/lib/loyalty";
+import { parseMode, parsePointsTarget } from "@/lib/loyalty";
 import { readGiftsTakenForToken } from "@/lib/gifts";
 import { CARD_LANG_COOKIE, LanguageProvider, type Language } from "@/lib/i18n";
 import { isGoogleWalletEnabled } from "@/lib/google-wallet";
@@ -13,9 +13,6 @@ import { isAppleWalletVerified } from "@/lib/apple-wallet";
 import {
   parseReviewShield,
   parseShopGrowth,
-  parseSpinWheel,
-  parseVipTiers,
-  resolveVipTier,
 } from "@/lib/shop-extras";
 import { SetupScreen } from "@/components/SetupScreen";
 import { CardView } from "./CardView";
@@ -45,7 +42,6 @@ type ShopRow = {
   reward_tiers?: unknown;
   latitude?: number | string | null;
   longitude?: number | string | null;
-  radius_meters?: number | string | null;
   card_messages?: unknown;
 };
 
@@ -141,11 +137,8 @@ export default async function CardPage({
     : extraRow?.shops ?? {};
 
   // The card type belongs to the shop: when the owner switches, every member
-  // switches with him. A shop still stored as "both" keeps each member's own
-  // choice as the tiebreak.
-  const shopMode = parseMode((shopRow as { loyalty_mode?: unknown }).loyalty_mode);
-  const program =
-    shopMode === "both" ? parseProgram(extraRow?.program) : shopMode;
+  // switches with him.
+  const program = parseMode((shopRow as { loyalty_mode?: unknown }).loyalty_mode);
   const points = Number(extraRow?.points ?? 0) || 0;
   const pointsTarget = parsePointsTarget(
     (shopRow as { points_target?: unknown }).points_target
@@ -154,35 +147,7 @@ export default async function CardPage({
   const shopAddress = (shopRow.address || shopRow.location_message || "").trim();
   const growth = parseShopGrowth(shopRow.card_messages, program);
   const reviewShield = parseReviewShield(shopRow.card_messages);
-  const spinWheel = parseSpinWheel(shopRow.card_messages, program);
-  let spinAlreadyUsed = false;
-  let spinWonLabel: string | null = null;
-  if (spinWheel.enabled && extraRow?.id) {
-    const { data: spinEvent } = await admin
-      .from("stamp_events")
-      .select("staff_label")
-      .eq("member_id", extraRow.id)
-      .eq("idempotency_key", `spin:${extraRow.id}`)
-      .maybeSingle();
-    if (spinEvent) {
-      spinAlreadyUsed = true;
-      const rawLabel = typeof spinEvent.staff_label === "string" ? spinEvent.staff_label : "";
-      const match = rawLabel.match(/^spin:(bonus|perk|none):(.*)$/);
-      if (match && match[1] === "perk" && match[2].trim()) {
-        spinWonLabel = match[2].trim();
-      }
-    }
-  }
-  const activeCount = program === "points" ? points : Number(state.stamps ?? 0) || 0;
-  const vipStatus = resolveVipTier(
-    parseVipTiers(shopRow.card_messages, program),
-    Math.max(activeCount, Math.round(Number(extraRow?.lifetime_stamps ?? 0) || 0))
-  );
   const rewardTiers = parseTiers(shopRow.reward_tiers);
-  const logoShape =
-    typeof (shopRow as { logo_shape?: unknown }).logo_shape === "string"
-      ? String((shopRow as { logo_shape?: unknown }).logo_shape)
-      : undefined;
   const stampShape =
     typeof (shopRow as { stamp_shape?: unknown }).stamp_shape === "string"
       ? String((shopRow as { stamp_shape?: unknown }).stamp_shape)
@@ -226,12 +191,8 @@ export default async function CardPage({
       shopSlug={(shopRow.slug || "").trim()}
       growth={growth}
       reviewShield={reviewShield}
-      spinWheel={spinWheel.enabled ? spinWheel : null}
-      spinAlreadyUsed={spinAlreadyUsed}
-      spinWonLabel={spinWonLabel}
       rewardTiers={rewardTiers}
       stampShape={stampShape}
-      logoShape={logoShape}
       wallet={{
         configured: appleNativeEnabled || googleNativeEnabled,
         appleUrl: null,
@@ -244,7 +205,6 @@ export default async function CardPage({
       points={points}
       pointsTarget={pointsTarget}
       giftsTaken={giftsTaken}
-      vipStatus={vipStatus}
     />
     </LanguageProvider>
   );

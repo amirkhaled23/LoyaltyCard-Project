@@ -259,9 +259,7 @@ export async function GET(
   const design = walletDesign(shop as Record<string, unknown>);
   const cardBg = design.bg;
   const sourceUrl = String(
-    (shop as { wallet_logo_url?: string | null }).wallet_logo_url ||
-      (shop as { logo_url?: string | null }).logo_url ||
-      ""
+    (shop as { logo_url?: string | null }).logo_url || ""
   ).trim();
 
   if (!sourceUrl) {

@@ -1,4 +1,3 @@
-import { logoRadius, parseLogoShape } from "@/lib/logo-shape";
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { createClient, getViewer } from "@/lib/supabase/server";
@@ -23,7 +22,7 @@ export default async function QrPrintPage() {
 
   const { data: shop } = await supabase
     .from("shops")
-    .select("id, name, slug, logo_url, brand_color, logo_shape")
+    .select("id, name, slug, logo_url, brand_color")
     .eq("owner_id", viewer.id)
     .order("created_at", { ascending: true })
     .limit(1)
@@ -71,14 +70,14 @@ export default async function QrPrintPage() {
                 src={shop.logo_url}
                 alt={shop.name}
                 className="w-11 h-11 object-contain border border-[#EAE4DC]"
-                style={{ borderRadius: logoRadius(parseLogoShape(shop.logo_shape), 44) }}
+                style={{ borderRadius: 12 }}
               />
             ) : (
               <span
                 className="w-11 h-11 inline-flex items-center justify-center text-[16px] font-semibold text-white"
                 style={{
                   backgroundColor: brand,
-                  borderRadius: logoRadius(parseLogoShape(shop.logo_shape), 44),
+                  borderRadius: 12,
                 }}
               >
                 {initial}
@@ -113,7 +112,6 @@ export default async function QrPrintPage() {
       <QrActions
         joinUrl={joinUrl}
         staffUrl={`${getSiteUrl()}/s/${shop.slug}`}
-        bioUrl={`${getSiteUrl()}/b/${shop.slug}`}
         shopName={shop.name}
         pngUrl={`/api/qr/png/${shop.slug}`}
         fileName={`seal-qr-${shop.slug}.png`}

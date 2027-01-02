@@ -30,8 +30,6 @@ import {
   parseNotificationLang,
   parseShopBranches,
   parseShopGrowth,
-  parseVipTiers,
-  resolveVipTier,
 } from "./shop-extras";
 
 const WALLET_API_BASE = "https://walletobjects.googleapis.com/walletobjects/v1";
@@ -52,7 +50,6 @@ export interface GoogleWalletShop {
   slug: string;
   brand_color?: string | null;
   logo_url?: string | null;
-  wallet_logo_url?: string | null;
   wallet_bg_color?: string | null;
   wallet_strip_url?: string | null;
   strip_focus_x?: number | null;
@@ -243,7 +240,7 @@ function logoImageUrlForShop(
   publicOrigin: string
 ): string {
   const design = walletDesign(shop);
-  const rawLogo = (shop.wallet_logo_url || shop.logo_url || "").trim();
+  const rawLogo = (shop.logo_url || "").trim();
   if (rawLogo && rawLogo.startsWith("https://")) {
     const hash = createHash("sha256")
       .update(`${rawLogo}|${design.bg}|circle-v1`)
@@ -624,11 +621,6 @@ export function buildLoyaltyObject(
           .map((b) => ({ latitude: b.latitude, longitude: b.longitude }))
       : undefined;
 
-  const notifLang = parseNotificationLang(shop.card_messages);
-  const vipStatus = resolveVipTier(
-    parseVipTiers(shop.card_messages, program),
-    Math.max(activeCount, Number(customer.lifetime_stamps ?? 0) || 0)
-  );
   const textModulesData: Array<{
     id: string;
     header: string;
@@ -654,23 +646,6 @@ export function buildLoyaltyObject(
       body: nextRewardBody,
     },
   ];
-
-  if (vipStatus && vipStatus.level !== "bronze") {
-    const tierLabel =
-      notifLang === "ar" ? vipStatus.labelAr : vipStatus.labelEn;
-    textModulesData.push({
-      id: "vip_tier",
-      header: "VIP",
-      localizedHeader: {
-        defaultValue: { language: "en-US", value: "VIP" },
-        translatedValues: [
-          { language: "ar", value: "مستوى VIP" },
-          { language: "en-US", value: "VIP" },
-        ],
-      },
-      body: vipStatus.perk ? `${tierLabel} — ${vipStatus.perk}` : tierLabel,
-    });
-  }
 
   return {
     id: objectId,

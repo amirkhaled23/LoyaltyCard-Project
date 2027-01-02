@@ -37,7 +37,7 @@ export default async function BioLinkPage({
   const { data: shop } = await admin
     .from("shops")
     .select(
-      "id, name, slug, brand_color, logo_url, logo_shape, reward_target, reward_label, loyalty_mode, points_target, hours, location_message, latitude, longitude, radius_meters, card_messages"
+      "id, name, slug, brand_color, logo_url, reward_target, reward_label, loyalty_mode, points_target, hours, location_message, latitude, longitude, card_messages"
     )
     .eq("slug", slug)
     .maybeSingle();
@@ -58,7 +58,6 @@ export default async function BioLinkPage({
     card_messages: shop.card_messages,
     latitude: shop.latitude,
     longitude: shop.longitude,
-    radius_meters: shop.radius_meters,
     name: shop.name,
   });
 
@@ -69,7 +68,6 @@ export default async function BioLinkPage({
         slug: shop.slug,
         brand_color: shop.brand_color || "#A8532A",
         logo_url: shop.logo_url || null,
-        logo_shape: shop.logo_shape || null,
         reward_label: shop.reward_label || "",
         hours: shop.hours || null,
         address: shop.location_message || null,

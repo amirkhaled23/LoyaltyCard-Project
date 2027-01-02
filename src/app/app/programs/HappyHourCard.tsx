@@ -11,12 +11,6 @@ import {
 interface HappyHourCardProps {
   shop: {
     id: string;
-    name: string;
-    slug: string;
-    brand_color: string;
-    logo_url: string | null;
-    reward_target: number;
-    reward_label: string;
   };
   initialHappyHour: HappyHourConfig;
   unit: "stamps" | "points";
@@ -52,12 +46,6 @@ export function HappyHourCard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: shop.id,
-          name: shop.name,
-          slug: shop.slug,
-          brand_color: shop.brand_color || "#A8532A",
-          logo_url: shop.logo_url || "",
-          reward_target: shop.reward_target,
-          reward_label: shop.reward_label,
           happyHour: {
             enabled,
             startHour,

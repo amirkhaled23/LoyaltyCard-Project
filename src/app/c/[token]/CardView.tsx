@@ -7,14 +7,11 @@ import {
   type RewardTier,
 } from "@/components/CustomerCard";
 import { Celebration } from "@/components/Celebration";
-import { SpinWheelModal } from "@/components/SpinWheelModal";
 import { useLanguage } from "@/lib/i18n";
 import {
   cleanWhatsappDigits,
   type ReviewShieldConfig,
   type ShopGrowthConfig,
-  type SpinWheelConfig,
-  type VipTierStatus,
 } from "@/lib/shop-extras";
 import {
   cardMessageState,
@@ -184,12 +181,8 @@ export function CardView({
   shopSlug,
   growth,
   reviewShield,
-  spinWheel = null,
-  spinAlreadyUsed = false,
-  spinWonLabel = null,
   rewardTiers,
   stampShape,
-  logoShape,
   wallet,
   walletNotice,
   build,
@@ -197,7 +190,6 @@ export function CardView({
   points,
   pointsTarget,
   giftsTaken = [],
-  vipStatus = null,
 }: {
   token: string;
   program: "stamps" | "points";
@@ -205,7 +197,6 @@ export function CardView({
   pointsTarget: number;
   /** Gifts along the way this member already took in the current cycle. */
   giftsTaken?: number[];
-  vipStatus?: VipTierStatus | null;
   build: string | null;
   initialState: CardState;
   qrSvg: string;
@@ -215,12 +206,8 @@ export function CardView({
   shopSlug?: string;
   growth?: ShopGrowthConfig;
   reviewShield?: ReviewShieldConfig;
-  spinWheel?: SpinWheelConfig | null;
-  spinAlreadyUsed?: boolean;
-  spinWonLabel?: string | null;
   rewardTiers: RewardTier[];
   stampShape?: string;
-  logoShape?: string;
   wallet: {
     configured: boolean;
     appleUrl: string | null;
@@ -259,10 +246,6 @@ export function CardView({
   const [feedbackBusy, setFeedbackBusy] = useState(false);
   const [feedbackDone, setFeedbackDone] = useState<"google" | "private" | null>(null);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
-  // Spin-to-Win state
-  const [hasSpun, setHasSpun] = useState(spinAlreadyUsed);
-  const [spinModalOpen, setSpinModalOpen] = useState(false);
-  const [wonPerkLabel, setWonPerkLabel] = useState<string | null>(spinWonLabel);
   const sheetTriggerRef = useRef<HTMLButtonElement>(null);
   const sheetCloseRef = useRef<HTMLButtonElement>(null);
   const [qrPulse, setQrPulse] = useState(false);
@@ -357,22 +340,6 @@ export function CardView({
     const id = setTimeout(() => setFlourish(false), 1700);
     return () => clearTimeout(id);
   }, [initialState.stamps, initialState.reward_target, program, points, pointsTarget, token]);
-
-  // Auto-open Spin-to-Win wheel once for brand-new members with 0 stamps/points.
-  useEffect(() => {
-    if (!spinWheel?.enabled || hasSpun) return;
-    const counted = program === "points" ? points : initialState.stamps;
-    if (counted > 0) return;
-    const key = `seal_spin_prompted_${token}`;
-    try {
-      if (sessionStorage.getItem(key) === "1") return;
-      sessionStorage.setItem(key, "1");
-    } catch {
-      // ignore storage failures
-    }
-    const timer = setTimeout(() => setSpinModalOpen(true), 650);
-    return () => clearTimeout(timer);
-  }, [spinWheel?.enabled, hasSpun, program, points, initialState.stamps, token]);
 
   async function submitReviewRating(rating: number, comment = "") {
     setFeedbackBusy(true);
@@ -679,7 +646,6 @@ export function CardView({
           lang={lang}
           shopName={state.shop_name}
           logoUrl={state.logo_url}
-          logoShape={logoShape}
           brandColor={state.brand_color}
           memberName={state.member_name}
           memberSince={formatMemberSince(state.created_at, lang)}
@@ -697,50 +663,8 @@ export function CardView({
           stampShape={stampShape}
           qrPulse={qrPulse}
           flourish={flourish}
-          vipStatus={vipStatus}
           onToggleLang={toggleLang}
         />
-
-        {/* Spin-to-Win Welcome Banner / Won Perk Badge */}
-        {spinWheel?.enabled && !hasSpun && (
-          <button
-            type="button"
-            onClick={() => setSpinModalOpen(true)}
-            className="w-full mt-4 rounded-[16px] p-3.5 text-start flex items-center justify-between gap-3 cursor-pointer transition-transform active:scale-[0.99] shadow-sm"
-            style={{
-              background: "linear-gradient(135deg, #1C1917 0%, #3A251B 100%)",
-              color: "#FFFFFF",
-              border: "1px solid #5A3A28",
-            }}
-          >
-            <div className="min-w-0 space-y-0.5">
-              <p className="text-[14px] font-bold">
-                {lang === "ar"
-                  ? "🎡 عندك لفة حظ ترحيبية مجانية!"
-                  : "🎡 You have a free welcome spin!"}
-              </p>
-              <p className="text-[12px] text-white/80">
-                {lang === "ar"
-                  ? "اضغط هنا لف العجلة واكسب هديتك فورًا"
-                  : "Tap to spin the wheel & win a welcome bonus"}
-              </p>
-            </div>
-            <span className="shrink-0 px-3 py-1.5 rounded-[10px] bg-[#A8532A] text-white text-[12.5px] font-bold">
-              {lang === "ar" ? "لف الآن" : "Spin"}
-            </span>
-          </button>
-        )}
-
-        {wonPerkLabel && (
-          <div className="mt-4 rounded-[14px] border border-[#1F7A4D]/30 bg-[#1F7A4D]/8 px-4 py-3 flex items-center gap-2.5 text-[13px] text-[#175B3A] font-semibold">
-            <span aria-hidden="true">🎁</span>
-            <span>
-              {lang === "ar"
-                ? `هدية عجلة الحظ: ${wonPerkLabel}`
-                : `Welcome wheel gift: ${wonPerkLabel}`}
-            </span>
-          </div>
-        )}
 
         {/* The card first, one wallet straight under it: the one this device
             can actually add a pass to. A device that can use neither gets the
@@ -1229,36 +1153,6 @@ export function CardView({
             </div>
           </div>
         </div>
-      )}
-      {spinWheel?.enabled && (
-        <SpinWheelModal
-          open={spinModalOpen}
-          onClose={() => setSpinModalOpen(false)}
-          token={token}
-          shopName={state.shop_name}
-          slices={spinWheel.slices}
-          lang={lang}
-          onResult={(result) => {
-            setHasSpun(true);
-            if (result.slice.type === "bonus" && result.appliedDelta > 0) {
-              if (liveProgram === "points") {
-                setLivePoints(result.points);
-                prevCount.current = result.points;
-              } else {
-                setState((prev) => ({ ...prev, stamps: result.stamps }));
-                prevCount.current = result.stamps;
-              }
-              setCelebrate(true);
-              if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
-              celebrateTimer.current = setTimeout(() => setCelebrate(false), 2400);
-            } else if (result.slice.type === "perk") {
-              setWonPerkLabel(result.slice.label);
-              setCelebrate(true);
-              if (celebrateTimer.current) clearTimeout(celebrateTimer.current);
-              celebrateTimer.current = setTimeout(() => setCelebrate(false), 2400);
-            }
-          }}
-        />
       )}
     </main>
   );

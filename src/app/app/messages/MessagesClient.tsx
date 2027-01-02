@@ -91,14 +91,11 @@ export function MessagesClient({
   const [templateKey, setTemplateKey] = useState<TemplateKey>("card");
   const [templateText, setTemplateText] = useState(TEMPLATES.card.text);
   const [customEdited, setCustomEdited] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [copiedCardId, setCopiedCardId] = useState<string | null>(null);
-  const copyAllTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const copyCardTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
-      if (copyAllTimerRef.current) clearTimeout(copyAllTimerRef.current);
       if (copyCardTimerRef.current) clearTimeout(copyCardTimerRef.current);
     };
   }, []);
@@ -161,19 +158,6 @@ export function MessagesClient({
       .trim();
   }
 
-  async function handleCopyAll() {
-    const phones = filtered.map((m) =>
-      m.phone.startsWith("20") && m.phone.length === 12
-        ? `0${m.phone.slice(2)}`
-        : m.phone
-    );
-    const ok = await copyTextReliable(phones.join("\n"));
-    if (!ok) return;
-    setCopied(true);
-    if (copyAllTimerRef.current) clearTimeout(copyAllTimerRef.current);
-    copyAllTimerRef.current = setTimeout(() => setCopied(false), 2000);
-  }
-
   async function handleCopyCard(m: MessageMember) {
     const ok = await copyTextReliable(cardUrlFor(m));
     if (!ok) return;
@@ -222,26 +206,6 @@ export function MessagesClient({
             </button>
           ))}
         </div>
-
-        {filtered.length > 0 && (
-          <button
-            type="button"
-            onClick={() => void handleCopyAll()}
-            className={`min-h-[44px] px-4 rounded-[12px] border text-[13px] font-semibold cursor-pointer transition-colors ${
-              copied
-                ? "bg-emerald-50 border-emerald-300 text-emerald-800"
-                : "bg-white border-[#EAE4DC] text-[#1C1917]"
-            }`}
-          >
-            {copied
-              ? lang === "ar"
-                ? "تم النسخ ✓"
-                : "Copied ✓"
-              : lang === "ar"
-                ? "نسخ كل الأرقام"
-                : "Copy all numbers"}
-          </button>
-        )}
       </div>
 
       {/* Template Picker & Editor */}

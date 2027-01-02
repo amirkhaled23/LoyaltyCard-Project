@@ -5,7 +5,6 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { isWalletConfigured, getMissingEnvVars, getSiteUrl } from "@/lib/env";
 import { SetupScreen } from "@/components/SetupScreen";
 import { getShopSubscription } from "@/lib/billing";
-import { parseLogoShape } from "@/lib/logo-shape";
 import {
   CARD_LANG_COOKIE,
   LANG_COOKIE,
@@ -85,7 +84,6 @@ export default async function JoinPage({
   }
 
   const isExpired = getShopSubscription(shop).isExpired;
-  const logoShape = parseLogoShape(shop.logo_shape);
   const walletEnabled = isWalletConfigured();
   const mode = parseMode(shop.loyalty_mode);
   const birthdayEnabled = parseBirthdayConfig(
@@ -115,7 +113,6 @@ export default async function JoinPage({
         }}
         brandColor={brandColor}
         onBrand={onBrand}
-        logoShape={logoShape}
         walletEnabled={walletEnabled}
         mode={mode}
         egpPerPoint={egpPerPoint}

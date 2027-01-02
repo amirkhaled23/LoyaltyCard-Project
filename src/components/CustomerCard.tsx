@@ -1,13 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { logoRadius, parseLogoShape, type LogoShape } from "@/lib/logo-shape";
 import { hexWithAlpha, textOnBrand } from "@/lib/color";
 import { GiftIcon, StampGrid } from "@/components/StampGrid";
 import { RewardIcon } from "@/lib/reward-icons";
 import { cardLine, cardMessageState } from "@/lib/card-messages";
 import type { Language } from "@/lib/i18n";
-import type { VipTierStatus } from "@/lib/shop-extras";
 
 export const MONTHS: Record<Language, string[]> = {
   en: [
@@ -133,8 +131,6 @@ export interface CustomerCardProps {
   lang: Language;
   shopName: string;
   logoUrl: string | null;
-  /** The outline the owner chose for their logo. */
-  logoShape?: LogoShape | string | null;
   brandColor: string;
   memberName: string;
   memberSince: string;
@@ -158,8 +154,6 @@ export interface CustomerCardProps {
   /** Lines the shop wrote for itself, if any. */
   qrPulse?: boolean;
   flourish?: boolean;
-  /** Optional automatic VIP tier badge + color transformation. */
-  vipStatus?: VipTierStatus | null;
   onToggleLang?: () => void;
 }
 
@@ -176,7 +170,6 @@ export function CustomerCard({
   lang,
   shopName,
   logoUrl,
-  logoShape,
   brandColor,
   memberName,
   memberSince,
@@ -194,7 +187,6 @@ export function CustomerCard({
   giftsTaken = [],
   qrPulse = false,
   flourish = false,
-  vipStatus = null,
   onToggleLang,
 }: CustomerCardProps) {
   const t = copy[lang];
@@ -216,8 +208,8 @@ export function CustomerCard({
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     copyTimerRef.current = setTimeout(() => setCodeCopied(false), 1800);
   };
-  const brand = vipStatus?.colors?.bg ?? (brandColor || "#A8532A");
-  const on = vipStatus?.colors?.fg ?? textOnBrand(brand);
+  const brand = brandColor || "#A8532A";
+  const on = textOnBrand(brand);
   const hairline = hexWithAlpha(on, 0.16);
   // The card tells the member what they actually hold. It used to clamp the
   // count to the target, so a card with 18 stamps of 8 read "8 / 8" and the two
@@ -291,7 +283,7 @@ export function CustomerCard({
           style={{
             width: 48,
             height: 48,
-            borderRadius: logoRadius(parseLogoShape(logoShape), 48),
+            borderRadius: 13,
             background: hexWithAlpha(on, 0.16),
             border: `1px solid ${hexWithAlpha(on, 0.1)}`,
           }}
@@ -371,28 +363,6 @@ export function CustomerCard({
         <p style={{ fontSize: 12, fontWeight: 500, marginTop: 3, opacity: 0.88 }}>
           {t.memberSince(memberSince)}
         </p>
-        {vipStatus && vipStatus.level !== "bronze" && (
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <span
-              className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-bold"
-              style={{
-                background: hexWithAlpha(vipStatus.colors?.label ?? on, 0.2),
-                color: vipStatus.colors?.fg ?? on,
-                border: `1px solid ${hexWithAlpha(vipStatus.colors?.label ?? on, 0.45)}`,
-              }}
-            >
-              {lang === "ar" ? vipStatus.labelAr : vipStatus.labelEn}
-            </span>
-            {vipStatus.perk && (
-              <span
-                className="text-[11.5px] font-semibold"
-                style={{ color: vipStatus.colors?.label ?? on, opacity: 0.95 }}
-              >
-                {vipStatus.perk}
-              </span>
-            )}
-          </div>
-        )}
       </div>
 
       {/* Progress. */}

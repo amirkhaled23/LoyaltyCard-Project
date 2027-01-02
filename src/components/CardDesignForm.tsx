@@ -7,7 +7,6 @@ import { useLanguage } from "@/lib/i18n";
 import { copy } from "@/lib/shop-copy";
 import { BrandColorPicker } from "@/components/BrandColorPicker";
 import { CardPreview } from "@/components/CardPreview";
-import { logoRadius, parseLogoShape, type LogoShape } from "@/lib/logo-shape";
 import { convertTierRows } from "@/lib/loyalty";
 import {
   DEFAULT_REWARD_ICON,
@@ -29,7 +28,6 @@ export interface CardDesign {
   name: string;
   brandColor: string;
   logoUrl: string;
-  logoShape: LogoShape;
   rewardTarget: number;
   rewardLabel: string;
   mode: "stamps" | "points";
@@ -45,7 +43,6 @@ export interface CardDesignShop {
   name?: string | null;
   brand_color?: string | null;
   logo_url?: string | null;
-  logo_shape?: string | null;
   reward_target?: number | null;
   reward_label?: string | null;
   loyalty_mode?: string | null;
@@ -129,11 +126,6 @@ export function CardDesignForm({
     isRewardIcon(shop.stamp_shape) ? String(shop.stamp_shape) : DEFAULT_REWARD_ICON
   );
   const [shapeOpen, setShapeOpen] = useState(false);
-  // The outline the owner picked for the logo, at the crop step. It travels
-  // with the logo to every surface.
-  const [logoShape, setLogoShape] = useState<LogoShape>(() =>
-    parseLogoShape(shop.logo_shape)
-  );
   const [tiers, setTiers] = useState<{ at: string; label: string }[]>(() => {
     // Whatever is stored - objects, [stamps, label] pairs, strings, nulls -
     // becomes three editable rows. A shape we cannot read becomes an empty row.
@@ -346,7 +338,6 @@ export function CardDesignForm({
       name,
       brandColor,
       logoUrl,
-      logoShape,
       rewardTarget,
       rewardLabel,
       mode,
@@ -360,7 +351,6 @@ export function CardDesignForm({
     name,
     brandColor,
     logoUrl,
-    logoShape,
     rewardTarget,
     rewardLabel,
     mode,
@@ -404,7 +394,6 @@ export function CardDesignForm({
           reward_label: rewardLabel.trim(),
           reward_tiers: cleanTiers,
           stamp_shape: isRewardIcon(stampShape) ? stampShape : DEFAULT_REWARD_ICON,
-          logo_shape: logoShape,
           loyalty_mode: mode,
           egp_per_point: egpPerPoint.trim() === "" ? 10 : Number(egpPerPoint),
           points_target: pointsTarget.trim() === "" ? 500 : Number(pointsTarget),
@@ -536,14 +525,14 @@ export function CardDesignForm({
                 src={logoUrl}
                 alt={name}
                 className="w-16 h-16 object-cover border border-[#EAE4DC] shrink-0"
-                style={{ borderRadius: logoRadius(logoShape, 64) }}
+                style={{ borderRadius: 18 }}
               />
             ) : (
               <div
                 className="w-16 h-16 flex items-center justify-center text-white font-display font-bold text-[22px] shrink-0"
                 style={{
                   backgroundColor: brandColor || "#A8532A",
-                  borderRadius: logoRadius(logoShape, 64),
+                  borderRadius: 18,
                 }}
               >
                 {name.trim().slice(0, 1) || "S"}
@@ -574,17 +563,6 @@ export function CardDesignForm({
               {logoError}
             </p>
           )}
-          <input
-            type="url"
-            dir="ltr"
-            value={logoUrl}
-            onChange={(e) => {
-              setLogoUrl(e.target.value);
-              setLogoDirty(true);
-            }}
-            placeholder={t.logoUrlLabel}
-            className="w-full h-[44px] px-3.5 rounded-[12px] border border-[#EAE4DC] bg-[#FBF8F4] text-[13px]"
-          />
         </div>
 
         {!hideName && (
@@ -806,7 +784,6 @@ export function CardDesignForm({
           qrSvg={previewQrSvg}
           shopName={name}
           logoUrl={logoUrl || null}
-          logoShape={logoShape}
           brandColor={brandColor}
           rewardTarget={
             mode === "points" ? Number(pointsTarget) || 500 : rewardTarget
@@ -892,7 +869,7 @@ export function CardDesignForm({
                 <div className="rounded-[14px] p-2.5 flex items-center gap-2" style={{ backgroundColor: brandColor }}>
                   <div
                     className="relative w-9 h-9 overflow-hidden bg-white/20 shrink-0"
-                    style={{ borderRadius: logoRadius(logoShape, 36) }}
+                    style={{ borderRadius: 10 }}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -923,43 +900,6 @@ export function CardDesignForm({
                 <p className="text-[11.5px] text-[#57534E]">
                   {lang === "ar" ? "شكلها على الكارت" : "On the card"}
                 </p>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-[12px] font-medium text-[#57534E]">
-                {lang === "ar" ? "شكل اللوجو" : "Logo shape"}
-              </label>
-              <div className="flex gap-2">
-                {(["square", "rounded", "circle"] as const).map((option) => {
-                  const active = logoShape === option;
-                  const label =
-                    option === "square"
-                      ? lang === "ar" ? "مربع" : "Square"
-                      : option === "rounded"
-                      ? lang === "ar" ? "مربع بحواف" : "Rounded"
-                      : lang === "ar" ? "دايرة" : "Circle";
-                  return (
-                    <button
-                      key={option}
-                      type="button"
-                      onClick={() => setLogoShape(option)}
-                      aria-pressed={active}
-                      className={`flex-1 h-9 rounded-[10px] border text-[12.5px] font-semibold ${
-                        active
-                          ? "text-white"
-                          : "bg-white text-[#1C1917] border-[#EAE4DC]"
-                      }`}
-                      style={
-                        active
-                          ? { backgroundColor: brandColor, borderColor: brandColor }
-                          : undefined
-                      }
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
               </div>
             </div>
 

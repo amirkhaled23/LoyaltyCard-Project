@@ -276,7 +276,7 @@ interface ShopInfo {
   rewardLabel: string;
   /** The ladder, so a full card names the reward the balance actually buys. */
   rewardTiers?: { at: number; label: string }[];
-  loyaltyMode: "stamps" | "points" | "both";
+  loyaltyMode: "stamps" | "points";
   /** The shop's chosen stamp shape, drawn in every circle. */
   stampShape?: string;
   egpPerPoint: number;
@@ -479,9 +479,7 @@ export function StaffClient({
       ...(Array.isArray(patch.rewardTiers)
         ? { rewardTiers: patch.rewardTiers }
         : {}),
-      ...(patch.loyaltyMode === "stamps" ||
-      patch.loyaltyMode === "points" ||
-      patch.loyaltyMode === "both"
+      ...(patch.loyaltyMode === "stamps" || patch.loyaltyMode === "points"
         ? { loyaltyMode: patch.loyaltyMode }
         : {}),
       ...(typeof patch.pointsTarget === "number"
@@ -1481,11 +1479,11 @@ export function StaffClient({
   }
 
   // The card type belongs to the shop, so this screen follows the shop and not
-  // the member row: switching the shop switches what the counter sees. A shop
-  // still stored as "both" keeps each member's own card as the tiebreak.
+  // the member row: switching the shop switches what the counter sees.
   const shopIsPoints = shop.loyaltyMode === "points";
-  function onPointsCard(m: CachedMember): boolean {
-    return shop.loyaltyMode === "both" ? m.program === "points" : shopIsPoints;
+  function onPointsCard(_m: CachedMember): boolean {
+    void _m;
+    return shopIsPoints;
   }
   // Every count, target and reward-ready state on this screen goes through
   // these three, so a points shop never shows stamps.

@@ -15,13 +15,11 @@ import {
   cardMessageState,
   rewardReadyWalletMessage,
   toastLine,
-  vipUpgradeMessage,
 } from "@/lib/card-messages";
 import { recordVisit } from "@/lib/visits";
 import { dayKey, todayKey } from "@/lib/analytics";
 import {
   parseMode,
-  parseProgram,
   parseEgpPerPoint,
   parsePointsTarget,
   pointsForAmount,
@@ -32,8 +30,6 @@ import {
   parseAntiFraud,
   parseHappyHour,
   parseNotificationLang,
-  parseVipTiers,
-  resolveVipTier,
 } from "@/lib/shop-extras";
 
 const stampSchema = z.object({
@@ -99,15 +95,8 @@ export async function POST(request: Request) {
     lifetime_stamps?: unknown;
   };
   const shopMode = parseMode(shopExtras.loyalty_mode);
-  const earnsPoints =
-    shopMode === "both"
-      ? parseProgram(memberExtras?.program) === "points"
-      : shopMode === "points";
+  const earnsPoints = shopMode === "points";
   const notifLang = parseNotificationLang(shopExtras.card_messages);
-  const vipCfg = parseVipTiers(
-    shopExtras.card_messages,
-    earnsPoints ? "points" : "stamps"
-  );
   const currentBalanceForFallback = earnsPoints
     ? Math.max(0, Number(memberExtras?.points ?? 0) || 0)
     : Math.max(0, Math.round(Number(member.stamps) || 0));
@@ -302,16 +291,6 @@ export async function POST(request: Request) {
       .eq("id", member.id)
       .eq("shop_id", session.shopId);
 
-    const prevVip = resolveVipTier(vipCfg, prevLifetime);
-    const nextVip = resolveVipTier(vipCfg, nextLifetime);
-    const vipUpgraded =
-      nextVip &&
-      prevVip &&
-      nextVip.level !== prevVip.level &&
-      nextVip.level !== "bronze"
-        ? nextVip
-        : null;
-
     const unlockedRewardLabel = detectUnlockedReward({
       prevCount: base,
       nextCount: next,
@@ -364,21 +343,14 @@ export async function POST(request: Request) {
             rewardLabel: unlockedRewardLabel,
             lang: notifLang,
           })
-        : vipUpgraded
-          ? vipUpgradeMessage({
-              shopName: shopRow.name,
-              tierLabel: notifLang === "ar" ? vipUpgraded.labelAr : vipUpgraded.labelEn,
-              perk: vipUpgraded.perk,
-              lang: notifLang,
-            })
-          : toastLine(
-              cardMessageState(next, pointsTarget),
-              Math.max(0, pointsTarget - next),
-              Date.now(),
-              null,
-              "points",
-              notifLang
-            );
+        : toastLine(
+            cardMessageState(next, pointsTarget),
+            Math.max(0, pointsTarget - next),
+            Date.now(),
+            null,
+            "points",
+            notifLang
+          );
       bgTasks.push(
         notifyAppleWalletMember(member.id, {
           shopId: shopRow.id,
@@ -397,7 +369,6 @@ export async function POST(request: Request) {
       needs_confirm: false,
       reward_issued: false,
       happy_hour: happyHourOn,
-      vip_tier: nextVip?.level ?? null,
     });
   }
 
@@ -455,7 +426,6 @@ export async function POST(request: Request) {
     }
   }
 
-  let nextVipTier: string | null = null;
   if (result.applied) {
     const shop = shopRow;
     let nextLifetime = prevLifetime + appliedCount;
@@ -474,16 +444,6 @@ export async function POST(request: Request) {
         .eq("id", member.id)
         .eq("shop_id", session.shopId);
     }
-    const prevVip = resolveVipTier(vipCfg, prevLifetime);
-    const nextVip = resolveVipTier(vipCfg, nextLifetime);
-    nextVipTier = nextVip?.level ?? null;
-    const vipUpgraded =
-      nextVip &&
-      prevVip &&
-      nextVip.level !== prevVip.level &&
-      nextVip.level !== "bronze"
-        ? nextVip
-        : null;
 
     void patchLoyaltyObjectInBackground({
       memberId: parsed.data.memberId,
@@ -541,21 +501,14 @@ export async function POST(request: Request) {
             rewardLabel: unlockedRewardLabel,
             lang: notifLang,
           })
-        : vipUpgraded
-          ? vipUpgradeMessage({
-              shopName: shop.name,
-              tierLabel: notifLang === "ar" ? vipUpgraded.labelAr : vipUpgraded.labelEn,
-              perk: vipUpgraded.perk,
-              lang: notifLang,
-            })
-          : toastLine(
-              cardMessageState(result.stamps, result.reward_target),
-              Math.max(0, result.reward_target - result.stamps),
-              Date.now(),
-              null,
-              "stamps",
-              notifLang
-            );
+        : toastLine(
+            cardMessageState(result.stamps, result.reward_target),
+            Math.max(0, result.reward_target - result.stamps),
+            Date.now(),
+            null,
+            "stamps",
+            notifLang
+          );
       bgTasks.push(
         notifyAppleWalletMember(member.id, {
           shopId: shop.id,
@@ -570,6 +523,5 @@ export async function POST(request: Request) {
     ...result,
     happy_hour: happyHourOn && appliedCount >= 2,
     awarded: appliedCount,
-    vip_tier: nextVipTier,
   });
 }

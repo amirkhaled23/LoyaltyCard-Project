@@ -16,7 +16,6 @@ export function CardPreview({
   qrSvg,
   shopName,
   logoUrl,
-  logoShape,
   brandColor,
   rewardTarget,
   rewardLabel,
@@ -29,7 +28,6 @@ export function CardPreview({
   qrSvg?: string | null;
   shopName: string;
   logoUrl: string | null;
-  logoShape?: string | null;
   brandColor: string;
   rewardTarget: number;
   rewardLabel: string;
@@ -68,7 +66,6 @@ export function CardPreview({
           lang={lang}
           shopName={name}
           logoUrl={logoUrl || null}
-          logoShape={logoShape}
           brandColor={brandColor}
           memberName={lang === "ar" ? "عميلة تجربة" : "Sample customer"}
           memberSince={formatMemberSince(new Date(), lang)}

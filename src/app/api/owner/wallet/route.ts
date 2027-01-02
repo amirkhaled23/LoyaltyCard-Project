@@ -27,7 +27,6 @@ const bodySchema = z.object({
   fg_color: hex.nullable(),
   label_color: hex.nullable(),
   strip_url: z.string().trim().url().max(600).nullable(),
-  wallet_logo_url: z.string().trim().url().max(600).nullable().optional(),
   // Where the strip sits inside its frame. Optional: an older page sends none,
   // and the shop keeps whatever it has.
   // The window can be bigger than the picture (a shop showing a whole picture
@@ -104,9 +103,6 @@ export async function POST(request: Request) {
 
   // Only sent when the page has framing to store, so a shop on an unmigrated
   // database does not get three missing columns reported for nothing.
-  if (parsed.data.wallet_logo_url !== undefined) {
-    updates.wallet_logo_url = parsed.data.wallet_logo_url;
-  }
   if (parsed.data.strip_focus_x !== undefined) {
     updates.strip_focus_x = parsed.data.strip_focus_x;
   }
@@ -184,9 +180,6 @@ export async function POST(request: Request) {
       fg_color: parsed.data.fg_color,
       label_color: parsed.data.label_color,
       strip_url: parsed.data.strip_url,
-      ...(parsed.data.wallet_logo_url !== undefined
-        ? { wallet_logo_url: parsed.data.wallet_logo_url }
-        : {}),
     },
     missing_columns: missing,
   });
