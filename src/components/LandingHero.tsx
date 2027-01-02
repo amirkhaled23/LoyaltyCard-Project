@@ -26,7 +26,7 @@ const SHOPS = [
     rewardLabelAr: "قهوة مجانية",
     count: 6,
     target: 8,
-    bg: "#2A1E1A",
+    bg: "#2D1E18",
     strip: "/roast-and-co-strip.jpg",
     notifEn: (n: number, total: number, left: number) =>
       `+1 stamp! ${n} of ${total} — ${left} more for a free coffee.`,
@@ -47,7 +47,7 @@ const SHOPS = [
     rewardLabelAr: "حلاقة مجانية",
     count: 4,
     target: 6,
-    bg: "#1F3A3D",
+    bg: "#6B2D38",
     strip: "/nakhla-salon-strip.jpg",
     notifEn: (n: number, total: number, left: number) =>
       `+1 stamp! ${n} of ${total} — ${left} more for a free trim.`,
@@ -68,7 +68,7 @@ const SHOPS = [
     rewardLabelAr: "مزة مجانية",
     count: 7,
     target: 10,
-    bg: "#1E334D",
+    bg: "#1B4332",
     strip: "/zeit-zaatar-strip.jpg",
     notifEn: (n: number, total: number, left: number) =>
       `+1 stamp! ${n} of ${total} — ${left} more for a free mezze.`,

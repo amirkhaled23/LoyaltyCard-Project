@@ -7,7 +7,7 @@ import { WalletPassPreview } from "@/components/WalletPassPreview";
 import { BidiText } from "@/components/BidiText";
 import { qrSvgFor } from "@/lib/qr-svg";
 import { walletDesign } from "@/lib/wallet-card";
-import { DEMO_CARD_PATH, DEMO_CARD_URL, landingCopy } from "./copy";
+import { DEMO_CARD_URL, landingCopy } from "./copy";
 
 type ShowcaseTab = "card" | "staff" | "dashboard";
 
@@ -360,40 +360,26 @@ export function ProductShowcase() {
         {/* Simplified Single-Goal Demo Strip */}
         <div
           data-reveal
-          className="rounded-[24px] border border-[#E7DFD6] bg-white p-5 md:p-6 flex flex-col sm:flex-row items-center justify-between gap-5"
+          className="rounded-[24px] border border-[#E7DFD6] bg-white p-6 md:p-7 flex flex-col sm:flex-row items-center justify-between gap-5"
         >
-          <div className="flex items-center gap-4 text-center sm:text-start">
-            <div
-              className="preserve-light hidden sm:block w-[68px] h-[68px] rounded-[12px] border border-[#E7DFD6] p-1 bg-white overflow-hidden shrink-0"
-              role="img"
-              aria-label={t.liveBar.qrCaption}
-              dangerouslySetInnerHTML={{ __html: qrSvg }}
-            />
-            <div className="space-y-1">
-              <p className="eyebrow text-[#A8532A]">{t.liveBar.badge}</p>
-              <h3 className="font-display text-[22px] leading-[28px] tracking-[-0.01em] font-bold text-[#24211F]">
-                {t.liveBar.title}
-              </h3>
-              <p className="text-[14px] leading-[22px] text-[#5C554E]">
-                {t.liveBar.desc}
-              </p>
-            </div>
+          <div className="space-y-1 text-center sm:text-start">
+            <p className="eyebrow text-[#A8532A]">{t.liveBar.badge}</p>
+            <h3 className="font-display text-[22px] leading-[28px] tracking-[-0.01em] font-bold text-[#24211F]">
+              {t.liveBar.title}
+            </h3>
+            <p className="text-[14px] leading-[22px] text-[#5C554E]">
+              {ar
+                ? "اكتب اسم محلك واختار اللون وهتشوف كارتك الحقيقي فوراً بدون تسجيل."
+                : "Type your shop name and pick your colour to preview your own card in seconds."}
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-3 shrink-0 w-full sm:w-auto">
-            <Link
-              href="/demo"
-              className="w-full sm:w-auto inline-flex items-center justify-center h-11 md:h-12 px-6 rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[15px] font-semibold transition-colors whitespace-nowrap"
-            >
-              {t.liveBar.openCard}
-            </Link>
-            <Link
-              href={DEMO_CARD_PATH}
-              className="inline-flex items-center justify-center h-11 px-2 text-[14px] font-semibold text-[#5C554E] hover:text-[#24211F] underline underline-offset-4 transition-colors whitespace-nowrap"
-            >
-              {t.liveBar.instantDemo}
-            </Link>
-          </div>
+          <Link
+            href="/demo"
+            className="w-full sm:w-auto inline-flex items-center justify-center h-12 px-7 rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[15px] font-semibold transition-colors whitespace-nowrap shrink-0"
+          >
+            {t.liveBar.openCard}
+          </Link>
         </div>
       </div>
     </section>

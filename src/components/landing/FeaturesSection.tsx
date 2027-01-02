@@ -2,6 +2,7 @@
 
 import { useLanguage } from "@/lib/i18n";
 import { BidiText } from "@/components/BidiText";
+import { AppleWalletIcon, GoogleWalletIcon } from "./WalletBrandIcons";
 import { landingCopy } from "./copy";
 
 function FeatureCardIcon({ id }: { id: string }) {
@@ -27,8 +28,7 @@ function FeatureCardIcon({ id }: { id: string }) {
   if (id === "programs") {
     return (
       <svg {...props}>
-        <circle cx="12" cy="8" r="5" />
-        <path d="M20 21a8 8 0 0 0-16 0" />
+        <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z" />
       </svg>
     );
   }
@@ -69,12 +69,40 @@ export function FeaturesSection(_props: {
               key={block.id}
               data-reveal
               style={{ ["--reveal-i" as string]: idx } as React.CSSProperties}
-              className="rounded-[24px] bg-[#F7F3EF] border border-[#E7DFD6] p-6 flex flex-col justify-between gap-5"
+              className="group rounded-[24px] bg-[#F7F3EF] border border-[#E7DFD6] p-6 flex flex-col justify-between gap-5 transition-all duration-300 ease-out hover:-translate-y-1.5 hover:border-[#A8532A]/45 hover:shadow-[0_14px_32px_rgba(36,33,31,0.08)]"
             >
-              <div className="space-y-3">
-                <span className="w-10 h-10 rounded-[12px] bg-white border border-[#E7DFD6] text-[#A8532A] inline-flex items-center justify-center">
-                  <FeatureCardIcon id={block.id} />
-                </span>
+              <div className="space-y-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="w-10 h-10 rounded-[12px] bg-white border border-[#E7DFD6] text-[#A8532A] inline-flex items-center justify-center transition-colors duration-300 group-hover:bg-[#A8532A] group-hover:text-white group-hover:border-[#A8532A]">
+                    <FeatureCardIcon id={block.id} />
+                  </span>
+
+                  {block.id === "wallets" && (
+                    <div className="flex items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-white border border-[#E7DFD6] text-[11.5px] font-semibold text-[#24211F]">
+                        <AppleWalletIcon className="w-[15px] h-[13px]" />
+                        <bdi dir="ltr">Apple</bdi>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-white border border-[#E7DFD6] text-[11.5px] font-semibold text-[#24211F]">
+                        <GoogleWalletIcon className="w-[15px] h-[13px]" />
+                        <bdi dir="ltr">Google</bdi>
+                      </span>
+                    </div>
+                  )}
+
+                  {block.id === "programs" && (
+                    <span className="inline-flex items-center h-7 px-2.5 rounded-full bg-white border border-[#E7DFD6] text-[11.5px] font-semibold text-[#A8532A]">
+                      {lang === "ar" ? "2× Happy Hour" : "2× Happy Hour"}
+                    </span>
+                  )}
+
+                  {block.id === "operations" && (
+                    <span className="inline-flex items-center h-7 px-2.5 rounded-full bg-white border border-[#E7DFD6] text-[11.5px] font-semibold text-emerald-700">
+                      {lang === "ar" ? "أوفلاين جاهز" : "Offline ready"}
+                    </span>
+                  )}
+                </div>
+
                 <h3 className="font-display text-[22px] leading-[28px] tracking-[-0.01em] font-bold text-[#24211F]">
                   <BidiText text={block.title} lang={lang} />
                 </h3>
