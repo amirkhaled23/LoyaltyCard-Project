@@ -4,10 +4,16 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/lib/i18n";
 import { qrSvgFor } from "@/lib/qr-svg";
-import { hexWithAlpha, textOnBrand } from "@/lib/color";
-import { formatMemberSince } from "@/components/CustomerCard";
-import { CardPreview } from "@/components/CardPreview";
+import { textOnBrand } from "@/lib/color";
+import { CustomerCard, formatMemberSince } from "@/components/CustomerCard";
+import { WalletPassPreview } from "@/components/WalletPassPreview";
+import { GooglePassPreview } from "@/components/GooglePassPreview";
 import { SealMark } from "@/components/SealMark";
+import { walletDesign } from "@/lib/wallet-card";
+import {
+  AppleWalletIcon,
+  GoogleWalletIcon,
+} from "@/components/landing/WalletBrandIcons";
 
 const COLOR_CHIPS = [
   "#A8532A",
@@ -16,19 +22,6 @@ const COLOR_CHIPS = [
   "#1B4332",
   "#1E334D",
 ] as const;
-
-/** One consistent monogram rule across Card, Wallet alert, and Bio link. */
-function shopMonogram(name: string): string {
-  const words = name
-    .replace(/[&.,/\\-]+/g, " ")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (words.length >= 2) {
-    return `${words[0][0]}${words[1][0]}`.toUpperCase();
-  }
-  return (words[0] || "S").slice(0, 2).toUpperCase();
-}
 
 export function DemoClient({
   initial,
@@ -50,13 +43,15 @@ export function DemoClient({
   const [brandColor, setBrandColor] = useState(initial.color);
   const [rewardLabel, setRewardLabel] = useState(initial.reward);
   const [target, setTarget] = useState(initial.target || 8);
-  const [previewTab, setPreviewTab] = useState<"card" | "wallet" | "bio">("card");
+  const [stamps, setStamps] = useState(Math.max(1, (initial.target || 8) - 2));
+  const [walletMode, setWalletMode] = useState<"web" | "apple" | "google">("web");
   const [copiedLink, setCopiedLink] = useState(false);
 
   const displayName = shopName.trim() || (ar ? "كافيه النور" : "Roast & Co.");
   const cleanReward = rewardLabel.trim() || (ar ? "قهوة مجانية" : "Free Coffee");
-  const monogram = shopMonogram(displayName);
   const onBrand = textOnBrand(brandColor);
+  const design = walletDesign({ brand_color: brandColor });
+  const filledCount = Math.min(stamps, target);
 
   const shareUrl = useMemo(() => {
     const origin =
@@ -77,16 +72,10 @@ export function DemoClient({
     }
   }, [shareUrl]);
 
-  const slugPreview =
-    displayName
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "") || "your-shop";
-
   return (
     <div dir={ar ? "rtl" : "ltr"} className="min-h-dvh bg-[#F7F3EF] text-[#1C1917]">
-      {/* Minimal Clean Top Bar */}
-      <header className="border-b border-[#E7DFD6] bg-white/80 backdrop-blur-sm">
+      {/* Clean Top Bar */}
+      <header className="border-b border-[#E7DFD6] bg-white/85 backdrop-blur-sm">
         <div className="max-w-[1040px] mx-auto px-5 md:px-8 h-16 flex items-center justify-between gap-4">
           <Link href="/" className="inline-flex items-center gap-2.5">
             <SealMark className="w-8 h-8 rounded-[10px] border border-[#E7DFD6]" priority />
@@ -114,12 +103,12 @@ export function DemoClient({
       </header>
 
       <main className="max-w-[1040px] mx-auto px-5 md:px-8 py-8 md:py-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-          {/* Left Column: Clean Card Studio Controls */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+          {/* Step 1: Enter shop details */}
           <div className="lg:col-span-6 space-y-6">
             <div className="space-y-2">
               <p className="eyebrow">
-                {ar ? "تجربة تفاعلية" : "Interactive Card Studio"}
+                {ar ? "جرب كارت محلك" : "30-Second Preview"}
               </p>
               <h1 className="font-display text-[28px] md:text-[36px] font-bold leading-[1.2] tracking-[-0.02em] text-[#1C1917]">
                 {ar ? (
@@ -136,8 +125,8 @@ export function DemoClient({
               </h1>
               <p className="text-[15px] leading-[24px] text-[#5C554E]">
                 {ar
-                  ? "اكتب اسم محلك واختار اللون والمكافأة وهتشوف شكل الكارت عند العميل فوراً."
-                  : "Type your shop name, pick your colour, and see the live card your customers will carry."}
+                  ? "اكتب اسم محلك واختار اللون، وبعدها شوف شكل الكارت على الموبايل وجوّه Apple و Google Wallet."
+                  : "Type your shop name and pick your colour to preview your customer card and mobile wallet pass."}
               </p>
             </div>
 
@@ -148,7 +137,7 @@ export function DemoClient({
                   htmlFor="demo-shop-name"
                   className="block text-[14px] font-semibold text-[#1C1917] mb-1.5"
                 >
-                  {ar ? "اسم محلك" : "Your shop name"}
+                  {ar ? "1. اسم محلك" : "1. Your shop name"}
                 </label>
                 <input
                   id="demo-shop-name"
@@ -156,7 +145,7 @@ export function DemoClient({
                   value={shopName}
                   onChange={(e) => setShopName(e.target.value)}
                   placeholder={ar ? "مثال: كافيه النور" : "e.g. Roast & Co."}
-                  className="w-full h-[48px] px-4 rounded-[12px] border border-[#E7DFD6] bg-[#F7F3EF] text-[15px] text-[#1C1917] focus:outline-none focus:border-[#A8532A]"
+                  className="w-full h-[50px] px-4 rounded-[12px] border border-[#E7DFD6] bg-[#F7F3EF] text-[15px] text-[#1C1917] focus:outline-none focus:border-[#A8532A]"
                 />
               </div>
 
@@ -167,7 +156,7 @@ export function DemoClient({
                     htmlFor="demo-reward"
                     className="block text-[14px] font-semibold text-[#1C1917] mb-1.5"
                   >
-                    {ar ? "المكافأة" : "Reward"}
+                    {ar ? "2. المكافأة" : "2. Reward"}
                   </label>
                   <input
                     id="demo-reward"
@@ -181,14 +170,17 @@ export function DemoClient({
 
                 <div>
                   <span className="block text-[14px] font-semibold text-[#1C1917] mb-1.5">
-                    {ar ? "عدد الأختام" : "Stamps needed"}
+                    {ar ? "عدد الأختام" : "Stamps"}
                   </span>
                   <div className="grid grid-cols-3 gap-1.5 p-1 rounded-[12px] bg-[#F7F3EF] border border-[#E7DFD6] h-[48px]">
                     {[6, 8, 10].map((n) => (
                       <button
                         key={n}
                         type="button"
-                        onClick={() => setTarget(n)}
+                        onClick={() => {
+                          setTarget(n);
+                          setStamps(Math.max(1, n - 2));
+                        }}
                         className={`rounded-[9px] text-[14px] font-semibold transition-colors cursor-pointer ${
                           target === n
                             ? "bg-white text-[#1C1917] shadow-sm"
@@ -205,7 +197,7 @@ export function DemoClient({
               {/* Brand Colour Chips */}
               <div>
                 <span className="block text-[14px] font-semibold text-[#1C1917] mb-2">
-                  {ar ? "لون البراند" : "Brand colour"}
+                  {ar ? "3. لون الكارت" : "3. Card colour"}
                 </span>
                 <div className="flex flex-wrap items-center gap-3">
                   {COLOR_CHIPS.map((c) => {
@@ -229,190 +221,205 @@ export function DemoClient({
                 </div>
               </div>
 
-              {/* Primary CTA + Copy Link */}
-              <div className="pt-2 border-t border-[#E7DFD6] flex flex-col sm:flex-row items-center gap-3">
+              {/* CTA */}
+              <div className="pt-3 border-t border-[#E7DFD6] space-y-2.5">
                 <Link
                   href="/login?mode=signup"
-                  className="w-full sm:flex-1 h-[48px] px-6 rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[15px] font-semibold inline-flex items-center justify-center transition-colors"
+                  className="w-full h-[52px] px-6 rounded-[12px] bg-[#A8532A] hover:bg-[#934621] text-white text-[15px] font-semibold inline-flex items-center justify-center transition-colors"
                 >
-                  {ar ? "ابدأ التجربة المجانية" : "Start free trial"}
+                  {ar ? "ابدأ تجربتك المجانية 14 يوم" : "Start your 14-day free trial"}
                 </Link>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void navigator.clipboard?.writeText(shareUrl);
-                    setCopiedLink(true);
-                    setTimeout(() => setCopiedLink(false), 1800);
-                  }}
-                  className="w-full sm:w-auto h-[48px] px-5 rounded-[12px] border border-[#E7DFD6] bg-white hover:border-[#A8532A]/40 text-[14px] font-semibold text-[#1C1917] cursor-pointer transition-colors"
-                >
-                  {copiedLink
-                    ? ar
-                      ? "تم النسخ ✓"
-                      : "Copied ✓"
-                    : ar
-                      ? "نسخ رابط الديمو"
-                      : "Copy demo link"}
-                </button>
+                <div className="flex items-center justify-between text-[13px] text-[#78716C] pt-1">
+                  <span>
+                    {ar ? "399 ج.م / شهر · بدون كارت بنكي" : "399 EGP / mo · No card needed"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(shareUrl);
+                      setCopiedLink(true);
+                      setTimeout(() => setCopiedLink(false), 1800);
+                    }}
+                    className="font-semibold text-[#A8532A] hover:text-[#934621] underline underline-offset-4 cursor-pointer"
+                  >
+                    {copiedLink
+                      ? ar
+                        ? "تم النسخ ✓"
+                        : "Copied ✓"
+                      : ar
+                        ? "نسخ رابط الديمو"
+                        : "Copy link"}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Right Column: Live Studio Preview */}
+          {/* Step 2: Live Card & Wallet Pass Preview */}
           <div className="lg:col-span-6 space-y-4">
-            {/* 3-Part Segmented Control */}
-            <div
-              role="tablist"
-              className="grid grid-cols-3 w-full max-w-[360px] mx-auto p-1 rounded-[12px] bg-white border border-[#E7DFD6]"
-            >
-              {(
-                [
-                  ["card", ar ? "الكارت" : "Card"],
-                  ["wallet", ar ? "تنبيه المحفظة" : "Wallet alert"],
-                  ["bio", ar ? "صفحة الروابط" : "Bio link"],
-                ] as const
-              ).map(([k, label]) => {
-                const active = previewTab === k;
-                return (
-                  <button
-                    key={k}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setPreviewTab(k)}
-                    className={`h-9 px-2 rounded-[9px] text-[13px] font-semibold whitespace-nowrap truncate transition-colors cursor-pointer ${
-                      active
-                        ? "bg-[#24211F] text-white"
-                        : "text-[#5C554E] hover:text-[#1C1917]"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
+            {/* Simple View Switch: Customer Card | Apple Wallet | Google Wallet */}
+            <div className="w-full max-w-[360px] mx-auto grid grid-cols-3 gap-1 p-1 rounded-[12px] bg-white border border-[#E7DFD6]">
+              <button
+                type="button"
+                onClick={() => setWalletMode("web")}
+                className={`h-9 rounded-[9px] text-[12.5px] font-semibold transition-colors cursor-pointer ${
+                  walletMode === "web"
+                    ? "bg-[#24211F] text-white"
+                    : "text-[#5C554E] hover:text-[#1C1917]"
+                }`}
+              >
+                {ar ? "كارت العميل" : "Web Card"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setWalletMode("apple")}
+                className={`h-9 rounded-[9px] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                  walletMode === "apple"
+                    ? "bg-[#24211F] text-white"
+                    : "text-[#5C554E] hover:text-[#1C1917]"
+                }`}
+              >
+                <AppleWalletIcon className="w-[15px] h-[13px] shrink-0" />
+                <span>Apple</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setWalletMode("google")}
+                className={`h-9 rounded-[9px] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                  walletMode === "google"
+                    ? "bg-[#24211F] text-white"
+                    : "text-[#5C554E] hover:text-[#1C1917]"
+                }`}
+              >
+                <GoogleWalletIcon className="w-[15px] h-[13px] shrink-0" />
+                <span>Google</span>
+              </button>
             </div>
 
-            {previewTab === "card" && (
-              <CardPreview
-                qrSvg={qrSvg}
-                shopName={displayName}
-                logoUrl={null}
-                brandColor={brandColor}
-                rewardTarget={target}
-                rewardLabel={cleanReward}
-                program="stamps"
-              />
-            )}
+            {/* Preview Mat */}
+            <div className="w-full max-w-[360px] mx-auto rounded-[36px] border border-[#E7DFD6] bg-white p-3 shadow-[0_8px_24px_rgba(28,25,23,.08)]">
+              {walletMode === "web" && (
+                <CustomerCard
+                  lang={lang}
+                  shopName={displayName}
+                  logoUrl={null}
+                  brandColor={brandColor}
+                  memberName={ar ? "مريم أحمد" : "Mariam Ahmed"}
+                  memberSince={formatMemberSince(new Date(), lang)}
+                  stamps={filledCount}
+                  program="stamps"
+                  rewardTarget={target}
+                  rewardLabel={cleanReward}
+                  qrSvg={qrSvg}
+                />
+              )}
 
-            {previewTab === "wallet" && (
-              <div className="w-full max-w-[360px] mx-auto rounded-[36px] border border-[#E7DFD6] bg-white p-3 shadow-[0_8px_24px_rgba(28,25,23,.08)]">
-                <div className="rounded-[26px] bg-[#1C1917] text-white p-5 space-y-5 min-h-[420px] flex flex-col justify-between">
-                  <div className="text-center pt-4">
-                    <p className="text-[12px] text-white/65">
-                      Apple Wallet · Google Wallet
-                    </p>
-                    <p className="text-[44px] font-light leading-none tracking-tight tabular-nums mt-1">
-                      19:45
-                    </p>
-                  </div>
-
-                  <div className="space-y-3 pb-2">
-                    <div className="rounded-[16px] bg-white/12 border border-white/15 p-3.5 flex items-center gap-3">
-                      <div
-                        className="w-10 h-10 rounded-[10px] flex items-center justify-center font-bold text-[14px] shrink-0"
-                        style={{ backgroundColor: brandColor, color: onBrand }}
-                      >
-                        {monogram}
-                      </div>
-                      <div className="min-w-0 flex-1 text-start">
-                        <p
-                          dir="auto"
-                          style={{ unicodeBidi: "isolate" }}
-                          className="text-[13px] font-bold truncate"
-                        >
-                          {displayName}
-                        </p>
-                        <p className="text-[12px] text-white/85 leading-snug">
-                          {ar
-                            ? `اتضافلك ختم في ${displayName} — فاضل 1 على ${cleanReward}`
-                            : `+1 stamp at ${displayName} — 1 more for ${cleanReward}`}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="rounded-[16px] bg-white/12 border border-white/15 p-3.5 flex items-center gap-3">
-                      <div
-                        className="w-10 h-10 rounded-[10px] flex items-center justify-center font-bold text-[14px] shrink-0"
-                        style={{ backgroundColor: brandColor, color: onBrand }}
-                      >
-                        {monogram}
-                      </div>
-                      <div className="min-w-0 flex-1 text-start">
-                        <p
-                          dir="auto"
-                          style={{ unicodeBidi: "isolate" }}
-                          className="text-[13px] font-bold truncate"
-                        >
-                          {displayName}
-                        </p>
-                        <p className="text-[12px] text-white/85 leading-snug">
-                          {ar
-                            ? `أنت قريب من ${displayName} — كارتك جاهز`
-                            : `Near ${displayName} — your card is ready`}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {previewTab === "bio" && (
-              <div className="w-full max-w-[360px] mx-auto rounded-[36px] border border-[#E7DFD6] bg-white p-3 shadow-[0_8px_24px_rgba(28,25,23,.08)]">
-                <div className="rounded-[26px] bg-[#F7F3EF] border border-[#E7DFD6] p-4 space-y-3 min-h-[420px] flex flex-col justify-between">
-                  <div
-                    className="rounded-[18px] p-5 text-center space-y-1.5"
-                    style={{ backgroundColor: brandColor, color: onBrand }}
-                  >
+              {walletMode === "apple" && (
+                <div className="rounded-[26px] bg-[#F4F1ED] p-3 space-y-3">
+                  {/* Live Wallet Notification */}
+                  <div className="rounded-[14px] bg-white border border-[#E7DFD6] p-2.5 flex items-center gap-2.5 shadow-sm">
                     <div
-                      className="mx-auto w-12 h-12 rounded-[12px] flex items-center justify-center font-bold text-[16px]"
-                      style={{ background: hexWithAlpha(onBrand, 0.18) }}
+                      className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[12px] font-bold shrink-0"
+                      style={{ backgroundColor: brandColor, color: onBrand }}
                     >
-                      {monogram}
+                      {displayName.slice(0, 1).toUpperCase()}
                     </div>
-                    <p
-                      dir="auto"
-                      style={{ unicodeBidi: "isolate" }}
-                      className="font-bold text-[17px] truncate"
-                    >
-                      {displayName}
-                    </p>
-                    <p className="text-[12px] opacity-80 font-mono truncate" dir="ltr">
-                      /b/{slugPreview}
-                    </p>
-                  </div>
-
-                  <div className="space-y-2">
-                    <div className="rounded-[12px] bg-white p-3 text-center text-[13px] font-semibold text-[#1C1917] border border-[#E7DFD6] truncate">
-                      {ar ? `كارت الولاء — ${cleanReward}` : `Loyalty Card — ${cleanReward}`}
-                    </div>
-                    <div className="rounded-[12px] bg-white p-3 text-center text-[13px] font-semibold text-[#1C1917] border border-[#E7DFD6]">
-                      {ar ? "المنيو" : "Menu"}
-                    </div>
-                    <div className="rounded-[12px] bg-white p-3 text-center text-[13px] font-semibold text-[#1C1917] border border-[#E7DFD6]">
-                      {ar ? "تواصل واتساب" : "WhatsApp"}
-                    </div>
-                    <div className="rounded-[12px] bg-white p-3 text-center text-[13px] font-semibold text-[#1C1917] border border-[#E7DFD6]">
-                      {ar ? "الاتجاهات على الخريطة" : "Directions"}
+                    <div className="min-w-0 flex-1 text-start">
+                      <p dir="auto" className="text-[12px] font-bold text-[#1C1917] truncate">
+                        {displayName}
+                      </p>
+                      <p className="text-[11px] text-[#5C554E] truncate">
+                        {filledCount >= target
+                          ? ar
+                            ? `مكافأتك جاهزة: ${cleanReward}`
+                            : `Reward unlocked: ${cleanReward}`
+                          : ar
+                            ? `+1 ختم! معاك ${filledCount} من ${target}`
+                            : `+1 stamp! ${filledCount} of ${target} collected`}
+                      </p>
                     </div>
                   </div>
 
-                  <p className="text-center text-[11px] text-[#78716C]">
-                    {formatMemberSince(new Date(), lang)}
-                  </p>
+                  <WalletPassPreview
+                    shopName={displayName}
+                    logoUrl={null}
+                    stripUrl={null}
+                    memberName={ar ? "مريم" : "Mariam"}
+                    rewardLabel={cleanReward}
+                    count={filledCount}
+                    target={target}
+                    mode="stamps"
+                    bg={design.bg}
+                    fg={design.fg}
+                    labelColor={design.label}
+                    qrSvg={qrSvg}
+                    lang={lang}
+                    code="4021 8837 1190"
+                  />
                 </div>
-              </div>
-            )}
+              )}
+
+              {walletMode === "google" && (
+                <div className="rounded-[26px] bg-white p-3 space-y-3">
+                  <div className="rounded-[14px] bg-[#F7F3EF] border border-[#E7DFD6] p-2.5 flex items-center gap-2.5">
+                    <div
+                      className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[12px] font-bold shrink-0"
+                      style={{ backgroundColor: brandColor, color: onBrand }}
+                    >
+                      {displayName.slice(0, 1).toUpperCase()}
+                    </div>
+                    <div className="min-w-0 flex-1 text-start">
+                      <p dir="auto" className="text-[12px] font-bold text-[#1C1917] truncate">
+                        {displayName}
+                      </p>
+                      <p className="text-[11px] text-[#5C554E] truncate">
+                        {filledCount >= target
+                          ? ar
+                            ? `مكافأتك جاهزة: ${cleanReward}`
+                            : `Reward unlocked: ${cleanReward}`
+                          : ar
+                            ? `+1 ختم! معاك ${filledCount} من ${target}`
+                            : `+1 stamp! ${filledCount} of ${target} collected`}
+                      </p>
+                    </div>
+                  </div>
+
+                  <GooglePassPreview
+                    shopName={displayName}
+                    logoUrl={null}
+                    stripUrl={null}
+                    memberName={ar ? "مريم" : "Mariam"}
+                    rewardLabel={cleanReward}
+                    count={filledCount}
+                    target={target}
+                    mode="stamps"
+                    bg={design.bg}
+                    qrSvg={qrSvg}
+                    code="4021 8837 1190"
+                    lang={lang}
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Interactive +1 Stamp button */}
+            <div className="w-full max-w-[360px] mx-auto">
+              <button
+                type="button"
+                onClick={() =>
+                  setStamps((prev) => (prev >= target ? 1 : prev + 1))
+                }
+                className="w-full h-10 rounded-[12px] border border-[#E7DFD6] bg-white hover:border-[#A8532A]/45 text-[13.5px] font-semibold text-[#A8532A] cursor-pointer transition-colors"
+              >
+                {filledCount >= target
+                  ? ar
+                    ? "المكافأة جاهزة — إعادة التجربة"
+                    : "Reward unlocked — Reset stamps"
+                  : ar
+                    ? "+ جرّب إضافة ختم على الكارت"
+                    : "+ Try adding a stamp"}
+              </button>
+            </div>
           </div>
         </div>
       </main>
