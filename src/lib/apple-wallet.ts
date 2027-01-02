@@ -611,6 +611,7 @@ export async function generateApplePass(params: {
   shop: AppleWalletShop;
   lastMessage?: string | null;
   lastMessageAt?: string | null;
+  stripPngBuffer?: Buffer | null;
 }): Promise<Buffer> {
   const cfg = getConfig();
   if (!cfg) {
@@ -672,13 +673,15 @@ export async function generateApplePass(params: {
 
   const [logoBundle, fetchedStrip] = await Promise.all([
     logoBundlePromise,
-    stripSourceUrl
-      ? fetchPngWithTimeout(
-          stripSourceUrl,
-          STRIP_TIMEOUT_MS,
-          `strip:${stripSourceUrl}:${designFingerprint}`
-        )
-      : Promise.resolve(null),
+    params.stripPngBuffer && params.stripPngBuffer.length > 0
+      ? Promise.resolve(params.stripPngBuffer)
+      : stripSourceUrl
+        ? fetchPngWithTimeout(
+            stripSourceUrl,
+            STRIP_TIMEOUT_MS,
+            `strip:${stripSourceUrl}:${designFingerprint}`
+          )
+        : Promise.resolve(null),
   ]);
 
   if (logoBundle) {

@@ -15,6 +15,74 @@ import {
   GoogleWalletIcon,
 } from "@/components/landing/WalletBrandIcons";
 
+export type DemoIndustryId = "cafe" | "salon" | "restaurant" | "bakery";
+
+interface DemoIndustryPreset {
+  id: DemoIndustryId;
+  en: string;
+  ar: string;
+  strip: string;
+  color: string;
+  rewardEn: string;
+  rewardAr: string;
+  shopEn: string;
+  shopAr: string;
+}
+
+const DEMO_INDUSTRIES: readonly DemoIndustryPreset[] = [
+  {
+    id: "cafe",
+    en: "Café",
+    ar: "كافيه",
+    strip: "/roast-and-co-strip.jpg",
+    color: "#2D1E18",
+    rewardEn: "Free Coffee",
+    rewardAr: "قهوة مجانية",
+    shopEn: "Roast & Co.",
+    shopAr: "كافيه النور",
+  },
+  {
+    id: "salon",
+    en: "Salon",
+    ar: "صالون",
+    strip: "/nakhla-salon-strip.jpg",
+    color: "#6B2D38",
+    rewardEn: "Free Trim",
+    rewardAr: "حلاقة مجانية",
+    shopEn: "Nakhla Salon",
+    shopAr: "صالون نخلة",
+  },
+  {
+    id: "restaurant",
+    en: "Restaurant",
+    ar: "مطعم",
+    strip: "/zeit-zaatar-strip.jpg",
+    color: "#1B4332",
+    rewardEn: "Free Mezze",
+    rewardAr: "مزة مجانية",
+    shopEn: "Zeit & Zaatar",
+    shopAr: "زيت وزعتر",
+  },
+  {
+    id: "bakery",
+    en: "Bakery",
+    ar: "مخبز",
+    strip: "/bakery-retail-strip.jpg",
+    color: "#A8532A",
+    rewardEn: "Free Pastry",
+    rewardAr: "مخبوزات مجانية",
+    shopEn: "Warm Oven",
+    shopAr: "فرن الدار",
+  },
+] as const;
+
+const DEFAULT_SHOP_NAMES = new Set(
+  DEMO_INDUSTRIES.flatMap((i) => [i.shopEn.toLowerCase(), i.shopAr.toLowerCase()])
+);
+const DEFAULT_REWARDS = new Set(
+  DEMO_INDUSTRIES.flatMap((i) => [i.rewardEn.toLowerCase(), i.rewardAr.toLowerCase()])
+);
+
 const COLOR_CHIPS = [
   "#A8532A",
   "#2D1E18",
@@ -32,6 +100,7 @@ export function DemoClient({
     color: string;
     reward: string;
     target: number;
+    industry?: DemoIndustryId;
   };
   initialLang?: "ar" | "en";
 }) {
@@ -39,55 +108,37 @@ export function DemoClient({
   const lang: "ar" | "en" = ctxLang || initialLang;
   const ar = lang === "ar";
 
+  const [industry, setIndustry] = useState<DemoIndustryId>(initial.industry || "cafe");
   const [shopName, setShopName] = useState(initial.name);
   const [brandColor, setBrandColor] = useState(initial.color);
   const [rewardLabel, setRewardLabel] = useState(initial.reward);
   const [target, setTarget] = useState(initial.target || 8);
   const [stamps, setStamps] = useState(Math.max(1, (initial.target || 8) - 2));
-  const [logoUrl, setLogoUrl] = useState<string | null>(null);
-  const [uploadErr, setUploadErr] = useState<string | null>(null);
-  const [walletMode, setWalletMode] = useState<"web" | "apple" | "google">("web");
+  const [walletMode, setWalletMode] = useState<"web" | "apple" | "google">("apple");
   const [copiedLink, setCopiedLink] = useState(false);
 
-  function handlePhotoUpload(file: File | null) {
-    if (!file) return;
-    setUploadErr(null);
-    const reader = new FileReader();
-    reader.onerror = () => {
-      setUploadErr(ar ? "تعذر قراءة الصورة" : "Could not read image");
-    };
-    reader.onload = () => {
-      const rawUrl = typeof reader.result === "string" ? reader.result : "";
-      if (!rawUrl) return;
-      const img = new Image();
-      img.onload = () => {
-        try {
-          const maxSide = 720;
-          const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
-          const w = Math.max(1, Math.round((img.width || maxSide) * scale));
-          const h = Math.max(1, Math.round((img.height || maxSide) * scale));
-          const canvas = document.createElement("canvas");
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext("2d");
-          if (ctx) {
-            ctx.drawImage(img, 0, 0, w, h);
-            setLogoUrl(canvas.toDataURL("image/jpeg", 0.88));
-            return;
-          }
-        } catch {
-          // Fall back to raw data URL if canvas resize fails.
-        }
-        setLogoUrl(rawUrl);
-      };
-      img.onerror = () => setLogoUrl(rawUrl);
-      img.src = rawUrl;
-    };
-    reader.readAsDataURL(file);
+  const activeIndustry =
+    DEMO_INDUSTRIES.find((i) => i.id === industry) || DEMO_INDUSTRIES[0];
+
+  function handleSelectIndustry(next: DemoIndustryPreset) {
+    setIndustry(next.id);
+    setBrandColor(next.color);
+
+    const currentName = shopName.trim().toLowerCase();
+    if (!currentName || DEFAULT_SHOP_NAMES.has(currentName)) {
+      setShopName(ar ? next.shopAr : next.shopEn);
+    }
+
+    const currentReward = rewardLabel.trim().toLowerCase();
+    if (!currentReward || DEFAULT_REWARDS.has(currentReward)) {
+      setRewardLabel(ar ? next.rewardAr : next.rewardEn);
+    }
   }
 
-  const displayName = shopName.trim() || (ar ? "كافيه النور" : "Roast & Co.");
-  const cleanReward = rewardLabel.trim() || (ar ? "قهوة مجانية" : "Free Coffee");
+  const displayName =
+    shopName.trim() || (ar ? activeIndustry.shopAr : activeIndustry.shopEn);
+  const cleanReward =
+    rewardLabel.trim() || (ar ? activeIndustry.rewardAr : activeIndustry.rewardEn);
   const onBrand = textOnBrand(brandColor);
   const design = walletDesign({ brand_color: brandColor });
   const filledCount = Math.min(stamps, target);
@@ -100,8 +151,9 @@ export function DemoClient({
     params.set("color", brandColor);
     params.set("reward", cleanReward);
     params.set("target", String(target));
+    params.set("industry", industry);
     return `${origin}/demo?${params.toString()}`;
-  }, [displayName, brandColor, cleanReward, target]);
+  }, [displayName, brandColor, cleanReward, target, industry]);
 
   const qrSvg = useMemo(() => {
     try {
@@ -113,6 +165,14 @@ export function DemoClient({
 
   return (
     <div dir={ar ? "rtl" : "ltr"} className="min-h-dvh bg-[#F7F3EF] text-[#1C1917]">
+      {/* Preload curated industry cover photos so switching is instant */}
+      <div className="hidden" aria-hidden="true">
+        {DEMO_INDUSTRIES.map((item) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img key={item.id} src={item.strip} alt="" />
+        ))}
+      </div>
+
       {/* Clean Top Bar */}
       <header className="border-b border-[#E7DFD6] bg-white/85 backdrop-blur-sm">
         <div className="max-w-[1040px] mx-auto px-5 md:px-8 h-16 flex items-center justify-between gap-4">
@@ -164,26 +224,63 @@ export function DemoClient({
               </h1>
               <p className="text-[15px] leading-[24px] text-[#5C554E]">
                 {ar
-                  ? "اكتب اسم محلك واختار اللون، وبعدها شوف شكل الكارت على الموبايل وجوّه Apple و Google Wallet."
-                  : "Type your shop name and pick your colour to preview your customer card and mobile wallet pass."}
+                  ? "اختار نشاط محلك واكتب الاسم واللون، وهتظهرلك صورة مناسبة وكارت جاهز على الموبايل."
+                  : "Pick your business type, enter your shop name, and preview a ready-to-save wallet card."}
               </p>
             </div>
 
             <div className="bg-white rounded-[24px] border border-[#E7DFD6] p-6 space-y-5 shadow-[0_6px_24px_rgba(28,25,23,0.04)]">
+              {/* Business Type / Industry Selector */}
+              <div>
+                <span className="block text-[14px] font-semibold text-[#1C1917] mb-2">
+                  {ar ? "1. نوع النشاط" : "1. Business type"}
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {DEMO_INDUSTRIES.map((item) => {
+                    const active = industry === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => handleSelectIndustry(item)}
+                        className={`group rounded-[14px] border p-1.5 text-center transition-all cursor-pointer ${
+                          active
+                            ? "border-[#1C1917] bg-[#F7F3EF] ring-1 ring-[#1C1917]"
+                            : "border-[#E7DFD6] bg-white hover:border-[#A8532A]/50"
+                        }`}
+                      >
+                        <div className="w-full aspect-[16/9] rounded-[9px] overflow-hidden bg-[#24211F] mb-1.5">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={item.strip}
+                            alt=""
+                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          />
+                        </div>
+                        <span className="block text-[12.5px] font-semibold text-[#1C1917] truncate">
+                          {ar ? item.ar : item.en}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* Shop Name */}
               <div>
                 <label
                   htmlFor="demo-shop-name"
                   className="block text-[14px] font-semibold text-[#1C1917] mb-1.5"
                 >
-                  {ar ? "1. اسم محلك" : "1. Your shop name"}
+                  {ar ? "2. اسم محلك" : "2. Your shop name"}
                 </label>
                 <input
                   id="demo-shop-name"
                   type="text"
                   value={shopName}
                   onChange={(e) => setShopName(e.target.value)}
-                  placeholder={ar ? "مثال: كافيه النور" : "e.g. Roast & Co."}
+                  placeholder={ar ? activeIndustry.shopAr : activeIndustry.shopEn}
                   className="w-full h-[50px] px-4 rounded-[12px] border border-[#E7DFD6] bg-[#F7F3EF] text-[15px] text-[#1C1917] focus:outline-none focus:border-[#A8532A]"
                 />
               </div>
@@ -195,14 +292,14 @@ export function DemoClient({
                     htmlFor="demo-reward"
                     className="block text-[14px] font-semibold text-[#1C1917] mb-1.5"
                   >
-                    {ar ? "2. المكافأة" : "2. Reward"}
+                    {ar ? "3. المكافأة" : "3. Reward"}
                   </label>
                   <input
                     id="demo-reward"
                     type="text"
                     value={rewardLabel}
                     onChange={(e) => setRewardLabel(e.target.value)}
-                    placeholder={ar ? "قهوة مجانية" : "Free Coffee"}
+                    placeholder={ar ? activeIndustry.rewardAr : activeIndustry.rewardEn}
                     className="w-full h-[48px] px-4 rounded-[12px] border border-[#E7DFD6] bg-[#F7F3EF] text-[15px] text-[#1C1917] focus:outline-none focus:border-[#A8532A]"
                   />
                 </div>
@@ -234,73 +331,29 @@ export function DemoClient({
               </div>
 
               {/* Brand Colour Chips */}
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <span className="block text-[14px] font-semibold text-[#1C1917] mb-2">
-                    {ar ? "3. لون الكارت" : "3. Card colour"}
-                  </span>
-                  <div className="flex flex-wrap items-center gap-3">
-                    {COLOR_CHIPS.map((c) => {
-                      const active = brandColor.toUpperCase() === c;
-                      return (
-                        <button
-                          key={c}
-                          type="button"
-                          aria-label={c}
-                          aria-pressed={active}
-                          onClick={() => setBrandColor(c)}
-                          className={`w-9 h-9 rounded-full cursor-pointer transition-transform border-2 ${
-                            active
-                              ? "border-[#1C1917] scale-110"
-                              : "border-white shadow-sm hover:scale-105"
-                          }`}
-                          style={{ backgroundColor: c }}
-                        />
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Optional Photo / Logo Upload (styled button, no raw native file input) */}
-                <div>
-                  <span className="block text-[14px] font-semibold text-[#1C1917] mb-2">
-                    {ar ? "4. صورة / لوجو (اختياري)" : "4. Photo / Logo (optional)"}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <label className="inline-flex items-center justify-center h-9 px-3.5 rounded-[10px] border border-[#E7DFD6] bg-[#F7F3EF] hover:border-[#A8532A]/45 text-[13px] font-semibold text-[#1C1917] cursor-pointer transition-colors">
-                      {logoUrl
-                        ? ar
-                          ? "تغيير الصورة"
-                          : "Change photo"
-                        : ar
-                          ? "رفع صورة"
-                          : "Upload photo"}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => {
-                          handlePhotoUpload(e.target.files?.[0] || null);
-                          e.target.value = "";
-                        }}
-                        className="sr-only"
-                      />
-                    </label>
-                    {logoUrl && (
+              <div>
+                <span className="block text-[14px] font-semibold text-[#1C1917] mb-2">
+                  {ar ? "4. لون الكارت" : "4. Card colour"}
+                </span>
+                <div className="flex flex-wrap items-center gap-3">
+                  {COLOR_CHIPS.map((c) => {
+                    const active = brandColor.toUpperCase() === c;
+                    return (
                       <button
+                        key={c}
                         type="button"
-                        onClick={() => {
-                          setLogoUrl(null);
-                          setUploadErr(null);
-                        }}
-                        className="h-9 px-2.5 text-[12.5px] font-semibold text-[#78716C] hover:text-[#1C1917] cursor-pointer"
-                      >
-                        {ar ? "حذف" : "Remove"}
-                      </button>
-                    )}
-                  </div>
-                  {uploadErr && (
-                    <p className="mt-1 text-[12px] text-[#C0362C]">{uploadErr}</p>
-                  )}
+                        aria-label={c}
+                        aria-pressed={active}
+                        onClick={() => setBrandColor(c)}
+                        className={`w-9 h-9 rounded-full cursor-pointer transition-transform border-2 ${
+                          active
+                            ? "border-[#1C1917] scale-110"
+                            : "border-white shadow-sm hover:scale-105"
+                        }`}
+                        style={{ backgroundColor: c }}
+                      />
+                    );
+                  })}
                 </div>
               </div>
 
@@ -385,7 +438,7 @@ export function DemoClient({
                 <CustomerCard
                   lang={lang}
                   shopName={displayName}
-                  logoUrl={logoUrl}
+                  logoUrl={null}
                   brandColor={brandColor}
                   memberName={ar ? "مريم أحمد" : "Mariam Ahmed"}
                   memberSince={formatMemberSince(new Date(), lang)}
@@ -401,21 +454,12 @@ export function DemoClient({
                 <div className="rounded-[26px] bg-[#F4F1ED] p-3 space-y-3">
                   {/* Live Wallet Notification */}
                   <div className="rounded-[14px] bg-white border border-[#E7DFD6] p-2.5 flex items-center gap-2.5 shadow-sm">
-                    {logoUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={logoUrl}
-                        alt={displayName}
-                        className="w-8 h-8 rounded-[8px] object-cover shrink-0"
-                      />
-                    ) : (
-                      <div
-                        className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[12px] font-bold shrink-0"
-                        style={{ backgroundColor: brandColor, color: onBrand }}
-                      >
-                        {displayName.slice(0, 1).toUpperCase()}
-                      </div>
-                    )}
+                    <div
+                      className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[12px] font-bold shrink-0"
+                      style={{ backgroundColor: brandColor, color: onBrand }}
+                    >
+                      {displayName.slice(0, 1).toUpperCase()}
+                    </div>
                     <div className="min-w-0 flex-1 text-start">
                       <p dir="auto" className="text-[12px] font-bold text-[#1C1917] truncate">
                         {displayName}
@@ -434,9 +478,8 @@ export function DemoClient({
 
                   <WalletPassPreview
                     shopName={displayName}
-                    logoUrl={logoUrl}
-                    logoFit="cover"
-                    stripUrl={logoUrl}
+                    logoUrl={null}
+                    stripUrl={activeIndustry.strip}
                     memberName={ar ? "مريم" : "Mariam"}
                     rewardLabel={cleanReward}
                     count={filledCount}
@@ -455,21 +498,12 @@ export function DemoClient({
               {walletMode === "google" && (
                 <div className="rounded-[26px] bg-white p-3 space-y-3">
                   <div className="rounded-[14px] bg-[#F7F3EF] border border-[#E7DFD6] p-2.5 flex items-center gap-2.5">
-                    {logoUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={logoUrl}
-                        alt={displayName}
-                        className="w-8 h-8 rounded-[8px] object-cover shrink-0"
-                      />
-                    ) : (
-                      <div
-                        className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[12px] font-bold shrink-0"
-                        style={{ backgroundColor: brandColor, color: onBrand }}
-                      >
-                        {displayName.slice(0, 1).toUpperCase()}
-                      </div>
-                    )}
+                    <div
+                      className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[12px] font-bold shrink-0"
+                      style={{ backgroundColor: brandColor, color: onBrand }}
+                    >
+                      {displayName.slice(0, 1).toUpperCase()}
+                    </div>
                     <div className="min-w-0 flex-1 text-start">
                       <p dir="auto" className="text-[12px] font-bold text-[#1C1917] truncate">
                         {displayName}
@@ -488,8 +522,8 @@ export function DemoClient({
 
                   <GooglePassPreview
                     shopName={displayName}
-                    logoUrl={logoUrl}
-                    stripUrl={logoUrl}
+                    logoUrl={null}
+                    stripUrl={activeIndustry.strip}
                     memberName={ar ? "مريم" : "Mariam"}
                     rewardLabel={cleanReward}
                     count={filledCount}
@@ -530,7 +564,7 @@ export function DemoClient({
                     brandColor
                   )}&reward=${encodeURIComponent(
                     cleanReward
-                  )}&target=${target}&stamps=${filledCount}`}
+                  )}&target=${target}&stamps=${filledCount}&industry=${industry}`}
                   className="h-10 px-3 rounded-[12px] bg-[#1C1917] hover:bg-black text-white text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                 >
                   <AppleWalletIcon className="w-[15px] h-[13px] shrink-0" />
