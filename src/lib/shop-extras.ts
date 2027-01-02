@@ -428,6 +428,13 @@ export function parseBusinessCategory(cardMessages: unknown): BusinessCategory {
   return "general";
 }
 
+export function parseNearbyMessage(cardMessages: unknown): string {
+  const root = asRecord(cardMessages);
+  return typeof root.nearbyMessage === "string"
+    ? root.nearbyMessage.trim().slice(0, 140)
+    : "";
+}
+
 function isValidLatLng(lat: number, lng: number): boolean {
   return (
     Number.isFinite(lat) &&
@@ -565,6 +572,7 @@ export function mergeCardMessages(
     automationRuns?: Partial<AutomationRunsState>;
     notificationLang?: NotificationLang;
     businessCategory?: BusinessCategory;
+    nearbyMessage?: string;
     branches?: ShopBranch[];
     antiFraud?: Partial<AntiFraudConfig>;
     birthday?: Partial<BirthdayConfig>;
@@ -584,6 +592,15 @@ export function mergeCardMessages(
     VALID_BUSINESS_CATEGORIES.has(patch.businessCategory)
   ) {
     root.businessCategory = patch.businessCategory;
+  }
+
+  if (patch.nearbyMessage !== undefined) {
+    const cleanNearby = patch.nearbyMessage.trim().slice(0, 140);
+    if (cleanNearby) {
+      root.nearbyMessage = cleanNearby;
+    } else {
+      delete root.nearbyMessage;
+    }
   }
 
   if (patch.branches !== undefined) {

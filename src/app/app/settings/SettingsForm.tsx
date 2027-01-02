@@ -13,6 +13,7 @@ import {
   parseAntiFraud,
   parseBirthdayConfig,
   parseBusinessCategory,
+  parseNearbyMessage,
   parseNotificationLang,
   parseReviewShield,
   parseShopBranches,
@@ -146,6 +147,30 @@ export function SettingsForm({
   const [businessCategory, setBusinessCategory] = useState<BusinessCategory>(() =>
     parseBusinessCategory(shop.card_messages)
   );
+  const savedNearby = parseNearbyMessage(shop.card_messages);
+  const [nearbyAlertText, setNearbyAlertText] = useState<string>(() =>
+    savedNearby ||
+    nearbyDefaultMessage({
+      shopName: text(shop.name),
+      rewardLabel: text(shop.reward_label),
+      ready: false,
+      lang: parseNotificationLang(shop.card_messages),
+      category: parseBusinessCategory(shop.card_messages),
+    })
+  );
+  const [nearbyCustomized, setNearbyCustomized] = useState<boolean>(() =>
+    Boolean(savedNearby)
+  );
+  function defaultNearbyFor(l: NotificationLang, c: BusinessCategory): string {
+    return nearbyDefaultMessage({
+      shopName: name.trim() || shop.name,
+      rewardLabel: rewardLabel.trim() || shop.reward_label,
+      ready: false,
+      lang: l,
+      category: c,
+    });
+  }
+  const currentDefaultNearby = defaultNearbyFor(notificationLang, businessCategory);
   const [antiFraudEnabled, setAntiFraudEnabled] = useState(initialAntiFraud.enabled);
   const [antiFraudMaxPerDay, setAntiFraudMaxPerDay] = useState(
     String(initialAntiFraud.maxPerDay)
@@ -911,6 +936,10 @@ export function SettingsForm({
               ...(staffPin.trim() ? { staff_pin: staffPin.trim() } : {}),
               notificationLang,
               businessCategory,
+              nearbyMessage:
+                nearbyAlertText.trim() === currentDefaultNearby.trim()
+                  ? ""
+                  : nearbyAlertText.trim(),
               antiFraud: {
                 enabled: antiFraudEnabled,
                 maxPerDay: Math.max(
@@ -1239,7 +1268,12 @@ export function SettingsForm({
                     key={opt.value}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setNotificationLang(opt.value)}
+                    onClick={() => {
+                      setNotificationLang(opt.value);
+                      if (!nearbyCustomized || !nearbyAlertText.trim()) {
+                        setNearbyAlertText(defaultNearbyFor(opt.value, businessCategory));
+                      }
+                    }}
                     className={`text-start rounded-[12px] border px-3.5 py-2.5 transition-colors cursor-pointer ${
                       active
                         ? "border-[#A8532A] bg-white shadow-[inset_0_0_0_1px_#A8532A]"
@@ -1276,7 +1310,12 @@ export function SettingsForm({
                       key={cat.id}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => setBusinessCategory(cat.id)}
+                      onClick={() => {
+                        setBusinessCategory(cat.id);
+                        if (!nearbyCustomized || !nearbyAlertText.trim()) {
+                          setNearbyAlertText(defaultNearbyFor(notificationLang, cat.id));
+                        }
+                      }}
                       className={`text-start rounded-[12px] border px-3 py-2.5 transition-colors cursor-pointer ${
                         active
                           ? "border-[#A8532A] bg-white shadow-[inset_0_0_0_1px_#A8532A]"
@@ -1293,19 +1332,50 @@ export function SettingsForm({
                   );
                 })}
               </div>
-              <div className="rounded-[12px] bg-white border border-[#EAE4DC] px-3.5 py-2.5 space-y-0.5">
-                <span className="block text-[11px] font-semibold text-[#57534E]">
-                  {lang === "ar" ? "معاينة إشعار القرب:" : "Nearby alert preview:"}
-                </span>
-                <p className="text-[12.5px] font-medium text-[#1C1917] leading-snug" dir="auto">
-                  {nearbyDefaultMessage({
-                    shopName: name.trim() || shop.name,
-                    rewardLabel: rewardLabel.trim() || shop.reward_label,
-                    ready: false,
-                    lang: notificationLang,
-                    category: businessCategory,
-                  })}
-                </p>
+              <div className="rounded-[12px] bg-white border border-[#EAE4DC] px-3.5 py-2.5 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="settings-nearby-alert-text"
+                    className="text-[11.5px] font-semibold text-[#57534E]"
+                  >
+                    {lang === "ar" ? "رسالة إشعار القرب" : "Nearby alert message"}
+                  </label>
+                  {nearbyAlertText.trim() !== currentDefaultNearby.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNearbyAlertText(currentDefaultNearby);
+                        setNearbyCustomized(false);
+                      }}
+                      className="text-[11.5px] font-semibold text-[#A8532A] hover:underline cursor-pointer"
+                    >
+                      {lang === "ar" ? "رجّع الرسالة الافتراضية" : "Reset to default"}
+                    </button>
+                  )}
+                </div>
+                <textarea
+                  id="settings-nearby-alert-text"
+                  rows={2}
+                  maxLength={140}
+                  dir="auto"
+                  value={nearbyAlertText}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setNearbyAlertText(val);
+                    setNearbyCustomized(
+                      val.trim() !== "" && val.trim() !== currentDefaultNearby.trim()
+                    );
+                  }}
+                  className="w-full min-w-0 rounded-[10px] border border-[#EAE4DC] bg-[#FBF8F4] px-3 py-2 text-[13px] font-medium text-[#1C1917] leading-snug resize-y focus:outline-none focus:border-[#A8532A]"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#57534E]">
+                  <span>
+                    {lang === "ar"
+                      ? "مكتوبة جاهزة حسب نشاط محلك — عدّلها زي ما تحب واحفظ."
+                      : "Pre-filled for your business — edit it as you like and save."}
+                  </span>
+                  <span className="tabular-nums shrink-0">{nearbyAlertText.length}/140</span>
+                </div>
               </div>
             </div>
           </div>
@@ -1497,8 +1567,8 @@ export function SettingsForm({
                       }
                       placeholder={
                         lang === "ar"
-                          ? "رسالة القرب للفرع (اختياري — لو فاضية هنستخدم رسالة مصري تلقائي ☕🔥)"
-                          : "Nearby message (optional — blank uses playful default)"
+                          ? "رسالة القرب للفرع (اختياري — لو فاضية هنستخدم الرسالة الأساسية من تبويب المحل)"
+                          : "Nearby message for this branch (optional — blank uses your shop message)"
                       }
                       className="w-full h-[40px] px-3 rounded-[10px] border border-[#EAE4DC] bg-[#FBF8F4] text-[12.5px]"
                     />

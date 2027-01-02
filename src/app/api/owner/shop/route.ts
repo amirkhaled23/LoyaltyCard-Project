@@ -192,6 +192,7 @@ const updateShopSchema = z.object({
       "gym",
     ])
     .optional(),
+  nearbyMessage: z.string().trim().max(140).optional().or(z.literal("")),
   branches: z
     .array(
       z.object({
@@ -370,6 +371,7 @@ export async function PATCH(request: Request) {
     parsed.data.happyHour ||
     parsed.data.notificationLang ||
     parsed.data.businessCategory ||
+    parsed.data.nearbyMessage !== undefined ||
     normalizedBranches !== undefined ||
     parsed.data.antiFraud ||
     parsed.data.birthday ||
@@ -387,6 +389,7 @@ export async function PATCH(request: Request) {
         happyHour: parsed.data.happyHour,
         notificationLang: parsed.data.notificationLang,
         businessCategory: parsed.data.businessCategory,
+        nearbyMessage: parsed.data.nearbyMessage,
         branches: normalizedBranches,
         antiFraud: parsed.data.antiFraud,
         birthday: parsed.data.birthday,
