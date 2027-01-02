@@ -51,10 +51,8 @@ const copy = {
     notConfiguredVodafone:
       "Vodafone Cash number is not configured on the server yet (VODAFONE_CASH_NUMBER).",
     noteSameDay:
-      "After transferring, send the transfer screenshot on WhatsApp with your invoice number. Your subscription will be activated the same day.",
-    sendWhatsapp: "Send transfer screenshot on WhatsApp",
-    whatsappMissing:
-      "Payment WhatsApp number is not configured yet (set PAYMENT_WHATSAPP in server environment variables).",
+      "After transferring, send your transfer confirmation with your invoice number via Contact Us or email. Your subscription will be activated the same day.",
+    sendTransferEmail: "Send transfer confirmation by email",
     copyRef: "Copy",
     copied: "Copied ✓",
     updating: "Updating invoice...",
@@ -97,10 +95,8 @@ const copy = {
     notConfiguredVodafone:
       "رقم فودافون كاش غير مُعد بعد في متغيرات الخادم (VODAFONE_CASH_NUMBER).",
     noteSameDay:
-      "بعد التحويل، ابعت صورة التحويل على واتساب مع رقم الفاتورة، وهيتفعّل اشتراكك في نفس اليوم.",
-    sendWhatsapp: "ابعت صورة التحويل على واتساب",
-    whatsappMissing:
-      "رقم واتساب الدفع غير مُعد بعد (أضف PAYMENT_WHATSAPP في إعدادات الخادم).",
+      "بعد التحويل، ابعت بيانات التحويل مع رقم الفاتورة عبر صفحة التواصل أو الإيميل، وهيتفعّل اشتراكك في نفس اليوم.",
+    sendTransferEmail: "ابعت بيانات التحويل بالإيميل",
     copyRef: "نسخ",
     copied: "تم النسخ ✓",
     updating: "جاري تحديث الفاتورة...",
@@ -254,10 +250,10 @@ export function PayClient({
       year: "numeric",
     });
 
-  const waMessage = `أهلاً، عايز أفعّل اشتراك سيل لمحل ${shopName} — فاتورة رقم ${invoiceRef} — باقة ${activePlan.nameAr} — المبلغ ${invoice?.amount_egp ?? activePlan.priceEgp} ج.م`;
-  const waHref = paymentConfig.whatsapp
-    ? `https://wa.me/${paymentConfig.whatsapp}?text=${encodeURIComponent(waMessage)}`
-    : null;
+  const transferMessage = `أهلاً، عايز أفعّل اشتراك سيل لمحل ${shopName} — فاتورة رقم ${invoiceRef} — باقة ${activePlan.nameAr} — المبلغ ${invoice?.amount_egp ?? activePlan.priceEgp} ج.م`;
+  const contactHref = `/contact?subject=${encodeURIComponent(
+    `Invoice ${invoiceRef}`
+  )}&message=${encodeURIComponent(transferMessage)}`;
 
   return (
     <div className="min-h-dvh bg-[#FBF8F4] text-[#1C1917]">
@@ -548,20 +544,12 @@ export function PayClient({
             </p>
           </div>
 
-          {waHref ? (
-            <a
-              href={waHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full h-[52px] rounded-[14px] bg-[#25D366] hover:bg-[#1fb858] text-white text-[15px] font-semibold inline-flex items-center justify-center transition-colors"
-            >
-              {t.sendWhatsapp}
-            </a>
-          ) : (
-            <p className="text-[13px] text-amber-800 bg-amber-50 border border-amber-200 px-3.5 py-2.5 rounded-[12px]">
-              {t.whatsappMissing}
-            </p>
-          )}
+          <Link
+            href={contactHref}
+            className="w-full h-[52px] rounded-[14px] bg-[#A8532A] hover:bg-[#934621] text-white text-[15px] font-semibold inline-flex items-center justify-center transition-colors"
+          >
+            {t.sendTransferEmail}
+          </Link>
           </>
           )}
 

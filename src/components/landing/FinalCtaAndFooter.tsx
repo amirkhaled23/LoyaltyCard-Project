@@ -5,14 +5,11 @@ import { LanguageToggle, useLanguage } from "@/lib/i18n";
 import { ThemeToggle } from "@/lib/theme";
 import { SealMark } from "@/components/SealMark";
 import { BidiText } from "@/components/BidiText";
-import { SUPPORT_EMAIL, SUPPORT_WA_DIGITS, landingCopy } from "./copy";
+import { SUPPORT_EMAIL, landingCopy } from "./copy";
 
 export function FinalCtaSection() {
   const { lang } = useLanguage();
   const t = landingCopy[lang].finalCta;
-  const waHref = `https://wa.me/${SUPPORT_WA_DIGITS}?text=${encodeURIComponent(
-    t.waText
-  )}`;
 
   return (
     <section
@@ -43,14 +40,12 @@ export function FinalCtaSection() {
         </div>
 
         <p className="pt-2 text-[14px] leading-[22px] text-white/70">
-          <a
-            href={waHref}
-            target="_blank"
-            rel="noopener noreferrer"
+          <Link
+            href="/contact"
             className="underline underline-offset-4 hover:text-white transition-colors"
           >
-            {t.waHelp}
-          </a>
+            {t.contactHelp}
+          </Link>
         </p>
       </div>
     </section>
@@ -60,7 +55,6 @@ export function FinalCtaSection() {
 export function LandingFooter() {
   const { lang } = useLanguage();
   const t = landingCopy[lang].footer;
-  const waHref = `https://wa.me/${SUPPORT_WA_DIGITS}`;
 
   return (
     <footer className="bg-white border-t border-[#E7DFD6] pt-12 pb-28 md:pb-12">
@@ -83,14 +77,6 @@ export function LandingFooter() {
                 className="text-[#5C554E] hover:text-[#24211F] transition-colors w-fit"
               >
                 <bdi dir="ltr">{SUPPORT_EMAIL}</bdi>
-              </a>
-              <a
-                href={waHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[#5C554E] hover:text-[#24211F] transition-colors w-fit"
-              >
-                {t.whatsapp}
               </a>
             </div>
           </div>
@@ -136,12 +122,12 @@ export function LandingFooter() {
                 </Link>
               </li>
               <li>
-                <a
-                  href={`mailto:${SUPPORT_EMAIL}`}
+                <Link
+                  href="/contact"
                   className="text-[#5C554E] hover:text-[#24211F] transition-colors"
                 >
                   {t.links.contact}
-                </a>
+                </Link>
               </li>
             </ul>
           </div>

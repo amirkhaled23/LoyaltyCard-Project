@@ -7,9 +7,6 @@ import { ThemeToggle } from "@/lib/theme";
 import { SealMark } from "@/components/SealMark";
 import { BidiText } from "@/components/BidiText";
 
-const SUPPORT_WA_DIGITS = (
-  process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || "201005400594"
-).replace(/\D/g, "");
 const SUPPORT_EMAIL =
   process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@seal-eg.com";
 
@@ -58,10 +55,9 @@ const copy = {
       },
     ],
     ctaTitle: "Still have a question?",
-    ctaSub: "Message us on WhatsApp or start your 14-day free trial — no card required.",
+    ctaSub: "Contact our team by email or start your 14-day free trial — no card required.",
     ctaPrimary: "Start the free trial",
-    ctaWa: "WhatsApp us",
-    waText: "Hi Seal team, I have a question about digital loyalty cards for my shop.",
+    ctaContact: "Contact us",
     backHome: "Back to home",
     footerContact: "Contact",
   },
@@ -109,10 +105,9 @@ const copy = {
       },
     ],
     ctaTitle: "لسه عندك سؤال؟",
-    ctaSub: "كلّمنا على واتساب أو ابدأ تجربتك المجانية ١٤ يوم — من غير كارت.",
+    ctaSub: "تواصل معانا بالإيميل أو ابدأ تجربتك المجانية ١٤ يوم — من غير كارت.",
     ctaPrimary: "ابدأ التجربة المجانية",
-    ctaWa: "كلّمنا على واتساب",
-    waText: "أهلاً فريق سيل، عندي سؤال بخصوص كارت الولاء الرقمي لمحلي.",
+    ctaContact: "تواصل معنا",
     backHome: "الرجوع للرئيسية",
     footerContact: "تواصل معنا",
   },
@@ -122,7 +117,6 @@ export default function FaqPage() {
   const { lang } = useLanguage();
   const t = copy[lang];
   const [openIdx, setOpenIdx] = useState<number | null>(0);
-  const waHref = `https://wa.me/${SUPPORT_WA_DIGITS}?text=${encodeURIComponent(t.waText)}`;
 
   useEffect(() => {
     document.title =
@@ -222,14 +216,12 @@ export default function FaqPage() {
             >
               {t.ctaPrimary}
             </Link>
-            <a
-              href={waHref}
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              href="/contact"
               className="inline-flex items-center justify-center min-h-[46px] px-5 rounded-[12px] border border-white/25 bg-white/10 hover:bg-white/15 text-white text-[14px] font-semibold"
             >
-              {t.ctaWa}
-            </a>
+              {t.ctaContact}
+            </Link>
           </div>
         </div>
 
@@ -241,14 +233,12 @@ export default function FaqPage() {
             <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-[#1C1917]">
               <bdi dir="ltr">{SUPPORT_EMAIL}</bdi>
             </a>
-            <a
-              href={waHref}
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              href="/contact"
               className="hover:text-[#1C1917]"
             >
-              {t.ctaWa}
-            </a>
+              {t.ctaContact}
+            </Link>
           </div>
         </div>
       </main>

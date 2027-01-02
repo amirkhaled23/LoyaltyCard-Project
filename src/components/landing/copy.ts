@@ -4,9 +4,6 @@ export const DEMO_CARD_PATH = "/c/R_KIsgX9t-8QFsxC";
 export const DEMO_CARD_URL = "https://seal-eg.vercel.app/c/R_KIsgX9t-8QFsxC";
 export const DEMO_JOIN_PATH = "/j/seal-wallet-test";
 
-export const SUPPORT_WA_DIGITS = (
-  process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || "201005400594"
-).replace(/\D/g, "");
 export const SUPPORT_EMAIL =
   process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@seal-eg.com";
 
@@ -239,8 +236,7 @@ export const landingCopy = {
       desc: "Start your 14-day free trial — no credit card required.",
       primary: "Start Free Trial",
       secondary: "Explore Live Demo",
-      waHelp: "Need help setting up? Chat on WhatsApp",
-      waText: "Hi Seal team, I'd like help setting up a digital loyalty card for my shop.",
+      contactHelp: "Need help setting up? Contact us",
     },
     footer: {
       tagline: "Digital loyalty built for local businesses.",
@@ -263,7 +259,6 @@ export const landingCopy = {
         privacy: "Privacy Policy",
         terms: "Terms of Service",
       },
-      whatsapp: "WhatsApp",
       rights: "All rights reserved.",
     },
   },
@@ -495,8 +490,7 @@ export const landingCopy = {
       desc: "ابدأ تجربتك المجانية 14 يوم — بدون بطاقة بنكية.",
       primary: "ابدأ التجربة المجانية",
       secondary: "جرّب الديمو الحي",
-      waHelp: "محتاج مساعدة في التجهيز؟ كلمنا على واتساب",
-      waText: "أهلاً فريق سيل، عايز مساعدة في تجهيز كارت ولاء رقمي لمحلي.",
+      contactHelp: "محتاج مساعدة في التجهيز؟ تواصل معنا",
     },
     footer: {
       tagline: "ولاء رقمي مصمم للأنشطة المحلية.",
@@ -519,7 +513,6 @@ export const landingCopy = {
         privacy: "سياسة الخصوصية",
         terms: "شروط الاستخدام",
       },
-      whatsapp: "واتساب",
       rights: "جميع الحقوق محفوظة.",
     },
   },

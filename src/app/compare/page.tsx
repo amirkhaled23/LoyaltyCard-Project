@@ -82,8 +82,8 @@ const ROWS: CompareRow[] = [
   {
     featureAr: "دعم فني بالعربي",
     featureEn: "Arabic support",
-    sealAr: "مباشر على واتساب",
-    sealEn: "Direct WhatsApp support",
+    sealAr: "دعم مباشر بالإيميل (عربي وإنجليزي)",
+    sealEn: "Direct email support (AR & EN)",
     revioAr: "إيميل / دعم أجنبي",
     revioEn: "Email support",
   },
